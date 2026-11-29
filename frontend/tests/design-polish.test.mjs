@@ -127,15 +127,22 @@ test("home sections paint immediately: no scroll-triggered reveal machinery", ()
   assert.doesNotMatch(homeCss, /data-visible|animation-timeline/);
 });
 
-test("primary buttons use a rounded-rectangle radius, not pills", () => {
+test("primary buttons use a rounded-rectangle radius, not pills, and stay compact", () => {
   const publicCss = read("frontend/apps/main/app/globals.css");
   const buttonRule = publicCss.match(/\.btn-primary,\.btn-secondary,\.btn-ghost \{[^}]*\}/)?.[0] ?? "";
   assert.match(buttonRule, /border-radius: var\(--ep-radius-md\)/);
   assert.doesNotMatch(buttonRule, /--ep-radius-pill/);
+  assert.match(buttonRule, /padding: var\(--ep-space-2\) var\(--ep-space-4\)/, "buttons are compact: 8px/16px padding, not the old 12px/24px");
   const plainButton = publicCss.match(/button:not\(\[class\]\) \{[^}]*\}/)?.[0] ?? "";
   assert.match(plainButton, /border-radius: var\(--ep-radius-md\)/);
+  assert.match(plainButton, /padding: var\(--ep-space-2\) var\(--ep-space-4\)/);
   const iconButton = publicCss.match(/\.btn-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(iconButton, /border-radius: var\(--ep-radius-md\)/);
+  const footer = read("frontend/apps/main/components/news-footer.tsx");
+  assert.match(footer, /preferences\/source\?q=epelawa\.com/, 'the preferred-source link points at the real domain');
+  assert.doesNotMatch(footer, /epelawa\.ng/);
+  assert.match(footer, /Add us as your verified news source on Google/);
+  assert.doesNotMatch(footer, /Tailor your Search experience/, 'the Google boilerplate copy is gone');
 });
 
 test("site footer uses flat surfaces and rounded rectangles, not pills or gradients", () => {
