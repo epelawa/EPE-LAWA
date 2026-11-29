@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("homepage audit: one tagline, one hero CTA, no shortcut chips, legal pages in the footer", () => {
+test("homepage audit: one tagline, one hero CTA, shortcut stubs after the hero, legal pages in the footer", () => {
   const i18n = read("frontend/apps/main/lib/i18n-messages.ts");
   const page = read("frontend/apps/main/app/page.tsx");
   const header = read("frontend/apps/main/components/site-header.tsx");
@@ -19,16 +19,21 @@ test("homepage audit: one tagline, one hero CTA, no shortcut chips, legal pages 
   assert.match(i18n, /"home\.title\.line2": "Epe Division"/);
   assert.doesNotMatch(i18n, /home\.community\.emphasis/);
   assert.match(i18n, /"home\.community\.title1": "Add your town's history"/);
-  assert.doesNotMatch(page, /home-shortcuts|<em>|home-hero__secondary/);
-  assert.doesNotMatch(homeCss, /\.home-shortcuts/);
+  assert.doesNotMatch(page, /<em>|home-hero__secondary/);
   assert.doesNotMatch(heroCss, /\.home-hero__secondary/);
   assert.match(page, /home-hero__actions/);
   const heroSection = page.slice(page.indexOf('home-hero'), page.indexOf('</HeroCarousel>'));
   assert.equal([...heroSection.matchAll(/btn-primary/g)].length, 1, "hero keeps exactly one primary CTA");
 
+  assert.match(page, /<nav className="home-shortcuts" aria-label="Explore EPE LAWA">/);
+  assert.equal([...page.matchAll(/home\.shortcut\./g)].length, 6, "six shortcut stubs after the hero");
+  assert.match(homeCss, /\.home-shortcuts \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+  assert.match(homeCss, /@media \(prefers-reduced-motion: reduce\) \{ \.home-shortcuts a \{ transition: none; \}/);
+
   assert.match(header, /label: "About", routes: \[\["\/about", "About"\], \["\/contact", "Contact"\], \["\/advertise", "Advertise"\]\]/);
   assert.match(footer, /\/privacy[\s\S]*\/terms[\s\S]*\/guidelines[\s\S]*\/photo-credits/);
   assert.doesNotMatch(footer, /MOBILE_GROUPS/);
+  assert.doesNotMatch(footer, /LanguageSwitch/, "the EN\/YO switch lives in the hamburger drawer, not the footer");
 });
 
 test("homepage audit: brand spelling, Itan gloss, preloader removal, hreflang and sitemap hints", () => {

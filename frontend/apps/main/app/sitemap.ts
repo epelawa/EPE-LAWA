@@ -40,6 +40,8 @@ const STATIC_PAGE_META: Record<(typeof publicPaths)[number], { changeFrequency: 
   "/business-directory": { changeFrequency: "daily", priority: 0.8 },
   "/tourism": { changeFrequency: "weekly", priority: 0.8 },
   "/radio": { changeFrequency: "daily", priority: 0.8 },
+  "/broadcasters": { changeFrequency: "weekly", priority: 0.7 },
+  "/careers": { changeFrequency: "weekly", priority: 0.7 },
   "/who-is-who": { changeFrequency: "weekly", priority: 0.7 },
   "/about": { changeFrequency: "monthly", priority: 0.5 },
   "/contact": { changeFrequency: "monthly", priority: 0.5 },

@@ -20,9 +20,9 @@ test('hero entrance is a staggered cascade reduced-motion can switch off', () =>
   assert.match(reduced, /\.home-hero__content h1, \.home-hero__lede, \.home-hero__actions \{ animation: none; \}/);
 });
 
-test('shortcut tiles are gone and story links keep native-feeling tap behaviour', () => {
-  assert.doesNotMatch(homeCss, /\.home-shortcuts/);
-  assert.match(homeCss, /-webkit-tap-highlight-color: transparent/);
+test('shortcut tiles sit after the hero and story links keep native-feeling tap behaviour', () => {
+  assert.match(homeCss, /\.home-shortcuts \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+  assert.match(homeCss, /\.home-shortcuts a, \.home-story-cover-link \{ -webkit-tap-highlight-color: transparent; \}/);
 });
 
 test('story cards lift and zoom with transform-only effects', () => {
