@@ -49,6 +49,12 @@ test("the sponsor carousel rotates on its own and stays in the reader's hands", 
   assert.doesNotMatch(carousel, /Show \$\{sponsor\.name\}/);
 });
 
+test("every slide stays in the track so the transform can never land on blank space", () => {
+  assert.match(carousel, /aria-hidden=\{index !== active\} inert=\{index !== active\}/);
+  assert.doesNotMatch(carousel, /[\s>]hidden=\{index !== active\}/);
+  assert.doesNotMatch(slotStyles, /overflow-x: auto/);
+});
+
 test("carousel slides reuse the sponsorship card, with a track the code must own", () => {
   for (const cls of ["carouselWindow", "carouselTrack", "carouselSlide", "logo", "logoFallback"]) {
     assert.match(slotStyles, new RegExp(`\\.${cls}\\s*\\{`), `.${cls} must exist`);
@@ -61,11 +67,12 @@ test("carousel slides reuse the sponsorship card, with a track the code must own
   assert.match(carousel, /translateX\(-\$\{active \* 100\}%\)/);
 });
 
-test("reduced-motion swaps the animated track for native swipe", () => {
+test("reduced-motion only drops the animation; the owned track and swipe handlers stay in charge", () => {
   const reduced = slotStyles.split("@media (prefers-reduced-motion: reduce)").pop() ?? "";
   assert.match(reduced, /\.carouselTrack \{ transition: none !important; \}/);
-  assert.match(reduced, /overflow-x: auto/);
-  assert.match(reduced, /scroll-snap-type: x mandatory/);
+  assert.doesNotMatch(reduced, /overflow-x: auto/);
+  assert.doesNotMatch(reduced, /scroll-snap-type/);
+  assert.match(carousel, /onTouchStart=\{\(event\) => \{ touchStart\.current/);
 });
 
 test("the homepage renders the staff-driven ads slot with the invitation as fallback", () => {

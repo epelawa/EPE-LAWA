@@ -66,7 +66,7 @@ export default function SponsorCarousel({
       <div className={`${styles.carouselWindow} ${compact ? styles.compactWindow : ""}`}>
         <div className={styles.carouselTrack} style={{ transform: `translateX(-${active * 100}%)` }}>
           {sponsors.map((sponsor, index) => (
-            <div className={styles.carouselSlide} key={sponsor.slug} hidden={index !== active} aria-hidden={index !== active}>
+            <div className={styles.carouselSlide} key={sponsor.slug} aria-hidden={index !== active} inert={index !== active}>
               <Link
                 className={styles.link}
                 href={`/business-directory/${encodeURIComponent(sponsor.slug)}`}
