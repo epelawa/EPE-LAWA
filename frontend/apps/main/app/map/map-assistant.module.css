@@ -291,11 +291,14 @@
   resize: none;
 }
 .form textarea::placeholder { color: #5a6a87; }
-.form textarea:focus { outline: 2px solid #477fe0; outline-offset: -2px; }
+.form textarea:focus { outline: none; }
 .mic, .send { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer; }
 .mic { background: transparent; color: #6c7c99; }
 .mic:hover { color: #16233c; background: #f2f6fc; }
 .mic:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.mic[data-listening="true"] { color: #a73545; background: #fbf1f3; }
+.mic[data-listening="true"] svg { animation: micPulse 1.4s ease-in-out infinite; }
+@keyframes micPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .send { background: #477fe0; color: #fff; }
 .send:hover:not(:disabled) { background: #3d6fca; }
 .send:disabled { opacity: .45; cursor: default; }
@@ -313,5 +316,5 @@
   .originChip, .historyButton { min-height: 38px; font-size: .76rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .waveTrace, .thinking i { animation: none; }
+  .waveTrace, .thinking i, .mic[data-listening="true"] svg { animation: none; }
 }
