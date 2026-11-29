@@ -7,11 +7,13 @@ import {
   type StationId,
 } from "../lib/radio-store";
 import { GUTS_FM } from "../lib/guts-radio";
+import { EAGLE_FM } from "../lib/eagle-radio";
 import styles from "./radio-player.module.css";
 
 const STATIONS: Array<{ id: StationId; name: string; frequency: string; mark: string }> = [
   { id: "lagos", name: LAGOS_STATION.name, frequency: LAGOS_STATION.frequency, mark: "RL" },
   { id: "guts", name: GUTS_STATION.name, frequency: GUTS_STATION.frequency, mark: "GF" },
+  { id: "eagle", name: EAGLE_FM.name, frequency: EAGLE_FM.frequency, mark: "EF" },
 ];
 
 /**
@@ -30,6 +32,7 @@ export default function RadioPlayer({ programme, children }: { programme?: strin
   const { name, frequency } = station;
   const indicator = playing ? "Live" : radio.status === "connecting" || radio.status === "slow" ? "Connecting" : radio.status === "offline" ? "Offline" : failed ? "Unavailable" : "Not playing";
   const gutsUnavailable = radio.stationId === "guts" && radio.status === "error";
+  const eagleUnavailable = radio.stationId === "eagle" && radio.status === "error";
   const muted = radio.muted || radio.volume === 0;
 
   return <section id="live-player" className={styles.player} data-state={radio.status} aria-labelledby="radio-player-title">
@@ -81,6 +84,9 @@ export default function RadioPlayer({ programme, children }: { programme?: strin
     </div>
     {gutsUnavailable ? <p className={styles.note}>
       The Guts FM stream could not be found just now. <a href={GUTS_FM.websiteUrl} target="_blank" rel="noreferrer">Listen on the Guts FM website<span className="sr-only"> (opens in a new tab)</span></a>.
+    </p> : null}
+    {eagleUnavailable ? <p className={styles.note}>
+      The Eagle FM stream could not be found just now. <a href={EAGLE_FM.websiteUrl} target="_blank" rel="noreferrer">Listen on the Eagle FM Zeno page<span className="sr-only"> (opens in a new tab)</span></a>.
     </p> : null}
 
     {children ? <div className={styles.sponsor}>{children}</div> : null}

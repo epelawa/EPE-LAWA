@@ -67,7 +67,15 @@ export default function Home() {
         </nav>
         <section className="home-radio" aria-labelledby="home-radio-title">
           <span className="home-radio__icon" aria-hidden="true"><ListenShortcutIcon size={32} /></span>
-          <div><h2 id="home-radio-title">Radio Lagos 107.5 FM</h2><p>{t(lang, "home.radio.subtitle")}</p></div>
+          <div>
+            <h2 id="home-radio-title">Live radio</h2>
+            <p>{t(lang, "home.radio.subtitle")}</p>
+            <ul className="home-radio__stations" aria-label="Stations on EPE LAWA Radio">
+              <li><strong>Radio Lagos</strong> 107.5 FM</li>
+              <li><strong>Guts FM</strong> 104.9 FM</li>
+              <li><strong>Eagle FM</strong> 102.5 FM</li>
+            </ul>
+          </div>
           <Link href="/radio" className="home-radio__action">{t(lang, "home.radio.cta")} <ArrowRightIcon size={17} aria-hidden="true" /></Link>
         </section>
       </div></HomeSectionReveal>

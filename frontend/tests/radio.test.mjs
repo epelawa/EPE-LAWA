@@ -111,3 +111,20 @@ test('Radio staff can edit schedule and programme revisions',async()=>{
  assert.match(page,/aria-live/);
  assert.doesNotMatch(actions,/rights_note.*console\.(log|error)/);
 });
+
+test('Eagle FM joins the player and the homepage promotes all three stations', async()=>{
+ const eagle=await read('frontend/apps/main/lib/eagle-radio.ts');
+ const store=await read('frontend/apps/main/lib/radio-store.ts');
+ const player=await read('frontend/apps/main/components/radio-player.tsx');
+ const home=await read('frontend/apps/main/app/page.tsx');
+ const css=await read('frontend/apps/main/app/home-client-refresh.css');
+ assert.ok(eagle.includes('streamUrl: "https://stream.zeno.fm/tqfux3rznv8uv"'), 'Eagle FM uses its HTTPS Zeno stream');
+ assert.match(store,/export type StationId = "lagos" \| "guts" \| "eagle"/);
+ assert.match(store,/STATIONS_BY_ID\[state\.stationId\] \?\? LAGOS_STATION/);
+ assert.match(player,/id: "eagle", name: EAGLE_FM\.name, frequency: EAGLE_FM\.frequency, mark: "EF"/);
+ assert.match(player,/eagleUnavailable/);
+ assert.match(home,/Live radio<\/h2>/);
+ for (const line of ['<strong>Radio Lagos</strong> 107.5 FM','<strong>Guts FM</strong> 104.9 FM','<strong>Eagle FM</strong> 102.5 FM']) assert.ok(home.includes(line), line);
+ assert.match(css,/\.home-radio__stations \{/);
+ assert.doesNotMatch(css,/radial-gradient\(circle at 75% 0, #1d55ad/);
+});
