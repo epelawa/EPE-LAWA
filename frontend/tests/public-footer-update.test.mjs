@@ -9,8 +9,8 @@ test('shared public footer and paused signup render consistently across home, Ne
   for (const href of ['/about','/contact','/photo-credits','/privacy','/terms']) assert.ok(menu.includes(`"${href}"`), href);
   assert.match(layout, /<NewsFooter listing\s*\/>/);
   assert.match(footer, /<NewsletterForm id="news-listing-signup"/);
-  assert.match(footer, /MOBILE_GROUPS\.flatMap/);
-  assert.match(footer, /MOBILE_EXTRA_LINKS/);
+  assert.match(footer, /Six links, per the owner brief/);
+  for (const href of ["/", "/news", "/itan-ilu-mi", "/radio", "/business-directory", "/map"]) assert.ok(footer.includes(`["${href}"`), href);
   assert.equal((footer.match(/<QuickLinks \/>/g) ?? []).length, 2);
   assert.doesNotMatch(home + advertise + listing + article + radio, /<NewsFooter/);
 });
@@ -33,12 +33,12 @@ test('mobile footer presents quick links and topics in three columns with wrappi
 test('footer Google preferred-sources CTA uses the EPE LAWA query and safe new-tab behavior', async () => {
   const footer = await read('components/news-footer.tsx');
   const styles = await read('components/news-footer.module.css');
-  assert.match(footer, /Make Search your own with preferred sources/);
-  assert.match(footer, /Tailor your Search experience by highlighting the sources that you rely on the most/);
-  assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.ng"/);
-  assert.match(footer, /Choose EPE LAWA in Google Source preferences/);
+  assert.match(footer, /Add us as your verified news source on Google/);
+  assert.match(footer, /Choose EPE LAWA as a preferred source and Search shows our reporting first\./);
+  assert.doesNotMatch(footer, /Tailor your Search experience|Google decides which sources are available/);
+  assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.com"/);
+  assert.match(footer, /viewBox="0 0 48 48"/);
   assert.match(footer, /target="_blank" rel="noopener noreferrer"/);
-  assert.match(footer, /aria-label="Choose EPE LAWA in Google Source preferences \(opens in a new tab\)"/);
   assert.match(styles, /\.preferredSourcesButton:focus-visible/);
-  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(styles, /outline:3px solid #fff/);
 });

@@ -27,7 +27,10 @@ export function pageMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: {
+      canonical: path,
+      languages: { en: path, "x-default": path },
+    },
     openGraph: {
       type: "website",
       siteName,

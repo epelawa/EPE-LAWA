@@ -21,7 +21,6 @@ import { mainNavigation } from "../lib/navigation";
 import { isIndexingAllowed, siteUrl, verificationTags } from "../lib/site";
 import { turnstileSiteKey } from "../lib/turnstile";
 import { themeScript } from "../lib/theme";
-import SiteMotion from "../components/site-motion";
 import ScrollToTop from "../components/scroll-to-top";
 import AuthCallbackErrorRouter from "../components/auth-callback-error-router";
 import MobileBottomNav from "../components/mobile-bottom-nav";
@@ -35,7 +34,23 @@ import PushOnboarding from "../components/push-onboarding";
 import RadioMiniPlayer from "../components/radio-mini-player";
 
 const description =
-  "News, community history, local discussion, maps, local business, tourism, radio and Who-is-Who for Epe Division.";
+  "News, community history, local discussion, maps, local business, tourism, radio and Who is Who for Epe Division.";
+
+/** Owner request: cover the common ways people type the brand and the area in Search. */
+const keywords = [
+  "EPE LAWA", "Epe LAWA", "Epe Lawa", "epe lawa", "EPELAWA", "EpeLawa", "epelawa.com",
+  "EPE LAWA news", "Epe Lawa news", "EPE LAWA Nigeria", "EPE LAWA Lagos", "EPE LAWA Epe Division",
+  "Epe Lawa online", "Epe Lawa latest", "EPE LAWA today", "Epe Lawa live", "EPE LAWA media",
+  "Epe news", "Epe news today", "Epe latest news", "Epe breaking news", "Epe Lagos news",
+  "Epe Nigeria news", "Epe Division news", "news in Epe Division", "Epe Lagos newspaper",
+  "Epe Lagos State", "Epe town", "Epe community", "Epe LGA", "Epe Local Government",
+  "Ijebu Epe news", "Epe Ogun news", "Lawa", "Lawa Epe", "Lawa news",
+  "Epe radio", "Epe radio online", "listen to Epe radio", "Epe community radio",
+  "Epe business directory", "businesses in Epe", "Epe market", "Epe tourism", "visit Epe",
+  "Epe tourist attractions", "Epe history", "Epe community history", "Itan ilu Epe",
+  "Ìtàn Ilú Mi", "Who is Who Epe", "Epe people", "Epe forum", "Epe events", "Epe map",
+  "directions to Epe", "Epe jobs", "careers in Epe", "Epe broadcasters",
+];
 
 const verification = verificationTags();
 
@@ -43,9 +58,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "EPE LAWA — The Voice of Epe Division", template: "%s | EPE LAWA" },
   description,
+  keywords,
   robots: isIndexingAllowed() ? undefined : { index: false, follow: false },
   ...(verification.present ? { verification: verification.tags } : {}),
-  alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" } },
+  alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" }, languages: { en: "/", "x-default": "/" } },
   openGraph: {
     type: "website",
     siteName: "EPE LAWA",
@@ -108,7 +124,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer nonce={nonce} />
         ) : null}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <SiteMotion />
         <NotificationSoundListener />
         <ScrollToTop />
         <ToastRegion />

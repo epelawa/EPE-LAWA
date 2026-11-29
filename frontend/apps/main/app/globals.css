@@ -65,6 +65,7 @@
     --section-y: clamp(56px, 7vw, 96px);
     /* Motion vocabulary: entrances ease out, exits ease in, moves ease in-out. */
     --ease-out: var(--ep-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+    --ease-spring: var(--ep-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
     --ease-in: var(--ep-ease-in, cubic-bezier(0.7, 0, 0.84, 0));
     --ease-inout: var(--ep-ease-inout, cubic-bezier(0.65, 0, 0.35, 1));
     --dur-fast: var(--ep-dur-fast, 120ms);
@@ -312,26 +313,19 @@ body:has(.focused-error-shell) .site-main { display: grid; min-height: calc(100d
 @media (max-width: 350px) { :root { --gutter: 16px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
-/* EPE-LAWA Tidegate loader: two offset waterway arcs around a small central keel. */
 .ui-loading__message { display:flex; align-items:center; gap:18px; }
-.site-preloader { display:none; position:fixed; inset:0; z-index:999; place-items:center; background:hsl(var(--background)); color:hsl(var(--foreground)); opacity:1; transition:opacity 180ms ease,visibility 180ms ease; }
-html.js-enabled .site-preloader { display:grid; animation:epe-preloader-guard 180ms 2.2s forwards; }
-.site-preloader[data-phase="exiting"] { opacity:0; visibility:hidden; pointer-events:none; }
-.site-preloader__content { display:flex; flex-direction:column; align-items:center; gap:14px; }
-.site-preloader__label { color:hsl(var(--muted-foreground)); font-size:12px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
-.tidegate-spinner { position:relative; display:inline-grid; width:42px; height:42px; flex:0 0 42px; place-items:center; }
-.tidegate-spinner__outer,.tidegate-spinner__inner { position:absolute; border:2px solid transparent; border-radius:50%; }
-.tidegate-spinner__outer { inset:0; border-top-color:var(--palette-cobalt); border-right-color:var(--palette-cobalt); animation:epe-tidegate-orbit 1.12s cubic-bezier(.55,.1,.45,.9) infinite; }
-.tidegate-spinner__inner { inset:8px; border-bottom-color:var(--palette-ice-blue); border-left-color:var(--palette-ice-blue); border-radius:38%; animation:epe-tidegate-current 1.6s ease-in-out infinite; }
-.tidegate-spinner__keel { width:7px; height:7px; border-radius:2px; background:var(--palette-royal-steel); transform:rotate(45deg); animation:epe-tidegate-pulse 1.1s ease-in-out infinite; }
-@keyframes epe-tidegate-orbit { to { transform:rotate(1turn); } }
-@keyframes epe-tidegate-current { 50% { transform:rotate(-1turn); } }
-@keyframes epe-tidegate-pulse { 0%,100% { transform:rotate(45deg) scale(.82); opacity:.78; } 50% { transform:rotate(135deg) scale(1.08); opacity:1; } }
-@keyframes epe-preloader-guard { to { opacity:0; visibility:hidden; pointer-events:none; } }
+
+/* Errors announce with a single short shake; reduced motion switches it off. */
+@keyframes epe-shake { 10%,90% { transform: translateX(-1px); } 20%,80% { transform: translateX(2px); } 30%,50%,70% { transform: translateX(-3px); } 40%,60% { transform: translateX(3px); } }
+p[role="alert"], div[role="alert"] { animation: epe-shake 380ms var(--ease-inout) both; }
+@media (prefers-reduced-motion: reduce) { p[role="alert"], div[role="alert"] { animation: none; } }
+
+/* Smooth height auto: grid-rows interpolation for collapsible panels. */
+.epe-disclose { display:grid; grid-template-rows:0fr; transition:grid-template-rows 260ms var(--ease-out); }
+.epe-disclose[data-open="true"] { grid-template-rows:1fr; }
+.epe-disclose > * { overflow:hidden; min-height:0; }
+@media (prefers-reduced-motion: reduce) { .epe-disclose { transition:none; } }
 .nav-link,.drawer-link,.home-story,.footer-columns a,.ui-text-link { transition:color 200ms var(--ease-out),background-color 200ms var(--ease-out),border-color 200ms var(--ease-out),box-shadow 200ms var(--ease-out),transform 200ms var(--ease-out); }
-@media (prefers-reduced-motion: reduce) {
-  .tidegate-spinner__outer,.tidegate-spinner__inner,.tidegate-spinner__keel,.site-preloader { animation:none!important; transition:none!important; }
-}
 
 /* Prevent browser pull-to-refresh at the page boundary without disabling normal document scrolling. */
 html { overscroll-behavior-y: none; }

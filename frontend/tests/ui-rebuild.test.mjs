@@ -24,7 +24,7 @@ test('homepage preserves all 52 credited photos and restores its two original he
   assert.match(source,/<HeroCarousel>/);
   assert.match(source,/"home.title.line1"/);
   assert.match(source,/getLatestStories\(3\)/);
-  assert.match(source,/aria-label="Explore EPE LAWA"/);
+  assert.match(source,/aria-labelledby="home-radio-title"/);
   assert.equal(manifest.length,54);
   assert.equal(manifest.slice(2).length,52);
   assert.deepEqual(manifest.slice(0,2).map(slide=>slide.slug),['new-epe-road','fish-statue-epe']);

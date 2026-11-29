@@ -20,9 +20,8 @@ test('hero entrance is a staggered cascade reduced-motion can switch off', () =>
   assert.match(reduced, /\.home-hero__content h1, \.home-hero__lede, \.home-hero__actions \{ animation: none; \}/);
 });
 
-test('shortcut tiles press like a native control and do not cascade on scroll', () => {
-  assert.doesNotMatch(homeCss, /transition-delay: \d+ms; \}\/\* stagger \*\/|\.home-shortcuts a:nth-child\(2\) \{ transition-delay/);
-  assert.match(homeCss, /\.home-shortcuts a:active \{ transform: scale\(\.965\)/);
+test('shortcut tiles are gone and story links keep native-feeling tap behaviour', () => {
+  assert.doesNotMatch(homeCss, /\.home-shortcuts/);
   assert.match(homeCss, /-webkit-tap-highlight-color: transparent/);
 });
 

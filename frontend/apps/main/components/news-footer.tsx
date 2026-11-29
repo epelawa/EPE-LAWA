@@ -2,11 +2,18 @@ import Link from "next/link";
 import { BrandLockup } from "./brand";
 import NewsletterForm from "./newsletter-form";
 import styles from "./news-footer.module.css";
-import { MOBILE_GROUPS, MOBILE_EXTRA_LINKS } from "../lib/mobile-navigation";
 import { readSiteLanguage, t } from "../lib/i18n";
 import LanguageSwitch from "./language-switch";
 
-const quickLinks: ReadonlyArray<readonly [string, string]> = [["/", "Home"], ...MOBILE_GROUPS.flatMap(group => [...group.routes] as ReadonlyArray<readonly [string, string]>), ...MOBILE_EXTRA_LINKS];
+/** Six links, per the owner brief: the essential pages, not every route in the site. */
+const quickLinks: ReadonlyArray<readonly [string, string]> = [
+  ["/", "Home"],
+  ["/news", "News"],
+  ["/itan-ilu-mi", "\u00cct\u00e0n Il\u00fa Mi \u2014 My Community History"],
+  ["/radio", "Radio"],
+  ["/business-directory", "Business Directory"],
+  ["/map", "Map & Navigation"],
+];
 function QuickLinks() { return <nav aria-label="Quick links"><ul className={styles.quickLinks}>{quickLinks.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul></nav>; }
 
 /** One news section (owner, turn 26): Epe Division only, so the footer links places, not categories. */
@@ -28,18 +35,17 @@ export default async function NewsFooter({ listing = false }: { listing?: boolea
       <section className={styles.listingColumn}><h2>{t(lang, "footer.browseTopics")}</h2><nav aria-label="Epe Division">{EPE_LINKS.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}</nav></section>
       <section className={styles.preferredSources} aria-labelledby="preferred-sources-heading">
         <div className={styles.preferredSourcesCopy}>
-          <h2 id="preferred-sources-heading">Make Search your own with preferred sources</h2>
-          <p>Tailor your Search experience by highlighting the sources that you rely on the most. Manage your selections below or discover new ones to add to your list.</p>
-          <small>Google decides which sources are available in its preferences tool.</small>
+          <h2 id="preferred-sources-heading">Add us as your verified news source on Google</h2>
+          <p>Choose EPE LAWA as a preferred source and Search shows our reporting first.</p>
         </div>
-        <a className={styles.preferredSourcesButton} href="https://www.google.com/preferences/source?q=epelawa.ng" target="_blank" rel="noopener noreferrer" aria-label="Choose EPE LAWA in Google Source preferences (opens in a new tab)">
-          <span>Choose EPE LAWA in Google Source preferences</span>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10" /></svg>
+        <a className={styles.preferredSourcesButton} href="https://www.google.com/preferences/source?q=epelawa.com" target="_blank" rel="noopener noreferrer" aria-label="Choose EPE LAWA as a preferred source in Google (opens in a new tab)">
+          <svg aria-hidden="true" viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.4 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.1 18.9 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.4 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+          <span>Add EPE LAWA on Google</span>
         </a>
       </section>
       <section className={styles.listingNewsletter} aria-labelledby="footer-newsletter-heading"><h2 id="footer-newsletter-heading">{t(lang, "footer.newsletter")}</h2><p>{t(lang, "footer.newsletterNote")}</p><NewsletterForm id="news-listing-signup" variant="footer" /></section>
     </div>
-    <div className={styles.listingBottom}><span>© {new Date().getFullYear()} EPE LAWA</span><span>{t(lang, "footer.tagline")}</span><Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link><Link href="/privacy">{t(lang, "footer.privacy")}</Link><Link href="/terms">{t(lang, "footer.terms")}</Link><LanguageSwitch lang={lang} /></div>
+    <div className={styles.listingBottom}><span>© {new Date().getFullYear()} EPE LAWA</span><span>{t(lang, "footer.tagline")}</span><Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link><Link href="/privacy">{t(lang, "footer.privacy")}</Link><Link href="/terms">{t(lang, "footer.terms")}</Link><Link href="/guidelines">Guidelines</Link><LanguageSwitch lang={lang} /></div>
   </footer>;
   return (
     <footer className={styles.footer} aria-label="EPE LAWA site footer">
@@ -67,6 +73,12 @@ export default async function NewsFooter({ listing = false }: { listing?: boolea
       <div className={styles.bottom}>
         <span>© {new Date().getFullYear()} EPE LAWA. All rights reserved.</span>
         <span>{t(lang, "footer.tagline")}</span>
+        <nav className={styles.legalLinks} aria-label="Legal and site information">
+          <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+          <Link href="/terms">{t(lang, "footer.terms")}</Link>
+          <Link href="/guidelines">Guidelines</Link>
+          <Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link>
+        </nav>
         <LanguageSwitch lang={lang} />
       </div>
     </footer>
