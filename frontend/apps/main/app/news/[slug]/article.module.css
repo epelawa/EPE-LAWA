@@ -18,14 +18,14 @@
 .column { width: 100%; max-width: 68ch; margin-inline: auto; }
 
 /* Top bar: back, save (members) and the single share control. */
-.topBar { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .97); box-shadow: 0 6px 20px rgb(10 16 35 / .06); }
+.topBar { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / .97); box-shadow: 0 6px 20px rgb(10 16 35 / .06); }
 .topBarEnd { display: flex; align-items: center; gap: 8px; }
-.iconControl { display: inline-grid; min-width: 44px; height: 44px; place-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--navy); background: #fff; font-size: .8125rem; font-weight: 750; text-decoration: none; cursor: pointer; }
+.iconControl { display: inline-grid; min-width: 44px; height: 44px; place-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--navy); background: #fff; font-size: .8125rem; font-weight: 750; text-decoration: none; cursor: pointer; }
 .iconControl > button { display: inline-flex; width: 100%; height: 100%; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-radius: inherit; color: inherit; background: transparent; font: inherit; cursor: pointer; }
 .iconControl > button[aria-pressed="true"] { color: var(--cobalt); }
 .backLink { display: inline-flex; gap: 6px; align-items: center; }
 .shareGroup { position: relative; display: flex; align-items: center; }
-.shareButton { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 999px; color: #fff; background: var(--blue); font-size: .875rem; font-weight: 800; cursor: pointer; }
+.shareButton { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: var(--blue); font-size: .875rem; font-weight: 800; cursor: pointer; }
 .shareButton:hover { background: var(--navy); }
 .shareFeedback { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(300px, calc(100vw - 40px)); padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgb(10 16 35 / .14); color: var(--ink); font-size: .75rem; }
 .shareFallback { display: grid; gap: 4px; margin-top: 8px; color: var(--muted-ink); font-size: .75rem; }
@@ -34,8 +34,8 @@
 /* Header */
 .header { display: grid; gap: 14px; }
 .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-.category { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 999px; color: var(--blue); background: #E9EFF9; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; }
-.breaking { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 999px; color: #fff; background: #B42318; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.category { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--blue); background: #E9EFF9; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; }
+.breaking { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: #fff; background: #B42318; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .title { max-width: 26ch; margin: 0; color: var(--navy); font-size: clamp(1.9rem, 1.1rem + 3.4vw, 3.1rem); line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
 .standfirst { max-width: 60ch; margin: 0; color: #293650; font-size: clamp(1.05rem, .98rem + .35vw, 1.25rem); line-height: 1.55; }
 /* Byline: initials, "By Author", dot and time on one centred line (wraps cleanly on phones). */
@@ -60,13 +60,13 @@
 
 /* Hashtags */
 .hashtags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.hashtag { display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--blue); background: #fff; font-size: .8125rem; font-weight: 750; text-decoration: none; }
+.hashtag { display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--blue); background: #fff; font-size: .8125rem; font-weight: 750; text-decoration: none; }
 .hashtag:hover { border-color: var(--cobalt); }
 
 /* Engagement bar: like, comments, share. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-block: 1px solid var(--line); }
 .actionsStart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pill { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--navy); background: #fff; font-size: .875rem; font-weight: 750; text-decoration: none; cursor: pointer; }
+.pill { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--navy); background: #fff; font-size: .875rem; font-weight: 750; text-decoration: none; cursor: pointer; }
 .pill:hover { border-color: var(--cobalt); }
 .pill:disabled { opacity: .7; cursor: progress; }
 .pillActive { border-color: #F9C5C5; color: #B42318; background: #FFF5F5; }
@@ -100,7 +100,7 @@
 }
 
 /* Missing or broken covers show the brand mark whole, never cropped. */
-.coverImage[data-news-fallback="true"],.relatedImage[data-news-fallback="true"] { padding: 10%; box-sizing: border-box; background: linear-gradient(135deg, #17264A, #294B91); object-fit: contain; }
+.coverImage[data-news-fallback="true"],.relatedImage[data-news-fallback="true"] { padding: 10%; box-sizing: border-box; background: #17264A; object-fit: contain; }
 
 @media print {
   .topBar, .actions, .extras, .related, .shareGroup { display: none !important; }
