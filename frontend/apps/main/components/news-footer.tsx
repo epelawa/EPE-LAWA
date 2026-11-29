@@ -28,11 +28,10 @@ export default async function NewsFooter({ listing = false }: { listing?: boolea
       <section className={styles.listingColumn}><h2>{t(lang, "footer.browseTopics")}</h2><nav aria-label="Epe Division">{EPE_LINKS.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}</nav></section>
       <section className={styles.preferredSources} aria-labelledby="preferred-sources-heading">
         <div className={styles.preferredSourcesCopy}>
-          <h2 id="preferred-sources-heading">Make Search your own with preferred sources</h2>
-          <p>Tailor your Search experience by highlighting the sources that you rely on the most. Manage your selections below or discover new ones to add to your list.</p>
-          <small>Google decides which sources are available in its preferences tool.</small>
+          <h2 id="preferred-sources-heading"><span className={styles.googleMark} aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.46a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.56-5.17 3.56-8.82z" /><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.96H1.27v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.27a12 12 0 0 0 0 10.76l4.01-3.1z" /><path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.16 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.1C6.22 6.88 8.87 4.77 12 4.77z" /></svg></span>Add us as your verified news source on Google</h2>
+          <p>Choose EPE LAWA as a preferred source and Search shows our reporting first.</p>
         </div>
-        <a className={styles.preferredSourcesButton} href="https://www.google.com/preferences/source?q=epelawa.ng" target="_blank" rel="noopener noreferrer" aria-label="Choose EPE LAWA in Google Source preferences (opens in a new tab)">
+        <a className={styles.preferredSourcesButton} href="https://www.google.com/preferences/source?q=epelawa.com" target="_blank" rel="noopener noreferrer" aria-label="Choose EPE LAWA in Google Source preferences (opens in a new tab)">
           <span>Choose EPE LAWA in Google Source preferences</span>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10" /></svg>
         </a>
