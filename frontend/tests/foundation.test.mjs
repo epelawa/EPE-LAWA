@@ -78,7 +78,7 @@ test('main has honest indexable metadata, working public links and security head
       assert.match(csp, /script-src [^;]*https:\/\/a\.plerdy\.com/, path);
       assert.match(csp, /connect-src [^;]*https:\/\/a\.plerdy\.com/, path);
       assert.equal(response.headers.get('content-security-policy-report-only'), null, 'CSP is enforced');
-      assert.equal(response.headers.get('access-control-allow-origin'), 'https://epelawa.vercel.app', path);
+      assert.equal(response.headers.get('access-control-allow-origin'), 'https://epelawa.com', path);
     }
     const response = await fetch(base);
     assert.equal(response.status, 200);
@@ -99,11 +99,11 @@ test('main has honest indexable metadata, working public links and security head
     }
     assert.doesNotMatch(html, /<meta name="robots" content="[^"]*noindex/i);
     assert.match(html, /<meta name="description" content="[^"]+"/);
-    assert.match(html, /<link rel="canonical" href="https:\/\/epelawa\.vercel\.app\/?"/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/epelawa\.com\/?"/);
     assert.doesNotMatch(html, /clyvro-verification/, 'unverified third-party verification tag must not ship');
     assert.match(html, /<meta property="og:title"/);
     assert.match(html, /<meta property="og:description"/);
-    assert.match(html, /<meta property="og:image" content="https:\/\/epelawa\.vercel\.app\/share\.png"/);
+    assert.match(html, /<meta property="og:image" content="https:\/\/epelawa\.com\/share\.png"/);
     assert.match(html, /<meta name="twitter:card" content="summary_large_image"/);
     assert.match(html, /<link rel="icon"/);
     assert.match(html, /href="\/about"/);
@@ -112,7 +112,7 @@ test('main has honest indexable metadata, working public links and security head
     const aboutHtml = await about.text();
     assert.match(aboutHtml, /data-plerdy_code="1"/, 'Plerdy verification bootstrap is site-wide');
     assert.doesNotMatch(aboutHtml, /clyvro-verification/, 'unverified third-party verification tag must not ship');
-    assert.match(aboutHtml, /<link rel="canonical" href="https:\/\/epelawa\.vercel\.app\/about"/);
+    assert.match(aboutHtml, /<link rel="canonical" href="https:\/\/epelawa\.com\/about"/);
     assert.match(aboutHtml, /href="\/"/);
     assert.match(aboutHtml, /Editorial staff details will appear here once confirmed/i);
     const missing = await fetch(base + '/not-a-real-page');
@@ -120,15 +120,15 @@ test('main has honest indexable metadata, working public links and security head
     assert.match(await missing.text(), /Page not found/);
     const robots = await fetch(base + '/robots.txt');
     assert.equal(robots.status, 200);
-    assert.match(await robots.text(), /Sitemap: https:\/\/epelawa\.vercel\.app\/sitemap\.xml/i);
+    assert.match(await robots.text(), /Sitemap: https:\/\/epelawa\.com\/sitemap\.xml/i);
     const sitemap = await fetch(base + '/sitemap.xml');
     assert.equal(sitemap.status, 200);
     const xml = await sitemap.text();
     assert.match(xml, /<urlset/);
-    assert.match(xml, /<loc>https:\/\/epelawa\.vercel\.app\/<\/loc>/);
-    assert.match(xml, /<loc>https:\/\/epelawa\.vercel\.app\/about<\/loc>/);
+    assert.match(xml, /<loc>https:\/\/epelawa\.com\/<\/loc>/);
+    assert.match(xml, /<loc>https:\/\/epelawa\.com\/about<\/loc>/);
     for (const path of ['/news', '/itan-ilu-mi', '/forum', '/map', '/business-directory', '/tourism', '/radio', '/who-is-who']) {
-      assert.ok(xml.includes(`<loc>https://epelawa.vercel.app${path}</loc>`), `${path} must be indexed as a public module landing page`);
+      assert.ok(xml.includes(`<loc>https://epelawa.com${path}</loc>`), `${path} must be indexed as a public module landing page`);
     }
     const expiredCallback = await fetch(`${base}/auth/callback?error=access_denied&error_code=otp_expired&error_description=Email%20link%20is%20invalid%20or%20has%20expired`, { redirect: 'manual' });
     assert.equal(expiredCallback.status, 307);

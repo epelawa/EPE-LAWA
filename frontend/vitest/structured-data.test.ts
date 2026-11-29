@@ -25,7 +25,7 @@ describe("structured data builders", () => {
     }) as Record<string, unknown>;
     expect(schema["@type"]).toBe("NewsArticle");
     expect(schema.articleSection).toBe("Local");
-    expect(schema.image).toEqual(["https://epelawa.vercel.app/news-media/epe-lagoon-editorial.webp"]);
+    expect(schema.image).toEqual(["https://epelawa.com/news-media/epe-lagoon-editorial.webp"]);
     expect((schema.publisher as { logo: { url: string } }).logo.url).toContain("/brand-logo.png");
     expect(JSON.stringify(schema)).not.toMatch(/rating|count| Aggregate/);
   });
@@ -42,6 +42,6 @@ describe("structured data builders", () => {
       { name: "Local", path: "/news?category=local" },
     ]) as { itemListElement: { position: number; item: string }[] };
     expect(schema.itemListElement.map(item => item.position)).toEqual([1, 2]);
-    expect(schema.itemListElement[0].item).toBe("https://epelawa.vercel.app/news");
+    expect(schema.itemListElement[0].item).toBe("https://epelawa.com/news");
   });
 });

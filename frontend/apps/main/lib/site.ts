@@ -5,10 +5,10 @@
  * Every canonical URL, sitemap entry, cookie-free CORS header and Open Graph URL reads from
  * here.
  */
-const FALLBACK_SITE_URL = "https://epelawa.vercel.app";
+const FALLBACK_SITE_URL = "https://epelawa.com";
 
 /** Hosts that are safe to index. A preview or staging host is not in this list. */
-const PRODUCTION_HOSTS = ["epelawa.ng", "www.epelawa.ng", "epelawa.vercel.app"];
+const PRODUCTION_HOSTS = ["epelawa.com", "www.epelawa.com"];
 
 function parseAbsoluteUrl(value: string | undefined): URL | null {
   if (!value) return null;
@@ -23,7 +23,7 @@ function parseAbsoluteUrl(value: string | undefined): URL | null {
 
 const configuredSite = parseAbsoluteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
-/** Canonical origin without a trailing slash, e.g. `https://epelawa.vercel.app`. */
+/** Canonical origin without a trailing slash, e.g. `https://epelawa.com`. */
 export const siteUrl: string = configuredSite ? configuredSite.origin : FALLBACK_SITE_URL;
 
 /** Compatibility alias: News routes share the canonical host and live under `/news`. */
