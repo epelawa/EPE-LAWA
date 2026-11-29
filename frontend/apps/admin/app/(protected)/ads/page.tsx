@@ -44,17 +44,18 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
   const status = params.ads && STATUS[params.ads] ? STATUS[params.ads] : null;
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="Ads" description="Control the businesses that appear in the public ads carousel across the website. Select multiple businesses; visitors see them rotate every few seconds, in your chosen order." />
+    <PageIntro title="Ads" description="Control the businesses that appear in the public ads carousel across the website. Select multiple businesses; the system numbers them and visitors see them rotate every few seconds." />
     {status ? <Notice role="status" tone={status.tone}>{status.text}</Notice> : null}
 
     <section className="ui-stack-sm" aria-labelledby="ads-lineup">
       <h2 id="ads-lineup">Current line-up</h2>
       {slotError ? <Notice role="alert" tone="danger">The current line-up could not be loaded. Reload to try again.</Notice>
         : lineup.length === 0 ? <EmptyPanel title="No businesses in the carousel yet" description="Select published businesses below. Each one gets a card with its logo, category and area, and visitors move through them automatically." />
-        : <ul className="ui-list ui-stack-sm">{lineup.map(({ slot, business }) => {
+        : <ul className="ui-list ui-stack-sm">{lineup.map(({ slot, business }, index) => {
           const logo = logoDisplayUrl(business.logo_key);
           return <li key={slot.id}><Panel className="ui-stack-sm">
             <div className="ui-row" style={{ alignItems: "center", gap: 12 }}>
+              <span className="ui-badge">{index + 1}</span>
               {logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logo} alt={`${business.name} logo`} width={44} height={44} style={{ borderRadius: 10, objectFit: "cover" }} /> : null}
               <div>
                 <h3 className="ui-item-title">{business.name}</h3>
@@ -63,13 +64,13 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
             </div>
             <form action={updateAdSlot} className="ui-row">
               <input type="hidden" name="business_id" value={business.id} />
-              <label className="ui-field"><span className="label">Order</span><select className="input" name="position" defaultValue={String(slot.position)} style={{ maxWidth: 160 }}>{Array.from({ length: Math.max(10, slot.position + 1) }, (_, position) => <option key={position} value={position}>{position === 0 ? "0 — shown first" : `Position ${position}`}</option>)}</select></label>
+              <input type="hidden" name="position" value={index} />
               <label className="ui-row"><input type="checkbox" name="is_active" defaultChecked={slot.is_active} /> Showing</label>
               <SubmitButton className="btn-secondary">Save row</SubmitButton>
             </form>
             <form action={removeAd}>
               <input type="hidden" name="slot_id" value={slot.id} />
-              <ConfirmSubmit className="btn-danger" confirmFirst message={`Remove ${business.name} from the public ads carousel?`}>Remove from carousel</ConfirmSubmit>
+              <ConfirmSubmit className="btn-danger" confirmFirst message={`Remove ${business.name} from the public ads carousel? The remaining businesses are renumbered automatically.`}>Remove from carousel</ConfirmSubmit>
             </form>
           </Panel></li>;
         })}</ul>}
@@ -85,7 +86,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
               <li key={business.id}><label className="ui-row"><input type="checkbox" name="featured" value={business.id} /> <span>{business.name}<span className="ui-meta"> · {business.category_label}{business.area ? ` · ${business.area}` : ""}</span></span></label></li>
             ))}</ul>
             <div className="ui-actions"><SubmitButton className="btn-primary">Save selected to the carousel</SubmitButton></div>
-            <p className="ui-meta">Up to 12 businesses. They rotate automatically, a few seconds each, with buttons and dots for visitors.</p>
+            <p className="ui-meta">Up to 12 businesses. They are numbered top to bottom and rotate automatically, a few seconds each.</p>
           </form>}
     </section>
   </PageFrame>;

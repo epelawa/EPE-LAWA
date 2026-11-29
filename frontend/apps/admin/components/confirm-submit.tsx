@@ -41,6 +41,12 @@ export default function ConfirmSubmit({
     if (!form || submitted.current || pending) return;
     // Create a real submitter only after confirmation. A permanent hidden
     // submit button could let Enter in a text field bypass the dialog.
+    if (!form.checkValidity()) {
+      // Browser validation would silently block requestSubmit; surface the
+      // messages and keep the dialog open so the action is visibly retried.
+      form.reportValidity();
+      return;
+    }
     const submitter = document.createElement("button");
     submitter.type = "submit";
     submitter.hidden = true;
@@ -52,8 +58,7 @@ export default function ConfirmSubmit({
     } finally {
       submitter.remove();
     }
-    // Close even if browser validation prevented submission. React owns the
-    // real pending state; requestSubmit does not report action success.
+    // React owns the real pending state; requestSubmit does not report action success.
     submitted.current = true;
     setOpen(false);
   }
