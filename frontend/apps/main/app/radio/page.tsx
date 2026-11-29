@@ -15,7 +15,7 @@ import { lagosNow, onAirSlotId } from "./programmes/on-air";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMetadata({
   title: "EPE LAWA Radio",
-  description: "The sound of Epe. Listen to Radio Lagos 107.5 FM and Guts FM 104.9 on EPE LAWA, see the programme guide in WAT and get on-air notifications.",
+  description: "The sound of Epe. Listen to Radio Lagos 107.5 FM, Guts FM 104.9 and Eagle FM 102.5 on EPE LAWA, see the programme guide in WAT and get on-air notifications.",
   path: "/radio",
 });
 
@@ -63,7 +63,8 @@ export default async function RadioPage() {
       <section className={styles.explore} aria-labelledby="radio-explore-title">
         <div><h2 id="radio-explore-title">Keep exploring</h2></div>
         <div className={styles.links}>
-          <Link href="/radio/programmes"><span><strong>Programmes &amp; schedule</strong><small>Weekly programme grid</small></span><ArrowRightIcon size={20} /></Link>
+          <Link href="/radio/programmes"><span><strong>Programmes &amp; schedule</strong><small>What is on air and when</small></span><ArrowRightIcon size={20} /></Link>
+          <Link href="/radio/programmes#weekly-grid"><span><strong>Weekly programme grid</strong><small>Every listing, day by day</small></span><ArrowRightIcon size={20} /></Link>
           <Link href="/radio/reminders"><span><strong>Radio reminders</strong><small>Browser push when a programme starts</small></span><ArrowRightIcon size={20} /></Link>
           <Link href="/news"><span><strong>Latest news</strong><small>Stories from the newsroom</small></span><ArrowRightIcon size={20} /></Link>
         </div>

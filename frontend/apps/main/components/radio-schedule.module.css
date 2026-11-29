@@ -2,9 +2,10 @@
 .heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; }
 .heading h2 { margin: 6px 0 0; color: #17264A; font-size: clamp(1.35rem, 1.05rem + 1.3vw, 1.9rem); line-height: 1.15; letter-spacing: -.02em; }
 .zone { margin: 0; color: #53627A; font-size: .85rem; }
-.empty { display: grid; gap: 6px; padding: clamp(16px, 3vw, 24px); border: 1px dashed #C9D4E5; border-radius: 12px; background: #FFFFFF; }
-.empty h3 { margin: 0; color: #17264A; font-size: 1.05rem; }
-.empty p { margin: 0; color: #53627A; line-height: 1.5; }
+/* Awaiting-data state: a small, calm info panel, never something that looks broken. */
+.empty { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed #C9D4E5; border-radius: 12px; background: #FFFFFF; }
+.empty h3 { margin: 0; color: #17264A; font-size: .95rem; }
+.empty p { margin: 0; color: #53627A; font-size: .9rem; line-height: 1.45; }
 .empty a, .more a { color: #294B91; font-weight: 700; }
 .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 .days button { position: relative; flex: 1 0 52px; min-height: 44px; padding: 0 10px; border: 1px solid #D9E3F1; border-radius: 10px; background: #FFFFFF; color: #17264A; font: inherit; font-weight: 700; cursor: pointer; scroll-snap-align: start; }

@@ -128,3 +128,37 @@ test('Eagle FM joins the player and the homepage promotes all three stations', a
  assert.match(css,/\.home-radio__stations \{/);
  assert.doesNotMatch(css,/radial-gradient\(circle at 75% 0, #1d55ad/);
 });
+
+test('the radio page is refined, not rebuilt: consistent controls, no kicker, calm states', async()=>{
+ const pageStyles=await read('frontend/apps/main/app/radio/radio-page.module.css');
+ const playerStyles=await read('frontend/apps/main/components/radio-player.module.css');
+ const player=await read('frontend/apps/main/components/radio-player.tsx');
+ const scheduleStyles=await read('frontend/apps/main/components/radio-schedule.module.css');
+ const reminder=await read('frontend/apps/main/components/radio-reminder.tsx');
+ const page=await read('frontend/apps/main/app/radio/page.tsx');
+ const programmes=await read('frontend/apps/main/app/radio/programmes/page.tsx');
+ // Hero: one headline, one lede, two consistent rounded-rectangle actions.
+ assert.doesNotMatch(pageStyles,/border-radius: 999px/,'hero controls are rounded rectangles, not pills');
+ assert.match(pageStyles,/\.primaryAction, \.secondaryAction \{[\s\S]*?min-height: 44px/);
+ assert.match(pageStyles,/\.primaryAction, \.secondaryAction \{[\s\S]*?border-radius: 12px;/);
+ // Player: no eyebrow kicker; status badge and retry are rounded, not pills.
+ assert.doesNotMatch(player,/styles\.kicker/);
+ assert.doesNotMatch(playerStyles,/999px/,'no pills remain in the player');
+ assert.match(playerStyles,/\.indicator \{[^}]*border-radius: 8px;/);
+ assert.match(playerStyles,/\.retry \{[^}]*border-radius: 12px;/);
+ // A failed stream shows one compact note, not a dominating error.
+ assert.match(playerStyles,/\.note \{ margin: 0; padding: 10px 12px; border: 1px solid #E8D9C4; border-radius: 10px; background: #FBF4EA;/);
+ // Station selector keeps breathing room and honest active indication.
+ assert.match(playerStyles,/\.stationList \{[^}]*gap: 10px;/);
+ assert.match(playerStyles,/\.stationList button\[aria-pressed="true"\]/);
+ // Schedule empty state is a small panel.
+ assert.match(scheduleStyles,/\.empty \{ display: grid; gap: 4px; padding: 12px 14px;/);
+ // Reminders: one compact explanation, Thursday 1:30 pm WAT kept.
+ assert.match(reminder,/Thursdays at 1:30 pm WAT/);
+ assert.doesNotMatch(reminder,/sent automatically the moment a scheduled EPE LAWA programme goes on air, even when this site is closed\. No account needed\.<\/p>/);
+ // Explore keeps all four destinations, including the weekly grid anchor.
+ for (const href of ['href="/radio/programmes"','href="/radio/programmes#weekly-grid"','href="/radio/reminders"','href="/news"']) assert.match(page,new RegExp(href.replace('/','\\/')));
+ assert.match(programmes,/id="weekly-grid"/);
+ // Metadata names every configured station.
+ assert.match(page,/Guts FM 104\.9 and Eagle FM 102\.5/);
+});

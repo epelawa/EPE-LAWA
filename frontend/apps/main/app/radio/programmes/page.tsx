@@ -60,7 +60,7 @@ export default async function RadioProgrammesPage() {
           </Panel>
 
           <Panel>
-            <SectionHeading title="Schedule" action={<a className="btn-secondary" href="/api/radio/schedule.ics">Add to calendar (.ics)</a>} />
+            <div id="weekly-grid"><SectionHeading title="Schedule" action={<a className="btn-secondary" href="/api/radio/schedule.ics">Add to calendar (.ics)</a>} /></div>
             {slots.length ? (
               <ul className="ui-list">
                 {slots.map((slot) => (
