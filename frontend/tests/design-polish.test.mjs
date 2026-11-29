@@ -137,3 +137,27 @@ test("primary buttons use a rounded-rectangle radius, not pills", () => {
   const iconButton = publicCss.match(/\.btn-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(iconButton, /border-radius: var\(--ep-radius-md\)/);
 });
+
+test("site footer uses flat surfaces and rounded rectangles, not pills or gradients", () => {
+  const footerCss = read("frontend/apps/main/components/news-footer.module.css");
+  const newsletterCss = read("frontend/apps/main/components/newsletter-unavailable.module.css");
+  const publicCss = read("frontend/apps/main/app/globals.css");
+
+  assert.match(footerCss, /\.listingFooter \{ background:#17264A; color:#eef4ff; \}/);
+  assert.doesNotMatch(footerCss, /linear-gradient/);
+  const social = footerCss.match(/\.socialLinks a \{[^}]*\}/)?.[0] ?? "";
+  assert.match(social, /border-radius:12px/);
+  assert.doesNotMatch(social, /999px/);
+  const sources = footerCss.match(/\.preferredSources \{[^}]*\}/)?.[0] ?? "";
+  assert.match(sources, /border-radius:12px/);
+  const sourcesButton = footerCss.match(/\.preferredSourcesButton \{[^}]*\}/)?.[0] ?? "";
+  assert.match(sourcesButton, /border-radius:12px/);
+
+  for (const css of [newsletterCss]) {
+    assert.doesNotMatch(css, /border-radius:\s*999px/);
+    assert.match(css, /border-radius:12px/);
+  }
+  const langSwitch = publicCss.match(/\.lang-switch \{[^}]*\}/)?.[0] ?? "";
+  assert.match(langSwitch, /border-radius: 12px/);
+  assert.doesNotMatch(langSwitch, /999px/);
+});
