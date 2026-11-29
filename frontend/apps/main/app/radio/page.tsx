@@ -3,7 +3,6 @@ import Link from "next/link";
 import RadioPlayer from "../../components/radio-player";
 import RadioListenButton from "../../components/radio-listen-button";
 import RadioSchedule, { type RadioScheduleSlot } from "../../components/radio-schedule";
-import { RadioReminderSettings } from "../../components/radio-reminder";
 import SponsorSlot from "../../components/sponsor-slot";
 import { ArrowRightIcon } from "../../components/icons";
 import styles from "./radio-page.module.css";
@@ -41,7 +40,6 @@ export default async function RadioPage() {
             <RadioListenButton className={styles.primaryAction} />
             <Link className={styles.secondaryAction} href="/radio/programmes">Explore programmes</Link>
           </div>
-          <p className={styles.heroNote}>Streams start only when you press Play, and keep playing while you browse the rest of EPE LAWA.</p>
         </div>
         {/* The sponsor card is the business picked on the admin Ads desk; slimmer than before (turn 5). */}
         <div>
@@ -52,13 +50,6 @@ export default async function RadioPage() {
 
     <div className={styles.content}>
       <RadioSchedule slots={slots} initialDay={lagosNow().day} unavailable={unavailable} />
-
-      <section className={styles.reminder} aria-labelledby="radio-reminder-title">
-        <div>
-          <h2 id="radio-reminder-title">Never miss a programme</h2>
-        </div>
-        <RadioReminderSettings confirm compact />
-      </section>
 
       <section className={styles.explore} aria-labelledby="radio-explore-title">
         <div><h2 id="radio-explore-title">Keep exploring</h2></div>

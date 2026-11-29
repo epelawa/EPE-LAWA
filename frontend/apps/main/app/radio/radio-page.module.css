@@ -27,11 +27,9 @@
 .secondaryAction:hover { border-color: #294B91; background: #E7EDF8; }
 .secondaryAction:active { transform: scale(.97); }
 .primaryAction:focus-visible, .secondaryAction:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
-.heroNote { margin: 0; color: #53627A; font-size: .85rem; line-height: 1.5; }
 
 .content { display: grid; gap: clamp(36px, 6vw, 64px); width: min(100% - 2rem, var(--content-max, 1160px)); margin: clamp(28px, 5vw, 56px) auto clamp(48px, 7vw, 88px); }
-.reminder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: start; padding: clamp(18px, 3vw, 28px); border: 1px solid #D9E3F1; border-radius: 14px; background: #FFFFFF; }
-.reminder h2, .explore h2 { margin: 2px 0 0; color: #17264A; font-size: clamp(1.2rem, 1.02rem + .8vw, 1.5rem); line-height: 1.2; letter-spacing: -.02em; }
+.explore h2 { margin: 2px 0 0; color: #17264A; font-size: clamp(1.2rem, 1.02rem + .8vw, 1.5rem); line-height: 1.2; letter-spacing: -.02em; }
 .explore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px 28px; }
 .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
 .links a { display: flex; min-width: 0; min-height: 76px; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 1px solid #D9E3F1; border-radius: 12px; background: #FFFFFF; color: #17264A; text-decoration: none; }
@@ -44,11 +42,10 @@
 
 @media (max-width: 900px) {
   .heroInner { grid-template-columns: minmax(0, 1fr); }
-  .reminder, .explore { grid-template-columns: minmax(0, 1fr); }
+  .explore { grid-template-columns: minmax(0, 1fr); }
 }
 /* Short landscape phones: keep Play reachable without scrolling past a tall hero. */
 @media (max-height: 480px) and (orientation: landscape) {
   .heroInner { padding-block: 20px; }
   .heroTitle { font-size: clamp(1.7rem, 5vw, 2.2rem); }
-  .heroNote { display: none; }
 }
