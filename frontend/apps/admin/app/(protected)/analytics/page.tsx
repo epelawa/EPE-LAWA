@@ -7,6 +7,7 @@ import TrendChart from "./trend-chart";
 export const dynamic = "force-dynamic";
 
 type TimeseriesRow = { day: string; metric: string; total: number };
+type VisitorRow = { day: string; unique_visitors: number };
 type TopArticleRow = { article_id: string; slug: string; title: string; view_count: number };
 
 const metricLabel: Record<string, string> = {
@@ -47,13 +48,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     </PageFrame>;
   }
 
-  const [timeseriesResult, engagementResult, topResult] = await Promise.all([
+  const [timeseriesResult, engagementResult, topResult, visitorsResult, visitorTotalResult] = await Promise.all([
     db.rpc("staff_analytics_timeseries", { p_days: days }),
     db.rpc("staff_analytics_engagement", { p_days: days }),
     db.rpc("staff_analytics_top_articles", { p_days: days, p_limit: 10 }),
+    db.rpc("staff_analytics_visitors", { p_days: days }),
+    db.rpc("staff_analytics_visitor_total", { p_days: days }),
   ]);
 
-  if (timeseriesResult.error || engagementResult.error || topResult.error) {
+  if (timeseriesResult.error || engagementResult.error || topResult.error || visitorsResult.error || visitorTotalResult.error) {
     return <PageFrame className="ui-stack">
       <PageIntro title="Analytics" description={`Trends across the last ${days} days.`} />
       <EmptyPanel title="Analytics unavailable" description="Counters could not be aggregated. Try again later." />
@@ -62,7 +65,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
   const rows = (timeseriesResult.data ?? []) as unknown as TimeseriesRow[];
   const engagementRows = (engagementResult.data ?? []) as unknown as TimeseriesRow[];
+  const visitorRows = (visitorsResult.data ?? []) as unknown as VisitorRow[];
   const wantedDays = dayRange(days);
+  const visitorSeries = wantedDays.map((day) => ({ day, total: visitorRows.find((row) => row.day === day)?.unique_visitors ?? 0 }));
+  const visitorTotal = typeof visitorTotalResult.data === "number" ? visitorTotalResult.data : 0;
   const seriesFor = (metric: string, source: TimeseriesRow[] = rows) =>
     wantedDays.map((day) => ({ day, total: source.find((row) => row.metric === metric && row.day === day)?.total ?? 0 }));
   const topArticles = ((topResult.data ?? []) as unknown as TopArticleRow[]).slice(0, 10);
@@ -86,6 +92,14 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </Panel>
         ))}
       </div>
+    </section>
+
+    <section className="ui-stack-sm">
+      <SectionHeading title="Unique visitors" description="Real people reached, counted per browser per day and deduplicated, never by IP address or account. The period total counts each browser once no matter how many days it returned." />
+      <Panel className="ui-stack-sm">
+        <p className="ui-meta">{visitorTotal} unique visitor{visitorTotal === 1 ? "" : "s"} in the last {days} days</p>
+        <TrendChart label="Unique visitors" points={visitorSeries} />
+      </Panel>
     </section>
 
     <section className="ui-stack-sm">
