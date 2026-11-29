@@ -65,6 +65,14 @@ test('web push is fully wired: worker, guest-capable subscribe route, encrypted 
   assert.match(prompt, /smokeTest = false/, 'the smoke escape hatch is off for real visitors by default');
   assert.match(prompt, /push-smoke/, 'the smoke browser opens the modal through the push-smoke parameter');
   assert.match(prompt, /if \(smokeTest \|\| visible \|\| quiet\) return;/, 'the smoke browser never takes the organic eligibility path');
+  // Owner brief: the onboarding never interrupts arrival. It waits for a minute
+  // on site, a scroll to the footer, or a move to the next page.
+  assert.match(prompt, /SHOW_AFTER_MS = 60000/, 'the onboarding waits about a minute before offering itself');
+  assert.match(prompt, /landedPathname\.current !== null && landedPathname\.current !== pathname/, 'moving to the next page brings the onboarding up');
+  assert.match(prompt, /SHOW_AFTER_NAVIGATION_MS/, 'a navigation shows the onboarding after a short paint delay, not the full minute');
+  assert.match(prompt, /new IntersectionObserver/, 'scrolling to the footer brings the onboarding up');
+  assert.match(prompt, /document\.querySelector\("footer"\)/, 'the footer watch targets the real footer element');
+  assert.match(prompt, /observer\?\.disconnect\(\)/, 'the footer watch cleans up after it fires');
   // Topics are stored per device (and, for members, account-wide) where the fan-out reads them.
   assert.match(route, /push_news: chosen\.news/);
   assert.match(route, /push_news: topics\.news, push_radio: topics\.radio/);
