@@ -3,7 +3,7 @@
 .share p { margin:0; color:#52617a; font-size:.875rem; line-height:1.6; }
 .share summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:#294b91; font-weight:750; }
 .tags { display:flex; flex-wrap:wrap; gap:8px; max-height:220px; overflow:auto; padding:12px 0; }
-.tags button { min-height:44px; padding:8px 12px; border:1px solid #bdcde3; border-radius:999px; background:#fff; color:#294b91; font-size:.8rem; cursor:pointer; }
+.tags button { min-height:44px; padding:8px 12px; border:1px solid #bdcde3; border-radius:var(--ep-radius-md, 12px); background:#fff; color:#294b91; font-size:.8rem; cursor:pointer; }
 .tags button[aria-pressed="true"] { background:#294b91; color:#fff; border-color:#294b91; }
 .actions { display:flex; flex-wrap:wrap; gap:10px; }
 .actions button { min-height:46px; padding:10px 18px; border:1px solid #294b91; border-radius:10px; background:#294b91; color:white; font-weight:700; cursor:pointer; transition:transform .2s,background .2s; }

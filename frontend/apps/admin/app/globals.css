@@ -85,11 +85,11 @@ html[data-theme="light"] body {
 .admin-newsroom-table table { min-width:680px; }
 .admin-newsroom-table .ui-item-title,.admin-newsroom-table .ui-meta { overflow-wrap:anywhere; }
 .admin-newsroom-table th,.admin-newsroom-table td:nth-child(2),.admin-newsroom-table td:nth-child(5),.admin-newsroom-table td:last-child { white-space:nowrap; }
-.btn-primary,.btn-secondary,.btn-ghost,.btn-icon,.ep-icon-btn { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:44px; padding:11px 20px; border:1px solid transparent; border-radius:999px; font-size:14px; font-weight:600; text-decoration:none; }
+.btn-primary,.btn-secondary,.btn-ghost,.btn-icon,.ep-icon-btn { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:44px; padding:8px 16px; border:1px solid transparent; border-radius:var(--ep-radius-md, 12px); font-size:14px; font-weight:600; text-decoration:none; }
 .btn-primary { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
 .btn-secondary { background:hsl(var(--card)); color:hsl(var(--foreground)); border-color:hsl(var(--input)); }
 .btn-ghost { color:hsl(var(--foreground)); border-color:hsl(var(--input)); }
-button:not([class]) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:11px 20px; border:1px solid hsl(var(--input)); border-radius:999px; background:hsl(var(--card)); color:hsl(var(--foreground)); font-size:14px; font-weight:600; }
+button:not([class]) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 16px; border:1px solid hsl(var(--input)); border-radius:var(--ep-radius-md, 12px); background:hsl(var(--card)); color:hsl(var(--foreground)); font-size:14px; font-weight:600; }
 .btn-primary:hover { filter:brightness(.94); }.btn-secondary:hover,.btn-ghost:hover { background:hsl(var(--secondary)); }
 .btn-danger,.btn-danger:hover { color:hsl(var(--destructive-foreground)); }
 .btn-danger { background:hsl(var(--destructive)); }.btn-danger:hover { filter:brightness(.94); }

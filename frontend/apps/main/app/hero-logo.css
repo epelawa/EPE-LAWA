@@ -25,7 +25,7 @@
 @keyframes home-hero-copy-in { from { opacity:0; transform:translateY(var(--ep-motion-enter-y, 8px)); } to { opacity:1; transform:translateY(0); } }
 .home-hero__lede { max-width:52ch; margin:0 auto; color:var(--palette-cloud); font-size:clamp(16px,1.55vw,20px); line-height:1.6; text-wrap:pretty; animation:home-hero-copy-in var(--ep-dur-slow, 320ms) var(--ep-ease-out) 80ms both; }
 .home-hero__actions { display:flex; width:100%; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px 22px; margin-top:0; padding-top:clamp(24px,3.4vh,34px); animation:home-hero-copy-in var(--ep-dur-slow, 320ms) var(--ep-ease-out) 120ms both; }
-.home-hero__actions .btn-primary { min-height:50px; padding-inline:clamp(22px,2.4vw,30px); border-radius:999px; color:#fff; font-weight:700; letter-spacing:.005em; box-shadow:0 8px 22px rgb(10 16 35/.22); }
+.home-hero__actions .btn-primary { min-height:50px; padding-inline:clamp(22px,2.4vw,30px); border-radius: var(--ep-radius-md, 12px); color:#fff; font-weight:700; letter-spacing:.005em; box-shadow:0 8px 22px rgb(10 16 35/.22); }
 .home-hero__actions .btn-primary svg { transition:transform 220ms cubic-bezier(.2,.7,.2,1); }
 .home-hero__actions .btn-primary { transition:transform 220ms cubic-bezier(.2,.7,.2,1),box-shadow 220ms ease,background-color 220ms ease; }
 .home-hero__actions .btn-primary:hover { transform:translateY(-2px); box-shadow:0 14px 30px rgb(10 16 35/.3); }
