@@ -18,12 +18,12 @@
   z-index: 2;
   display: grid;
   justify-items: center;
-  gap: 14px;
+  gap: 10px;
   width: min(448px, 100%);
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 32px 30px 24px;
+  padding: 22px 26px 18px;
   border: 1px solid #e0e7f1;
   border-radius: 24px;
   background: #fff;
@@ -51,14 +51,14 @@
 }
 .close:hover:not(:disabled) { background: #f1f4fa; color: #0a1023; }
 .close:disabled { opacity: .45; cursor: default; }
-.close:focus-visible { outline: 3px solid #477fe0; outline-offset: 1px; }
+.close:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 
 .brandMark, .badge {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  margin: 4px 0 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
   border: 1px solid #dce7fa;
   border-radius: 18px;
   background: #edf3ff;
@@ -70,20 +70,21 @@
   margin: 0;
   max-width: 18em;
   font-family: var(--ep-font-display, inherit);
-  font-size: clamp(1.32rem, 4vw, 1.62rem);
+  font-size: clamp(1.18rem, 3.6vw, 1.42rem);
   font-weight: 780;
   line-height: 1.18;
   letter-spacing: -.035em;
   color: #0a1023;
 }
-.title:focus, .title:focus-visible { outline: none; box-shadow: 0 0 0 3px #477fe0; border-radius: 6px; }
+/* The heading only receives focus from code (owner brief: no visible square ring on it). */
+.title:focus, .title:focus-visible { outline: none; box-shadow: none; border-radius: 6px; }
 @media (forced-colors: active) { .title:focus, .title:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; } }
 .copy {
   margin: 0;
   max-width: 34em;
   color: #4a5872;
-  font-size: .93rem;
-  line-height: 1.58;
+  font-size: .92rem;
+  line-height: 1.5;
 }
 .browserNote {
   display: grid;
@@ -91,7 +92,7 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 12px 13px;
+  padding: 9px 11px;
   border: 1px solid #e2eaf6;
   border-radius: 16px;
   background: linear-gradient(120deg, #f5f8fe, #f8faff);
@@ -100,8 +101,8 @@
 .noteIcon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 12px;
   background: #e5edfc;
   color: #294b91;
@@ -132,7 +133,7 @@
 .pill input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pill[data-checked="true"] { border-color: #477fe0; background: #eaf1ff; color: #17264a; }
 .pill[data-checked="true"] span::before { content: "✓ "; color: #294b91; }
-.pill:has(input:focus-visible) { outline: 3px solid #477fe0; outline-offset: 2px; }
+.pill:has(input:focus-visible) { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 .pills:disabled .pill { opacity: .6; cursor: default; }
 
 .cta {
@@ -140,7 +141,7 @@
   align-items: center;
   justify-content: center;
   width: min(100%, 330px);
-  min-height: 50px;
+  min-height: 46px;
   margin-top: 1px;
   padding: 0 22px;
   border: 0;
@@ -157,7 +158,7 @@
 .cta:hover:not(:disabled) { background: #5b8ce5; box-shadow: 0 12px 26px -14px rgb(41 75 145 / .78); }
 .cta:active:not(:disabled) { transform: translateY(1px); }
 .cta:disabled { opacity: .62; cursor: progress; }
-.cta:focus-visible { outline: 3px solid #294b91; outline-offset: 3px; }
+.cta:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 .ctaQuiet { background: #eaf0fa; color: #17264a; box-shadow: none; }
 .ctaQuiet:hover:not(:disabled) { background: #dce7f7; box-shadow: none; }
 .later {
@@ -173,7 +174,7 @@
   cursor: pointer;
 }
 .later:hover:not(:disabled) { background: #f1f4fa; color: #0a1023; }
-.later:focus-visible, .link:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.later:focus-visible, .link:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 .link {
   display: inline-flex;
   align-items: center;
@@ -194,7 +195,7 @@
   gap: 10px;
   width: 100%;
   margin: 0;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid #d7e5fb;
   border-radius: 14px;
   background: #eef4ff;
@@ -271,8 +272,8 @@
   }
   .card {
     width: 100%;
-    gap: 12px;
-    padding: 27px 22px max(22px, env(safe-area-inset-bottom));
+    gap: 9px;
+    padding: 18px 20px max(18px, env(safe-area-inset-bottom));
     border-right: 0;
     border-bottom: 0;
     border-left: 0;

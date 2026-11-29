@@ -203,3 +203,36 @@ test("comment controls are rounded rectangles, not pills", () => {
   assert.match(thread, /styles\.commentCountBadge/);
   assert.doesNotMatch(thread, /commentCountPill/);
 });
+
+test("modal focus is a soft rounded ring, never a square outline", () => {
+  const globals = read("frontend/apps/main/app/globals.css");
+  assert.match(globals, /:where\(\[role="dialog"\], \[aria-modal="true"\], dialog\[open\]\) :where\(a, button, input, select, textarea, summary\):focus-visible \{ outline: none; box-shadow: 0 0 0 3px rgb\(71 127 224 \/ \.38\); \}/);
+
+  const onboarding = read("frontend/apps/main/components/push-onboarding.module.css");
+  assert.doesNotMatch(onboarding, /box-shadow: 0 0 0 3px #477fe0/, "the focused heading carries no square blue box");
+  assert.match(onboarding, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: none; border-radius: 6px; \}/);
+  assert.doesNotMatch(onboarding, /outline: 3px solid/, "no square outlines remain in the notification modal");
+  const centre = read("frontend/apps/main/components/notification-centre.module.css");
+  assert.doesNotMatch(centre, /outline: 3px solid/);
+  const support = read("frontend/apps/main/components/floating-support.module.css");
+  assert.doesNotMatch(support, /outline:3px solid/);
+  const sponsor = read("frontend/apps/main/components/sponsor-popup.module.css");
+  assert.doesNotMatch(sponsor, /outline: 2px solid/);
+  const mapAssistant = read("frontend/apps/main/app/map/map-assistant.module.css");
+  assert.doesNotMatch(mapAssistant, /\.history(Clear|Close|Item):focus-visible \{ outline: \d/, "the map history dialog uses the rounded ring too");
+});
+
+test("the notification onboarding card is compact", () => {
+  const onboarding = read("frontend/apps/main/components/push-onboarding.module.css");
+  const card = onboarding.match(/\.card \{[^}]*\}/)?.[0] ?? "";
+  assert.match(card, /gap: 10px;/);
+  assert.match(card, /padding: 22px 26px 18px;/);
+  const brand = onboarding.match(/\.brandMark, \.badge \{[^}]*\}/)?.[0] ?? "";
+  assert.match(brand, /width: 44px;/);
+  assert.match(brand, /height: 44px;/);
+  assert.match(onboarding, /font-size: clamp\(1\.18rem, 3\.6vw, 1\.42rem\);/, "the title scale is one step smaller");
+  const cta = onboarding.match(/\.cta \{[^}]*\}/)?.[0] ?? "";
+  assert.match(cta, /min-height: 46px;/);
+  const mobile = onboarding.match(/@media \(max-width: 600px\) \{[\s\S]*?\n\}\n/)?.[0] ?? "";
+  assert.match(mobile, /padding: 18px 20px max\(18px, env\(safe-area-inset-bottom\)\);/, "the mobile card is shorter too");
+});
