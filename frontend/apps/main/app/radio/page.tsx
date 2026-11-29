@@ -44,7 +44,7 @@ export default async function RadioPage() {
           <p className={styles.heroNote}>Streams start only when you press Play, and keep playing while you browse the rest of EPE LAWA.</p>
         </div>
         {/* The sponsor card is the business picked on the admin Ads desk; slimmer than before (turn 5). */}
-        <div className={styles.playerPosition}>
+        <div>
           <RadioPlayer programme={onAirName}><SponsorSlot compact radio /></RadioPlayer>
         </div>
       </div>

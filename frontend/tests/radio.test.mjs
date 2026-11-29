@@ -40,9 +40,11 @@ test('radio landing hero and player use the light color scheme',async()=>{
  assert.match(playerStyles,/--player-text:\s*#17264A/);
  assert.match(playerStyles,/--player-muted:\s*#53627A/);
  assert.doesNotMatch(pageStyles+playerStyles,/background:\s*#0A1023|color:\s*#F1F4FA/);
- assert.match(page,/className=\{styles\.playerPosition\}/);
- assert.match(pageStyles,/\.playerPosition\s*\{\s*transform:\s*translateY\(-12px\);\s*\}/);
- assert.match(pageStyles,/@media \(max-width: 900px\)\s*\{[\s\S]*?\.playerPosition\s*\{\s*transform:\s*none;/);
+ assert.doesNotMatch(page,/className=\{styles\.playerPosition\}/);
+ assert.doesNotMatch(pageStyles,/playerPosition/);
+ assert.match(pageStyles,/\.heroInner\s*\{[\s\S]*?align-items:\s*start;/);
+ assert.match(pageStyles,/\.heroInner\s*\{[\s\S]*?width:\s*min\(100%\s*-\s*2rem,\s*var\(--content-max,\s*1160px\)\);/);
+ assert.match(pageStyles,/\.content\s*\{[\s\S]*?width:\s*min\(100%\s*-\s*2rem,\s*var\(--content-max,\s*1160px\)\);/);
 });
 
 test('public programmes continue to use database records',async()=>{
