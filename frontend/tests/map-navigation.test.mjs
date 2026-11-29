@@ -142,9 +142,44 @@ test('voice input stays honest about being unavailable', () => {
   assert.match(assistant, /aria-label="Voice input is not available yet; use typing instead"/);
 });
 
-test('reduced-motion disables the orb, halo and trace animations', () => {
+test('reduced-motion disables the trace and thinking animations', () => {
   assert.match(assistantCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(assistantCss, /\.orbGlow, \.orbGlow::before, \.waveTrace, \.thinking i \{ animation: none; \}/);
+  assert.match(assistantCss, /\.waveTrace, \.thinking i \{ animation: none; \}/);
+});
+
+test('the assistant grounds answers in a bounded public web search for the latest updates', () => {
+  assert.match(ai, /html\.duckduckgo\.com\/html\//);
+  assert.match(ai, /WEB_SEARCH_HOSTS/);
+  assert.match(ai, /WEB_SEARCH: fresh/);
+  assert.match(ai, /maxBytes: 200_000/);
+});
+
+test('route questions get a journey comparison table with cost and time per way to travel', () => {
+  assert.match(ai, /export type AssistantOption = \{ mode: string; cost: string; time: string; note: string \}/);
+  assert.match(ai, /"options": 2-6 transport choices/);
+  assert.match(ai, /"options" is empty unless a journey is asked about/);
+  const validated = ai.match(/const options = Array\.isArray\(record\.options\)[\s\S]*?\.slice\(0, 6\)/)?.[0] ?? '';
+  assert.ok(validated.includes('mode && cost && time'), 'rows without cost or time are dropped');
+  assert.match(assistant, /Ways to travel · costs are estimates<\/caption>/);
+  assert.match(assistant, /<th scope="col">Option<\/th><th scope="col">Cost<\/th><th scope="col">Time<\/th><th scope="col">Good to know<\/th>/);
+  assert.match(assistantCss, /\.optionsTable \{/);
+});
+
+test('the assistant history button keeps conversations on the device and wipes them after 10 days', () => {
+  assert.match(assistant, /<span>History<\/span>/);
+  assert.match(assistant, /aria-expanded=\{historyOpen\}/);
+  assert.match(assistant, /HISTORY_TTL = 10 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(assistant, /loadHistory\(\)\.filter|entry\.at > floor/);
+  assert.match(assistant, /wipe themselves after 10 days/);
+  assert.match(assistantCss, /\.historyPanel \{/);
+});
+
+test('the chat page is a fixed, white-themed screen that never sways', () => {
+  assert.match(assistantCss, /\.root \{[\s\S]*?height: 100dvh;[\s\S]*?background: #ffffff;/);
+  assert.match(assistantCss, /\.composer \{ flex-shrink: 0;/);
+  assert.match(assistantCss, /overscroll-behavior: contain/);
+  assert.doesNotMatch(assistantCss, /animation:[^;]*scale|@keyframes orbBreathe|@keyframes orbHalo/);
+  assert.match(assistant, /<div className=\{styles\.topbar\}>/);
 });
 
 test('visitor corrections are private, rate-limited, size-limited, and pending-only until review', () => {
