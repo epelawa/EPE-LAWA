@@ -573,3 +573,10 @@ html[data-radio-mini="open"] body:has(.mobile-bottom-nav) .site-main { padding-b
 /* Turn 5: full-bleed pages (the /radio listening band) opt out of the 1160px main cap and the
    phone gutter; their own sections set fluid inner widths with min(100% - 2rem, 1200px). */
 body:has(.page-full-bleed) .site-main { max-width: none; padding-inline: 0; }
+
+/* The /map chat is a fixed app-like surface: the global footer would sit under the composer,
+   the page background would peek out below it, and dynamic-viewport resizes made it sway.
+   The shell is pinned to the small viewport (stable), the page behind is white, and the
+   footer never renders there. */
+body:has(.map-shell) .site-footer { display: none; }
+body:has(.map-shell) { background: #ffffff; overscroll-behavior-y: none; }
