@@ -162,3 +162,15 @@ test('the radio page is refined, not rebuilt: consistent controls, no kicker, ca
  // Metadata names every configured station.
  assert.match(page,/Guts FM 104\.9 and Eagle FM 102\.5/);
 });
+
+test('the radio page trims the hero note and the inline reminder section at the owner request', async()=>{
+ const page=await read('frontend/apps/main/app/radio/page.tsx');
+ const pageStyles=await read('frontend/apps/main/app/radio/radio-page.module.css');
+ assert.doesNotMatch(page,/Streams start only when you press Play/, 'the hero note is gone');
+ assert.doesNotMatch(page,/Never miss a programme/, 'the inline reminder section is gone from the landing page');
+ assert.doesNotMatch(page,/RadioReminderSettings/, 'reminder settings live on the dedicated reminders page only');
+ assert.doesNotMatch(pageStyles,/heroNote|\.reminder \{/);
+ // The dedicated reminders page keeps the full settings experience.
+ const reminders=await read('frontend/apps/main/app/radio/reminders/page.tsx');
+ assert.match(reminders,/RadioReminderSettings/);
+});
