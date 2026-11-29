@@ -4,11 +4,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: calc(100dvh - 72px);
   overflow: hidden;
   background: #ffffff;
   color: #16233c;
 }
+@media (max-width: 960px) { .root { height: calc(100dvh - 64px); } }
 .topbar {
   flex-shrink: 0;
   display: flex;
@@ -148,8 +149,8 @@
 .message .speaker { color: #5a6a87; font-size: .64rem; font-weight: 800; letter-spacing: .14em; }
 .message p { margin: 0; padding: 13px 16px; border-radius: 18px; background: #f2f6fc; border: 1px solid #e3e9f2; color: #1c2a45; font-size: .93rem; line-height: 1.55; overflow-wrap: anywhere; }
 .me { justify-self: end; text-align: right; }
-.me .speaker { color: #477fe0; }
-.me p { background: #477fe0; border-color: #477fe0; color: #fff; font-weight: 600; text-align: left; }
+.me .speaker { color: var(--palette-royal-steel, #294B91); }
+.me p { background: #477fe0; border-color: #477fe0; color: var(--palette-midnight, #0A1023); font-weight: 600; text-align: left; }
 .bot { justify-self: start; }
 
 /* The journey comparison table: weigh ways to travel side by side. */
@@ -169,7 +170,7 @@
 .pinStatus { display: block; margin-top: 2px; color: #5a6a87; font-size: .74rem; line-height: 1.4; }
 .mapFrameWrap { overflow: hidden; border-radius: 13px; border: 1px solid #e3e9f2; }
 .mapFrameWrap iframe { display: block; width: 100%; height: 230px; border: 0; }
-.directionsLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; justify-self: start; border-radius: 12px; background: #477fe0; color: #fff; font-size: .86rem; font-weight: 700; }
+.directionsLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; justify-self: start; border-radius: 12px; background: #477fe0; color: var(--palette-midnight, #0A1023); font-size: .86rem; font-weight: 700; }
 .directionsLink:hover { background: #3d6fca; }
 .directionsLink:focus-visible { outline: 3px solid #2f5fc4; outline-offset: 2px; }
 

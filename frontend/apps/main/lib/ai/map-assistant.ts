@@ -103,7 +103,7 @@ async function webSearch(question: string) {
   if (!page || page.status >= 400) return [];
   try {
     const results: { title: string; snippet: string }[] = [];
-    const rows = page.text.match(/<a[^>]+class="result__a"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/g) ?? [];
+    const rows = page.text.match(/<a[^>]+class="result__a"[^>]*>[\s\S]*?<\/a>[\s\S]*?class="result__snippet"[^>]*>[\s\S]*?<\/a>/g) ?? [];
     for (const row of rows.slice(0, 6)) {
       const title = clean((row.match(/<a[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? "").replace(/<[^>]*>?/g, " "), 140);
       const snippet = clean((row.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? "").replace(/<[^>]*>?/g, " "), 300);

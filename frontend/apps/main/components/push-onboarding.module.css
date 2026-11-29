@@ -76,7 +76,8 @@
   letter-spacing: -.035em;
   color: #0a1023;
 }
-.title:focus, .title:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .45); border-radius: 6px; }
+.title:focus, .title:focus-visible { outline: none; box-shadow: 0 0 0 3px #477fe0; border-radius: 6px; }
+@media (forced-colors: active) { .title:focus, .title:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; } }
 .copy {
   margin: 0;
   max-width: 34em;
