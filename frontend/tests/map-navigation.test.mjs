@@ -206,7 +206,8 @@ test('map assistant text colors meet contrast on cobalt surfaces', () => {
   assert.match(assistantCss, /\.me \.speaker \{ color: var\(--palette-royal-steel, #294B91\); \}/);
   assert.match(assistantCss, /\.directionsLink \{[\s\S]*?color: var\(--palette-midnight, #0A1023\);/);
   assert.match(pushCss, /@media \(forced-colors: active\) \{ \.title:focus, \.title:focus-visible \{ outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; \} \}/);
-  assert.match(pushCss, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: 0 0 0 3px #477fe0;/);
+  // Owner brief: the programmatically focused heading carries no visible square ring.
+  assert.match(pushCss, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: none; border-radius: 6px; \}/);
 });
 
 test('the device location is requested only from an explicit button and stays session-only', () => {

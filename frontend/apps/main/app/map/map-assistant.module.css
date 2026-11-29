@@ -98,7 +98,7 @@
   cursor: pointer;
 }
 .historyClear:hover { background: #fbf1f3; }
-.historyClear:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.historyClear:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 .historyClose {
   display: grid;
   place-items: center;
@@ -111,7 +111,7 @@
   cursor: pointer;
 }
 .historyClose:hover { background: #f2f6fc; }
-.historyClose:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.historyClose:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 .historyList { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; }
 .historyItem {
   display: block;
@@ -126,7 +126,7 @@
   cursor: pointer;
 }
 .historyItem:hover { background: #f6f9fd; }
-.historyItem:focus-visible { outline: 3px solid #477fe0; outline-offset: -3px; }
+.historyItem:focus-visible { outline: none; box-shadow: inset 0 0 0 3px rgb(71 127 224 / .38); }
 .historyItem strong { display: block; font-size: .85rem; font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .historyItem span { display: block; margin-top: 2px; color: #5a6a87; font-size: .72rem; }
 .historyEmpty { padding: 18px 16px; color: #5a6a87; font-size: .84rem; line-height: 1.55; }

@@ -65,7 +65,7 @@
 }
 .controls button:hover { transform: translateY(var(--ep-motion-lift, -3px)); background: var(--ep-surface-soft); }
 .controls small { color: var(--ep-text-muted); font-size: var(--ep-hint-min, 12px); }
-.popup :where(a,button):focus-visible { outline: 2px solid var(--ep-focus-ring, #477FE0); outline-offset: 2px; }
+.popup :where(a,button):focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38); }
 @media (max-width: 480px) {
   .popup { right: var(--ep-space-3, 12px); width: min(320px, calc(100vw - var(--ep-space-6, 24px))); padding: var(--ep-space-3, 12px); }
   .controls { align-self: stretch; }
