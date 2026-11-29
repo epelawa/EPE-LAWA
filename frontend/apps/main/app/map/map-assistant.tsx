@@ -7,9 +7,18 @@ import styles from "./map-assistant.module.css";
 type CoordinateSource = "verified" | "openstreetmap";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
 type Option = { mode: string; cost: string; time: string; note: string };
-type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean };
+type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean; grounded?: boolean };
+type DeviceOrigin = { latitude: number; longitude: number };
+type OriginState = "idle" | "prompting" | "granted" | "denied" | "unavailable";
 
 const HISTORY_KEY = "epelawa_map_history";
+const LOW_DATA_KEY = "epelawa_map_lowdata";
+const STARTERS = [
+  "How do I get to Oluwo Market in Epe?",
+  "Bike or cab from Ajah to Epe — which is better?",
+  "Where is Epe Fish Market and when is it open?",
+  "Best route from Lekki to Epe town",
+];
 const HISTORY_TTL = 10 * 24 * 60 * 60 * 1000;
 const HISTORY_MAX = 30;
 type HistoryEntry = { id: string; at: number; turns: Turn[] };
@@ -59,11 +68,39 @@ function coordinate(place: Place): string | null {
     : null;
 }
 
-function directionsHref(place: Place) {
+function directionsHref(place: Place, origin: DeviceOrigin | null) {
   const url = new URL("https://www.google.com/maps/dir/");
   url.searchParams.set("api", "1");
+  if (origin) url.searchParams.set("origin", `${origin.latitude.toFixed(6)},${origin.longitude.toFixed(6)}`);
   url.searchParams.set("destination", coordinate(place) ?? epeScopedQuery(place.query));
   return url.toString();
+}
+
+function googleMapHref(place: Place) {
+  const url = new URL("https://www.google.com/maps");
+  url.searchParams.set("q", coordinate(place) ?? epeScopedQuery(place.query));
+  url.searchParams.set("z", "15");
+  return url.toString();
+}
+
+const EARTH_RADIUS_KM = 6371;
+
+function distanceKm(from: DeviceOrigin, to: DeviceOrigin): number {
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const midLat = Math.sin(toRad(to.latitude - from.latitude) / 2) ** 2
+    + Math.cos(toRad(from.latitude)) * Math.cos(toRad(to.latitude)) * Math.sin(toRad(to.longitude - from.longitude) / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(midLat)));
+}
+
+function nearestPlaceIndex(places: Place[], origin: DeviceOrigin): number {
+  let best = -1;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  places.forEach((place, index) => {
+    if (coordinate(place) === null || typeof place.latitude !== "number" || typeof place.longitude !== "number") return;
+    const distance = distanceKm(origin, { latitude: place.latitude, longitude: place.longitude });
+    if (distance < bestDistance) { bestDistance = distance; best = index; }
+  });
+  return best;
 }
 
 /** A Google Maps frame pinpointing the place; no Maps API key is used or required for this embed. */
@@ -105,15 +142,21 @@ export default function MapAssistant() {
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [origin, setOrigin] = useState<DeviceOrigin | null>(null);
+  const [originState, setOriginState] = useState<OriginState>("idle");
+  const [lowData, setLowData] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const conversationId = useRef("");
   const inputId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLOListElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
+  const lastQuestionRef = useRef("");
 
   useEffect(() => {
     conversationId.current = `map-${Date.now()}`;
     setHistory(loadHistory());
+    try { setLowData(window.localStorage.getItem(LOW_DATA_KEY) === "1"); } catch {}
   }, []);
 
   function openHistory() {
@@ -133,6 +176,88 @@ export default function MapAssistant() {
     return () => window.removeEventListener("keydown", onKey);
   }, [historyOpen]);
 
+  function clearHistory() {
+    try { window.localStorage.removeItem(HISTORY_KEY); } catch {}
+    setHistory([]);
+    setNotice("Saved conversations wiped from this device.");
+  }
+
+  function toggleLowData() {
+    setLowData((current) => {
+      const next = !current;
+      try { window.localStorage.setItem(LOW_DATA_KEY, next ? "1" : "0"); } catch {}
+      return next;
+    });
+  }
+
+  function requestOrigin() {
+    if (originState === "prompting") return;
+    if (!("geolocation" in navigator)) { setOriginState("unavailable"); return; }
+    setOriginState("prompting");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setOrigin({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        setOriginState("granted");
+      },
+      (error) => { setOriginState(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"); },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  function originLabel() {
+    if (originState === "prompting") return "Finding you\u2026";
+    if (originState === "granted" && origin) return insideEpeDivision(origin.latitude, origin.longitude) ? "From your location" : "Outside Epe \u00b7 still routing";
+    if (originState === "denied") return "Location blocked";
+    if (originState === "unavailable") return "Location unavailable";
+    return "Use my location";
+  }
+
+  async function shareAnswer(turn: Turn) {
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: "EPE LAWA directions", text: turn.text }); return; } catch { return; }
+    }
+    await copyAnswer(turn);
+  }
+
+  async function copyAnswer(turn: Turn) {
+    try {
+      await navigator.clipboard.writeText(turn.text);
+      setNotice("Answer copied to your clipboard.");
+    } catch {
+      setNotice("Copying is blocked in this browser. Long-press the answer to copy it.");
+    }
+  }
+
+  function listenAnswer(turn: Turn, index: number) {
+    const speech = window.speechSynthesis;
+    if (!speech) { setNotice("Spoken answers are not available in this browser."); return; }
+    if (speech.speaking) { speech.cancel(); setSpeakingIndex(null); return; }
+    speech.cancel();
+    const utterance = new SpeechSynthesisUtterance(turn.text);
+    utterance.onend = () => setSpeakingIndex((current) => (current === index ? null : current));
+    utterance.onerror = () => setSpeakingIndex(null);
+    setSpeakingIndex(index);
+    speech.speak(utterance);
+  }
+
+  function recentPlaces(): Place[] {
+    const seen = new Set<string>();
+    const found: Place[] = [];
+    for (const entry of history) {
+      for (const turn of entry.turns) {
+        if (turn.role !== "assistant") continue;
+        for (const place of turn.places ?? []) {
+          const key = (place.name || place.query).toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          found.push(place);
+          if (found.length >= 4) return found;
+        }
+      }
+    }
+    return found;
+  }
+
   function reopen(entry: HistoryEntry) {
     if (busy) return;
     setTurns(entry.turns);
@@ -147,10 +272,11 @@ export default function MapAssistant() {
     if (log && turns.length) log.scrollTop = log.scrollHeight;
   }, [turns, busy, error, notice]);
 
-  async function ask(question: string) {
+  async function ask(question: string, base: Turn[] = turns) {
     const clean = question.replace(/\s+/g, " ").trim().slice(0, 500);
     if (!clean || busy) return;
-    const next: Turn[] = [...turns, { role: "user", text: clean }];
+    const next: Turn[] = [...base, { role: "user", text: clean }];
+    lastQuestionRef.current = clean;
     setTurns(next);
     setText("");
     setError("");
@@ -160,11 +286,14 @@ export default function MapAssistant() {
       const response = await fetch("/api/map/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })) }),
+        body: JSON.stringify({
+          turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })),
+          origin: origin ? { latitude: origin.latitude, longitude: origin.longitude } : null,
+        }),
       });
-      const data = (await response.json().catch(() => null)) as { reply?: { answer: string; options?: Option[]; places: Place[]; offTopic?: boolean }; error?: string } | null;
+      const data = (await response.json().catch(() => null)) as { reply?: { answer: string; options?: Option[]; places: Place[]; offTopic?: boolean; grounded?: boolean }; error?: string } | null;
       if (!response.ok || !data?.reply) { setError(data?.error ?? "The assistant could not answer just now. Please try again."); return; }
-      const done: Turn[] = [...next, { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic }];
+      const done: Turn[] = [...next, { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic, grounded: data.reply.grounded === true }];
       setTurns(done);
       saveHistoryTurn(conversationId.current, done);
       setHistory(loadHistory());
@@ -180,27 +309,60 @@ export default function MapAssistant() {
     void ask(text);
   }
 
+  function retry() {
+    if (busy || !lastQuestionRef.current) return;
+    const base = [...turns];
+    while (base.length && base.at(-1)?.role === "user") base.pop();
+    void ask(lastQuestionRef.current, base);
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function useVoice() {
     setNotice("Voice input is not available yet. Please type your question instead.");
     inputRef.current?.focus();
   }
 
   const empty = !turns.length && !busy && !error;
+  const recent = empty ? recentPlaces() : [];
+  const activeOrigin = originState === "granted" ? origin : null;
 
   return <section className={`${styles.root} page-full-bleed`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
     <div className={styles.topbar}>
       <p className={styles.topbarTitle}>EPE LAWA directions assistant</p>
-      <button type="button" ref={historyButtonRef} className={styles.historyButton} onClick={openHistory} aria-expanded={historyOpen}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>History</span>
-      </button>
+      <div className={styles.topbarActions}>
+        <button type="button" className={styles.originChip} data-state={originState} onClick={requestOrigin} disabled={originState === "prompting"} title="Your location is only used to answer your question and is never saved.">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span>{originLabel()}</span>
+        </button>
+        <button type="button" className={styles.historyButton} data-on={lowData ? "true" : "false"} onClick={toggleLowData} aria-pressed={lowData}>
+          <span>Low data</span>
+        </button>
+        <button type="button" ref={historyButtonRef} className={styles.historyButton} onClick={openHistory} aria-expanded={historyOpen}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>History</span>
+        </button>
+      </div>
     </div>
     {historyOpen ? <div className={styles.historyPanel} role="dialog" aria-label="Assistant history">
       <div className={styles.historyHead}>
         <h2>History</h2>
-        <button type="button" className={styles.historyClose} onClick={closeHistory} aria-label="Close history">
+        <div className={styles.historyHeadActions}>
+          {history.length ? <button type="button" className={styles.historyClear} onClick={clearHistory}>Clear all</button> : null}
+          <button type="button" className={styles.historyClose} onClick={closeHistory} aria-label="Close history">
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
+          </button>
+        </div>
       </div>
       {history.length ? <ul className={styles.historyList}>
         {history.map((entry) => {
@@ -220,10 +382,23 @@ export default function MapAssistant() {
         <p className={styles.hello}>Hello.</p>
         <h1 id="map-assistant-title" className={styles.question}>How can I help you today?</h1>
         <p className={styles.sub}>Ask me about routes, streets and places across Epe Division. When I know a destination, its Google Maps pin opens right below my reply.</p>
+        {recent.length ? <div className={styles.chipRow} role="group" aria-label="Places from your recent conversations">
+          <span className={styles.chipLabel}>Recent</span>
+          {recent.map((place) => <button key={`recent-${place.name}-${place.query}`} type="button" className={styles.chip} onClick={() => void ask(`How do I get to ${place.name}?`)}>{place.name}</button>)}
+        </div> : null}
+        <div className={styles.chipRow} role="group" aria-label="Starter questions">
+          {STARTERS.map((starter) => <button key={starter} type="button" className={styles.chip} onClick={() => void ask(starter)}>{starter}</button>)}
+        </div>
       </li>
       {turns.map((turn, index) => <li key={index} className={`${styles.message} ${turn.role === "user" ? styles.me : styles.bot}`}>
         <span className={styles.speaker}>{turn.role === "user" ? "YOU" : "EPE LAWA ASSISTANT"}</span>
         <p>{turn.text}</p>
+        {turn.role === "assistant" && !turn.offTopic ? <div className={styles.turnActions}>
+          <button type="button" className={styles.turnAction} onClick={() => void shareAnswer(turn)}>Share</button>
+          <button type="button" className={styles.turnAction} onClick={() => void copyAnswer(turn)}>Copy</button>
+          <button type="button" className={styles.turnAction} onClick={() => listenAnswer(turn, index)} aria-pressed={speakingIndex === index}>{speakingIndex === index ? "Stop" : "Listen"}</button>
+          {turn.grounded ? <span className={styles.groundedBadge}>Grounded in live web search</span> : null}
+        </div> : null}
         {turn.role === "assistant" && !turn.offTopic && turn.options?.length ? <div className={styles.optionsTableWrap} tabIndex={0} role="group" aria-label="Ways to travel, side by side">
           <table className={styles.optionsTable}>
             <caption>Ways to travel · costs are estimates</caption>
@@ -235,31 +410,49 @@ export default function MapAssistant() {
             </tbody>
           </table>
         </div> : null}
-        {turn.role === "assistant" && !turn.offTopic && turn.places?.length ? <div className={styles.destinations}>
-          {turn.places.map((place) => {
-            const point = coordinate(place);
-            return <div key={`${place.name}-${place.query}`} className={styles.destination}>
-              <div className={styles.destinationHeading}>
-                <span className={styles.pinIcon} aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-                <div><strong>{place.name}</strong><span className={styles.pinStatus}>{pinStatusLabel(place)}</span></div>
-              </div>
-              <div className={styles.mapFrameWrap}>
-                <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
-              </div>
-              <a className={styles.directionsLink} href={directionsHref(place)} target="_blank" rel="noopener noreferrer">
-                <span>{point ? "Open pinned directions in Google Maps" : "Search this destination in Google Maps"}</span>
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </div>;
-          })}
-        </div> : null}
+        {turn.role === "assistant" && !turn.offTopic && turn.places?.length ? (() => {
+          const placeList = turn.places ?? [];
+          const nearestIndex = activeOrigin ? nearestPlaceIndex(placeList, activeOrigin) : -1;
+          return <div className={styles.destinations}>
+            {placeList.map((place, placeIndex) => {
+              const point = coordinate(place);
+              const km = activeOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
+                ? distanceKm(activeOrigin, { latitude: place.latitude, longitude: place.longitude })
+                : null;
+              return <div key={`${place.name}-${place.query}`} className={styles.destination}>
+                <div className={styles.destinationHeading}>
+                  <span className={styles.pinIcon} aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                  <div>
+                    <strong>{place.name}</strong>
+                    <span className={styles.pinStatus}>{pinStatusLabel(place)}</span>
+                    {km !== null ? <span className={styles.distance}>
+                      <span>{`≈ ${km.toFixed(1)} km from you`}</span>
+                      {placeIndex === nearestIndex ? <span className={styles.closestBadge}>Closest to you</span> : null}
+                    </span> : null}
+                  </div>
+                </div>
+                {lowData ? <p className={styles.lowDataNote}>Map preview hidden to save data.</p> : <div className={styles.mapFrameWrap}>
+                  <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
+                </div>}
+                <div className={styles.destinationLinks}>
+                  <a className={styles.directionsLink} href={directionsHref(place, activeOrigin)} target="_blank" rel="noopener noreferrer">
+                    <span>{activeOrigin ? "Open directions from your location in Google Maps" : point ? "Open pinned directions in Google Maps" : "Search this destination in Google Maps"}</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  <a className={styles.mapLink} href={googleMapHref(place)} target="_blank" rel="noopener noreferrer">Open larger map<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg><span className="sr-only"> (opens in a new tab)</span></a>
+                  <a className={styles.mapLink} href={`/map/contribute?about=${encodeURIComponent(place.name || place.query)}`}>Wrong place? Report it</a>
+                </div>
+              </div>;
+            })}
+          </div>;
+        })() : null}
       </li>)}
       {busy ? <li className={`${styles.message} ${styles.bot} ${styles.thinking}`} role="status"><span className="sr-only">The assistant is thinking…</span><i /><i /><i /></li> : null}
     </ol>
 
     <div className={styles.composer}>
-      {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      {error ? <p className={styles.error} role="alert">{error}{lastQuestionRef.current ? <button type="button" className={styles.retry} onClick={retry}>Try again</button> : null}</p> : null}
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
       <form className={styles.form} onSubmit={submit}>
         <label htmlFor={inputId} className="sr-only">Ask about directions or a place in Epe Division</label>
