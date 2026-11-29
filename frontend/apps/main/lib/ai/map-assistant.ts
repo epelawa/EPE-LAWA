@@ -8,7 +8,8 @@ import { EPE_DIVISION_BOUNDS, EPE_DIVISION_COUNCILS, insideEpeDivision } from ".
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
 export type AssistantPlace = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: "verified" | "openstreetmap" };
 export type AssistantOption = { mode: string; cost: string; time: string; note: string };
-export type AssistantReply = { answer: string; options: AssistantOption[]; places: AssistantPlace[]; offTopic: boolean };
+export type AssistantReply = { answer: string; options: AssistantOption[]; places: AssistantPlace[]; offTopic: boolean; grounded: boolean };
+export type AssistantOrigin = { latitude: number; longitude: number };
 type CoordinateEvidence = { name: string; query: string; latitude: number; longitude: number; source: "verified" | "openstreetmap" };
 type TourismRow = { name?: unknown; directions_query?: unknown; latitude?: unknown; longitude?: unknown; description?: unknown; location_label?: unknown; opening_hours?: unknown };
 type KnowledgeRow = { place_name?: unknown; directions_query?: unknown; latitude?: unknown; longitude?: unknown; details?: unknown; source_note?: unknown };
@@ -142,10 +143,9 @@ function validate(value: unknown): AssistantReply | null {
         return mode && cost && time ? [{ mode, cost, time, note }] : [];
       }).slice(0, 6)
     : [];
-  return { answer, options, places, offTopic: record.off_topic === true };
+  return { answer, options, places, offTopic: record.off_topic === true, grounded: false };
 }
-
-export async function answerMapQuestion(db: SupabaseClient, history: AssistantTurn[]): Promise<{ ok: true; reply: AssistantReply } | { ok: false; error: string }> {
+export async function answerMapQuestion(db: SupabaseClient, history: AssistantTurn[], deviceOrigin?: AssistantOrigin | null): Promise<{ ok: true; reply: AssistantReply } | { ok: false; error: string }> {
   const turns = history.slice(-6);
   const question = turns.filter((turn) => turn.role === "user").at(-1)?.text ?? "";
   if (!question) return { ok: false, error: "Ask a question about a place or route in Epe Division." };
@@ -167,6 +167,7 @@ export async function answerMapQuestion(db: SupabaseClient, history: AssistantTu
     OPENSTREETMAP: osm.map(({ latitude: _lat, longitude: _lon, ...row }) => row),
     WEB: web,
     WEB_SEARCH: fresh,
+    ...(deviceOrigin ? { USER_LOCATION: { latitude: Number(deviceOrigin.latitude.toFixed(4)), longitude: Number(deviceOrigin.longitude.toFixed(4)), note: `device GPS, unverified; ${insideEpeDivision(deviceOrigin.latitude, deviceOrigin.longitude) ? "inside" : "outside"} Epe Division; give directions from here when asked how to get somewhere` } } : {}),
   });
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
@@ -201,5 +202,5 @@ export async function answerMapQuestion(db: SupabaseClient, history: AssistantTu
     });
     return match ? { ...place, latitude: match.latitude, longitude: match.longitude, pinSource: match.source } : place;
   });
-  return { ok: true, reply: { ...result.data, places } };
+  return { ok: true, reply: { ...result.data, places, grounded: fresh.length > 0 } };
 }

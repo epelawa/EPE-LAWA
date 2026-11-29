@@ -1,5 +1,5 @@
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../../lib/form-server";
-import { answerMapQuestion, type AssistantTurn } from "../../../../lib/ai/map-assistant";
+import { answerMapQuestion, type AssistantOrigin, type AssistantTurn } from "../../../../lib/ai/map-assistant";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,18 +31,28 @@ function parseTurns(value: unknown): AssistantTurn[] | null {
   return turns.at(-1)?.role === "user" ? turns : null;
 }
 
+function parseOrigin(value: unknown): AssistantOrigin | null {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  const latitude = Number(record?.latitude), longitude = Number(record?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || Math.abs(latitude) < 0.01 || Math.abs(longitude) < 0.01) return null;
+  return { latitude, longitude };
+}
+
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return reply(403, { error: "Requests must come from this site." });
   const raw = await request.text().catch(() => "");
   if (!raw || raw.length > MAX_BYTES) return reply(400, { error: "Ask a shorter question." });
-  let turns: AssistantTurn[] | null = null;
-  try { turns = parseTurns((JSON.parse(raw) as { turns?: unknown })?.turns); } catch { turns = null; }
+  let parsed: { turns?: unknown; origin?: unknown } | null = null;
+  try { parsed = JSON.parse(raw) as { turns?: unknown; origin?: unknown }; } catch { parsed = null; }
+  const turns = parsed ? parseTurns(parsed.turns) : null;
   if (!turns) return reply(400, { error: "Ask a question about a place or route in Epe Division." });
+  const deviceOrigin = parsed ? parseOrigin(parsed.origin) : null;
   if (!(await formRateAllowance("map_assistant", PER_NETWORK_PER_HOUR))) return reply(429, { error: await formRateMessage() });
   let db;
   try { db = formAdminClient(); } catch { return reply(503, { error: "The assistant is unavailable right now." }); }
-  const result = await answerMapQuestion(db, turns);
+  const result = await answerMapQuestion(db, turns, deviceOrigin);
   if (!result.ok) return reply(503, { error: result.error });
   return reply(200, { reply: result.reply });
 }
