@@ -88,8 +88,6 @@
 @media (prefers-reduced-motion: reduce) {
   .link,.link:hover,.action,.link:hover .action { animation-duration: var(--ep-motion-reduced, .01ms) !important; transition-duration: var(--ep-motion-reduced, .01ms) !important; transform: none !important; }
   .carouselTrack { transition: none !important; }
-  .carouselWindow { overflow-x: auto; scroll-snap-type: x mandatory; }
-  .carouselSlide { scroll-snap-align: start; }
 }
 
 /* Turn 5: slimmer single-row card inside the dark /radio player. */
