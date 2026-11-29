@@ -28,6 +28,7 @@ function isCurrent(path: string, href: string) {
 export default function SiteHeader({ items, lang = "en" }: { items: NavItem[]; lang?: SiteLanguage }) {
   const pathname = usePathname() ?? "/";
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(MOBILE_GROUPS[0]?.label ?? null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
@@ -59,15 +60,32 @@ export default function SiteHeader({ items, lang = "en" }: { items: NavItem[]; l
     return <Link className={className} href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} key={item.href}>{display}</Link>;
   };
 
-  const renderMobileGroup = (group: typeof MOBILE_GROUPS[number]) => (
-    <section className="drawer-group" data-cols={group.routes.length > 4 ? "3" : "2"} key={group.label} aria-labelledby={`drawer-${group.label.toLowerCase().replaceAll(" ", "-")}`}>
-      <h2 id={`drawer-${group.label.toLowerCase().replaceAll(" ", "-")}`}>{navGroupLabel(lang, group.label)}</h2>
-      <ul>{group.routes.map(([href, label]) => {
-        const item = navItem(href, label);
-        return <li key={href}><Link className="drawer-link" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}>{lang === "en" ? label : navLabel(lang, item.href, label)}</Link></li>;
-      })}</ul>
-    </section>
-  );
+  const renderMobileGroup = (group: typeof MOBILE_GROUPS[number]) => {
+    const slug = group.label.toLowerCase().replaceAll(" ", "-");
+    const open = openGroup === group.label;
+    return (
+      <section className="drawer-group" key={group.label} aria-labelledby={`drawer-${slug}`}>
+        <h2 id={`drawer-${slug}`}>
+          <button
+            type="button"
+            className="drawer-group__toggle"
+            aria-expanded={open}
+            aria-controls={`drawer-panel-${slug}`}
+            onClick={() => setOpenGroup(open ? null : group.label)}
+          >
+            {navGroupLabel(lang, group.label)}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </h2>
+        <div id={`drawer-panel-${slug}`} className="drawer-group__panel" data-open={open ? "true" : "false"} inert={!open}>
+          <ul data-cols={group.routes.length > 4 ? "3" : "2"}>{group.routes.map(([href, label]) => {
+            const item = navItem(href, label);
+            return <li key={href}><Link className="drawer-link" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}>{lang === "en" ? label : navLabel(lang, item.href, label)}</Link></li>;
+          })}</ul>
+        </div>
+      </section>
+    );
+  };
 
   useEffect(() => {
     if (previousPath.current === pathname) return;
