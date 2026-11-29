@@ -60,7 +60,7 @@ export const PART_4: Record<string, string> = {
   "You can attach one photograph (a document, place, object or family picture). Video is not accepted. Photos are reviewed privately and published only if staff approve them with the record.": "O lè so fọ́tò kan mọ́ ọn (ìwé, ibi, nǹkan tàbí àwòrán ìdílé). A kò gba fídíò. A ń ṣàyẹ̀wò fọ́tò ní ìkọ̀kọ̀, a sì ń tẹ̀ ẹ́ jáde kìkì bí òṣìṣẹ́ bá fọwọ́ sí i pẹ̀lú àkọsílẹ̀ náà.",
   "Ìtàn Ilú Mi": "Ìtàn Ilú Mi",
   "EPE LAWA — The Voice of Epe Division": "EPE LAWA — Ohùn Ẹ̀ka Ẹ̀pẹ́",
-  "News, community history, local discussion, maps, local business, tourism, radio and Who-is-Who for Epe Division.": "Ìròyìn, ìtàn àwùjọ, ìjíròrò àdúgbò, máàpù, òwò àdúgbò, ìrìn-àjò afẹ́, rédíò àti Ta ni Ta ní Ẹ̀ka Ẹ̀pẹ́.",
+  "News, community history, local discussion, maps, local business, tourism, radio and Who is Who for Epe Division.": "Ìròyìn, ìtàn àwùjọ, ìjíròrò àdúgbò, máàpù, òwò àdúgbò, ìrìn-àjò afẹ́, rédíò àti Ta ni Ta ní Ẹ̀ka Ẹ̀pẹ́.",
   "Skip to content": "Fò lọ sí àkóónú",
   "Finding your page.": "À ń wá ojú-ìwé rẹ.",
   "Loading the latest available information": "À ń gbé ìròyìn tuntun tó wà wá",

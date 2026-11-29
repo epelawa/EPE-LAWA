@@ -87,7 +87,7 @@ export const PART_7: Record<string, string> = {
   "Sponsored local business": "Òwò àdúgbò onígbọ̀wọ́",
   "Sponsored · Local business": "Onígbọ̀wọ́ · Òwò àdúgbò",
   "Advertise here": "Polówó níbí",
-  "Connect with people discovering Epe LAWA.": "Pàdé àwọn ènìyàn tí ń ṣàwárí Epe LAWA.",
+  "Connect with people discovering EPE LAWA.": "Pàdé àwọn ènìyàn tí ń ṣàwárí Epe LAWA.",
   "Put your business in the spotlight.": "Gbé òwò rẹ sí ojú gbogbo ènìyàn.",
   "Sponsored placement": "Àyè onígbọ̀wọ́",
   "Choose a different photo": "Yan fọ́tò míì",

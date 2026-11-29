@@ -7,6 +7,50 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
+test("homepage audit: one tagline, one hero CTA, no shortcut chips, legal pages in the footer", () => {
+  const i18n = read("frontend/apps/main/lib/i18n-messages.ts");
+  const page = read("frontend/apps/main/app/page.tsx");
+  const header = read("frontend/apps/main/components/site-header.tsx");
+  const footer = read("frontend/apps/main/components/news-footer.tsx");
+  const homeCss = read("frontend/apps/main/app/home-client-refresh.css");
+  const heroCss = read("frontend/apps/main/app/hero-logo.css");
+
+  assert.match(i18n, /"home\.title\.line1": "The Voice of"/);
+  assert.match(i18n, /"home\.title\.line2": "Epe Division"/);
+  assert.doesNotMatch(i18n, /home\.community\.emphasis/);
+  assert.match(i18n, /"home\.community\.title1": "Add your town's history"/);
+  assert.doesNotMatch(page, /home-shortcuts|<em>|home-hero__secondary/);
+  assert.doesNotMatch(homeCss, /\.home-shortcuts/);
+  assert.doesNotMatch(heroCss, /\.home-hero__secondary/);
+  assert.match(page, /home-hero__actions/);
+  const heroSection = page.slice(page.indexOf('home-hero'), page.indexOf('</HeroCarousel>'));
+  assert.equal([...heroSection.matchAll(/btn-primary/g)].length, 1, "hero keeps exactly one primary CTA");
+
+  assert.match(header, /label: "About", routes: \[\["\/about", "About"\], \["\/contact", "Contact"\], \["\/advertise", "Advertise"\]\]/);
+  assert.match(footer, /\/privacy[\s\S]*\/terms[\s\S]*\/guidelines[\s\S]*\/photo-credits/);
+  assert.doesNotMatch(footer, /MOBILE_GROUPS/);
+});
+
+test("homepage audit: brand spelling, Itan gloss, preloader removal, hreflang and sitemap hints", () => {
+  const layout = read("frontend/apps/main/app/layout.tsx");
+  const sponsor = read("frontend/apps/main/components/sponsor-slot.tsx");
+  const itan = read("frontend/apps/main/app/itan-ilu-mi/page.tsx");
+  const metadata = read("frontend/apps/main/lib/metadata.ts");
+  const sitemap = read("frontend/apps/main/app/sitemap.ts");
+  const publicCss = read("frontend/apps/main/app/globals.css");
+
+  assert.match(layout, /Who is Who for Epe Division/);
+  assert.doesNotMatch(layout, /Who-is-Who/);
+  assert.doesNotMatch(sponsor, /Epe LAWA/);
+  const keywordList = layout.match(/const keywords = \[([\s\S]*?)\];/)?.[1] ?? "";
+  assert.ok(keywordList.split(",").length >= 50, "at least 50 brand/area search variants are listed");
+  assert.match(itan, /\u00cct\u00e0n Il\u00fa Mi \u2014 My Community History/);
+  assert.doesNotMatch(publicCss, /site-preloader|epe-tidegate-orbit/);
+  assert.match(metadata, /languages: \{ en: path, "x-default": path \}/);
+  assert.match(sitemap, /changeFrequency: STATIC_PAGE_META\[pathname\]\.changeFrequency/);
+  assert.match(sitemap, /priority: STATIC_PAGE_META\[pathname\]\.priority/);
+});
+
 test("public shell stays light and the all-viewport drawer is account-only", () => {
   const header = read("frontend/apps/main/components/site-header.tsx");
   const menu = read("frontend/apps/main/lib/mobile-navigation.ts");
@@ -50,7 +94,7 @@ test("public shell stays light and the all-viewport drawer is account-only", () 
   assert.doesNotMatch(heroCarousel, /home-hero__caption|home-hero__credit|home-hero__slide-label|home-hero__counter|Photo by <a/);
   assert.doesNotMatch(heroCarousel, /Epe Division|The voice of Epe Division/i);
   assert.doesNotMatch(home, /home-hero__quicknav|Quick access to EPE LAWA features|Explore sections/);
-  assert.match(header, /A shared home for everyone\./);
+  assert.match(header, /The Voice of Epe Division/);
   assert.match(header, /addEventListener\("pointerdown", onOutsideDrawer\)/);
   assert.match(newsFooter, /<NewsletterForm id="news-listing-signup" variant="footer" \/>/);
   assert.match(newsFooter, /"footer.tagline"/);
@@ -91,8 +135,7 @@ test("owner-approved cobalt palette is consistent across light/dark apps and sha
   assert.doesNotMatch(main + admin + statusPage, /#(?:60436d|3f2b49|faf9f6|29242d|dbe8ad|c8c1cc|504955|6e6873|e4dee8)\b/i);
 });
 
-test("Tidegate loaders remain wired and public motion is hydration-safe", () => {
-  const publicMotion = read("frontend/apps/main/components/site-motion.tsx");
+test("Tidegate loaders: public app ships no preloader, admin keeps its loader", () => {
   const staffMotion = read("frontend/apps/admin/components/site-motion.tsx");
   const publicLayout = read("frontend/apps/main/app/layout.tsx");
   const staffLayout = read("frontend/apps/admin/app/layout.tsx");
@@ -101,15 +144,13 @@ test("Tidegate loaders remain wired and public motion is hydration-safe", () => 
   const publicCss = read("frontend/apps/main/app/globals.css");
   const staffCss = read("frontend/apps/admin/app/globals.css");
 
-  assert.match(publicMotion, /TidegateSpinner/);
-  assert.doesNotMatch(publicMotion, /IntersectionObserver|scrollReveal|has-scroll-reveal/);
   assert.doesNotMatch(staffMotion, /IntersectionObserver|scrollReveal|has-scroll-reveal/);
   assert.match(staffMotion, /TidegateSpinner/);
-  assert.match(publicLayout, /<SiteMotion\s*\/>/);
+  assert.doesNotMatch(publicLayout, /SiteMotion|site-preloader/);
   assert.doesNotMatch(staffLayout, /<SiteMotion\s*\/>/);
   assert.match(directoryLoading, /BusinessCardSkeleton/);
   assert.match(staffProtectedLoading, /TidegateSpinner/);
-  assert.match(publicCss, /epe-tidegate-orbit/);
+  assert.doesNotMatch(publicCss, /epe-tidegate-orbit|site-preloader|epe-preloader-guard/);
   assert.match(publicCss, /prefers-reduced-motion:\s*reduce/);
   assert.doesNotMatch(publicCss, /has-scroll-reveal|data-scroll-reveal/);
   assert.match(staffCss, /epe-tidegate-orbit/);
@@ -156,9 +197,11 @@ test("site footer uses flat surfaces and rounded rectangles, not pills or gradie
   assert.match(social, /border-radius:12px/);
   assert.doesNotMatch(social, /999px/);
   const sources = footerCss.match(/\.preferredSources \{[^}]*\}/)?.[0] ?? "";
-  assert.match(sources, /border-radius:12px/);
+  assert.match(sources, /border-top:1px solid rgb\(208 224 247 \/ \.24\)/);
+  assert.doesNotMatch(sources, /background:rgb\(255 255 255 \/ \.06\)/);
   const sourcesButton = footerCss.match(/\.preferredSourcesButton \{[^}]*\}/)?.[0] ?? "";
-  assert.match(sourcesButton, /border-radius:12px/);
+  assert.match(sourcesButton, /background:transparent/);
+  assert.doesNotMatch(sourcesButton, /border:1px solid/);
 
   for (const css of [newsletterCss]) {
     assert.doesNotMatch(css, /border-radius:\s*999px/);

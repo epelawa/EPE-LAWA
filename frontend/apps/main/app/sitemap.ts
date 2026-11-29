@@ -27,8 +27,36 @@ export const publicPaths = [
 const MAX_PUBLIC_DETAIL_URLS_PER_SECTION = 1000;
 type PublishedRow = { slug?: unknown; published_at?: unknown };
 
+type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]["changeFrequency"]>;
+
+const STATIC_PAGE_META: Record<(typeof publicPaths)[number], { changeFrequency: ChangeFrequency; priority: number }> = {
+  "/": { changeFrequency: "daily", priority: 1 },
+  "/news": { changeFrequency: "daily", priority: 0.9 },
+  "/itan-ilu-mi": { changeFrequency: "weekly", priority: 0.8 },
+  "/forum": { changeFrequency: "hourly", priority: 0.7 },
+  "/map": { changeFrequency: "weekly", priority: 0.7 },
+  "/business-directory": { changeFrequency: "daily", priority: 0.8 },
+  "/tourism": { changeFrequency: "weekly", priority: 0.8 },
+  "/radio": { changeFrequency: "daily", priority: 0.8 },
+  "/who-is-who": { changeFrequency: "weekly", priority: 0.7 },
+  "/about": { changeFrequency: "monthly", priority: 0.5 },
+  "/contact": { changeFrequency: "monthly", priority: 0.5 },
+  "/guidelines": { changeFrequency: "monthly", priority: 0.3 },
+  "/privacy": { changeFrequency: "yearly", priority: 0.2 },
+  "/terms": { changeFrequency: "yearly", priority: 0.2 },
+  "/photo-credits": { changeFrequency: "monthly", priority: 0.2 },
+};
+
+const SECTION_META: Record<string, { changeFrequency: ChangeFrequency; priority: number }> = {
+  "/news": { changeFrequency: "weekly", priority: 0.7 },
+  "/tourism": { changeFrequency: "monthly", priority: 0.7 },
+  "/business-directory": { changeFrequency: "weekly", priority: 0.7 },
+  "/who-is-who": { changeFrequency: "monthly", priority: 0.6 },
+};
+
 /** Pure helper: accept only non-empty public slugs and encode them as one path segment. */
 export function buildPublicDetailEntries(prefix: string, rows: readonly PublishedRow[]): MetadataRoute.Sitemap {
+  const meta = SECTION_META[prefix] ?? { changeFrequency: "monthly" as ChangeFrequency, priority: 0.5 };
   return rows.flatMap((row) => {
     const slug = typeof row?.slug === "string" ? row.slug.trim() : "";
     if (!slug || slug.length > 300) return [];
@@ -37,6 +65,8 @@ export function buildPublicDetailEntries(prefix: string, rows: readonly Publishe
     return [{
       url: absoluteUrl(`${prefix}/${encodeURIComponent(slug)}`),
       ...(lastModified ? { lastModified } : {}),
+      changeFrequency: meta.changeFrequency,
+      priority: meta.priority,
     }];
   });
 }
@@ -56,7 +86,11 @@ function updateListingLastModified(
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!isIndexingAllowed()) return [];
-  const entries: MetadataRoute.Sitemap = publicPaths.map((pathname) => ({ url: absoluteUrl(pathname) }));
+  const entries: MetadataRoute.Sitemap = publicPaths.map((pathname) => ({
+    url: absoluteUrl(pathname),
+    changeFrequency: STATIC_PAGE_META[pathname].changeFrequency,
+    priority: STATIC_PAGE_META[pathname].priority,
+  }));
   try {
     const supabase = await createClient();
     const [articleResult, destinationResult, businessResult, personResult] = await Promise.all([

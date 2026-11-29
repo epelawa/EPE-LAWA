@@ -2,11 +2,18 @@ import Link from "next/link";
 import { BrandLockup } from "./brand";
 import NewsletterForm from "./newsletter-form";
 import styles from "./news-footer.module.css";
-import { MOBILE_GROUPS, MOBILE_EXTRA_LINKS } from "../lib/mobile-navigation";
 import { readSiteLanguage, t } from "../lib/i18n";
 import LanguageSwitch from "./language-switch";
 
-const quickLinks: ReadonlyArray<readonly [string, string]> = [["/", "Home"], ...MOBILE_GROUPS.flatMap(group => [...group.routes] as ReadonlyArray<readonly [string, string]>), ...MOBILE_EXTRA_LINKS];
+/** Six links, per the owner brief: the essential pages, not every route in the site. */
+const quickLinks: ReadonlyArray<readonly [string, string]> = [
+  ["/", "Home"],
+  ["/news", "News"],
+  ["/itan-ilu-mi", "\u00cct\u00e0n Il\u00fa Mi \u2014 My Community History"],
+  ["/radio", "Radio"],
+  ["/business-directory", "Business Directory"],
+  ["/map", "Map & Navigation"],
+];
 function QuickLinks() { return <nav aria-label="Quick links"><ul className={styles.quickLinks}>{quickLinks.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul></nav>; }
 
 /** One news section (owner, turn 26): Epe Division only, so the footer links places, not categories. */
@@ -38,7 +45,7 @@ export default async function NewsFooter({ listing = false }: { listing?: boolea
       </section>
       <section className={styles.listingNewsletter} aria-labelledby="footer-newsletter-heading"><h2 id="footer-newsletter-heading">{t(lang, "footer.newsletter")}</h2><p>{t(lang, "footer.newsletterNote")}</p><NewsletterForm id="news-listing-signup" variant="footer" /></section>
     </div>
-    <div className={styles.listingBottom}><span>© {new Date().getFullYear()} EPE LAWA</span><span>{t(lang, "footer.tagline")}</span><Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link><Link href="/privacy">{t(lang, "footer.privacy")}</Link><Link href="/terms">{t(lang, "footer.terms")}</Link><LanguageSwitch lang={lang} /></div>
+    <div className={styles.listingBottom}><span>© {new Date().getFullYear()} EPE LAWA</span><span>{t(lang, "footer.tagline")}</span><Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link><Link href="/privacy">{t(lang, "footer.privacy")}</Link><Link href="/terms">{t(lang, "footer.terms")}</Link><Link href="/guidelines">Guidelines</Link><LanguageSwitch lang={lang} /></div>
   </footer>;
   return (
     <footer className={styles.footer} aria-label="EPE LAWA site footer">
@@ -66,6 +73,12 @@ export default async function NewsFooter({ listing = false }: { listing?: boolea
       <div className={styles.bottom}>
         <span>© {new Date().getFullYear()} EPE LAWA. All rights reserved.</span>
         <span>{t(lang, "footer.tagline")}</span>
+        <nav className={styles.legalLinks} aria-label="Legal and site information">
+          <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+          <Link href="/terms">{t(lang, "footer.terms")}</Link>
+          <Link href="/guidelines">Guidelines</Link>
+          <Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link>
+        </nav>
         <LanguageSwitch lang={lang} />
       </div>
     </footer>

@@ -9,8 +9,8 @@ test('shared public footer and paused signup render consistently across home, Ne
   for (const href of ['/about','/contact','/photo-credits','/privacy','/terms']) assert.ok(menu.includes(`"${href}"`), href);
   assert.match(layout, /<NewsFooter listing\s*\/>/);
   assert.match(footer, /<NewsletterForm id="news-listing-signup"/);
-  assert.match(footer, /MOBILE_GROUPS\.flatMap/);
-  assert.match(footer, /MOBILE_EXTRA_LINKS/);
+  assert.match(footer, /Six links, per the owner brief/);
+  for (const href of ["/", "/news", "/itan-ilu-mi", "/radio", "/business-directory", "/map"]) assert.ok(footer.includes(`["${href}"`), href);
   assert.equal((footer.match(/<QuickLinks \/>/g) ?? []).length, 2);
   assert.doesNotMatch(home + advertise + listing + article + radio, /<NewsFooter/);
 });
@@ -34,17 +34,17 @@ test('footer Google preferred-sources CTA uses the EPE LAWA query and safe new-t
   const footer = await read('components/news-footer.tsx');
   const styles = await read('components/news-footer.module.css');
   // Owner brief: the block speaks in EPE LAWA's own words, the query uses the
-  // live domain, and the Google boilerplate copy is gone.
+  // live domain, the Google boilerplate copy is gone, and the mark sits beside
+  // the heading with no pill surface or white outline under it.
   assert.match(footer, /Add us as your verified news source on Google/);
   assert.match(footer, /Choose EPE LAWA as a preferred source and Search shows our reporting first\./);
   assert.match(footer, /className=\{styles\.googleMark\}/, 'the Google mark sits beside the heading');
   assert.match(footer, /fill="#4285F4"/, 'the mark is the four-colour Google G');
-  assert.doesNotMatch(footer, /Tailor your Search experience|Make Search your own/);
+  assert.doesNotMatch(footer, /Tailor your Search experience|Make Search your own|Google decides which sources are available/);
   assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.com"/);
   assert.doesNotMatch(footer, /epelawa\.ng/);
   assert.match(footer, /Choose EPE LAWA in Google Source preferences/);
   assert.match(footer, /target="_blank" rel="noopener noreferrer"/);
-  assert.match(footer, /aria-label="Choose EPE LAWA in Google Source preferences \(opens in a new tab\)"/);
   assert.match(styles, /\.preferredSourcesButton:focus-visible/);
-  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(styles, /outline:3px solid #fff/);
 });

@@ -68,7 +68,7 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
   } catch { failed = true; }
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="Ìtàn Ilú Mi" description="A community archive built from identifiable sources and reviewed contributions. Accounts are not published until evidence, consent and publication rights have been checked." meta={<span>Verified accounts · Private submissions</span>} />
+    <PageIntro title="Ìtàn Ilú Mi — My Community History" description="A community archive built from identifiable sources and reviewed contributions. Accounts are not published until evidence, consent and publication rights have been checked." meta={<span>Verified accounts · Private submissions</span>} />
 
     <form method="get" className="ui-toolbar filter-panel filter-panel--compact" role="search" aria-label="Search published records">
       <div className="filter-panel__heading"><span className="filter-panel__icon" aria-hidden="true"><FilterIcon/></span><div><h2 className="filter-panel__title">Search the archive</h2></div></div>

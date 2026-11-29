@@ -17,7 +17,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input, [tabindex]:not([tabin
 const DESKTOP_GROUPS = [
   { label: "Community", routes: [["/events", "Events"], ["/itan-ilu-mi", "Ìtàn Ilú Mi"], ["/forum", "Forum"], ["/who-is-who", "Who is Who"]] },
   { label: "Discover", routes: [["/map", "Map & Navigation"], ["/business-directory", "Business Directory"], ["/tourism", "Tourism"], ["/gallery", "Gallery"], ["/radio", "Radio"]] },
-  { label: "About", routes: [["/about", "About"], ["/contact", "Contact"], ["/guidelines", "Guidelines"], ["/advertise", "Advertise"], ["/newsletter", "Newsletter"], ["/support", "Support"], ["/photo-credits", "Photo credits"], ["/privacy", "Privacy"], ["/terms", "Terms"]] },
+  { label: "About", routes: [["/about", "About"], ["/contact", "Contact"], ["/advertise", "Advertise"]] },
 ] as const;
 
 
@@ -196,7 +196,7 @@ export default function SiteHeader({ items, lang = "en" }: { items: NavItem[]; l
         <button type="button" className="drawer-scrim" tabIndex={-1} aria-label="Close navigation menu" onClick={closeDrawer} />
         <div ref={drawerRef} id="site-drawer" className="drawer" role="dialog" aria-modal="true" aria-labelledby="site-drawer-title" inert={!drawerOpen}>
           <div className="drawer-heading">
-            <div><p id="site-drawer-title">Find your place in Epe.</p></div>
+            <div><p id="site-drawer-title">The Voice of Epe Division</p></div>
             <div className="drawer-heading__tools">
             <button className="btn-icon" type="button" aria-label="Close navigation menu" onClick={closeDrawer}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div>
           </div>
@@ -210,7 +210,7 @@ export default function SiteHeader({ items, lang = "en" }: { items: NavItem[]; l
               {renderLink("/login", "Sign in", "btn-secondary")}
             </div>
           </section>
-          <p className="drawer-foot">A shared home for everyone.</p>
+          <p className="drawer-foot">Rooted in Epe. Connected everywhere.</p>
         </div>
       </div>
     </header>

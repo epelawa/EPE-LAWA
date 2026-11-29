@@ -76,7 +76,7 @@ function AdvertiseLink() {
       <span className={styles.copy}>
         <span className={styles.label}>Advertise here</span>
         <span className={styles.name}>Put your business in the spotlight.</span>
-        <span className={styles.meta}>Connect with people discovering Epe LAWA.</span>
+        <span className={styles.meta}>Connect with people discovering EPE LAWA.</span>
         <span className={styles.action}>Advertise with EPE LAWA <ArrowIcon direction="right" /></span>
       </span>
     </Link>
