@@ -161,3 +161,45 @@ test("site footer uses flat surfaces and rounded rectangles, not pills or gradie
   assert.match(langSwitch, /border-radius: 12px/);
   assert.doesNotMatch(langSwitch, /999px/);
 });
+
+test("news landing drops kickers, pills, gradients and staggered load reveals", () => {
+  const listing = read("frontend/apps/main/app/news/listing.module.css");
+  const page = read("frontend/apps/main/app/news/page.tsx");
+
+  assert.doesNotMatch(listing, /999px|newsroom-rise|linear-gradient/);
+  assert.doesNotMatch(listing, /\.kicker/);
+  assert.doesNotMatch(page, /styles\.kicker|Latest reporting<\/p>/);
+  assert.match(listing, /\.searchSummary \{ display: inline-flex; min-height: 48px;[\s\S]*?border-radius: 12px;/);
+  assert.match(listing, /\.categoryLink \{ display: inline-flex; min-height: 48px;[\s\S]*?border-radius: 12px;/);
+  assert.match(listing, /\.imageFallback \{ display: grid; width: 100%; height: 100%; min-height: 150px; place-items: center; background: #e9f0fb;/);
+  assert.match(listing, /\.filterBar \{ position: relative; z-index: 2;[\s\S]*?background:#f6f9fe; \}/);
+  assert.match(listing, /\.filterTools \.newsSearchForm input \{ min-height:42px; border-radius:12px; \}/);
+  assert.match(listing, /\.filterTools \.newsSearchForm button \{ min-height:42px; padding:9px 16px; border-radius:12px; \}/);
+});
+
+test("article page controls are rounded rectangles, not pills", () => {
+  const article = read("frontend/apps/main/app/news/[slug]/article.module.css");
+
+  assert.doesNotMatch(article, /999px/);
+  assert.doesNotMatch(article, /linear-gradient/);
+  assert.match(article, /\.topBar \{ position: sticky;[\s\S]*?border-radius: 14px;/);
+  assert.match(article, /\.iconControl \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.shareButton \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.category \{[\s\S]*?border-radius: 8px;/);
+  assert.match(article, /\.breaking \{[\s\S]*?border-radius: 8px;/);
+  assert.match(article, /\.hashtag \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.pill \{[\s\S]*?border-radius: 12px;/);
+});
+
+test("comment controls are rounded rectangles, not pills", () => {
+  const news = read("frontend/apps/main/app/news/news.module.css");
+  const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
+
+  const badge = news.match(/\.commentCountBadge \{[^}]*\}/)?.[0] ?? "";
+  assert.match(badge, /border-radius: 12px;/);
+  assert.doesNotMatch(badge, /999px/);
+  const vote = news.match(/\.commentVoteButton \{[^}]*\}/)?.[0] ?? "";
+  assert.match(vote, /border-radius: 12px;/);
+  assert.match(thread, /styles\.commentCountBadge/);
+  assert.doesNotMatch(thread, /commentCountPill/);
+});
