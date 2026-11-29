@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon } from "../components/icons";
+import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, CompassIcon, BuildingIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon } from "../components/icons";
 import { formatPublishedDate } from "../lib/dates";
 import { getLatestStories, getHomeBreakingStories, type LatestStory, type HomeBreakingStory, type PublicListResult } from "../lib/home-data";
 import "./hero-logo.css";
@@ -53,6 +53,17 @@ export default function Home() {
 
 
       <HomeSectionReveal><div className="ep-container home-discovery">
+        {/* Shortcuts come first in the DOM as well as visually, so reading and tab order match what is seen. */}
+        <nav className="home-shortcuts" aria-label="Explore EPE LAWA">
+          {[
+            { href: "/itan-ilu-mi", label: t(lang, "home.shortcut.history"), Icon: CompassIcon },
+            { href: "/tourism", label: t(lang, "home.shortcut.places"), Icon: MapPinIcon },
+            { href: "/map", label: t(lang, "home.shortcut.map"), Icon: RoadIcon },
+            { href: "/business-directory", label: t(lang, "home.shortcut.business"), Icon: BuildingIcon },
+            { href: "/events", label: t(lang, "home.shortcut.events"), Icon: CalendarShortcutIcon },
+            { href: "/forum", label: t(lang, "home.shortcut.forum"), Icon: MessageCircleIcon },
+          ].map(({ href, label, Icon }) => <Link href={href} key={href}><span aria-hidden="true"><Icon size={25} /></span><span>{label}</span></Link>)}
+        </nav>
         <section className="home-radio" aria-labelledby="home-radio-title">
           <span className="home-radio__icon" aria-hidden="true"><ListenShortcutIcon size={32} /></span>
           <div>

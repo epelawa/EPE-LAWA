@@ -153,9 +153,10 @@ test('the radio page is refined, not rebuilt: consistent controls, no kicker, ca
  assert.match(playerStyles,/\.stationList button\[aria-pressed="true"\]/);
  // Schedule empty state is a small panel.
  assert.match(scheduleStyles,/\.empty \{ display: grid; gap: 4px; padding: 12px 14px;/);
- // Reminders: one compact explanation, Thursday 1:30 pm WAT kept.
- assert.match(reminder,/Thursdays at 1:30 pm WAT/);
- assert.doesNotMatch(reminder,/sent automatically the moment a scheduled EPE LAWA programme goes on air, even when this site is closed\. No account needed\.<\/p>/);
+ // Reminders: one compact explanation without the long boilerplate.
+ assert.match(reminder,/Radio reminders are sent automatically the moment a scheduled EPE LAWA programme goes on air\./);
+ assert.doesNotMatch(reminder,/even when the site is closed\. No account needed\./);
+ assert.doesNotMatch(reminder,/Thursdays at 1:30 pm WAT/);
  // Explore keeps all four destinations, including the weekly grid anchor.
  for (const href of ['href="/radio/programmes"','href="/radio/programmes#weekly-grid"','href="/radio/reminders"','href="/news"']) assert.match(page,new RegExp(href.replace('/','\\/')));
  assert.match(programmes,/id="weekly-grid"/);
