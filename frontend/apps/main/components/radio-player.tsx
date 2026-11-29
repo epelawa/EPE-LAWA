@@ -37,7 +37,6 @@ export default function RadioPlayer({ programme, children }: { programme?: strin
 
   return <section id="live-player" className={styles.player} data-state={radio.status} aria-labelledby="radio-player-title">
     <div className={styles.head}>
-      <p className={styles.kicker}>Listen</p>
       <span className={styles.indicator} data-live={playing ? "true" : "false"}><span className={styles.dot} aria-hidden="true" />{indicator}{playing ? <span className={styles.wave} aria-hidden="true"><i /><i /><i /><i /></span> : null}</span>
     </div>
 

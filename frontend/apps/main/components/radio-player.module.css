@@ -18,9 +18,8 @@
   color: var(--player-text);
   scroll-margin-top: 96px;
 }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-.kicker { margin: 0; color: var(--player-muted); font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-.indicator { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 12px; border: 1px solid var(--player-line); border-radius: 999px; color: var(--player-muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.head { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+.indicator { display: inline-flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 10px; border: 1px solid var(--player-line); border-radius: 8px; color: var(--player-muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
 .indicator[data-live="true"] { border-color: var(--player-live); color: var(--player-live); }
 .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: currentColor; opacity: .7; }
 .indicator[data-live="true"] .dot { opacity: 1; }
@@ -38,17 +37,17 @@
 .playButton:active { transform: scale(.97); }
 .playButton:disabled { opacity: .6; cursor: progress; }
 .playButton:focus-visible, .iconButton:focus-visible, .retry:focus-visible, .stationList button:focus-visible, .volume:focus-visible, .note a:focus-visible {
-  outline: 3px solid #477FE0; outline-offset: 3px;
+  outline: none; box-shadow: 0 0 0 3px rgb(71 127 224 / .38);
 }
 .nowPlaying { display: grid; gap: 4px; min-width: 0; }
 .nowLabel { margin: 0; color: var(--player-muted); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .title { margin: 0; color: var(--player-text); font-size: clamp(1.25rem, 1rem + 1.4vw, 1.75rem); line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .frequency { color: var(--player-muted); font-weight: 600; white-space: nowrap; }
 .programme { margin: 0; color: var(--player-text); font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
-.scheduleTag { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px solid var(--player-line); border-radius: 999px; color: var(--player-muted); font-size: .72rem; font-weight: 700; vertical-align: 1px; }
+.scheduleTag { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px solid var(--player-line); border-radius: 8px; color: var(--player-muted); font-size: .72rem; font-weight: 700; vertical-align: 1px; }
 
 .status { min-height: 1.45em; margin: 0; color: var(--player-muted); font-size: .9rem; line-height: 1.45; }
-.retry { justify-self: start; min-height: 44px; padding: 0 18px; border: 1px solid var(--player-accent); border-radius: 999px; background: transparent; color: var(--player-text); font: inherit; font-weight: 700; cursor: pointer; }
+.retry { justify-self: start; min-height: 44px; padding: 0 16px; border: 1px solid var(--player-accent); border-radius: 12px; background: transparent; color: var(--player-text); font: inherit; font-weight: 700; cursor: pointer; }
 .retry:hover { background: var(--player-raised); }
 
 .controls { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -57,7 +56,7 @@
 .volumeLabel { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; max-width: 260px; min-height: 44px; }
 .volume { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--player-accent); }
 
-.stationList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
+.stationList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; }
 .stationList button {
   display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 8px 12px;
   border: 1px solid var(--player-line); border-radius: 10px; background: transparent; color: var(--player-text);
@@ -70,10 +69,11 @@
 .stationInfo { display: grid; min-width: 0; }
 .stationInfo strong { font-size: .92rem; overflow-wrap: anywhere; }
 .stationInfo small { color: var(--player-muted); font-size: .78rem; }
-.note { margin: 0; color: var(--player-muted); font-size: .85rem; line-height: 1.45; }
+/* A failed stream gets one compact, calm note — never a page-dominating error. */
+.note { margin: 0; padding: 10px 12px; border: 1px solid #E8D9C4; border-radius: 10px; background: #FBF4EA; color: #5A4A33; font-size: .84rem; line-height: 1.45; }
 .note a { color: #294B91; }
 
-.sponsor { min-width: 0; padding-top: 4px; border-top: 1px solid var(--player-line); }
+.sponsor { min-width: 0; padding-top: 12px; border-top: 1px solid var(--player-line); }
 
 @media (prefers-reduced-motion: reduce) { .playButton { transition: none; } .playButton:active { transform: none; } }
 
