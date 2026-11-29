@@ -139,14 +139,30 @@ test('assistant ignores model coordinates and attaches only bounded verified evi
   assert.doesNotMatch(ai, /places\.googleapis|maps\.googleapis|GOOGLE_MAPS_API_KEY/);
 });
 
-test('voice input stays honest about being unavailable', () => {
-  assert.match(assistant, /Voice input is not available yet/);
-  assert.match(assistant, /aria-label="Voice input is not available yet; use typing instead"/);
+test('voice input transcribes live through the Web Speech API and degrades gracefully', () => {
+  assert.match(assistant, /speechRecognition\(\)/);
+  assert.match(assistant, /interimResults = true/);
+  assert.match(assistant, /recognition\.lang = "en-NG"/);
+  assert.match(assistant, /"en-US"/);
+  assert.match(assistant, /Voice input is not available in this browser\. Please type your question instead\./);
+  assert.match(assistant, /aria-label=\{listening \? "Stop voice input" : "Dictate your question"\}/);
+  assert.match(assistantCss, /\.mic\[data-listening="true"\]/);
+});
+
+test('answers type in behind a typing token; thinking is never shown and the log never auto-scrolls', () => {
+  assert.match(assistant, /typing\?: true \| undefined|typing\?: boolean|typing: true/);
+  assert.match(assistant, /revealAnswer\(/);
+  assert.match(assistant, /finishReveal\(/);
+  assert.match(assistant, /The assistant is typing…/);
+  assert.doesNotMatch(assistant, /is thinking/);
+  assert.doesNotMatch(assistant, /scrollTop|scrollHeight/);
+  assert.match(assistantCss, /\.form textarea:focus \{ outline: none; \}/);
+  assert.match(assistantCss, /@keyframes micPulse/);
 });
 
 test('reduced-motion disables the trace and thinking animations', () => {
   assert.match(assistantCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(assistantCss, /\.waveTrace, \.thinking i \{ animation: none; \}/);
+  assert.match(assistantCss, /\.waveTrace, \.thinking i, \.mic\[data-listening="true"\] svg \{ animation: none; \}/);
 });
 
 test('the assistant grounds answers in a bounded public web search for the latest updates', () => {

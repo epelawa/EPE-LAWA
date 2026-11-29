@@ -7,9 +7,26 @@ import styles from "./map-assistant.module.css";
 type CoordinateSource = "verified" | "openstreetmap";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
 type Option = { mode: string; cost: string; time: string; note: string };
-type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean; grounded?: boolean };
+type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean; grounded?: boolean; typing?: boolean };
 type DeviceOrigin = { latitude: number; longitude: number };
 type OriginState = "idle" | "prompting" | "granted" | "denied" | "unavailable";
+type RecognitionEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript?: string }>> };
+type RecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: RecognitionEvent) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function speechRecognition(): RecognitionLike | null {
+  const scope = window as unknown as Record<string, unknown>;
+  const Ctor = (scope.SpeechRecognition ?? scope.webkitSpeechRecognition) as (new () => RecognitionLike) | undefined;
+  return Ctor ? new Ctor() : null;
+}
 
 const HISTORY_KEY = "epelawa_map_history";
 const LOW_DATA_KEY = "epelawa_map_lowdata";
@@ -146,12 +163,22 @@ export default function MapAssistant() {
   const [originState, setOriginState] = useState<OriginState>("idle");
   const [lowData, setLowData] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [listening, setListening] = useState(false);
+  const [revealing, setRevealing] = useState(false);
   const conversationId = useRef("");
   const inputId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLOListElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const lastQuestionRef = useRef("");
+  const voiceRef = useRef<RecognitionLike | null>(null);
+  const revealTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingReply = useRef<{ base: Turn[]; full: Turn } | null>(null);
+
+  useEffect(() => () => {
+    try { voiceRef.current?.stop(); } catch {}
+    if (revealTimer.current) clearInterval(revealTimer.current);
+  }, []);
 
   useEffect(() => {
     conversationId.current = `map-${Date.now()}`;
@@ -267,14 +294,42 @@ export default function MapAssistant() {
     setNotice("");
   }
 
-  useEffect(() => {
-    const log = logRef.current;
-    if (log && turns.length) log.scrollTop = log.scrollHeight;
-  }, [turns, busy, error, notice]);
+  function commitTurn(base: Turn[], full: Turn) {
+    const done = [...base.slice(0, -1), full];
+    setTurns(done);
+    saveHistoryTurn(conversationId.current, done);
+    setHistory(loadHistory());
+  }
+
+  function finishReveal() {
+    if (revealTimer.current) { clearInterval(revealTimer.current); revealTimer.current = null; }
+    const pending = pendingReply.current;
+    pendingReply.current = null;
+    setRevealing(false);
+    if (pending) commitTurn(pending.base, pending.full);
+  }
+
+  function revealAnswer(base: Turn[], full: Turn) {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { commitTurn(base, full); return; }
+    const words = full.text.split(/(\s+)/);
+    let shown = 0;
+    pendingReply.current = { base, full };
+    setRevealing(true);
+    revealTimer.current = setInterval(() => {
+      shown += 2;
+      if (shown >= words.length) { finishReveal(); return; }
+      const partial = words.slice(0, shown).join("");
+      setTurns((current) => {
+        const last = current.at(-1);
+        if (last?.role !== "assistant" || !last.typing) return current;
+        return [...current.slice(0, -1), { ...last, text: partial }];
+      });
+    }, 30);
+  }
 
   async function ask(question: string, base: Turn[] = turns) {
     const clean = question.replace(/\s+/g, " ").trim().slice(0, 500);
-    if (!clean || busy) return;
+    if (!clean || busy || revealing) return;
     const next: Turn[] = [...base, { role: "user", text: clean }];
     lastQuestionRef.current = clean;
     setTurns(next);
@@ -293,10 +348,10 @@ export default function MapAssistant() {
       });
       const data = (await response.json().catch(() => null)) as { reply?: { answer: string; options?: Option[]; places: Place[]; offTopic?: boolean; grounded?: boolean }; error?: string } | null;
       if (!response.ok || !data?.reply) { setError(data?.error ?? "The assistant could not answer just now. Please try again."); return; }
-      const done: Turn[] = [...next, { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic, grounded: data.reply.grounded === true }];
-      setTurns(done);
-      saveHistoryTurn(conversationId.current, done);
-      setHistory(loadHistory());
+      const full: Turn = { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic, grounded: data.reply.grounded === true };
+      const typingBase: Turn[] = [...next, { role: "assistant", text: "", typing: true }];
+      setTurns(typingBase);
+      revealAnswer(typingBase, full);
     } catch {
       setError("You seem to be offline. Check your connection and try again.");
     } finally {
@@ -310,7 +365,7 @@ export default function MapAssistant() {
   }
 
   function retry() {
-    if (busy || !lastQuestionRef.current) return;
+    if (busy || revealing || !lastQuestionRef.current) return;
     const base = [...turns];
     while (base.length && base.at(-1)?.role === "user") base.pop();
     void ask(lastQuestionRef.current, base);
@@ -328,9 +383,45 @@ export default function MapAssistant() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function useVoice() {
-    setNotice("Voice input is not available yet. Please type your question instead.");
-    inputRef.current?.focus();
+  function stopVoice() {
+    try { voiceRef.current?.stop(); } catch {}
+    voiceRef.current = null;
+    setListening(false);
+  }
+
+  function toggleVoice() {
+    if (listening) { stopVoice(); return; }
+    if (busy || revealing) return;
+    const recognition = speechRecognition();
+    if (!recognition) {
+      setNotice("Voice input is not available in this browser. Please type your question instead.");
+      inputRef.current?.focus();
+      return;
+    }
+    const base = text;
+    let fallbackTried = false;
+    recognition.lang = "en-NG";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let transcript = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) transcript += event.results[index]?.[0]?.transcript ?? "";
+      if (!transcript) return;
+      setText(`${base}${base && !base.endsWith(" ") ? " " : ""}${transcript}`.replace(/\s+/g, " ").trimStart().slice(0, 500));
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "language-not-supported" && !fallbackTried) {
+        fallbackTried = true;
+        recognition.lang = "en-US";
+        try { recognition.start(); return; } catch { stopVoice(); return; }
+      }
+      stopVoice();
+    };
+    recognition.onend = () => setListening(false);
+    voiceRef.current = recognition;
+    setListening(true);
+    setNotice("");
+    try { recognition.start(); } catch { stopVoice(); }
   }
 
   const empty = !turns.length && !busy && !error;
@@ -448,7 +539,7 @@ export default function MapAssistant() {
           </div>;
         })() : null}
       </li>)}
-      {busy ? <li className={`${styles.message} ${styles.bot} ${styles.thinking}`} role="status"><span className="sr-only">The assistant is thinking…</span><i /><i /><i /></li> : null}
+      {busy ? <li className={`${styles.message} ${styles.bot} ${styles.thinking}`} role="status"><span className="sr-only">The assistant is typing…</span><i /><i /><i /></li> : null}
     </ol>
 
     <div className={styles.composer}>
@@ -457,10 +548,10 @@ export default function MapAssistant() {
       <form className={styles.form} onSubmit={submit}>
         <label htmlFor={inputId} className="sr-only">Ask about directions or a place in Epe Division</label>
         <textarea id={inputId} ref={inputRef} rows={1} value={text} maxLength={500} placeholder="Ask anything…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
-        <button type="button" className={styles.mic} onClick={useVoice} aria-label="Voice input is not available yet; use typing instead">
+        <button type="button" className={styles.mic} data-listening={listening ? "true" : "false"} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Dictate your question"}>
           <MicIcon />
         </button>
-        <button type="submit" className={styles.send} disabled={busy || !text.trim()} aria-label="Ask the assistant">
+        <button type="submit" className={styles.send} disabled={busy || revealing || !text.trim()} aria-label="Ask the assistant">
           <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         </button>
       </form>
