@@ -2,9 +2,10 @@ import Link from "../../../components/admin-link";
 import styles from "./newsroom-list.module.css";
 import NewsroomFilter from "../../../components/newsroom-filter";
 import { createStaffClient } from "../../../lib/supabase";
-import { deleteArticle } from "../../../lib/actions";
+import { deleteArticle, publishAllDrafts } from "../../../lib/actions";
 import { adminHref } from "../../../lib/admin-path";
 import { EmptyPanel, Notice, PageFrame, PageIntro, Panel, StatusBadge, SubmitButton, buttonClassName } from "@epelawa/ui";
+import ConfirmSubmit from "../../../components/confirm-submit";
 import NewsArticleComposer from "../../../components/news-article-composer";
 import { coverUploadState } from "../../../lib/media-r2";
 import { articleIdRange, shortArticleId } from "../../../../main/lib/article-ref";
@@ -22,9 +23,9 @@ type NewsroomArticle = {
 };
 
 /** Admin newsroom — private articles and their current publication state. */
-export default async function NewsroomPage({ searchParams }: { searchParams: Promise<{ state: string; deleted: string; error: string; q?: string }> }) {
+export default async function NewsroomPage({ searchParams }: { searchParams: Promise<{ state: string; deleted: string; error: string; published?: string; q?: string }> }) {
   const supabase = await createStaffClient();
-  const { state: requestedState, deleted, error: errorFlag, q } = await searchParams;
+  const { state: requestedState, deleted, error: errorFlag, published, q } = await searchParams;
   // Search by article ID (short or full) or by headline words.
   const search = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const idRange = search ? articleIdRange(search) : null;
@@ -75,14 +76,39 @@ export default async function NewsroomPage({ searchParams }: { searchParams: Pro
   }
 
   const articles = (data ?? []) as unknown as NewsroomArticle[];
+  const pendingPublish = canDelete
+    ? articles.filter((article) =>
+        article.current_version_id &&
+        article.published_version_id !== article.current_version_id &&
+        (article.current_version?.state ?? "") !== "rejected"
+      ).length
+    : 0;
   // The upload form sits beside the article list (stacked on phones) — no popup.
   const uploadAction = canCompose
     ? <a href="#upload-article" className={buttonClassName("primary")}>Upload an article</a>
     : <Link href={adminHref("/newsroom/new")} className={buttonClassName("primary")}>Upload an article</Link>;
+  const introActions = (
+    <>
+      {canDelete && pendingPublish > 0 ? (
+        <form action={publishAllDrafts}>
+          <ConfirmSubmit
+            className={buttonClassName("primary")}
+            message={`Publish all ${pendingPublish} draft${pendingPublish === 1 ? "" : "s"} to the public site at once?`}
+          >
+            Publish all drafts ({pendingPublish})
+          </ConfirmSubmit>
+        </form>
+      ) : null}
+      {uploadAction}
+    </>
+  );
   return (
     <PageFrame className="ui-stack">
-      <PageIntro title="Newsroom" actions={uploadAction} />
+      <PageIntro title="Newsroom" actions={introActions} />
       {deleted ? <Notice tone="neutral" role="status">The story and all its records were permanently deleted.</Notice> : null}
+      {published !== undefined && /^\d{1,4}$/.test(published) ? <Notice tone="success" role="status">{Number(published)} article{published === "1" ? "" : "s"} published to the public site.</Notice> : null}
+      {errorFlag === "publish_denied" ? <Notice tone="danger" role="alert">You do not have permission to publish articles.</Notice> : null}
+      {errorFlag === "publish" ? <Notice tone="danger" role="alert">The articles could not be loaded for publishing. Try again in a moment.</Notice> : null}
       {errorFlag === "delete_confirmation" ? <Notice tone="warning" role="alert">Tick the confirm box before a story can be deleted.</Notice> : null}
       {errorFlag === "delete" ? <Notice tone="danger" role="alert">The story could not be deleted. Check your access and try again.</Notice> : null}
       <div className={canCompose ? styles.workspace : undefined}>

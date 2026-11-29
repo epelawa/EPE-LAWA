@@ -49,7 +49,6 @@ const communityPages: NavItem[] = [
   { label: "Comments", href: "/moderation/comments", hint: "Edit and remove article comments", group: "PEOPLE & WORK" },
   { label: "Appeals", href: "/appeals", hint: "Member appeals against moderation", group: "PEOPLE & WORK" },
   { label: "Support tickets", href: "/support", hint: "Help requests: reply, assign and close; the AI answers simple ones", group: "PEOPLE & WORK" },
-  { label: "Enquiries", href: "/enquiries", hint: "Restricted private messages and corrections", group: "SYSTEM" },
 ];
 
 const systemPages: NavItem[] = [
@@ -110,7 +109,6 @@ const itemCapabilities: Record<string, string[]> = {
   "/people": ["people.manage"],
   "/ads": ["article.publish"],
   "/appeals": ["moderation.review"],
-  "/enquiries": ["moderation.review"],
   "/support": ["moderation.review"],
   "/members": ["staff.manage"],
   "/users": ["staff.manage"],

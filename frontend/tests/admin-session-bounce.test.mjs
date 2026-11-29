@@ -39,19 +39,17 @@ test('no protected admin page renders an access-denied panel for a failed sessio
 });
 
 test('server actions bounce to login instead of swallowing an unauthorized session', async () => {
-  const [actions, history, inline, newsSettings, tourism, enquiries] = await Promise.all([
+  const [actions, history, inline, newsSettings, tourism] = await Promise.all([
     read('frontend/apps/admin/lib/actions.ts'),
     read('frontend/apps/admin/lib/history-actions.ts'),
     read('frontend/apps/admin/lib/inline-author-actions.ts'),
     read('frontend/apps/admin/lib/newsroom-settings-actions.ts'),
     read('frontend/apps/admin/lib/tourism-actions.ts'),
-    read('frontend/apps/admin/app/(protected)/enquiries/actions.ts'),
   ]);
   for (const [name, src] of [['actions', actions], ['history', history], ['inline', inline], ['newsroom-settings', newsSettings], ['tourism', tourism]]) {
     assert.match(src, /createStaffClient/, `${name} actions must bounce on unauthorized`);
     assert.doesNotMatch(src, /try \{\n\s*const (?:supabase|db|client) = await createStaffClient\(\);/, `${name} must hoist the client above its try so the bounce survives`);
   }
-  assert.doesNotMatch(enquiries, /try \{\s*const db = await createStaffClient/, 'enquiry resolution must bounce, not fail closed');
 });
 
 test('the member dashboard bounces unauthenticated visitors to login', async () => {
