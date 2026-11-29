@@ -428,7 +428,7 @@ export default function MapAssistant() {
   const recent = empty ? recentPlaces() : [];
   const activeOrigin = originState === "granted" ? origin : null;
 
-  return <section className={`${styles.root} page-full-bleed`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
+  return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
     <div className={styles.topbar}>
       <p className={styles.topbarTitle}>EPE LAWA directions assistant</p>
       <div className={styles.topbarActions}>

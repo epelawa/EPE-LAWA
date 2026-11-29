@@ -10,6 +10,7 @@ const assistantCss = await readFile(new URL('../apps/main/app/map/map-assistant.
 const footer = await readFile(new URL('../apps/main/components/site-footer.tsx', import.meta.url), 'utf8');
 const csp = await readFile(new URL('../apps/main/lib/csp.ts', import.meta.url), 'utf8');
 const ai = await readFile(new URL('../apps/main/lib/ai/map-assistant.ts', import.meta.url), 'utf8');
+const globals = await readFile(new URL('../apps/main/app/globals.css', import.meta.url), 'utf8');
 const correctionApi = await readFile(new URL('../apps/main/app/api/map/corrections/route.ts', import.meta.url), 'utf8');
 const pushCss = await readFile(new URL('../apps/main/components/push-onboarding.module.css', import.meta.url), 'utf8');
 const assistantRoute = await readFile(new URL('../apps/main/app/api/map/assistant/route.ts', import.meta.url), 'utf8');
@@ -18,7 +19,7 @@ test('the find-your-way page is the assistant chat, with a greeting screen like 
   assert.match(page, /export default function MapPage\(\)/);
   assert.match(page, /return <MapAssistant \/>;/);
   assert.doesNotMatch(page, /MapSearch|PageFrame|businesses/);
-  assert.match(assistant, /<section className=\{`\$\{styles\.root\} page-full-bleed`\}/);
+  assert.match(assistant, /<section className=\{`\$\{styles\.root\} page-full-bleed map-shell`\}/);
   assert.match(assistant, /How can I help you today\?<\/h1>/);
   assert.match(assistant, /<BrainWaveMark \/>/);
   assert.match(assistant, /<form className=\{styles\.form\} onSubmit=\{submit\}/);
@@ -193,12 +194,15 @@ test('the assistant history button keeps conversations on the device and wipes t
 });
 
 test('the chat page is a fixed, white-themed screen that never sways', () => {
-  assert.match(assistantCss, /\.root \{[\s\S]*?height: calc\(100dvh - 73px\);[\s\S]*?background: #ffffff;/);
-  assert.match(assistantCss, /@media \(max-width: 960px\) \{ \.root \{ height: calc\(100dvh - 65px\); \} \}/);
+  assert.match(assistantCss, /\.root \{[\s\S]*?height: calc\(100svh - 73px\);[\s\S]*?background: #ffffff;/);
+  assert.match(assistantCss, /@media \(max-width: 960px\) \{ \.root \{ height: calc\(100svh - 65px\); \} \}/);
   assert.match(assistantCss, /\.composer \{ flex-shrink: 0;/);
   assert.match(assistantCss, /overscroll-behavior: contain/);
   assert.doesNotMatch(assistantCss, /animation:[^;]*scale|@keyframes orbBreathe|@keyframes orbHalo/);
   assert.match(assistant, /<div className=\{styles\.topbar\}>/);
+  assert.match(globals, /body:has\(\.map-shell\) \.site-footer \{ display: none; \}/);
+  assert.match(globals, /body:has\(\.map-shell\) \{ background: #ffffff; overscroll-behavior-y: none; \}/);
+  assert.match(assistant, /page-full-bleed map-shell/);
 });
 
 test('the history panel closes with Escape, restores focus, and ignores picks while busy', () => {

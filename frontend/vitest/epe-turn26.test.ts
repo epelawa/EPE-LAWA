@@ -23,6 +23,14 @@ describe("admin AI chat confirmation rule (owner, turn 26)", () => {
   it("edits and replies run immediately", () => {
     expect(planNeedsConfirm([{ type: "edit_article", article: article(1), title: "New", summary: null, body: null }, { type: "reply_ticket", ticket, body: "Fixed", status: null }])).toBe(false);
   });
+  it("asks for Confirm before publishing and before member deletion", () => {
+    expect(planNeedsConfirm([{ type: "publish_articles", articles: [article(1)] }])).toBe(true);
+    expect(planNeedsConfirm([{ type: "delete_member", member: { id: "u1", email: "a@b.co", display_name: null } }])).toBe(true);
+  });
+  it("describes publish and member steps", () => {
+    expect(describeStep({ type: "publish_articles", articles: [article(1)] })).toContain("Publish 1 article");
+    expect(describeStep({ type: "delete_member", member: { id: "u1", email: "a@b.co", display_name: "Ada" } })).toContain("a@b.co");
+  });
 });
 
 describe("parseProposedPlan", () => {
@@ -42,8 +50,19 @@ describe("parseProposedPlan", () => {
       { type: "reply_ticket", ticket: "EPE-AB12CD", body: "Hello", status: "resolved" },
     ]);
   });
-  it("never accepts a publish action", () => {
-    expect(parseProposedPlan({ reply: "ok", actions: [{ type: "publish_articles", all: true }] })?.actions).toEqual([]);
+  it("accepts publish actions and member deletion, and still drops malformed ones", () => {
+    const plan = parseProposedPlan({
+      reply: "ok",
+      actions: [
+        { type: "publish_articles", all: true, state: "unpublished" },
+        { type: "delete_member", email: "Person@Example.com" },
+        { type: "delete_member", email: "not-an-email" },
+      ],
+    });
+    expect(plan?.actions).toEqual([
+      { type: "publish_articles", ids: [], all: true, state: "unpublished" },
+      { type: "delete_member", email: "person@example.com" },
+    ]);
   });
   it("describes deletes with the article IDs", () => {
     expect(describeStep({ type: "delete_articles", articles: [article(1)] })).toContain("00000001");

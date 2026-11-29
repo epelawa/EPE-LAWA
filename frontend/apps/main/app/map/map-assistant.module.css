@@ -4,12 +4,14 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 73px);
+  /* svh (not dvh): the small viewport never resizes when the mobile URL bar
+     hides, so the shell and its composer hold still — no swaying. */
+  height: calc(100svh - 73px);
   overflow: hidden;
   background: #ffffff;
   color: #16233c;
 }
-@media (max-width: 960px) { .root { height: calc(100dvh - 65px); } }
+@media (max-width: 960px) { .root { height: calc(100svh - 65px); } }
 .topbar {
   flex-shrink: 0;
   display: flex;
