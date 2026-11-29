@@ -139,7 +139,7 @@
 .editorialControls { display:grid; gap:12px; }
 .editorialSearch { display:flex; width:min(100%,600px); gap:8px; }
 .editorialSearch input { min-width:0; min-height:46px; flex:1; padding:10px 14px; border:1px solid #c7d5e8; border-radius:6px; background:#fff; color:#17264a; font:inherit; }
-.editorialSearch button { min-height:46px; padding:0 18px; border:0; border-radius:6px; background:#173c78; color:#fff; font:inherit; font-weight:750; cursor:pointer; }
+.editorialSearch button { min-height:46px; padding:0 18px; border:0; border-radius: var(--ep-radius-md, 12px); background:#173c78; color:#fff; font:inherit; font-weight:750; cursor:pointer; }
 .editorialTabs { display:flex; align-items:center; gap:6px; overflow-x:auto; border-bottom:1px solid #d6dfeb; scrollbar-width:thin; }
 .editorialTabs a { display:flex; flex:none; align-items:center; min-height:44px; padding:0 13px; border-bottom:3px solid transparent; color:#405575; font-size:.875rem; font-weight:750; text-decoration:none; white-space:nowrap; }
 .editorialTabs a[aria-current="page"] { color:#173c78; border-bottom-color:#174e9e; }

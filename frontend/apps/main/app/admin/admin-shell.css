@@ -126,7 +126,7 @@ body:has(.admin-shell):has(.focused-error-shell) .site-main {
   gap: 9px;
   padding: 11px 20px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--ep-radius-md, 12px);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
