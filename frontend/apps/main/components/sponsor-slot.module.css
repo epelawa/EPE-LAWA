@@ -85,6 +85,7 @@
 .carouselSlide .link { height: 100%; }
 .compactWindow .link { padding: var(--ep-space-4, 16px); }
 .compactWindow .name { font-size: var(--ep-type-base, 16px); }
+@media (prefers-reduced-motion: reduce) {
   .link,.link:hover,.action,.link:hover .action { animation-duration: var(--ep-motion-reduced, .01ms) !important; transition-duration: var(--ep-motion-reduced, .01ms) !important; transform: none !important; }
   .carouselTrack { transition: none !important; }
   .carouselWindow { overflow-x: auto; scroll-snap-type: x mandatory; }
