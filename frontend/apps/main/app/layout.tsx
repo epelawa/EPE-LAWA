@@ -32,6 +32,7 @@ import { NotificationSoundListener } from "../components/notification-sound";
 import ToastRegion from "../components/toast";
 import SlashFocus from "../components/slash-focus";
 import PushOnboarding from "../components/push-onboarding";
+import VisitPing from "../components/visit-ping";
 import RadioMiniPlayer from "../components/radio-mini-player";
 
 const description =
@@ -124,6 +125,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SiteFooter><Suspense fallback={null}><NewsFooter listing /></Suspense></SiteFooter>
         <Suspense fallback={null}><AuthenticatedMobileNavigation /></Suspense>
         <Connectivity />
+        <VisitPing />
         <FloatingSupport enabled={process.env.ENQUIRY_INTAKE_ENABLED === "true"} />
         <PushOnboarding smokeTest={process.env.BROWSER_SMOKE_TEST === "true"} />
         <RadioMiniPlayer />
