@@ -89,26 +89,6 @@ export default function SponsorCarousel({
           ))}
         </div>
       </div>
-      <div className={styles.carouselControls}>
-        <button type="button" className={styles.carouselArrow} onClick={() => go(active - 1)} aria-label="Previous business">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-        </button>
-        <div className={styles.carouselDots} role="group" aria-label="Carousel position">
-          {sponsors.map((sponsor, index) => (
-            <button
-              key={sponsor.slug}
-              type="button"
-              aria-pressed={index === active}
-              aria-label={`Show ${sponsor.name}`}
-              className={`${styles.carouselDot} ${index === active ? styles.carouselDotActive : ""}`}
-              onClick={() => go(index)}
-            />
-          ))}
-        </div>
-        <button type="button" className={styles.carouselArrow} onClick={() => go(active + 1)} aria-label="Next business">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-        </button>
-      </div>
     </div>
   );
 }

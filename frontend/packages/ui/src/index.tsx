@@ -29,7 +29,17 @@ export function PageFrame({ children, className="", ...props }: HTMLAttributes<H
 export function PageIntro({ title, description, actions, meta }: { title:ReactNode; description?:ReactNode; actions?:ReactNode; meta?:ReactNode }) { return <header className="ui-page-intro"><div><h1>{title}</h1>{description ? <div>{description}</div> : null}{meta ? <div className="ui-meta">{meta}</div> : null}</div>{actions ? <div>{actions}</div> : null}</header>; }
 export function Panel({ children, className="", ...props }: HTMLAttributes<HTMLDivElement>) { return <div className={`ui-panel ${className}`} {...props}>{children}</div>; }
 export function SectionHeading({ title, description, action, id }: { title:ReactNode; description?:ReactNode; action?:ReactNode; id?:string }) { return <div className="ui-section-heading"><div><h2 id={id}>{title}</h2>{description ? <div className="ui-muted">{description}</div> : null}</div>{action}</div>; }
-export function EmptyPanel({ title, description, actions, icon }: { title:ReactNode; description:ReactNode; actions?:ReactNode; icon?:ReactNode }) { return <div className="ui-empty">{icon ? <div aria-hidden="true">{icon}</div> : null}<h2>{title}</h2><div className="ui-muted">{description}</div>{actions ? <div className="ui-actions">{actions}</div> : null}</div>; }
+const EMPTY_ILLUSTRATION = (
+  <svg viewBox="0 0 96 64" width="96" height="64" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="presentation">
+    <path d="M14 26 34 12h28l20 14v22a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V26Z" />
+    <path d="M14 26l16 10h36l16-10" />
+    <path d="M40 36h16" />
+    <circle cx="26" cy="20" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="70" cy="20" r="1.6" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export function EmptyPanel({ title, description, actions, icon }: { title:ReactNode; description:ReactNode; actions?:ReactNode; icon?:ReactNode }) { return <div className="ui-empty">{icon ? <div aria-hidden="true">{icon}</div> : <div className="ui-empty__art" aria-hidden="true">{EMPTY_ILLUSTRATION}</div>}<h2>{title}</h2><div className="ui-muted">{description}</div>{actions ? <div className="ui-actions">{actions}</div> : null}</div>; }
 export function StatusBadge({ children, tone="neutral" }: { children:ReactNode; tone?:"neutral"|"success"|"warning"|"danger" }) { return <span className={`ui-badge ui-badge--${tone}`}>{children}</span>; }
 export function Notice({ children, tone="neutral", className="", ...props }: HTMLAttributes<HTMLDivElement> & { tone?:"neutral"|"success"|"warning"|"danger" }) { return <div className={`ui-notice ui-notice--${tone} ${className}`} {...props}>{children}</div>; }
 export function TextLink({ href, children }: { href:string; children:ReactNode }) { return <a href={href} className="ui-text-link">{children}<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a>; }

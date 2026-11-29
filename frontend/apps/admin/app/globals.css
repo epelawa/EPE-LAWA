@@ -42,6 +42,8 @@ html[data-theme="light"] body {
 .ui-section-heading { display:flex; justify-content:space-between; align-items:center; gap:20px; margin-bottom:20px; }
 .ui-section-heading h2 { margin:8px 0; font-size:1.35rem; }
 .ui-empty { text-align:center; padding:40px 24px; border-style:dashed; }
+.ui-empty__art { margin:0 auto 14px; color:hsl(var(--muted-foreground)); opacity:.75; }
+.ui-empty__art svg { display:block; margin:auto; }
 .ui-empty h2 { font-size:20px; margin:0 0 10px; }
 .ui-empty .ui-muted { font-size:14px; max-width:55ch; margin:auto; }
 .ui-empty .ui-actions { justify-content:center; }

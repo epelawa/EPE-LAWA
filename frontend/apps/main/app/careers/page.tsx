@@ -50,8 +50,8 @@ export default async function CareersPage() {
     <PageFrame className="ui-stack">
       <PageIntro
         title="Careers at EPE LAWA"
-        description="Work that keeps Epe Division informed. Open roles are listed below — apply directly, no account needed."
-        meta={<span>Applications go to the hiring desk · Replies come by email</span>}
+        description="Available job listings"
+        meta={<span>Apply directly — no account needed</span>}
       />
       {failed ? (
         <Notice tone="danger" role="alert">Job listings could not be loaded. Please try again shortly.</Notice>

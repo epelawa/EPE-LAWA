@@ -18,7 +18,7 @@ import SitePoll from "../components/site-poll";
 import HomeLivePill from "../components/home-live-pill";
 import { t, type SiteLanguage } from "../lib/i18n";
 import StructuredData from "../components/structured-data";
-import { AdvertiseCallout } from "../components/sponsor-slot";
+import SponsorSlot, { AdvertiseCallout } from "../components/sponsor-slot";
 import { organizationSchema, websiteSchema } from "../lib/structured-data";
 
 // The homepage component does not await anything before rendering the hero. readSiteLanguage()
@@ -26,6 +26,10 @@ import { organizationSchema, websiteSchema } from "../lib/structured-data";
 // point in front of the hero. If Yoruba is re-enabled, read the language without suspending the
 // hero (for example inside a child Suspense boundary).
 const HOME_LANGUAGE: SiteLanguage = "en";
+
+// Staff assign businesses on the admin Ads desk; without this the prerendered
+// slot would keep showing the build-time line-up forever.
+export const revalidate = 60;
 
 export default function Home() {
   const renderedAt = Date.now();
@@ -79,7 +83,7 @@ export default function Home() {
         </section>
       </div></HomeSectionReveal>
 
-      <AdvertiseCallout />
+      <Suspense fallback={<AdvertiseCallout />}><SponsorSlot /></Suspense>
 
       <HomeSectionReveal><Suspense fallback={<HomeNewsSkeleton />}><HomeNews storiesPromise={storiesPromise} renderedAt={renderedAt} lang={lang} /></Suspense>
 

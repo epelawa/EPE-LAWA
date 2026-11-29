@@ -41,17 +41,22 @@ test("the sponsor carousel rotates on its own and stays in the reader's hands", 
   assert.match(carousel, /prefers-reduced-motion: reduce/);
   assert.match(carousel, /setPaused\(true\)/);
   assert.match(carousel, /touchStart/);
-  assert.match(carousel, /aria-label="Previous business"/);
-  assert.match(carousel, /aria-label="Next business"/);
-  assert.match(carousel, /aria-label=\{`Show \$\{sponsor\.name\}`\}/);
   assert.match(carousel, /tabIndex=\{index === active \? 0 : -1\}/);
   assert.doesNotMatch(carousel, /href=\/advertise/);
+  // Owner brief: no switch buttons and no dots — the carousel only auto-slides.
+  assert.doesNotMatch(carousel, /Previous business/);
+  assert.doesNotMatch(carousel, /Next business/);
+  assert.doesNotMatch(carousel, /Show \$\{sponsor\.name\}/);
 });
 
 test("carousel slides reuse the sponsorship card, with a track the code must own", () => {
-  for (const cls of ["carouselWindow", "carouselTrack", "carouselSlide", "carouselControls", "carouselDot", "carouselDotActive", "logo", "logoFallback"]) {
+  for (const cls of ["carouselWindow", "carouselTrack", "carouselSlide", "logo", "logoFallback"]) {
     assert.match(slotStyles, new RegExp(`\\.${cls}\\s*\\{`), `.${cls} must exist`);
     assert.match(carousel, new RegExp(`styles\\.${cls}\\b`), `sponsor-carousel.tsx must use .${cls}`);
+  }
+  for (const gone of ["carouselControls", "carouselArrow", "carouselDots", "carouselDot"]) {
+    assert.doesNotMatch(slotStyles, new RegExp(`\\.${gone}\\b`), `.${gone} must be gone`);
+    assert.doesNotMatch(carousel, new RegExp(`styles\\.${gone}\\b`), `sponsor-carousel.tsx must not use .${gone}`);
   }
   assert.match(carousel, /translateX\(-\$\{active \* 100\}%\)/);
 });
@@ -63,9 +68,10 @@ test("reduced-motion swaps the animated track for native swipe", () => {
   assert.match(reduced, /scroll-snap-type: x mandatory/);
 });
 
-test("the homepage shows a static invitation without restoring sponsored placements", () => {
+test("the homepage renders the staff-driven ads slot with the invitation as fallback", () => {
   const homepage = repoFile("frontend/apps/main/app/page.tsx");
   assert.doesNotMatch(homepage, /AdsSection/);
-  assert.doesNotMatch(homepage, /<SponsorSlot|<SponsorPopupPlacement|<SponsorCarousel/);
-  assert.match(homepage, /<AdvertiseCallout\s*\/>[\s\S]*?<HomeNews\b/);
+  assert.doesNotMatch(homepage, /<SponsorPopupPlacement|<SponsorCarousel/);
+  assert.match(homepage, /<Suspense fallback=\{<AdvertiseCallout \/>\}><SponsorSlot \/><\/Suspense>/);
+  assert.match(homepage, /export const revalidate = 60;/);
 });
