@@ -6,7 +6,51 @@ import styles from "./map-assistant.module.css";
 
 type CoordinateSource = "verified" | "openstreetmap";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
-type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; offTopic?: boolean };
+type Option = { mode: string; cost: string; time: string; note: string };
+type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean };
+
+const HISTORY_KEY = "epelawa_map_history";
+const HISTORY_TTL = 10 * 24 * 60 * 60 * 1000;
+const HISTORY_MAX = 30;
+type HistoryEntry = { id: string; at: number; turns: Turn[] };
+
+/** Conversations wipe themselves after 10 days: every read and write drops expired ones first. */
+function loadHistory(): HistoryEntry[] {
+  let entries: HistoryEntry[] = [];
+  try {
+    const raw = window.localStorage.getItem(HISTORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(parsed)) return [];
+    const floor = Date.now() - HISTORY_TTL;
+    entries = parsed.flatMap((entry) => {
+      const record = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : null;
+      const id = typeof record?.id === "string" ? record.id : "";
+      const at = Number(record?.at);
+      const turns = Array.isArray(record?.turns) ? (record.turns as Turn[]) : [];
+      return id && Number.isFinite(at) && at > floor && turns.length ? [{ id, at, turns }] : [];
+    });
+    if (entries.length < parsed.length) {
+      try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(entries)); } catch {}
+    }
+  } catch {
+    return [];
+  }
+  return entries;
+}
+
+function saveHistoryTurn(id: string, turns: Turn[]) {
+  if (!id || !turns.length) return;
+  try {
+    const floor = Date.now() - HISTORY_TTL;
+    const rest = loadHistory().filter((entry) => entry.id !== id);
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id, at: Date.now(), turns }, ...rest].slice(0, HISTORY_MAX)));
+    const stale = window.localStorage.getItem(HISTORY_KEY);
+    if (stale) {
+      const kept = (JSON.parse(stale) as HistoryEntry[]).filter((entry) => entry.at > floor);
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(kept));
+    }
+  } catch {}
+}
 
 function coordinate(place: Place): string | null {
   const { latitude, longitude } = place;
@@ -59,9 +103,44 @@ export default function MapAssistant() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const conversationId = useRef("");
   const inputId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLOListElement>(null);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    conversationId.current = `map-${Date.now()}`;
+    setHistory(loadHistory());
+  }, []);
+
+  function openHistory() {
+    setHistory(loadHistory());
+    setHistoryOpen(true);
+  }
+
+  function closeHistory() {
+    setHistoryOpen(false);
+    historyButtonRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeHistory(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [historyOpen]);
+
+  function reopen(entry: HistoryEntry) {
+    if (busy) return;
+    setTurns(entry.turns);
+    conversationId.current = entry.id;
+    closeHistory();
+    setError("");
+    setNotice("");
+  }
 
   useEffect(() => {
     const log = logRef.current;
@@ -83,9 +162,12 @@ export default function MapAssistant() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })) }),
       });
-      const data = (await response.json().catch(() => null)) as { reply?: { answer: string; places: Place[]; offTopic?: boolean }; error?: string } | null;
+      const data = (await response.json().catch(() => null)) as { reply?: { answer: string; options?: Option[]; places: Place[]; offTopic?: boolean }; error?: string } | null;
       if (!response.ok || !data?.reply) { setError(data?.error ?? "The assistant could not answer just now. Please try again."); return; }
-      setTurns([...next, { role: "assistant", text: data.reply.answer, places: data.reply.places, offTopic: data.reply.offTopic }]);
+      const done: Turn[] = [...next, { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic }];
+      setTurns(done);
+      saveHistoryTurn(conversationId.current, done);
+      setHistory(loadHistory());
     } catch {
       setError("You seem to be offline. Check your connection and try again.");
     } finally {
@@ -106,6 +188,32 @@ export default function MapAssistant() {
   const empty = !turns.length && !busy && !error;
 
   return <section className={`${styles.root} page-full-bleed`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
+    <div className={styles.topbar}>
+      <p className={styles.topbarTitle}>EPE LAWA directions assistant</p>
+      <button type="button" ref={historyButtonRef} className={styles.historyButton} onClick={openHistory} aria-expanded={historyOpen}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>History</span>
+      </button>
+    </div>
+    {historyOpen ? <div className={styles.historyPanel} role="dialog" aria-label="Assistant history">
+      <div className={styles.historyHead}>
+        <h2>History</h2>
+        <button type="button" className={styles.historyClose} onClick={closeHistory} aria-label="Close history">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      {history.length ? <ul className={styles.historyList}>
+        {history.map((entry) => {
+          const first = entry.turns.find((turn) => turn.role === "user")?.text ?? "Conversation";
+          return <li key={entry.id}>
+            <button type="button" className={styles.historyItem} onClick={() => reopen(entry)}>
+              <strong>{first}</strong>
+              <span>{new Date(entry.at).toLocaleString()}</span>
+            </button>
+          </li>;
+        })}
+      </ul> : <p className={styles.historyEmpty}>No saved conversations yet. Chats are kept on this device only and wipe themselves after 10 days.</p>}
+    </div> : null}
     <ol ref={logRef} className={styles.log} tabIndex={0} aria-label="Map assistant conversation" aria-live="polite" aria-relevant="additions text">
       <li className={styles.greeting}>
         <BrainWaveMark />
@@ -116,6 +224,17 @@ export default function MapAssistant() {
       {turns.map((turn, index) => <li key={index} className={`${styles.message} ${turn.role === "user" ? styles.me : styles.bot}`}>
         <span className={styles.speaker}>{turn.role === "user" ? "YOU" : "EPE LAWA ASSISTANT"}</span>
         <p>{turn.text}</p>
+        {turn.role === "assistant" && !turn.offTopic && turn.options?.length ? <div className={styles.optionsTableWrap} tabIndex={0} role="group" aria-label="Ways to travel, side by side">
+          <table className={styles.optionsTable}>
+            <caption>Ways to travel · costs are estimates</caption>
+            <thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Time</th><th scope="col">Good to know</th></tr></thead>
+            <tbody>
+              {turn.options.map((option) => <tr key={`${option.mode}-${option.cost}`}>
+                <td>{option.mode}</td><td>{option.cost}</td><td>{option.time}</td><td>{option.note}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div> : null}
         {turn.role === "assistant" && !turn.offTopic && turn.places?.length ? <div className={styles.destinations}>
           {turn.places.map((place) => {
             const point = coordinate(place);

@@ -11,6 +11,7 @@ const footer = await readFile(new URL('../apps/main/components/site-footer.tsx',
 const csp = await readFile(new URL('../apps/main/lib/csp.ts', import.meta.url), 'utf8');
 const ai = await readFile(new URL('../apps/main/lib/ai/map-assistant.ts', import.meta.url), 'utf8');
 const correctionApi = await readFile(new URL('../apps/main/app/api/map/corrections/route.ts', import.meta.url), 'utf8');
+const pushCss = await readFile(new URL('../apps/main/components/push-onboarding.module.css', import.meta.url), 'utf8');
 
 test('the find-your-way page is the assistant chat, with a greeting screen like the owner reference', () => {
   assert.match(page, /export default function MapPage\(\)/);
@@ -142,9 +143,69 @@ test('voice input stays honest about being unavailable', () => {
   assert.match(assistant, /aria-label="Voice input is not available yet; use typing instead"/);
 });
 
-test('reduced-motion disables the orb, halo and trace animations', () => {
+test('reduced-motion disables the trace and thinking animations', () => {
   assert.match(assistantCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(assistantCss, /\.orbGlow, \.orbGlow::before, \.waveTrace, \.thinking i \{ animation: none; \}/);
+  assert.match(assistantCss, /\.waveTrace, \.thinking i \{ animation: none; \}/);
+});
+
+test('the assistant grounds answers in a bounded public web search for the latest updates', () => {
+  assert.ok(ai.includes('html.duckduckgo.com/html/'), 'web search hits the bounded public endpoint');
+  assert.match(ai, /WEB_SEARCH_HOSTS/);
+  assert.match(ai, /WEB_SEARCH: fresh/);
+  assert.match(ai, /maxBytes: 200_000/);
+});
+
+test('route questions get a journey comparison table with cost and time per way to travel', () => {
+  assert.match(ai, /export type AssistantOption = \{ mode: string; cost: string; time: string; note: string \}/);
+  assert.match(ai, /"options": 2-6 transport choices/);
+  assert.match(ai, /"options" is empty unless a journey is asked about/);
+  const validated = ai.match(/const options = Array\.isArray\(record\.options\)[\s\S]*?\.slice\(0, 6\)/)?.[0] ?? '';
+  assert.ok(validated.includes('mode && cost && time'), 'rows without cost or time are dropped');
+  assert.match(assistant, /Ways to travel · costs are estimates<\/caption>/);
+  assert.match(assistant, /<th scope="col">Option<\/th><th scope="col">Cost<\/th><th scope="col">Time<\/th><th scope="col">Good to know<\/th>/);
+  assert.match(assistantCss, /\.optionsTable \{/);
+});
+
+test('the assistant history button keeps conversations on the device and wipes them after 10 days', () => {
+  assert.match(assistant, /<span>History<\/span>/);
+  assert.match(assistant, /aria-expanded=\{historyOpen\}/);
+  assert.match(assistant, /HISTORY_TTL = 10 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(assistant, /loadHistory\(\)\.filter|entry\.at > floor/);
+  assert.match(assistant, /wipe themselves after 10 days/);
+  assert.match(assistantCss, /\.historyPanel \{/);
+});
+
+test('the chat page is a fixed, white-themed screen that never sways', () => {
+  assert.match(assistantCss, /\.root \{[\s\S]*?height: calc\(100dvh - 72px\);[\s\S]*?background: #ffffff;/);
+  assert.match(assistantCss, /@media \(max-width: 960px\) \{ \.root \{ height: calc\(100dvh - 64px\); \} \}/);
+  assert.match(assistantCss, /\.composer \{ flex-shrink: 0;/);
+  assert.match(assistantCss, /overscroll-behavior: contain/);
+  assert.doesNotMatch(assistantCss, /animation:[^;]*scale|@keyframes orbBreathe|@keyframes orbHalo/);
+  assert.match(assistant, /<div className=\{styles\.topbar\}>/);
+});
+
+test('the history panel closes with Escape, restores focus, and ignores picks while busy', () => {
+  assert.match(assistant, /ref=\{historyButtonRef\}/);
+  assert.match(assistant, /function closeHistory\(\) \{[\s\S]*?setHistoryOpen\(false\);[\s\S]*?historyButtonRef\.current\?\.focus\(\);/);
+  assert.match(assistant, /if \(event\.key === "Escape"\) closeHistory\(\)/);
+  assert.match(assistant, /function reopen\(entry: HistoryEntry\) \{\n    if \(busy\) return;[\s\S]*?conversationId\.current = entry\.id;/);
+});
+
+test('expired history entries are wiped from storage on read, not just hidden', () => {
+  assert.match(assistant, /if \(entries\.length < parsed\.length\) \{\n      try \{ window\.localStorage\.setItem\(HISTORY_KEY, JSON\.stringify\(entries\)\); \} catch \{\}\n    \}/);
+});
+
+test('web search results require a snippet from the same result block as the title', () => {
+  assert.ok(ai.includes('page.text.match(/<a[^>]+class="result__a"[^>]*>[\\s\\S]*?<\\/a>[\\s\\S]*?class="result__snippet"'), 'the row regex requires a snippet after the title');
+  assert.ok(!ai.includes('(?:class="result__snippet"'), 'the snippet group is no longer optional');
+});
+
+test('map assistant text colors meet contrast on cobalt surfaces', () => {
+  assert.match(assistantCss, /\.me p \{ background: #477fe0; border-color: #477fe0; color: var\(--palette-midnight, #0A1023\);/);
+  assert.match(assistantCss, /\.me \.speaker \{ color: var\(--palette-royal-steel, #294B91\); \}/);
+  assert.match(assistantCss, /\.directionsLink \{[\s\S]*?color: var\(--palette-midnight, #0A1023\);/);
+  assert.match(pushCss, /@media \(forced-colors: active\) \{ \.title:focus, \.title:focus-visible \{ outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; \} \}/);
+  assert.match(pushCss, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: 0 0 0 3px #477fe0;/);
 });
 
 test('visitor corrections are private, rate-limited, size-limited, and pending-only until review', () => {
