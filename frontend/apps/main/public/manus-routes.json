@@ -16,7 +16,13 @@
       "path": "/auth"
     },
     {
+      "path": "/broadcasters"
+    },
+    {
       "path": "/business-directory"
+    },
+    {
+      "path": "/careers"
     },
     {
       "path": "/contact"
@@ -94,7 +100,13 @@
       "path": "/admin/broadcast"
     },
     {
+      "path": "/admin/broadcasters"
+    },
+    {
       "path": "/admin/business-review"
+    },
+    {
+      "path": "/admin/careers"
     },
     {
       "path": "/admin/enquiries"

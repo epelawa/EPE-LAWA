@@ -30,7 +30,7 @@ test("public shell stays light and the all-viewport drawer is account-only", () 
   assert.match(navCss, /\.site-head__menu\s*\{[^}]*display:inline-flex/);
   assert.match(header, /MOBILE_GROUPS\.map\(renderMobileGroup\)/);
   for (const group of ["Read", "Community", "Explore", "EPE LAWA"]) assert.match(menu, new RegExp(`label: "${group}"`));
-  assert.match(navCss, /\.drawer-group ul/);
+  assert.match(navCss, /\.drawer-group__panel > ul/);
   assert.doesNotMatch(navCss, /\.drawer-list|\.drawer-foot-links/);
 	assert.match(header, /<BrandLockup size=\{32\} \/>/);
   assert.match(header, /<span className="home-brand-tagline">The Voice of Epe Division<\/span>/);

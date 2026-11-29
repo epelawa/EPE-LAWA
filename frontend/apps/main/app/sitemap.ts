@@ -15,6 +15,8 @@ export const publicPaths = [
   "/business-directory",
   "/tourism",
   "/radio",
+  "/broadcasters",
+  "/careers",
   "/who-is-who",
   "/about",
   "/contact",

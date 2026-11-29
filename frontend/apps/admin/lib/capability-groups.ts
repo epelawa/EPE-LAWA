@@ -43,6 +43,10 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
     capabilities: [{ key: "radio.manage", label: "Manage programmes and schedule" }],
   },
   {
+    label: "Careers",
+    capabilities: [{ key: "careers.manage", label: "Publish job openings and review applications" }],
+  },
+  {
     label: "Backups",
     capabilities: [
       { key: "backup.read", label: "View database backups" },

@@ -26,6 +26,7 @@ const overviewPages: NavItem[] = [
 const mediaPages: NavItem[] = [
   { label: "Media library", href: "/media", hint: "Public photo archive and media records", group: "MEDIA" },
   { label: "Radio", href: "/radio", hint: "Programmes, rights and schedule", primary: true, group: "MEDIA" },
+  { label: "Broadcasters", href: "/broadcasters", hint: "On-air roster profiles", group: "MEDIA" },
 ];
 
 const peopleAndWorkPages: NavItem[] = [
@@ -39,6 +40,7 @@ const peopleAndWorkPages: NavItem[] = [
   { label: "Tourism", href: "/tourism", hint: "Tourism submissions", group: "PEOPLE & WORK" },
   { label: "Map corrections", href: "/map-corrections", hint: "Privately review and verify map suggestions", group: "PEOPLE & WORK" },
   { label: "Events", href: "/events", hint: "Community event submissions", group: "PEOPLE & WORK" },
+  { label: "Careers", href: "/careers", hint: "Job postings and applications", group: "PEOPLE & WORK" },
   { label: "Ads", href: "/ads", hint: "Businesses shown in the public ad carousel", group: "PEOPLE & WORK" },
 ];
 
@@ -95,6 +97,8 @@ const itemCapabilities: Record<string, string[]> = {
   "/newsroom/new": ["article.create"],
   "/itan-ilu-mi/review": ["article.create"],
   "/radio": ["radio.manage"],
+  "/broadcasters": ["radio.manage"],
+  "/careers": ["careers.manage"],
   "/corrections": ["article.review"],
   "/moderation/forum": ["moderation.review"],
   "/moderation/comments": ["moderation.review"],
