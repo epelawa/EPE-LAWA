@@ -1,7 +1,7 @@
 /* Business profile — a credible storefront. Full-bleed page; each band owns its gutter. */
 
 .page { padding-bottom: clamp(40px, 7vw, 72px); color: var(--ep-text); }
-.container { width: min(100% - 2rem, 1200px); margin-inline: auto; }
+.container { width: min(100% - 2rem, var(--content-max, 1160px)); margin-inline: auto; }
 
 .identityBand { padding: 8px 0 clamp(20px, 3vw, 28px); border-bottom: 1px solid var(--ep-border-subtle); background: var(--ep-surface); }
 .identity { display: flex; align-items: center; gap: clamp(14px, 2.5vw, 24px); margin-top: 8px; }

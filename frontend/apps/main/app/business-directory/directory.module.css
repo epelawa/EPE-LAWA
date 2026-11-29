@@ -2,7 +2,7 @@
    through .container, so nothing depends on .site-main padding. Palette per AGENTS.md. */
 
 .page { padding-bottom: clamp(48px, 8vw, 80px); color: var(--ep-text); }
-.container { width: min(100% - 2rem, 1200px); margin-inline: auto; }
+.container { width: min(100% - 2rem, var(--content-max, 1160px)); margin-inline: auto; }
 
 /* Hero: solid Midnight band, no gradient. Kept short so results start above the fold on phones. */
 .hero { padding: clamp(28px, 5vw, 56px) 0 clamp(24px, 4vw, 40px); background: var(--ep-color-midnight); color: #fff; }
