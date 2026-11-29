@@ -148,7 +148,7 @@ test('reduced-motion disables the trace and thinking animations', () => {
 });
 
 test('the assistant grounds answers in a bounded public web search for the latest updates', () => {
-  assert.match(ai, /html\.duckduckgo\.com\/html\//);
+  assert.ok(ai.includes('html.duckduckgo.com/html/'), 'web search hits the bounded public endpoint');
   assert.match(ai, /WEB_SEARCH_HOSTS/);
   assert.match(ai, /WEB_SEARCH: fresh/);
   assert.match(ai, /maxBytes: 200_000/);
