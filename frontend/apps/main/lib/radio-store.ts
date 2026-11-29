@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { EAGLE_FM } from "./eagle-radio";
 import { GUTS_FM } from "./guts-radio";
 import { RADIO_LAGOS_1075 } from "./radio-lagos";
 
@@ -13,7 +14,7 @@ import { RADIO_LAGOS_1075 } from "./radio-lagos";
  * the same stream running from page to page without restarting it.
  */
 
-export type StationId = "lagos" | "guts";
+export type StationId = "lagos" | "guts" | "eagle";
 export type RadioStation = { id: StationId; name: string; frequency: string; streamUrl: string };
 export type PlaybackStatus = "idle" | "connecting" | "playing" | "paused" | "slow" | "blocked" | "error" | "offline";
 
@@ -40,6 +41,14 @@ export const GUTS_STATION: RadioStation = {
   frequency: GUTS_FM.frequency,
   streamUrl: GUTS_FM.streamUrl,
 };
+export const EAGLE_STATION: RadioStation = {
+  id: "eagle",
+  name: EAGLE_FM.name,
+  frequency: EAGLE_FM.frequency,
+  streamUrl: EAGLE_FM.streamUrl,
+};
+
+const STATIONS_BY_ID: Record<StationId, RadioStation> = { lagos: LAGOS_STATION, guts: GUTS_STATION, eagle: EAGLE_STATION };
 
 const SLOW_AFTER_MS = 8000;
 
@@ -75,7 +84,7 @@ export function useRadio(): RadioSnapshot {
 }
 
 export function currentStation(state: RadioSnapshot = snapshot): RadioStation {
-  return state.stationId === "lagos" ? LAGOS_STATION : GUTS_STATION;
+  return STATIONS_BY_ID[state.stationId] ?? LAGOS_STATION;
 }
 
 export function isActive(status: PlaybackStatus) {
