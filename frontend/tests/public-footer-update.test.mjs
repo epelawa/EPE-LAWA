@@ -33,11 +33,17 @@ test('mobile footer presents quick links and topics in three columns with wrappi
 test('footer Google preferred-sources CTA uses the EPE LAWA query and safe new-tab behavior', async () => {
   const footer = await read('components/news-footer.tsx');
   const styles = await read('components/news-footer.module.css');
+  // Owner brief: the block speaks in EPE LAWA's own words, the query uses the
+  // live domain, the Google boilerplate copy is gone, and the mark sits beside
+  // the heading with no pill surface or white outline under it.
   assert.match(footer, /Add us as your verified news source on Google/);
   assert.match(footer, /Choose EPE LAWA as a preferred source and Search shows our reporting first\./);
-  assert.doesNotMatch(footer, /Tailor your Search experience|Google decides which sources are available/);
+  assert.match(footer, /className=\{styles\.googleMark\}/, 'the Google mark sits beside the heading');
+  assert.match(footer, /fill="#4285F4"/, 'the mark is the four-colour Google G');
+  assert.doesNotMatch(footer, /Tailor your Search experience|Make Search your own|Google decides which sources are available/);
   assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.com"/);
-  assert.match(footer, /viewBox="0 0 48 48"/);
+  assert.doesNotMatch(footer, /epelawa\.ng/);
+  assert.match(footer, /Choose EPE LAWA in Google Source preferences/);
   assert.match(footer, /target="_blank" rel="noopener noreferrer"/);
   assert.match(styles, /\.preferredSourcesButton:focus-visible/);
   assert.doesNotMatch(styles, /outline:3px solid #fff/);

@@ -15,8 +15,10 @@ type Phase = "intro" | "working" | "success" | "denied" | "error";
 
 /** Routes where an interruption would get in the way of a task. */
 const QUIET_ROUTES = /^\/(login|auth|forgot-password|newsletter|support|contact|advertise|enquiry|business-directory\/submit|forum\/new|itan-ilu-mi\/correction|dashboard)(\/|$)/;
-/** Owner brief (turn 4): shown as soon as a visitor arrives; the short delay only lets the page paint first. */
-const SHOW_AFTER_MS = 600;
+/** Owner brief: never on arrival. After about a minute on site, a scroll to the footer, or a move to the next page. */
+const SHOW_AFTER_MS = 60000;
+/** Short paint delay when the trigger is navigation, so the new page settles first. */
+const SHOW_AFTER_NAVIGATION_MS = 1200;
 
 function busyWithForm() {
   const active = document.activeElement;
@@ -25,7 +27,8 @@ function busyWithForm() {
 
 /**
  * First-visit push onboarding. Shown once to every visitor (no account needed:
- * the browser subscription itself is the subscriber), as soon as they arrive,
+ * the browser subscription itself is the subscriber), never on arrival: after
+ * about a minute on site, a scroll to the footer, or a move to the next page,
  * as a centred modal over the dimmed page (owner's NEWZIA reference, turn 26). Only when web push is enabled and the
  * browser supports it, never on task routes, over another dialog or while the
  * visitor is typing. The native permission prompt is requested only from
@@ -44,6 +47,7 @@ export default function PushOnboarding({ smokeTest = false }: { smokeTest?: bool
   const titleId = useId();
   const copyId = useId();
   const cardRef = useRef<HTMLElement>(null);
+  const landedPathname = useRef<string | null>(null);
   const quiet = QUIET_ROUTES.test(pathname);
 
   // Keeps an existing, already-permitted subscription registered (never prompts).
@@ -63,6 +67,8 @@ export default function PushOnboarding({ smokeTest = false }: { smokeTest?: bool
   useEffect(() => {
     if (smokeTest || visible || quiet) return;
     if (pushSupport() !== "supported" || pushPermission() !== "default" || onboardingSeen()) return;
+    const navigated = landedPathname.current !== null && landedPathname.current !== pathname;
+    landedPathname.current = pathname;
     let cancelled = false;
     let timer = 0;
     const attempt = async () => {
@@ -78,9 +84,22 @@ export default function PushOnboarding({ smokeTest = false }: { smokeTest?: bool
       returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setVisible(true);
     };
-    timer = window.setTimeout(attempt, SHOW_AFTER_MS);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [quiet, visible]);
+    timer = window.setTimeout(attempt, navigated ? SHOW_AFTER_NAVIGATION_MS : SHOW_AFTER_MS);
+    let observer: IntersectionObserver | null = null;
+    if (!navigated) {
+      const footer = document.querySelector("footer");
+      if (footer) {
+        observer = new IntersectionObserver((entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer?.disconnect();
+          observer = null;
+          void attempt();
+        }, { threshold: 0.2 });
+        observer.observe(footer);
+      }
+    }
+    return () => { cancelled = true; window.clearTimeout(timer); observer?.disconnect(); };
+  }, [quiet, visible, pathname]);
 
   useEffect(() => {
     if (visible) headingRef.current?.focus({ preventScroll: true });

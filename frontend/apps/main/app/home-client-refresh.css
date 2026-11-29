@@ -16,6 +16,9 @@
 .home-radio__icon { display: grid; width: 56px; height: 56px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #294b91; }
 .home-radio h2 { margin: 0; font-size: clamp(1.1rem, 2vw, 1.4rem); }
 .home-radio p:last-child { margin: 4px 0 0; color: #dce7fa; font-size: 13px; }
+.home-radio__stations { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 0 0; padding: 0; list-style: none; }
+.home-radio__stations li { color: #dce7fa; font-size: 13px; }
+.home-radio__stations strong { color: white; font-weight: 700; }
 .home-radio__action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 10px 18px; border: 1px solid #dce7fa; border-radius: 999px; color: white; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .home-radio__action:hover { background: #294b91; }
 .public-home .home-news { padding-block: 34px 20px; }
@@ -60,7 +63,7 @@
 .home-photo-control__button { min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: #294b91; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .home-photo-control__button:focus-visible { outline: 2px solid #294b91; outline-offset: 2px; }
 .home-discovery { padding-top: 4px; }
-.home-radio { min-height: 150px; padding: 26px 30px; background: radial-gradient(circle at 75% 0, #1d55ad, transparent 40%), #071936; }
+.home-radio { min-height: 150px; padding: 26px 30px; background: #071936; }
 .home-radio h2 { font-size: clamp(1.35rem, 2.7vw, 2.2rem); }
 .home-radio__action { background: #ffdb29; border-color: #ffdb29; color: #0a1023; }
 .home-radio__action:hover { background: #fff0a0; color: #0a1023; }

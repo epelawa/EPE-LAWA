@@ -111,3 +111,66 @@ test('Radio staff can edit schedule and programme revisions',async()=>{
  assert.match(page,/aria-live/);
  assert.doesNotMatch(actions,/rights_note.*console\.(log|error)/);
 });
+
+test('Eagle FM joins the player and the homepage promotes all three stations', async()=>{
+ const eagle=await read('frontend/apps/main/lib/eagle-radio.ts');
+ const store=await read('frontend/apps/main/lib/radio-store.ts');
+ const player=await read('frontend/apps/main/components/radio-player.tsx');
+ const home=await read('frontend/apps/main/app/page.tsx');
+ const css=await read('frontend/apps/main/app/home-client-refresh.css');
+ assert.ok(eagle.includes('streamUrl: "https://stream.zeno.fm/tqfux3rznv8uv"'), 'Eagle FM uses its HTTPS Zeno stream');
+ assert.match(store,/export type StationId = "lagos" \| "guts" \| "eagle"/);
+ assert.match(store,/STATIONS_BY_ID\[state\.stationId\] \?\? LAGOS_STATION/);
+ assert.match(player,/id: "eagle", name: EAGLE_FM\.name, frequency: EAGLE_FM\.frequency, mark: "EF"/);
+ assert.match(player,/eagleUnavailable/);
+ assert.match(home,/Live radio<\/h2>/);
+ for (const line of ['<strong>Radio Lagos</strong> 107.5 FM','<strong>Guts FM</strong> 104.9 FM','<strong>Eagle FM</strong> 102.5 FM']) assert.ok(home.includes(line), line);
+ assert.match(css,/\.home-radio__stations \{/);
+ assert.doesNotMatch(css,/radial-gradient\(circle at 75% 0, #1d55ad/);
+});
+
+test('the radio page is refined, not rebuilt: consistent controls, no kicker, calm states', async()=>{
+ const pageStyles=await read('frontend/apps/main/app/radio/radio-page.module.css');
+ const playerStyles=await read('frontend/apps/main/components/radio-player.module.css');
+ const player=await read('frontend/apps/main/components/radio-player.tsx');
+ const scheduleStyles=await read('frontend/apps/main/components/radio-schedule.module.css');
+ const reminder=await read('frontend/apps/main/components/radio-reminder.tsx');
+ const page=await read('frontend/apps/main/app/radio/page.tsx');
+ const programmes=await read('frontend/apps/main/app/radio/programmes/page.tsx');
+ // Hero: one headline, one lede, two consistent rounded-rectangle actions.
+ assert.doesNotMatch(pageStyles,/border-radius: 999px/,'hero controls are rounded rectangles, not pills');
+ assert.match(pageStyles,/\.primaryAction, \.secondaryAction \{[\s\S]*?min-height: 44px/);
+ assert.match(pageStyles,/\.primaryAction, \.secondaryAction \{[\s\S]*?border-radius: 12px;/);
+ // Player: no eyebrow kicker; status badge and retry are rounded, not pills.
+ assert.doesNotMatch(player,/styles\.kicker/);
+ assert.doesNotMatch(playerStyles,/999px/,'no pills remain in the player');
+ assert.match(playerStyles,/\.indicator \{[^}]*border-radius: 8px;/);
+ assert.match(playerStyles,/\.retry \{[^}]*border-radius: 12px;/);
+ // A failed stream shows one compact note, not a dominating error.
+ assert.match(playerStyles,/\.note \{ margin: 0; padding: 10px 12px; border: 1px solid #E8D9C4; border-radius: 10px; background: #FBF4EA;/);
+ // Station selector keeps breathing room and honest active indication.
+ assert.match(playerStyles,/\.stationList \{[^}]*gap: 10px;/);
+ assert.match(playerStyles,/\.stationList button\[aria-pressed="true"\]/);
+ // Schedule empty state is a small panel.
+ assert.match(scheduleStyles,/\.empty \{ display: grid; gap: 4px; padding: 12px 14px;/);
+ // Reminders: one compact explanation, Thursday 1:30 pm WAT kept.
+ assert.match(reminder,/Thursdays at 1:30 pm WAT/);
+ assert.doesNotMatch(reminder,/sent automatically the moment a scheduled EPE LAWA programme goes on air, even when this site is closed\. No account needed\.<\/p>/);
+ // Explore keeps all four destinations, including the weekly grid anchor.
+ for (const href of ['href="/radio/programmes"','href="/radio/programmes#weekly-grid"','href="/radio/reminders"','href="/news"']) assert.match(page,new RegExp(href.replace('/','\\/')));
+ assert.match(programmes,/id="weekly-grid"/);
+ // Metadata names every configured station.
+ assert.match(page,/Guts FM 104\.9 and Eagle FM 102\.5/);
+});
+
+test('the radio page trims the hero note and the inline reminder section at the owner request', async()=>{
+ const page=await read('frontend/apps/main/app/radio/page.tsx');
+ const pageStyles=await read('frontend/apps/main/app/radio/radio-page.module.css');
+ assert.doesNotMatch(page,/Streams start only when you press Play/, 'the hero note is gone');
+ assert.doesNotMatch(page,/Never miss a programme/, 'the inline reminder section is gone from the landing page');
+ assert.doesNotMatch(page,/RadioReminderSettings/, 'reminder settings live on the dedicated reminders page only');
+ assert.doesNotMatch(pageStyles,/heroNote|\.reminder \{/);
+ // The dedicated reminders page keeps the full settings experience.
+ const reminders=await read('frontend/apps/main/app/radio/reminders/page.tsx');
+ assert.match(reminders,/RadioReminderSettings/);
+});

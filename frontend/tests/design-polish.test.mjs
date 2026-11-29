@@ -168,15 +168,22 @@ test("home sections paint immediately: no scroll-triggered reveal machinery", ()
   assert.doesNotMatch(homeCss, /data-visible|animation-timeline/);
 });
 
-test("primary buttons use a rounded-rectangle radius, not pills", () => {
+test("primary buttons use a rounded-rectangle radius, not pills, and stay compact", () => {
   const publicCss = read("frontend/apps/main/app/globals.css");
   const buttonRule = publicCss.match(/\.btn-primary,\.btn-secondary,\.btn-ghost \{[^}]*\}/)?.[0] ?? "";
   assert.match(buttonRule, /border-radius: var\(--ep-radius-md\)/);
   assert.doesNotMatch(buttonRule, /--ep-radius-pill/);
+  assert.match(buttonRule, /padding: var\(--ep-space-2\) var\(--ep-space-4\)/, "buttons are compact: 8px/16px padding, not the old 12px/24px");
   const plainButton = publicCss.match(/button:not\(\[class\]\) \{[^}]*\}/)?.[0] ?? "";
   assert.match(plainButton, /border-radius: var\(--ep-radius-md\)/);
+  assert.match(plainButton, /padding: var\(--ep-space-2\) var\(--ep-space-4\)/);
   const iconButton = publicCss.match(/\.btn-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(iconButton, /border-radius: var\(--ep-radius-md\)/);
+  const footer = read("frontend/apps/main/components/news-footer.tsx");
+  assert.match(footer, /preferences\/source\?q=epelawa\.com/, 'the preferred-source link points at the real domain');
+  assert.doesNotMatch(footer, /epelawa\.ng/);
+  assert.match(footer, /Add us as your verified news source on Google/);
+  assert.doesNotMatch(footer, /Tailor your Search experience/, 'the Google boilerplate copy is gone');
 });
 
 test("site footer uses flat surfaces and rounded rectangles, not pills or gradients", () => {
@@ -203,4 +210,79 @@ test("site footer uses flat surfaces and rounded rectangles, not pills or gradie
   const langSwitch = publicCss.match(/\.lang-switch \{[^}]*\}/)?.[0] ?? "";
   assert.match(langSwitch, /border-radius: 12px/);
   assert.doesNotMatch(langSwitch, /999px/);
+});
+
+test("news landing drops kickers, pills, gradients and staggered load reveals", () => {
+  const listing = read("frontend/apps/main/app/news/listing.module.css");
+  const page = read("frontend/apps/main/app/news/page.tsx");
+
+  assert.doesNotMatch(listing, /999px|newsroom-rise|linear-gradient/);
+  assert.doesNotMatch(listing, /\.kicker/);
+  assert.doesNotMatch(page, /styles\.kicker|Latest reporting<\/p>/);
+  assert.match(listing, /\.searchSummary \{ display: inline-flex; min-height: 48px;[\s\S]*?border-radius: 12px;/);
+  assert.match(listing, /\.categoryLink \{ display: inline-flex; min-height: 48px;[\s\S]*?border-radius: 12px;/);
+  assert.match(listing, /\.imageFallback \{ display: grid; width: 100%; height: 100%; min-height: 150px; place-items: center; background: #e9f0fb;/);
+  assert.match(listing, /\.filterBar \{ position: relative; z-index: 2;[\s\S]*?background:#f6f9fe; \}/);
+  assert.match(listing, /\.filterTools \.newsSearchForm input \{ min-height:42px; border-radius:12px; \}/);
+  assert.match(listing, /\.filterTools \.newsSearchForm button \{ min-height:42px; padding:9px 16px; border-radius:12px; \}/);
+});
+
+test("article page controls are rounded rectangles, not pills", () => {
+  const article = read("frontend/apps/main/app/news/[slug]/article.module.css");
+
+  assert.doesNotMatch(article, /999px/);
+  assert.doesNotMatch(article, /linear-gradient/);
+  assert.match(article, /\.topBar \{ position: sticky;[\s\S]*?border-radius: 14px;/);
+  assert.match(article, /\.iconControl \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.shareButton \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.category \{[\s\S]*?border-radius: 8px;/);
+  assert.match(article, /\.breaking \{[\s\S]*?border-radius: 8px;/);
+  assert.match(article, /\.hashtag \{[\s\S]*?border-radius: 12px;/);
+  assert.match(article, /\.pill \{[\s\S]*?border-radius: 12px;/);
+});
+
+test("comment controls are rounded rectangles, not pills", () => {
+  const news = read("frontend/apps/main/app/news/news.module.css");
+  const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
+
+  const badge = news.match(/\.commentCountBadge \{[^}]*\}/)?.[0] ?? "";
+  assert.match(badge, /border-radius: 12px;/);
+  assert.doesNotMatch(badge, /999px/);
+  const vote = news.match(/\.commentVoteButton \{[^}]*\}/)?.[0] ?? "";
+  assert.match(vote, /border-radius: 12px;/);
+  assert.match(thread, /styles\.commentCountBadge/);
+  assert.doesNotMatch(thread, /commentCountPill/);
+});
+
+test("modal focus is a soft rounded ring, never a square outline", () => {
+  const globals = read("frontend/apps/main/app/globals.css");
+  assert.match(globals, /:where\(\[role="dialog"\], \[aria-modal="true"\], dialog\[open\]\) :where\(a, button, input, select, textarea, summary\):focus-visible \{ outline: none; box-shadow: 0 0 0 3px rgb\(71 127 224 \/ \.38\); \}/);
+
+  const onboarding = read("frontend/apps/main/components/push-onboarding.module.css");
+  assert.doesNotMatch(onboarding, /box-shadow: 0 0 0 3px #477fe0/, "the focused heading carries no square blue box");
+  assert.match(onboarding, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: none; border-radius: 6px; \}/);
+  assert.doesNotMatch(onboarding, /outline: 3px solid/, "no square outlines remain in the notification modal");
+  const centre = read("frontend/apps/main/components/notification-centre.module.css");
+  assert.doesNotMatch(centre, /outline: 3px solid/);
+  const support = read("frontend/apps/main/components/floating-support.module.css");
+  assert.doesNotMatch(support, /outline:3px solid/);
+  const sponsor = read("frontend/apps/main/components/sponsor-popup.module.css");
+  assert.doesNotMatch(sponsor, /outline: 2px solid/);
+  const mapAssistant = read("frontend/apps/main/app/map/map-assistant.module.css");
+  assert.doesNotMatch(mapAssistant, /\.history(Clear|Close|Item):focus-visible \{ outline: \d/, "the map history dialog uses the rounded ring too");
+});
+
+test("the notification onboarding card is compact", () => {
+  const onboarding = read("frontend/apps/main/components/push-onboarding.module.css");
+  const card = onboarding.match(/\.card \{[^}]*\}/)?.[0] ?? "";
+  assert.match(card, /gap: 10px;/);
+  assert.match(card, /padding: 22px 26px 18px;/);
+  const brand = onboarding.match(/\.brandMark, \.badge \{[^}]*\}/)?.[0] ?? "";
+  assert.match(brand, /width: 44px;/);
+  assert.match(brand, /height: 44px;/);
+  assert.match(onboarding, /font-size: clamp\(1\.18rem, 3\.6vw, 1\.42rem\);/, "the title scale is one step smaller");
+  const cta = onboarding.match(/\.cta \{[^}]*\}/)?.[0] ?? "";
+  assert.match(cta, /min-height: 46px;/);
+  const mobile = onboarding.match(/@media \(max-width: 600px\) \{[\s\S]*?\n\}\n/)?.[0] ?? "";
+  assert.match(mobile, /padding: 18px 20px max\(18px, env\(safe-area-inset-bottom\)\);/, "the mobile card is shorter too");
 });

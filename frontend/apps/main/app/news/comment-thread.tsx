@@ -125,7 +125,7 @@ export async function CommentThread({ articleId, slug, notice }: Props) {
       <div>
         <h2>{!error && comments.length < 100 && visibleCount > 0 ? `Comments (${visibleCount})` : "Comments"}</h2>
       </div>
-      {!error && comments.length < 100 ? <span className={styles.commentCountPill} aria-hidden="true"><MessageCircleIcon size={15} /> {visibleCount}</span> : null}
+      {!error && comments.length < 100 ? <span className={styles.commentCountBadge} aria-hidden="true"><MessageCircleIcon size={15} /> {visibleCount}</span> : null}
     </header>
     {noticeText ? <Notice tone={alertNotice ? "warning" : "success"} role={alertNotice ? "alert" : "status"}>{noticeText}</Notice> : null}
     {reviewer ? <Panel className="ui-subtle" aria-labelledby="comment-review-title">

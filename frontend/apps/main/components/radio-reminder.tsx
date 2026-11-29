@@ -81,8 +81,7 @@ export function RadioReminderSettings({ confirm = false, compact = false }: { co
   return <div className="ui-stack-sm">
     {/* Turn 5: the Thursday 1:30 pm send is a database fallback, not a published programme, so
         it is described as reminder timing and never shown as a scheduled show. */}
-    <p className="ui-muted">This is a browser push notification on this device, sent automatically the moment a scheduled EPE LAWA programme goes on air, even when this site is closed. No account needed.</p>
-    <p className="ui-muted">While the programme schedule is being updated, one weekly reminder is sent on Thursdays at 1:30 pm WAT.</p>
+    <p className="ui-muted">A browser notification on this device the moment a scheduled EPE LAWA programme goes on air, even when the site is closed. No account needed. While the schedule is being updated, a weekly reminder arrives Thursdays at 1:30 pm WAT.</p>
     {state === "unavailable" ? <p className="ui-muted">Push notifications are not available in this browser. On iPhone or iPad, add EPE LAWA to your Home Screen first, then open it from there.</p> : null}
     {state === "denied" ? <p className="ui-muted">Notifications are blocked for this site. Allow them in your browser settings, then reload this page.</p> : null}
     {state === "off" && confirm && !confirming ? <button type="button" className="btn-secondary" onClick={() => setConfirming(true)}>Remind me when radio goes on air</button> : null}

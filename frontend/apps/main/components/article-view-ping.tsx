@@ -1,22 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-
-const VIEWER_KEY = "epe-lawa:viewer-key";
-
-function viewerKey(): string {
-  try {
-    const existing = window.localStorage.getItem(VIEWER_KEY);
-    if (existing && /^[a-f0-9]{32}$/.test(existing)) return existing;
-    const key = crypto.randomUUID().replaceAll("-", "");
-    window.localStorage.setItem(VIEWER_KEY, key);
-    return key;
-  } catch {
-    // Storage may be unavailable; fall back to a per-page random key so the
-    // request still carries a well-formed value.
-    return crypto.randomUUID().replaceAll("-", "");
-  }
-}
+import { viewerKey } from "../lib/visitor-key";
 
 /**
  * Records one view per browser per UTC day through the `record_article_view`
