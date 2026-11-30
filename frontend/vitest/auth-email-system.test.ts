@@ -100,3 +100,34 @@ describe("password policy", () => {
     expect(passwordProblem("lagoon-market-sunrise")).toBeNull();
   });
 });
+
+describe("delivery failures are explained and do not fake a sent email", () => {
+  it("reports Resend's error name and message without the key", async () => {
+    const { deliverResendMessage, MailDeliveryError } = await import("../apps/main/lib/auth-mail-hook");
+    const fetcher = async () => new Response(JSON.stringify({ name: "validation_error", message: "The epelawa.com domain is not verified. key re_secret123" }), { status: 403 });
+    const message = { to: "a@b.co", subject: "s", text: "t", html: "h", idempotencyKey: "k" };
+    const error = await deliverResendMessage(message, { apiKey: "re_secret123", from: "EPE LAWA <hello@epelawa.com>" }, fetcher as typeof fetch).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MailDeliveryError);
+    expect(error).toMatchObject({ status: 403, code: "validation_error" });
+    expect((error as InstanceType<typeof MailDeliveryError>).detail).not.toContain("re_secret123");
+  });
+
+  it("falls back to hello@epelawa.com when AUTH_EMAIL_FROM is not set", async () => {
+    const { outgoingMailConfig } = await import("../apps/main/lib/auth-mail-hook");
+    expect(outgoingMailConfig({ RESEND_API_KEY: "synthetic" } as NodeJS.ProcessEnv).from).toBe("EPE LAWA <hello@epelawa.com>");
+  });
+
+  it("a failed send drops its token (no cooldown, no code screen) and logs the reason", () => {
+    const source = readFileSync(new URL("../apps/main/lib/auth-email/service.ts", import.meta.url), "utf8");
+    expect(source.match(/if \(!sent\) await discard\(db, issued\.id\);/g)?.length).toBe(3);
+    expect(source).toMatch(/await logEvent\(db, failureEvent\(error\), purpose, to\)/);
+  });
+
+  it("the email health check is token-gated and never returns the key", () => {
+    const route = readFileSync(new URL("../apps/main/app/api/health/email/route.ts", import.meta.url), "utf8");
+    expect(route).toMatch(/if \(!authorised\(url\.searchParams\.get\("token"\)\)\) return new Response\("Not found", \{ status: 404/);
+    expect(route).toMatch(/timingSafeEqual/);
+    expect(route).not.toMatch(/apiKey: mail\.apiKey|resendKey: process/);
+    expect(route).toMatch(/to: "delivered@resend\.dev"/);
+  });
+});
