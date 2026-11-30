@@ -9,9 +9,12 @@ test('shared public footer and paused signup render consistently across home, Ne
   for (const href of ['/about','/contact','/photo-credits','/privacy','/terms']) assert.ok(menu.includes(`"${href}"`), href);
   assert.match(layout, /<NewsFooter listing\s*\/>/);
   assert.match(footer, /<NewsletterForm id="news-listing-signup"/);
-  assert.match(footer, /Six links, per the owner brief/);
-  for (const href of ["/", "/news", "/itan-ilu-mi", "/radio", "/business-directory", "/map"]) assert.ok(footer.includes(`["${href}"`), href);
-  assert.equal((footer.match(/<QuickLinks \/>/g) ?? []).length, 2);
+  // Owner brief 2026-11-29: one two-column list, in this order, rendered once.
+  const order = ["/", "/news", "/radio", "/business-directory", "/map", "/itan-ilu-mi", "/events"].map((href) => footer.indexOf(`["${href}"`));
+  assert.ok(order.every((index) => index > 0), 'every footer link is present');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'footer links keep the brief order');
+  assert.equal((footer.match(/FOOTER_LINKS\.map/g) ?? []).length, 1);
+  assert.doesNotMatch(footer, /QuickLinks/);
   assert.doesNotMatch(home + advertise + listing + article + radio, /<NewsFooter/);
 });
 
@@ -23,28 +26,23 @@ test('error page includes accessible retry and decorative artwork with reduced m
   assert.match(styles, /prefers-reduced-motion:no-preference/);
 });
 
-test('mobile footer presents quick links and topics in three columns with wrapping and touch targets', async () => {
+test('footer link list is two columns on every screen with 44px touch targets', async () => {
   const css = await read('components/news-footer.module.css');
-  assert.match(css, /\.listingQuick \.quickLinks, \.column nav ul \{ grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(css, /\.listingColumn:not\(\.listingQuick\) nav \{ grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(css, /min-height:44px; padding:5px 0; font-size:\.8rem; line-height:1\.3; overflow-wrap:anywhere/);
+  assert.match(css, /\.listingLinks ul \{ display:grid; grid-template-columns:repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.listingLinks a \{[^}]*min-height:44px;[^}]*overflow-wrap:anywhere;/);
+  assert.doesNotMatch(css, /repeat\(3,minmax\(0,1fr\)\)/);
 });
 
-test('footer Google preferred-sources CTA uses the EPE LAWA query and safe new-tab behavior', async () => {
+test('footer Google preferred-source is one small link under the newsletter with safe new-tab behaviour', async () => {
   const footer = await read('components/news-footer.tsx');
   const styles = await read('components/news-footer.module.css');
-  // Owner brief: the block speaks in EPE LAWA's own words, the query uses the
-  // live domain, the Google boilerplate copy is gone, and the mark sits beside
-  // the heading with no pill surface or white outline under it.
+  const newsletter = footer.slice(footer.indexOf('className={styles.listingNewsletter}'), footer.indexOf('</section>', footer.indexOf('className={styles.listingNewsletter}')));
+  assert.match(newsletter, /<p className=\{styles\.preferredSource\}>/, 'the link sits inside the newsletter group');
   assert.match(footer, /Add us as your verified news source on Google/);
-  assert.match(footer, /Choose EPE LAWA as a preferred source and Search shows our reporting first\./);
-  assert.match(footer, /className=\{styles\.googleMark\}/, 'the Google mark sits beside the heading');
-  assert.match(footer, /fill="#4285F4"/, 'the mark is the four-colour Google G');
-  assert.doesNotMatch(footer, /Tailor your Search experience|Make Search your own|Google decides which sources are available/);
-  assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.com"/);
+  assert.doesNotMatch(footer, /googleMark|preferredSourcesButton|Tailor your Search experience/);
+  assert.match(footer, /href="https:\/\/www\.google\.com\/preferences\/source\?q=epelawa\.com" target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(footer, /epelawa\.ng/);
-  assert.match(footer, /Choose EPE LAWA in Google Source preferences/);
-  assert.match(footer, /target="_blank" rel="noopener noreferrer"/);
-  assert.match(styles, /\.preferredSourcesButton:focus-visible/);
-  assert.doesNotMatch(styles, /outline:3px solid #fff/);
+  assert.match(footer, /\(opens in a new tab\)/);
+  assert.match(styles, /\.preferredSource \{ margin:2px 0 0; font-size:\.78rem; \}/);
+  assert.match(styles, /\.preferredSource a:focus-visible/);
 });

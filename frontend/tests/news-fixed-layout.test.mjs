@@ -81,9 +81,10 @@ test("editorial text scales with user settings and headlines wrap cleanly", () =
   assert.doesNotMatch(styles, /font-size:[^;}]*clamp\([^)]*vw[^)]*px/);
 });
 
-test("footer links Epe Division places (no categories, turn 26) and newsletter signup fails closed", () => {
+test("footer has one link list (no categories, no topic list) and newsletter signup fails closed", () => {
   assert.doesNotMatch(footer, /from\("categories"\)/);
-  assert.match(footer, /EPE_LINKS/);
+  assert.match(footer, /FOOTER_LINKS/);
+  assert.doesNotMatch(footer, /EPE_LINKS|footer\.browseTopics/);
   assert.match(newsletter, /type="email"/);
   assert.match(newsletter, /disabled/);
   assert.match(newsletter, /temporarily unavailable/);

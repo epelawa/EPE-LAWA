@@ -1,5 +1,5 @@
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../../lib/form-server";
-import { answerMapQuestion, type AssistantOrigin, type AssistantTurn } from "../../../../lib/ai/map-assistant";
+import { answerMapQuestionStream, type AssistantEvent, type AssistantOrigin, type AssistantTurn } from "../../../../lib/ai/map-assistant";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -52,7 +52,26 @@ export async function POST(request: Request) {
   if (!(await formRateAllowance("map_assistant", PER_NETWORK_PER_HOUR))) return reply(429, { error: await formRateMessage() });
   let db;
   try { db = formAdminClient(); } catch { return reply(503, { error: "The assistant is unavailable right now." }); }
-  const result = await answerMapQuestion(db, turns, deviceOrigin);
-  if (!result.ok) return reply(503, { error: result.error });
-  return reply(200, { reply: result.reply });
+  // Streamed as one JSON event per line (NDJSON): a status line goes out at
+  // once, then the answer text word by word, then the full reply with places,
+  // fares and follow-ups. Weak networks see words instead of a long spinner.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: AssistantEvent) => {
+        try { controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch { /* the visitor left */ }
+      };
+      try {
+        await answerMapQuestionStream(db, turns, deviceOrigin, send);
+      } catch {
+        send({ type: "error", error: "The assistant could not answer just now. Please try again." });
+      } finally {
+        try { controller.close(); } catch { /* already closed */ }
+      }
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: { ...NO_STORE, "content-type": "application/x-ndjson; charset=utf-8", "x-accel-buffering": "no" },
+  });
 }

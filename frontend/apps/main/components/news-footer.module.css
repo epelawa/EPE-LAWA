@@ -1,78 +1,98 @@
-.footer { width:100%; margin-top:24px; background:#17264A; color:#fff; }
-.inner { display:grid; width:min(var(--content-max, 1160px),calc(100% - 48px)); margin-inline:auto; padding:40px 0 32px; grid-template-columns:minmax(210px,1.35fr) repeat(2,minmax(130px,.72fr)) minmax(250px,1.05fr); gap:32px; }
-.identity,.column { display:grid; align-content:start; gap:12px; min-width:0; }
-.brandLink { display:inline-flex; width:max-content; max-width:100%; color:#fff; text-decoration:none; }
-.identity :global(.brand) { color:#fff; }
-.identity :global(.brand__word),.identity :global(.brand__name) { color:#fff; }
-.identity p { max-width:30ch; color:#D8E0EF; font-size:.8125rem; line-height:1.6; }
-.column h2 { margin:0; color:#fff; font-size:.9375rem; font-weight:700; letter-spacing:0; }
-.column nav ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
-.column a { display:inline-flex; min-height:48px; align-items:center; color:#D8E0EF; font-size:.8125rem; line-height:1.5; text-decoration:none; }
-.column a:hover { color:#fff; text-decoration:underline; text-underline-offset:3px; }
-.newsletter > p { color:#D8E0EF; font-size:.75rem; line-height:1.45; }
-.legalLinks { display:flex; flex-wrap:wrap; gap:4px 14px; } .legalLinks a { color:#D8E0EF; text-underline-offset:2px; } .legalLinks a:hover { color:#fff; } .bottom { display:flex; width:min(var(--content-max, 1160px),calc(100% - 48px)); min-height:52px; margin-inline:auto; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid rgb(255 255 255 / .25); color:#D8E0EF; font-size:.6875rem; }
-@media (max-width:900px) { .inner { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; } }
-@media (max-width:520px) { .inner { width:calc(100% - 36px); padding:30px 0 24px; grid-template-columns:1fr; gap:24px; } .bottom { width:calc(100% - 36px); align-items:flex-start; flex-direction:column; justify-content:center; padding:12px 0; } }
+/* Site footer: navy surface, four groups separated by space rather than lines.
+   Headings are white; link text is a softer muted blue-grey; the newsletter
+   button carries the only accent colour, so it is the single focal point. */
 .listingFooter { background:#17264A; color:#eef4ff; }
 .listingFooter:global(.site-footer) { box-sizing:border-box; padding:0; }
-.listingInner { display:grid; width:min(var(--content-max, 1160px),calc(100% - 48px)); margin:auto; padding:54px 0 44px; grid-template-columns:2fr 1fr 1fr; gap:40px; }
-.listingIdentity p { max-width:32ch; margin:18px 0 22px; color:#c7d5ec; line-height:1.6; }
-.listingIdentity :global(.brand__word),.listingIdentity :global(.brand__name) { color:#fff; }
-.socialLinks { display:flex; flex-wrap:wrap; gap:10px; }
-.socialLinks a { display:inline-flex; align-items:center; min-height:48px; gap:8px; padding:0 15px; border:1px solid rgb(204 220 246 / .3); border-radius:12px; background:rgb(255 255 255 / .08); color:#fff; text-decoration:none; font-size:.85rem; font-weight:700; transition:transform .2s,background-color .2s; }
-.socialLinks svg { width:19px; height:19px; }
-.socialLinks a:hover { color:#fff; background:#294b91; transform:translateY(-2px); }
-.listingColumn h2 { margin:0 0 14px; color:#fff; font-size:.9rem; }
-.listingColumn nav { display:grid; }
-.listingColumn a { display:flex; min-height:44px; align-items:center; color:#d1dff3; font-size:.85rem; text-decoration:none; }
-.listingColumn a:hover { color:#fff; text-decoration:underline; text-underline-offset:4px; }
-.listingBottom { display:flex; flex-wrap:wrap; gap:12px 24px; width:min(var(--content-max, 1160px),calc(100% - 48px)); margin:auto; padding:20px 0; border-top:1px solid rgb(255 255 255 / .25); color:#c7d5ec; font-size:.75rem; }
-.listingBottom a { margin-left:auto; color:#e0eafa; }
-@media(max-width:700px) { .listingInner { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; } .listingIdentity { grid-column:1 / -1; } }
-@media(max-width:420px) { .listingInner,.listingBottom { width:calc(100% - 32px); } }
-@media(prefers-reduced-motion:reduce) { .socialLinks a:hover { transform:none; } }
-.listingColumn > p { margin:0 0 10px; color:#c7d5ec; font-size:.85rem; line-height:1.6; }
 
-/* The newsletter is a full-width feature rather than another footer column. */
-.listingNewsletter { grid-column: 1 / -1; display:grid; justify-items:center; gap:12px; width:100%; min-width:0; padding:clamp(20px,4vw,38px) 0 8px; text-align:center; }
-.listingNewsletter h2 { margin:0; color:#fff; font-size:clamp(1.45rem,3vw,2rem); line-height:1.2; }
-.listingNewsletter > p { margin:0; color:#c7d5ec; font-size:.9rem; line-height:1.5; }
-.listingNewsletter form,.listingNewsletter > div { width:min(100%,760px); }
+.listingInner {
+  display:grid;
+  width:min(var(--content-max, 1160px), calc(100% - 48px));
+  margin:auto;
+  padding:clamp(44px, 6vw, 64px) 0 clamp(36px, 5vw, 52px);
+  grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  gap:clamp(36px, 5vw, 64px);
+}
 
-/* The shared menu is kept in sync with the drawer and wraps on small screens. */
-.listingQuick { min-width:0; }
-.listingQuick .quickLinks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; list-style:none; padding:0; margin:0; }
-.listingColumn a { overflow-wrap:anywhere; }
-/* Turn 5: fixed track minimums (200+300+140px + gaps) overflowed 701–770px viewports; the tracks now
-   shrink and the gap is fluid, so three columns fit from the 700px breakpoint up. */
-.listingInner { grid-template-columns:minmax(0,1fr) minmax(0,1.8fr) minmax(0,.7fr); gap:clamp(20px,3vw,40px); }
-@media(max-width:700px) { .listingInner { grid-template-columns:1fr; } .listingIdentity { grid-column:auto; } }
-@media(max-width:700px) {
-  .listingQuick .quickLinks, .column nav ul { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px 10px; }
-  .listingColumn:not(.listingQuick) nav { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px 10px; }
-  .listingQuick .quickLinks li, .column nav li, .listingColumn nav a { min-width:0; }
-  .listingColumn a, .column a { min-height:44px; padding:5px 0; font-size:.8rem; line-height:1.3; overflow-wrap:anywhere; }
+/* 1. Identity */
+.listingIdentity { display:grid; align-content:start; gap:16px; min-width:0; }
+.brandLink { display:inline-flex; width:max-content; max-width:100%; color:#fff; text-decoration:none; }
+.listingIdentity :global(.brand__word), .listingIdentity :global(.brand__name) { color:#fff; }
+.tagline { max-width:30ch; margin:0; color:#aebbd2; font-size:.92rem; line-height:1.55; }
+.socialLinks { display:flex; gap:10px; margin:4px 0 0; padding:0; list-style:none; }
+.socialLinks a {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:12px;
+  background:rgb(255 255 255 / .07);
+  color:#d6dfef;
+  transition:background-color .15s, color .15s;
+}
+.socialLinks svg { width:20px; height:20px; }
+.socialLinks a:hover { background:rgb(255 255 255 / .14); color:#fff; }
+.socialLinks a:focus-visible { outline:3px solid #a7c5f5; outline-offset:2px; }
+
+/* 2. One link list, two columns */
+.listingLinks ul { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px 24px; margin:0; padding:0; list-style:none; }
+.listingLinks a {
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  color:#aebbd2;
+  font-size:.9rem;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.listingLinks a:hover { color:#fff; text-decoration:underline; text-underline-offset:4px; }
+.listingLinks a:focus-visible { outline:3px solid #a7c5f5; outline-offset:2px; border-radius:4px; }
+
+/* 3. Newsletter */
+.listingNewsletter { display:grid; align-content:start; gap:10px; min-width:0; }
+.listingNewsletter h2 { margin:0; color:#fff; font-size:1.05rem; line-height:1.3; }
+.listingNewsletter > p { margin:0; color:#aebbd2; font-size:.88rem; line-height:1.5; }
+.listingNewsletter form, .listingNewsletter > div { width:100%; margin-top:4px; }
+/* The button inside the field is the footer's only accent. */
+.listingNewsletter :global(button[type="submit"]), .listingNewsletter :global(button[type="button"]) { background:#F2B33D; color:#0A1023; }
+.listingNewsletter :global(button[type="submit"]:hover:not(:disabled)) { background:#f6c25e; filter:none; }
+.listingNewsletter label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.preferredSource { margin:2px 0 0; font-size:.78rem; }
+.preferredSource a { color:#aebbd2; text-underline-offset:3px; }
+.preferredSource a:hover { color:#fff; }
+.preferredSource a:focus-visible { outline:3px solid #a7c5f5; outline-offset:2px; border-radius:4px; }
+
+/* 4. Bottom row */
+.listingBottom {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 24px;
+  width:min(var(--content-max, 1160px), calc(100% - 48px));
+  margin:auto;
+  padding:18px 0 22px;
+  border-top:1px solid rgb(255 255 255 / .1);
+  color:#8f9db6;
+  font-size:.78rem;
+}
+.legalLinks { display:flex; flex-wrap:wrap; gap:6px 20px; }
+.legalLinks a { color:#aebbd2; text-decoration:none; }
+.legalLinks a:hover { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+.legalLinks a:focus-visible { outline:3px solid #a7c5f5; outline-offset:2px; border-radius:4px; }
+
+@media (max-width:900px) {
+  .listingInner { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .listingNewsletter { grid-column:1 / -1; }
+}
+@media (max-width:600px) {
+  .listingInner { grid-template-columns:1fr; gap:36px; width:calc(100% - 36px); }
+  .listingNewsletter { grid-column:auto; }
+  .listingBottom { width:calc(100% - 36px); flex-direction:column; align-items:flex-start; }
 }
 /* Small legal links keep their visual size; touch gets a 44px hit area. */
 @media (pointer: coarse) {
-  .listingBottom a { position: relative; }
-  .listingBottom a::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: var(--ep-touch-min, 44px);
-    height: var(--ep-touch-min, 44px);
-    transform: translate(-50%, -50%);
-  }
+  .legalLinks a { position:relative; }
+  .legalLinks a::after { content:""; position:absolute; top:50%; left:50%; width:var(--ep-touch-min, 44px); height:var(--ep-touch-min, 44px); transform:translate(-50%, -50%); }
 }
-.preferredSources { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:clamp(18px,3vw,34px); border-top:1px solid rgb(208 224 247 / .24); padding-top:clamp(16px,2.5vw,24px); }
-.preferredSourcesCopy { display:grid; gap:6px; max-width:72ch; }
-.preferredSourcesCopy h2 { display:flex; align-items:center; gap:10px; margin:0; color:#fff; font-size:clamp(1rem,2vw,1.2rem); line-height:1.25; }
-.googleMark { display:grid; flex:none; place-items:center; width:44px; height:44px; border-radius:12px; background:#fff; }
-.preferredSourcesCopy p { margin:0; color:#d1dff3; font-size:.86rem; line-height:1.5; }
-.preferredSourcesButton { display:inline-flex; align-items:center; gap:10px; flex:0 0 auto; padding:4px 2px; border:0; background:transparent; color:#e8eefb; font-size:.82rem; font-weight:700; line-height:1.3; text-align:left; text-decoration:underline; text-underline-offset:3px; transition:color 140ms; }
-.preferredSourcesButton:hover { color:#fff; }
-.preferredSourcesButton:focus-visible { outline:none; box-shadow:0 0 0 3px rgb(71 127 224 / .38); border-radius:6px; }
-@media(max-width:700px) { .preferredSources { align-items:flex-start; flex-direction:column; } }
-@media(prefers-reduced-motion:reduce) { .preferredSourcesButton { transition:none; } .preferredSourcesButton:hover { transform:none; } }
+@media (prefers-reduced-motion:reduce) { .socialLinks a { transition:none; } }
+@media (forced-colors:active) { .listingNewsletter :global(button[type="submit"]) { border:1px solid ButtonText; } }

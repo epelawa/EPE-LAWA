@@ -14,42 +14,202 @@ const globals = await readFile(new URL('../apps/main/app/globals.css', import.me
 const correctionApi = await readFile(new URL('../apps/main/app/api/map/corrections/route.ts', import.meta.url), 'utf8');
 const pushCss = await readFile(new URL('../apps/main/components/push-onboarding.module.css', import.meta.url), 'utf8');
 const assistantRoute = await readFile(new URL('../apps/main/app/api/map/assistant/route.ts', import.meta.url), 'utf8');
+const popularRoute = await readFile(new URL('../apps/main/app/api/map/popular/route.ts', import.meta.url), 'utf8');
+const support = await readFile(new URL('../apps/main/components/floating-support.tsx', import.meta.url), 'utf8');
+const openrouter = await readFile(new URL('../apps/main/lib/ai/openrouter.ts', import.meta.url), 'utf8');
 
-test('the find-your-way page is the assistant chat, with a greeting screen like the owner reference', () => {
+test('the find-your-way page is the assistant chat with a short intro and four equal suggestion cards', () => {
   assert.match(page, /export default function MapPage\(\)/);
   assert.match(page, /return <MapAssistant \/>;/);
   assert.doesNotMatch(page, /MapSearch|PageFrame|businesses/);
+  assert.match(page, /interactiveWidget: "resizes-content"/);
   assert.match(assistant, /<section className=\{`\$\{styles\.root\} page-full-bleed map-shell`\}/);
-  assert.match(assistant, /How can I help you today\?<\/h1>/);
-  assert.match(assistant, /<BrainWaveMark \/>/);
+  assert.match(assistant, /Ask about any road, market or landmark in Epe\./);
+  assert.match(assistant, /const SUGGESTIONS: ReadonlyArray<\{ icon: "route" \| "market" \| "ride" \| "clock"/);
+  assert.equal((assistant.match(/\{ icon: "(route|market|ride|clock)", label:/g) ?? []).length, 4);
+  assert.match(assistantCss, /\.suggestions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.match(assistant, /<form className=\{styles\.form\} onSubmit=\{submit\}/);
 });
 
-test('no suggestions and no correction form interrupt the chat; they live on /map/contribute', () => {
-  assert.doesNotMatch(assistant, /SUGGESTIONS|suggested questions|map-corrections/);
-  assert.match(assistant, /href="\/map\/contribute"/);
-  assert.match(contributePage, /from\("published_businesses"\)\.select\("slug,name,category_label,area,address,landmark"\)/);
-  assert.match(ui, /id="map-corrections"/);
+test('no generic brain icon: the greeting uses the EPE LAWA mark with a map pin', () => {
+  assert.doesNotMatch(assistant, /BrainWaveMark|brainOutline|waveTrace/);
+  assert.match(assistant, /<AssistantMark \/>/);
+  assert.match(assistant, /src="\/brand-logo\.webp"/);
+  assert.match(assistantCss, /\.markPin \{/);
 });
 
-test('no map iframe is requested on arrival; frames render only under assistant place replies', () => {
-  const frameCount = (assistant.match(/<iframe/g) ?? []).length;
-  assert.equal(frameCount, 1);
-  const guardIndex = assistant.indexOf('turn.role === "assistant" && !turn.offTopic && turn.places?.length');
-  assert.ok(guardIndex >= 0, 'the iframe stays behind the assistant-turn guard');
-  assert.ok(guardIndex < assistant.indexOf('<iframe'));
+test('the top chips are gone: location sits in the input bar, low data and history live in the menu', () => {
+  assert.doesNotMatch(assistant, /originChip|historyButton/);
+  assert.match(assistant, /className=\{styles\.locate\} data-state=\{originState\} onClick=\{requestOrigin\}/);
+  const form = assistant.slice(assistant.indexOf('<form className={styles.form}'), assistant.indexOf('</form>'));
+  assert.ok(form.includes('styles.locate'), 'the location button is inside the input bar');
+  assert.match(assistant, /role="menu" aria-label="Assistant menu"/);
+  assert.match(assistant, /role="menuitemcheckbox" aria-checked=\{lowData\}/);
+  assert.match(assistant, /role="menuitem" className=\{styles\.menuItem\} onClick=\{openHistory\}/);
+});
+
+test('the composer is sticky at the bottom of a dynamic-viewport shell, so nothing pushes it up', () => {
+  assert.match(assistantCss, /\.root \{[\s\S]*?height: calc\(100dvh - 73px\);/);
+  assert.match(assistantCss, /\.composer \{\n  position: sticky;\n  bottom: 0;/);
+  assert.match(assistantCss, /\.log \{[\s\S]*?flex: 1 1 auto;[\s\S]*?min-height: 0;[\s\S]*?overflow-y: auto;/);
+  assert.match(assistantCss, /overscroll-behavior: contain/);
+  assert.match(globals, /body:has\(\.map-shell\) \.site-footer \{ display: none; \}/);
+});
+
+test('the floating support bubble is hidden on /map', () => {
+  assert.match(support, /if \(pathname === "\/map"\) return null;/);
+});
+
+test('Recent shows only real, answered questions from this device', () => {
+  assert.match(assistant, /function answeredPairs\(entries: HistoryEntry\[\]\): SavedAnswer\[\]/);
+  assert.match(assistant, /turn\.offTopic \|\| turn\.unsure \|\| turn\.offline/);
+  assert.match(assistant, /previous\.text\.trim\(\)\.split\(\/\\s\+\/\)\.length < 3/);
+  assert.match(assistant, /\{recentQuestions\.length \? <div className=\{styles\.recent\}/);
+  assert.doesNotMatch(assistant, /recentPlaces/);
+});
+
+test('one small footnote line replaces the two separate rows', () => {
+  assert.match(assistant, /<p className=\{styles\.footnote\}>AI can be wrong, so confirm fares and routes locally · <a href="\/map\/contribute">Improve the map<\/a><\/p>/);
+  assert.doesNotMatch(assistant, /Teach the assistant or correct the map/);
+});
+
+test('place cards show the name, Directions, Open in Google Maps and Share via WhatsApp', () => {
+  const card = assistant.slice(assistant.indexOf('function PlaceCard('), assistant.indexOf('export default function MapAssistant'));
+  assert.match(card, /<strong>\{place\.name\}<\/strong>/);
+  assert.match(card, /<span>Directions<\/span>/);
+  assert.match(card, /<span>Open in Google Maps<\/span>/);
+  assert.match(card, /<span>Share via WhatsApp<\/span>/);
+  assert.match(card, /href=\{whatsappHref\(placeShareText\(place, activeOrigin\)\)\}/);
+  assert.match(assistant, /new URL\("https:\/\/wa\.me\/"\)/);
+  assert.match(assistant, /url\.searchParams\.set\("destination", coordinate\(place\) \?\? epeScopedQuery\(place\.query\)\)/);
+  assert.match(assistant, /url\.searchParams\.set\("output", "embed"\)/);
+  assert.match(assistant, /Human-verified EPE LAWA location/);
+});
+
+test('map frames render only under assistant answers and never in low-data mode', () => {
+  assert.equal((assistant.match(/<iframe/g) ?? []).length, 1);
+  assert.match(assistant, /\{lowData \? null : <div className=\{styles\.mapFrameWrap\}>/);
   assert.doesNotMatch(page, /<iframe/);
 });
 
-test('assistant answers pinpoint the destination on Google Maps below the message', () => {
-  assert.ok(assistant.includes('new URL("https://www.google.com/maps")'));
-  assert.match(assistant, /url\.searchParams\.set\("output", "embed"\)/);
-  assert.match(assistant, /url\.searchParams\.set\("q", coordinate\(place\) \?\? epeScopedQuery\(place\.query\)\)/);
-  assert.match(assistant, /Google Maps preview for \$\{place\.name\}/);
-  assert.match(assistant, /Human-verified EPE LAWA location/);
-  assert.match(assistant, /Open pinned directions in Google Maps/);
-  assert.match(assistant, /url\.searchParams\.set\("destination", coordinate\(place\) \?\? epeScopedQuery\(place\.query\)\)/);
-  assert.doesNotMatch(assistant, /openstreetmap\.org\/export|OpenStreetMap preview/);
+test('transport answers compare bike, cab and bus with fares, times, the boarding point and a verified label', () => {
+  assert.match(ai, /always bike \(okada\), cab \(car or ride-hailing\) and bus \(danfo or BRT\)/);
+  assert.match(ai, /set "park" to the nearest motor park, bus stop or junction/);
+  const validated = ai.match(/const options = Array\.isArray\(record\.options\)[\s\S]*?\.slice\(0, 6\)/)?.[0] ?? '';
+  assert.ok(validated.includes('mode && cost && time'), 'rows without cost or time are dropped');
+  assert.match(assistant, /function modeIcon\(mode: string\)/);
+  assert.match(assistant, /<strong>Board at:<\/strong> \{turn\.park\}/);
+  assert.match(assistant, /Fares are estimates · \{verifiedLabel\(turn\.verified\?\.fares, "fares"\)\}/);
+  assert.match(assistant, /verifiedLabel\(turn\.verified\?\.hours, "Opening hours"\)/);
+});
+
+test('"Last verified" dates come only from staff-reviewed records', () => {
+  assert.match(ai, /"Last verified" dates come only from staff-reviewed records, never from the model or the web/);
+  assert.match(ai, /fares: latest\(local\.verified\.filter/);
+  assert.match(ai, /select\("place_name,details,directions_query,latitude,longitude,source_note,verified_at"\)\.eq\("status", "active"\)/);
+});
+
+test('every answer has quick replies and a Report wrong info button', () => {
+  assert.match(assistant, /role="group" aria-label="Quick replies"/);
+  assert.match(assistant, /<span>Report wrong info<\/span>/);
+  assert.match(assistant, /\/map\/contribute\?\$\{params\.toString\(\)\}#map-corrections/);
+  assert.match(contributePage, /reportAbout=\{reportAbout\} reportQuestion=\{reportQuestion\}/);
+  assert.match(ui, /defaultValue=\{reportAbout\}/);
+  assert.match(ai, /Show cheaper option/);
+  assert.match(ai, /Avoid traffic/);
+});
+
+test('when the assistant is not sure it offers the nearest known place and a correction prompt', () => {
+  assert.match(ai, /start the answer with "I'm not sure" and set "unsure": true/);
+  assert.match(ai, /nearestKnown: result\.data\.unsure/);
+  assert.match(ai, /fallback: true/);
+  assert.match(assistant, /I&apos;m not sure — here&apos;s the nearest known place/);
+});
+
+test('replies stream as NDJSON so words appear at once on weak networks', () => {
+  assert.match(assistantRoute, /"content-type": "application\/x-ndjson; charset=utf-8"/);
+  assert.match(assistantRoute, /answerMapQuestionStream\(db, turns, deviceOrigin, send\)/);
+  assert.match(openrouter, /export async function chatStream<T>/);
+  assert.match(openrouter, /stream: true/);
+  assert.match(ai, /FORMAT \(strict\): first write the answer text/);
+  assert.match(assistant, /event\.type === "delta"/);
+  assert.match(assistant, /event\.type === "reset"/);
+  assert.match(assistant, /accept: "application\/x-ndjson"/);
+});
+
+test('low-data mode switches on by itself on slow connections and the visitor can override it', () => {
+  assert.match(assistant, /info\.saveData \|\| info\.effectiveType === "slow-2g" \|\| info\.effectiveType === "2g"/);
+  assert.match(assistant, /const LOW_DATA_KEY = "epelawa_map_lowdata";/);
+  assert.match(assistant, /else if \(slowConnection\(\)\) \{ setLowData\(true\); setLowDataAuto\(true\); \}/);
+  assert.match(assistant, /On · your connection looks slow/);
+});
+
+test('local names, Yoruba and Pidgin feed the search and the prompt', () => {
+  assert.match(ai, /import \{ cacheableQuestion, detectLanguage, matchAliases, questionKey, searchText, type AssistantLanguage \} from "\.\.\/map-aliases";/);
+  assert.match(ai, /searchText\(text\)\.split/);
+  assert.match(ai, /LOCAL_NAMES: aliases/);
+  assert.match(ai, /Understand English, Nigerian Pidgin and Yoruba/);
+});
+
+test('the 20 most-asked routes are cached on the device for offline answers', () => {
+  assert.match(popularRoute, /popularRoutes\(formAdminClient\(\)\)/);
+  assert.match(ai, /\.gte\("asks", 2\)\.order\("asks", \{ ascending: false \}\)[\s\S]*?\.limit\(20\)/);
+  assert.match(ai, /cacheableQuestion\(question\)/);
+  assert.match(assistant, /const POPULAR_KEY = "epelawa_map_popular";/);
+  assert.match(assistant, /closestQuestion\(question, \[\.\.\.loadPopular\(\), \.\.\.answeredPairs\(loadHistory\(\)\)\]\)/);
+  assert.match(assistant, /Saved answer · you&apos;re offline/);
+});
+
+test('voice input works through the Web Speech API, is clearly labelled and explains errors', () => {
+  assert.match(assistant, /speechRecognitionCtor\(\)/);
+  assert.match(assistant, /recognition\.interimResults = true;/);
+  assert.match(assistant, /recognition\.lang = "en-NG";/);
+  assert.match(assistant, /"en-US"/);
+  assert.match(assistant, /aria-label=\{listening \? "Stop voice input" : "Speak your question"\}/);
+  assert.match(assistant, /\{listening \? "Stop" : "Speak"\}/);
+  assert.match(assistant, /Listening… speak now\./);
+  assert.match(assistant, /"not-allowed": "Microphone blocked\./);
+  assert.match(assistant, /\{voiceSupported \? <button type="button" className=\{styles\.mic\}/);
+  assert.match(assistantCss, /\.mic\[data-listening="true"\]/);
+});
+
+test('the device location is requested only from the input-bar button and stays session-only', () => {
+  assert.match(assistant, /function requestOrigin\(\) \{[\s\S]*?navigator\.geolocation\.getCurrentPosition/);
+  assert.equal(assistant.match(/getCurrentPosition/g)?.length, 1);
+  assert.match(assistant, /error\.code === error\.PERMISSION_DENIED \? "denied" : "unavailable"/);
+  assert.match(assistant, /Your location is only used to answer your question and is never saved\./);
+  assert.match(assistantCss, /\.locate\[data-state="granted"\]/);
+  assert.match(assistantRoute, /function parseOrigin\(value: unknown\): AssistantOrigin \| null \{/);
+  assert.match(ai, /device GPS, unverified/);
+});
+
+test('directions start from the granted location, with distances and a closest badge', () => {
+  assert.match(assistant, /function directionsHref\(place: Place, origin: DeviceOrigin \| null\) \{[\s\S]*?url\.searchParams\.set\("origin"/);
+  assert.match(assistant, /km\.toFixed\(1\)\} km from you/);
+  assert.match(assistant, /<span className=\{styles\.closestBadge\}>Closest to you<\/span>/);
+});
+
+test('history stays on the device, wipes after 10 days, and closes with Escape', () => {
+  assert.match(assistant, /HISTORY_TTL = 10 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(assistant, /wipe themselves after 10 days/);
+  assert.match(assistant, /function clearHistory\(\) \{[\s\S]*?window\.localStorage\.removeItem\(HISTORY_KEY\);/);
+  assert.match(assistant, /if \(event\.key !== "Escape"\) return;/);
+  assert.match(assistant, /function reopen\(entry: HistoryEntry\) \{\n    if \(busy\) return;/);
+});
+
+test('assistant ignores model coordinates and attaches only bounded verified evidence', () => {
+  assert.match(ai, /from\("tourism_destinations"\)\.select\([^\n]*latitude,longitude/);
+  assert.match(ai, /Deliberately ignore all model-supplied coordinates and pin metadata/);
+  assert.match(ai, /insideEpeDivision\(latitude, longitude\)/);
+  assert.match(ai, /pinSource: match\.source/);
+  assert.doesNotMatch(ai, /from\("map_correction_submissions"\)/);
+  assert.doesNotMatch(ai, /places\.googleapis|maps\.googleapis|GOOGLE_MAPS_API_KEY/);
+});
+
+test('map assistant text colours keep contrast on cobalt surfaces', () => {
+  assert.match(assistantCss, /\.me > p \{ background: #477fe0; border-color: #477fe0; color: var\(--palette-midnight, #0A1023\);/);
+  assert.match(assistantCss, /\.primaryAction \{ background: #477fe0; color: var\(--palette-midnight, #0A1023\); \}/);
+  assert.match(assistantCss, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
 test('the content security policy frames Google Maps and no longer OpenStreetMap on the public app', () => {
@@ -129,87 +289,11 @@ test('business query errors are distinct from true no-match results', () => {
   assert.match(ui, /manual street and landmark search remains available/);
 });
 
-test('assistant ignores model coordinates and attaches only bounded verified evidence', () => {
-  assert.match(ai, /from\("map_verified_knowledge"\)\.select\("place_name,details,directions_query,latitude,longitude,source_note"\)\.eq\("status", "active"\)/);
-  assert.match(ai, /from\("tourism_destinations"\)\.select\([^\n]*latitude,longitude/);
-  assert.match(ai, /Deliberately ignore all model-supplied coordinates and pin metadata/);
-  assert.match(ai, /insideEpeDivision\(latitude, longitude\)/);
-  assert.match(ai, /pinSource: match\.source/);
-  // Pending correction submissions are intentionally absent from AI retrieval.
-  assert.doesNotMatch(ai, /from\("map_correction_submissions"\)/);
-  assert.doesNotMatch(ai, /places\.googleapis|maps\.googleapis|GOOGLE_MAPS_API_KEY/);
-});
-
-test('voice input transcribes live through the Web Speech API and degrades gracefully', () => {
-  assert.match(assistant, /speechRecognition\(\)/);
-  assert.match(assistant, /interimResults = true/);
-  assert.match(assistant, /recognition\.lang = "en-NG"/);
-  assert.match(assistant, /"en-US"/);
-  assert.match(assistant, /Voice input is not available in this browser\. Please type your question instead\./);
-  assert.match(assistant, /aria-label=\{listening \? "Stop voice input" : "Dictate your question"\}/);
-  assert.match(assistantCss, /\.mic\[data-listening="true"\]/);
-});
-
-test('answers type in behind a typing token; thinking is never shown and the log never auto-scrolls', () => {
-  assert.match(assistant, /typing\?: true \| undefined|typing\?: boolean|typing: true/);
-  assert.match(assistant, /revealAnswer\(/);
-  assert.match(assistant, /finishReveal\(/);
-  assert.match(assistant, /The assistant is typing…/);
-  assert.doesNotMatch(assistant, /is thinking/);
-  assert.doesNotMatch(assistant, /scrollTop|scrollHeight/);
-  assert.match(assistantCss, /\.form textarea:focus \{ outline: none; \}/);
-  assert.match(assistantCss, /@keyframes micPulse/);
-});
-
-test('reduced-motion disables the trace and thinking animations', () => {
-  assert.match(assistantCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(assistantCss, /\.waveTrace, \.thinking i, \.mic\[data-listening="true"\] svg \{ animation: none; \}/);
-});
-
 test('the assistant grounds answers in a bounded public web search for the latest updates', () => {
   assert.ok(ai.includes('html.duckduckgo.com/html/'), 'web search hits the bounded public endpoint');
   assert.match(ai, /WEB_SEARCH_HOSTS/);
   assert.match(ai, /WEB_SEARCH: fresh/);
   assert.match(ai, /maxBytes: 200_000/);
-});
-
-test('route questions get a journey comparison table with cost and time per way to travel', () => {
-  assert.match(ai, /export type AssistantOption = \{ mode: string; cost: string; time: string; note: string \}/);
-  assert.match(ai, /"options": 2-6 transport choices/);
-  assert.match(ai, /"options" is empty unless a journey is asked about/);
-  const validated = ai.match(/const options = Array\.isArray\(record\.options\)[\s\S]*?\.slice\(0, 6\)/)?.[0] ?? '';
-  assert.ok(validated.includes('mode && cost && time'), 'rows without cost or time are dropped');
-  assert.match(assistant, /Ways to travel · costs are estimates<\/caption>/);
-  assert.match(assistant, /<th scope="col">Option<\/th><th scope="col">Cost<\/th><th scope="col">Time<\/th><th scope="col">Good to know<\/th>/);
-  assert.match(assistantCss, /\.optionsTable \{/);
-});
-
-test('the assistant history button keeps conversations on the device and wipes them after 10 days', () => {
-  assert.match(assistant, /<span>History<\/span>/);
-  assert.match(assistant, /aria-expanded=\{historyOpen\}/);
-  assert.match(assistant, /HISTORY_TTL = 10 \* 24 \* 60 \* 60 \* 1000/);
-  assert.match(assistant, /loadHistory\(\)\.filter|entry\.at > floor/);
-  assert.match(assistant, /wipe themselves after 10 days/);
-  assert.match(assistantCss, /\.historyPanel \{/);
-});
-
-test('the chat page is a fixed, white-themed screen that never sways', () => {
-  assert.match(assistantCss, /\.root \{[\s\S]*?height: calc\(100svh - 73px\);[\s\S]*?background: #ffffff;/);
-  assert.match(assistantCss, /@media \(max-width: 960px\) \{ \.root \{ height: calc\(100svh - 65px\); \} \}/);
-  assert.match(assistantCss, /\.composer \{ flex-shrink: 0;/);
-  assert.match(assistantCss, /overscroll-behavior: contain/);
-  assert.doesNotMatch(assistantCss, /animation:[^;]*scale|@keyframes orbBreathe|@keyframes orbHalo/);
-  assert.match(assistant, /<div className=\{styles\.topbar\}>/);
-  assert.match(globals, /body:has\(\.map-shell\) \.site-footer \{ display: none; \}/);
-  assert.match(globals, /body:has\(\.map-shell\) \{ background: #ffffff; overscroll-behavior-y: none; \}/);
-  assert.match(assistant, /page-full-bleed map-shell/);
-});
-
-test('the history panel closes with Escape, restores focus, and ignores picks while busy', () => {
-  assert.match(assistant, /ref=\{historyButtonRef\}/);
-  assert.match(assistant, /function closeHistory\(\) \{[\s\S]*?setHistoryOpen\(false\);[\s\S]*?historyButtonRef\.current\?\.focus\(\);/);
-  assert.match(assistant, /if \(event\.key === "Escape"\) closeHistory\(\)/);
-  assert.match(assistant, /function reopen\(entry: HistoryEntry\) \{\n    if \(busy\) return;[\s\S]*?conversationId\.current = entry\.id;/);
 });
 
 test('expired history entries are wiped from storage on read, not just hidden', () => {
@@ -219,99 +303,6 @@ test('expired history entries are wiped from storage on read, not just hidden', 
 test('web search results require a snippet from the same result block as the title', () => {
   assert.ok(ai.includes('page.text.match(/<a[^>]+class="result__a"[^>]*>[\\s\\S]*?<\\/a>[\\s\\S]*?class="result__snippet"'), 'the row regex requires a snippet after the title');
   assert.ok(!ai.includes('(?:class="result__snippet"'), 'the snippet group is no longer optional');
-});
-
-test('map assistant text colors meet contrast on cobalt surfaces', () => {
-  assert.match(assistantCss, /\.me p \{ background: #477fe0; border-color: #477fe0; color: var\(--palette-midnight, #0A1023\);/);
-  assert.match(assistantCss, /\.me \.speaker \{ color: var\(--palette-royal-steel, #294B91\); \}/);
-  assert.match(assistantCss, /\.directionsLink \{[\s\S]*?color: var\(--palette-midnight, #0A1023\);/);
-  assert.match(pushCss, /@media \(forced-colors: active\) \{ \.title:focus, \.title:focus-visible \{ outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; \} \}/);
-  // Owner brief: the programmatically focused heading carries no visible square ring.
-  assert.match(pushCss, /\.title:focus, \.title:focus-visible \{ outline: none; box-shadow: none; border-radius: 6px; \}/);
-});
-
-test('the device location is requested only from an explicit button and stays session-only', () => {
-  assert.match(assistant, /function requestOrigin\(\) \{[\s\S]*?navigator\.geolocation\.getCurrentPosition/);
-  assert.ok(assistant.match(/getCurrentPosition/g)?.length === 1, 'geolocation is requested only from requestOrigin');
-  assert.match(assistant, /originState === "prompting"/);
-  assert.match(assistant, /error\.code === error\.PERMISSION_DENIED \? "denied" : "unavailable"/);
-  assert.match(assistant, /Your location is only used to answer your question and is never saved\./);
-  assert.match(assistant, /function originLabel\(\) \{[\s\S]*?insideEpeDivision\(origin\.latitude, origin\.longitude\)/);
-  assert.match(assistant, /data-state=\{originState\}/);
-  assert.match(assistantCss, /\.originChip\[data-state="granted"\]/);
-  assert.match(assistantCss, /\.originChip\[data-state="denied"\], \.originChip\[data-state="unavailable"\]/);
-});
-
-test('the API validates the device origin before the assistant ever sees it', () => {
-  assert.match(assistantRoute, /function parseOrigin\(value: unknown\): AssistantOrigin \| null \{/);
-  assert.match(assistantRoute, /Math\.abs\(latitude\) > 90 \|\| Math\.abs\(longitude\) > 180 \|\| Math\.abs\(latitude\) < 0\.01 \|\| Math\.abs\(longitude\) < 0\.01/);
-  assert.match(assistantRoute, /answerMapQuestion\(db, turns, deviceOrigin\)/);
-  assert.match(ai, /export type AssistantOrigin = \{ latitude: number; longitude: number \}/);
-  assert.match(ai, /deviceOrigin \? \{ USER_LOCATION/);
-  assert.match(ai, /device GPS, unverified/);
-  assert.match(ai, /give directions from here when asked how to get somewhere/);
-});
-
-test('directions start from the granted location, with distances and a closest badge', () => {
-  assert.match(assistant, /function directionsHref\(place: Place, origin: DeviceOrigin \| null\) \{[\s\S]*?url\.searchParams\.set\("origin", `\$\{origin\.latitude\.toFixed\(6\)\},\$\{origin\.longitude\.toFixed\(6\)\}`\);/);
-  assert.match(assistant, /href=\{directionsHref\(place, activeOrigin\)\}/);
-  assert.match(assistant, /activeOrigin \? "Open directions from your location in Google Maps"/);
-  assert.match(assistant, /function distanceKm\(from: DeviceOrigin, to: DeviceOrigin\): number \{/);
-  assert.match(assistant, /function nearestPlaceIndex\(places: Place\[\], origin: DeviceOrigin\): number \{/);
-  assert.match(assistant, /km\.toFixed\(1\)\} km from you/);
-  assert.match(assistant, /<span className=\{styles\.closestBadge\}>Closest to you<\/span>/);
-  assert.match(assistantCss, /\.distance \{/);
-  assert.match(assistantCss, /\.closestBadge \{/);
-});
-
-test('every answer can be shared, copied, and heard, with a grounding stamp when web evidence was used', () => {
-  assert.match(assistant, /function shareAnswer\(turn: Turn\) \{[\s\S]*?navigator\.share/);
-  assert.match(assistant, /navigator\.clipboard\.writeText\(turn\.text\)/);
-  assert.match(assistant, /window\.speechSynthesis/);
-  assert.match(assistant, /speakingIndex === index \? "Stop" : "Listen"/);
-  assert.match(assistant, /aria-pressed=\{speakingIndex === index\}/);
-  assert.match(assistant, /\{turn\.grounded \? <span className=\{styles\.groundedBadge\}>Grounded in live web search<\/span> : null\}/);
-  assert.match(assistant, /grounded: data\.reply\.grounded === true/);
-  assert.match(ai, /grounded: fresh\.length > 0/);
-  assert.match(assistantCss, /\.turnActions \{/);
-  assert.match(assistantCss, /\.groundedBadge \{/);
-});
-
-test('the greeting screen offers starter questions and recent places from history', () => {
-  assert.match(assistant, /const STARTERS = \[/);
-  assert.match(assistant, /aria-label="Starter questions"/);
-  assert.match(assistant, /aria-label="Places from your recent conversations"/);
-  assert.match(assistant, /function recentPlaces\(\): Place\[\] \{[\s\S]*?found\.length >= 4/);
-  assert.match(assistant, /const recent = empty \? recentPlaces\(\) : \[\];/);
-  assert.match(assistantCss, /\.chip \{/);
-});
-
-test('low-data mode hides map frames and is remembered on the device', () => {
-  assert.match(assistant, /const LOW_DATA_KEY = "epelawa_map_lowdata";/);
-  assert.match(assistant, /window\.localStorage\.getItem\(LOW_DATA_KEY\) === "1"/);
-  assert.match(assistant, /aria-pressed=\{lowData\}/);
-  assert.match(assistant, /\{lowData \? <p className=\{styles\.lowDataNote\}>Map preview hidden to save data\.<\/p> : <div className=\{styles\.mapFrameWrap\}>/);
-  assert.match(assistantCss, /\.historyButton\[data-on="true"\]/);
-  assert.match(assistantCss, /\.lowDataNote \{/);
-});
-
-test('the history panel can wipe everything, errors offer retry, and / focuses the composer', () => {
-  assert.match(assistant, /function clearHistory\(\) \{[\s\S]*?window\.localStorage\.removeItem\(HISTORY_KEY\);/);
-  assert.match(assistant, /\{history\.length \? <button type="button" className=\{styles\.historyClear\} onClick=\{clearHistory\}>Clear all<\/button> : null\}/);
-  assert.match(assistant, /function retry\(\) \{[\s\S]*?void ask\(lastQuestionRef\.current, base\);/);
-  assert.match(assistant, /<button type="button" className=\{styles\.retry\} onClick=\{retry\}>Try again<\/button>/);
-  assert.match(assistant, /if \(event\.key !== "\/" \|\| event\.metaKey \|\| event\.ctrlKey \|\| event\.altKey\) return;/);
-  assert.match(assistant, /inputRef\.current\?\.focus\(\);/);
-  assert.match(assistantCss, /\.historyClear \{/);
-  assert.match(assistantCss, /\.retry \{/);
-});
-
-test('each pin frame links to a larger Google map and a correction route', () => {
-  assert.match(assistant, /function googleMapHref\(place: Place\) \{/);
-  assert.match(assistant, /href=\{googleMapHref\(place\)\}[\s\S]*?>Open larger map</);
-  assert.match(assistant, /href=\{`\/map\/contribute\?about=\$\{encodeURIComponent\(place\.name \|\| place\.query\)\}`\}[\s\S]*?>Wrong place\? Report it</);
-  assert.match(assistantCss, /\.destinationLinks \{/);
-  assert.match(assistantCss, /\.mapLink \{/);
 });
 
 test('visitor corrections are private, rate-limited, size-limited, and pending-only until review', () => {

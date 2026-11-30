@@ -33,7 +33,7 @@ export function googleEmbedUrl(query: string) {
   return url.toString();
 }
 
-export default function MapSearch({ businesses, businessError = false }: { businesses: Business[]; businessError?: boolean }) {
+export default function MapSearch({ businesses, businessError = false, reportAbout = "", reportQuestion = "" }: { businesses: Business[]; businessError?: boolean; reportAbout?: string; reportQuestion?: string }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<string | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
@@ -194,8 +194,8 @@ export default function MapSearch({ businesses, businessError = false }: { busin
     <section id="map-corrections" className="ui-stack" aria-labelledby="map-corrections-title">
       <SectionHeading title="Share a correction for human review" id="map-corrections-title" description="Tell us what is wrong or missing. Your submission stays private and will not be used by the assistant unless a reviewer verifies and approves it." />
       <form className="ui-stack ui-card" onSubmit={submitCorrection}>
-        <div className="ui-field"><label className="label" htmlFor={`${correctionId}-place`}>Place or route name</label><input className="input" id={`${correctionId}-place`} name="place_name" minLength={2} maxLength={160} required /></div>
-        <div className="ui-field"><label className="label" htmlFor={`${correctionId}-details`}>Correction or local information</label><textarea className="input" id={`${correctionId}-details`} name="details" minLength={10} maxLength={2000} rows={4} required /></div>
+        <div className="ui-field"><label className="label" htmlFor={`${correctionId}-place`}>Place or route name</label><input className="input" id={`${correctionId}-place`} name="place_name" minLength={2} maxLength={160} required defaultValue={reportAbout} /></div>
+        <div className="ui-field"><label className="label" htmlFor={`${correctionId}-details`}>Correction or local information</label><textarea className="input" id={`${correctionId}-details`} name="details" minLength={10} maxLength={2000} rows={4} required defaultValue={reportQuestion ? `I asked the assistant: "${reportQuestion}"\nWhat is wrong, and the right information: ` : ""} /></div>
         <div className="ui-field"><label className="label" htmlFor={`${correctionId}-query`}>Suggested map search phrase (optional)</label><input className="input" id={`${correctionId}-query`} name="directions_query" maxLength={240} /></div>
         <div className="ui-field"><label className="label" htmlFor={`${correctionId}-source`}>How can a reviewer verify this? (optional)</label><textarea className="input" id={`${correctionId}-source`} name="source_note" maxLength={1000} rows={2} /></div>
         <div className="ui-field"><label className="label" htmlFor={`${correctionId}-url`}>Supporting source URL (HTTPS, optional)</label><input className="input" id={`${correctionId}-url`} name="source_url" type="url" maxLength={500} placeholder="https://…" /></div>

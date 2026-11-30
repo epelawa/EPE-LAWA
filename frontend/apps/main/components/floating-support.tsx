@@ -29,6 +29,8 @@ type SupportProps = { href?: string; privacyHref?: string; enabled?: boolean };
 export default function FloatingSupport(props: SupportProps) {
  const pathname = usePathname() ?? "/";
  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+ // The /map chat has its own composer and Report button; the bubble covered both (owner brief, 2026-11-29).
+ if (pathname === "/map") return null;
  return <PublicFloatingSupport {...props} />;
 }
 function PublicFloatingSupport({ href = "/support", privacyHref = "/privacy", enabled = false }: SupportProps) {

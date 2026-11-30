@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normaliseJobModels, type ModelJob } from "./settings";
 import { runStep } from "./activity";
 import { loadStoredKeys } from "./key-vault";
+import { AnswerStreamSplitter, SseLineReader, deltaText } from "./answer-stream";
 import {
   allowanceExhausted, chatBody, configuredProviders, defaultModelIds, freeModelsFromCatalogue, freeModelsFromProviderList, modelQueue,
   parseModelRef, providerById, providerKey, providerKeyIsPlaceholder, PROVIDERS, type FreeModel, type Provider, type ProviderId, type StoredKeys,
@@ -352,6 +353,119 @@ export async function chatJson<T>(
     errors.push(`${model}: ${failure}`);
   }
   if (!attempts && !errors.length) errors.push("every chosen model's provider is out of allowance or has no key");
+  return { ok: false, error: errors.join("; ").slice(0, 900) || "no free model available", attempts };
+}
+
+/**
+ * Like chatJson, but the reply is streamed: visible answer text is handed to
+ * onDelta as the model writes it (see ./answer-stream for the format), so the
+ * visitor sees words immediately even on a weak network. Models are tried in
+ * the same order as chatJson; if one fails after text was already shown,
+ * onReset tells the caller to clear it before the next model starts.
+ */
+export async function chatStream<T>(
+  db: SupabaseClient,
+  options: {
+    job: ModelJob;
+    messages: ChatMessage[];
+    finish: (answer: string, data: string, jsonOnly: boolean) => T | null;
+    onDelta: (text: string) => void;
+    onReset: () => void;
+    deadline: number;
+    maxAttempts?: number;
+    maxTokens?: number;
+    temperature?: number;
+    timeoutMs?: number;
+    /** Give up on a model that has not sent its first words within this time. */
+    firstTokenMs?: number;
+  },
+): Promise<ModelResult<T>> {
+  await refreshKeys(db);
+  if (!anyAiKey()) return { ok: false, error: "No AI provider key is saved.", attempts: 0 };
+  const [catalogue, settingsRow] = await Promise.all([
+    freeModels(db),
+    db.from("ai_settings").select("job_models").eq("id", 1).maybeSingle(),
+  ]);
+  const chosen = normaliseJobModels(settingsRow.data?.job_models)[options.job];
+  const { queue } = modelQueue(catalogue, chosen, options.maxAttempts ?? 3);
+  const backups = defaultModelIds(catalogue).filter((id) => !queue.includes(id)).slice(0, 4);
+  const plan = [...queue, ...backups];
+  if (!plan.length) return { ok: false, error: "no free model available", attempts: 0 };
+  const exhausted: Partial<Record<ProviderId, true>> = {};
+  const errors: string[] = [];
+  let attempts = 0;
+  const runInfo = { job: options.job, runId: null };
+  for (const model of plan) {
+    const left = options.deadline - Date.now();
+    if (left < 8_000) { errors.push("time limit reached"); break; }
+    const route = parseModelRef(model);
+    const provider = providerById(route.provider)!;
+    const key = providerKey(provider, process.env, storedKeys);
+    if (!key || exhausted[provider.id]) continue;
+    attempts += 1;
+    const started = Date.now();
+    const controller = new AbortController();
+    const overall = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? 40_000, left - 3000));
+    let firstToken: ReturnType<typeof setTimeout> | null = setTimeout(() => controller.abort(), options.firstTokenMs ?? 15_000);
+    const splitter = new AnswerStreamSplitter();
+    let status: number | null = null;
+    let failure: string | null = null;
+    try {
+      const response = await fetch(`${baseFor(provider)}/chat/completions`, {
+        method: "POST",
+        cache: "no-store",
+        headers: headers(provider, key),
+        signal: controller.signal,
+        body: JSON.stringify({ ...chatBody(model, options.messages, { temperature: options.temperature ?? 0.3, maxTokens: options.maxTokens ?? 1200 }), stream: true }),
+      });
+      status = response.status;
+      if (!response.ok || !response.body) {
+        const raw = (await response.json().catch(() => null)) as { error?: { message?: unknown } | string; message?: unknown } | null;
+        const message = typeof raw?.error === "string" ? raw.error : typeof raw?.error?.message === "string" ? raw.error.message : typeof raw?.message === "string" ? raw.message : "";
+        const detail = message ? `: ${message.slice(0, 300)}` : "";
+        if (allowanceExhausted(response.status, detail)) exhausted[provider.id] = true;
+        failure = `HTTP ${response.status}${detail}`;
+      } else {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const sse = new SseLineReader();
+        let done = false;
+        while (!done) {
+          const chunk = await reader.read();
+          const payloads = chunk.done ? sse.flush() : sse.push(decoder.decode(chunk.value, { stream: true }));
+          for (const payload of payloads) {
+            const delta = deltaText(payload);
+            if (delta.error) { failure = `provider error: ${delta.error.slice(0, 200)}`; done = true; break; }
+            if (delta.text) {
+              if (firstToken) { clearTimeout(firstToken); firstToken = null; }
+              const visible = splitter.push(delta.text);
+              if (visible) options.onDelta(visible);
+            }
+            if (delta.done) { done = true; break; }
+          }
+          if (chunk.done) done = true;
+        }
+        try { await reader.cancel(); } catch { /* already closed */ }
+        if (!failure) {
+          const parts = splitter.finish();
+          const value = parts.answer || parts.data ? options.finish(parts.answer, parts.data, parts.jsonOnly) : null;
+          if (!value) failure = parts.answer || parts.data ? "reply did not match the required format" : "empty reply";
+          else {
+            await recordCall(db, runInfo, model, true, status, Date.now() - started, null);
+            return { ok: true, data: value, model, attempts };
+          }
+        }
+      }
+    } catch (error) {
+      failure = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "too slow (timed out)" : "network error";
+    } finally {
+      clearTimeout(overall);
+      if (firstToken) clearTimeout(firstToken);
+    }
+    if (splitter.streamed) options.onReset();
+    await recordCall(db, runInfo, model, false, status, Date.now() - started, failure);
+    errors.push(`${model}: ${failure}`);
+  }
   return { ok: false, error: errors.join("; ").slice(0, 900) || "no free model available", attempts };
 }
 
