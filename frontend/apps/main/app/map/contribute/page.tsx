@@ -15,7 +15,16 @@ type Business = { slug: string; name: string; category_label: string; area: stri
  * Manual directions and knowledge/correction submissions live here; a reviewer
  * verifies each submission before the assistant can use it.
  */
-export default async function MapContributePage() {
+function param(value: string | string[] | undefined, max: number): string {
+  const text = Array.isArray(value) ? value[0] : value;
+  return typeof text === "string" ? text.replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+/** "Report wrong info" on a map answer links here with the place (?about=) and the question (?q=) filled in. */
+export default async function MapContributePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const reportAbout = param(params.about, 160);
+  const reportQuestion = param(params.q, 300);
   let businesses: Business[] = [];
   let businessError = false;
   try {
@@ -30,7 +39,7 @@ export default async function MapContributePage() {
     businessError = true;
   }
   return <PageFrame className="ui-stack">
-    <MapSearch businesses={businesses} businessError={businessError} />
+    <MapSearch businesses={businesses} businessError={businessError} reportAbout={reportAbout} reportQuestion={reportQuestion} />
     {businesses.length === 100 ? <p className="ui-muted">Business matches are drawn from the first 100 published listings. Browse the <TextLink href="/business-directory">full business directory</TextLink>.</p> : null}
   </PageFrame>;
 }

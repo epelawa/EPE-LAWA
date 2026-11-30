@@ -1,16 +1,48 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
+import { closestQuestion } from "../../lib/map-aliases";
 import styles from "./map-assistant.module.css";
 
 type CoordinateSource = "verified" | "openstreetmap";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
 type Option = { mode: string; cost: string; time: string; note: string };
-type Turn = { role: "user" | "assistant"; text: string; places?: Place[]; options?: Option[]; offTopic?: boolean; grounded?: boolean; typing?: boolean };
+type Verified = { fares: string | null; hours: string | null };
+type Reply = {
+  answer: string;
+  options?: Option[];
+  places?: Place[];
+  offTopic?: boolean;
+  grounded?: boolean;
+  unsure?: boolean;
+  park?: string;
+  followUps?: string[];
+  verified?: Verified;
+  nearestKnown?: Place | null;
+  fallback?: boolean;
+};
+type Turn = {
+  role: "user" | "assistant";
+  text: string;
+  places?: Place[];
+  options?: Option[];
+  offTopic?: boolean;
+  grounded?: boolean;
+  unsure?: boolean;
+  park?: string;
+  followUps?: string[];
+  verified?: Verified;
+  nearestKnown?: Place | null;
+  fallback?: boolean;
+  /** Answered from the copy saved on this device, because the network was unavailable. */
+  offline?: boolean;
+  typing?: boolean;
+};
 type DeviceOrigin = { latitude: number; longitude: number };
 type OriginState = "idle" | "prompting" | "granted" | "denied" | "unavailable";
-type RecognitionEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript?: string }>> };
+type StreamEvent = { type: "status"; text: string } | { type: "delta"; text: string } | { type: "reset" } | { type: "reply"; reply: Reply } | { type: "error"; error: string };
+type RecognitionEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript?: string }> & { isFinal?: boolean }> };
 type RecognitionLike = {
   lang: string;
   continuous: boolean;
@@ -21,24 +53,41 @@ type RecognitionLike = {
   start: () => void;
   stop: () => void;
 };
+type NetworkInformationLike = { saveData?: boolean; effectiveType?: string; addEventListener?: (type: "change", listener: () => void) => void; removeEventListener?: (type: "change", listener: () => void) => void };
 
-function speechRecognition(): RecognitionLike | null {
+function speechRecognitionCtor(): (new () => RecognitionLike) | null {
+  if (typeof window === "undefined") return null;
   const scope = window as unknown as Record<string, unknown>;
-  const Ctor = (scope.SpeechRecognition ?? scope.webkitSpeechRecognition) as (new () => RecognitionLike) | undefined;
-  return Ctor ? new Ctor() : null;
+  const Ctor = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
+  return typeof Ctor === "function" ? (Ctor as new () => RecognitionLike) : null;
+}
+
+function connection(): NetworkInformationLike | null {
+  return (navigator as unknown as { connection?: NetworkInformationLike }).connection ?? null;
+}
+
+/** Slow or data-saving connections get text-only answers automatically. */
+function slowConnection(): boolean {
+  const info = connection();
+  return Boolean(info && (info.saveData || info.effectiveType === "slow-2g" || info.effectiveType === "2g"));
 }
 
 const HISTORY_KEY = "epelawa_map_history";
 const LOW_DATA_KEY = "epelawa_map_lowdata";
-const STARTERS = [
-  "How do I get to Oluwo Market in Epe?",
-  "Bike or cab from Ajah to Epe — which is better?",
-  "Where is Epe Fish Market and when is it open?",
-  "Best route from Lekki to Epe town",
-];
+const POPULAR_KEY = "epelawa_map_popular";
+const POPULAR_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
 const HISTORY_TTL = 10 * 24 * 60 * 60 * 1000;
 const HISTORY_MAX = 30;
 type HistoryEntry = { id: string; at: number; turns: Turn[] };
+type SavedAnswer = { question: string; reply: Reply };
+
+/** Four starter cards (2×2), each with a tiny icon. */
+const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; label: string; question: string }> = [
+  { icon: "route", label: "Best route from Lekki to Epe town", question: "What is the best route from Lekki to Epe town?" },
+  { icon: "market", label: "Where is Oluwo Market?", question: "Where is Oluwo Market in Epe and how do I get there?" },
+  { icon: "ride", label: "Bike or cab from Ajah to Epe?", question: "Bike, cab or bus from Ajah to Epe: which is better and how much?" },
+  { icon: "clock", label: "When does Epe Fish Market open?", question: "What time does Epe Fish Market open and close?" },
+];
 
 /** Conversations wipe themselves after 10 days: every read and write drops expired ones first. */
 function loadHistory(): HistoryEntry[] {
@@ -67,15 +116,34 @@ function loadHistory(): HistoryEntry[] {
 function saveHistoryTurn(id: string, turns: Turn[]) {
   if (!id || !turns.length) return;
   try {
-    const floor = Date.now() - HISTORY_TTL;
     const rest = loadHistory().filter((entry) => entry.id !== id);
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id, at: Date.now(), turns }, ...rest].slice(0, HISTORY_MAX)));
-    const stale = window.localStorage.getItem(HISTORY_KEY);
-    if (stale) {
-      const kept = (JSON.parse(stale) as HistoryEntry[]).filter((entry) => entry.at > floor);
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(kept));
-    }
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id, at: Date.now(), turns: turns.filter((turn) => !turn.typing) }, ...rest].slice(0, HISTORY_MAX)));
   } catch {}
+}
+
+/** A conversation counts as real history only when a question got a proper, on-topic answer. */
+function answeredPairs(entries: HistoryEntry[]): SavedAnswer[] {
+  const pairs: SavedAnswer[] = [];
+  for (const entry of entries) {
+    entry.turns.forEach((turn, index) => {
+      const previous = entry.turns[index - 1];
+      if (turn.role !== "assistant" || turn.offTopic || turn.unsure || turn.offline || !previous || previous.role !== "user") return;
+      if (previous.text.trim().split(/\s+/).length < 3) return;
+      pairs.push({ question: previous.text, reply: { ...turn, answer: turn.text } });
+    });
+  }
+  return pairs;
+}
+
+function loadPopular(): SavedAnswer[] {
+  try {
+    const raw = window.localStorage.getItem(POPULAR_KEY);
+    const parsed = raw ? (JSON.parse(raw) as { at?: number; routes?: SavedAnswer[] }) : null;
+    if (!parsed || !Array.isArray(parsed.routes) || Date.now() - Number(parsed.at) > POPULAR_MAX_AGE * 10) return [];
+    return parsed.routes.filter((route) => typeof route?.question === "string" && typeof route?.reply?.answer === "string").slice(0, 20);
+  } catch {
+    return [];
+  }
 }
 
 function coordinate(place: Place): string | null {
@@ -94,10 +162,43 @@ function directionsHref(place: Place, origin: DeviceOrigin | null) {
 }
 
 function googleMapHref(place: Place) {
+  const url = new URL("https://www.google.com/maps/search/");
+  url.searchParams.set("api", "1");
+  url.searchParams.set("query", coordinate(place) ?? epeScopedQuery(place.query));
+  return url.toString();
+}
+
+/** A Google Maps frame pinpointing the place; no Maps API key is used or required for this embed. */
+function googleEmbedHref(place: Place) {
   const url = new URL("https://www.google.com/maps");
   url.searchParams.set("q", coordinate(place) ?? epeScopedQuery(place.query));
   url.searchParams.set("z", "15");
+  url.searchParams.set("output", "embed");
   return url.toString();
+}
+
+/** WhatsApp share link (wa.me works on phones and WhatsApp Web). */
+function whatsappHref(text: string) {
+  const url = new URL("https://wa.me/");
+  url.searchParams.set("text", text.slice(0, 1500));
+  return url.toString();
+}
+
+function placeShareText(place: Place, origin: DeviceOrigin | null) {
+  return `${place.name} — directions on Google Maps: ${directionsHref(place, origin)}\n\nFound with EPE LAWA: https://epelawa.com/map`;
+}
+
+function answerShareText(turn: Turn) {
+  const first = turn.places?.[0];
+  const link = first ? `\n\n${first.name}: ${googleMapHref(first)}` : "";
+  return `${turn.text}${link}\n\nFrom the EPE LAWA directions assistant: https://epelawa.com/map`;
+}
+
+function reportHref(turn: Turn, question: string) {
+  const about = turn.places?.[0]?.name || turn.nearestKnown?.name || question;
+  const params = new URLSearchParams({ about: about.slice(0, 120) });
+  if (question) params.set("q", question.slice(0, 300));
+  return `/map/contribute?${params.toString()}#map-corrections`;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -120,88 +221,191 @@ function nearestPlaceIndex(places: Place[], origin: DeviceOrigin): number {
   return best;
 }
 
-/** A Google Maps frame pinpointing the place; no Maps API key is used or required for this embed. */
-function googleEmbedHref(place: Place) {
-  const url = new URL("https://www.google.com/maps");
-  url.searchParams.set("q", coordinate(place) ?? epeScopedQuery(place.query));
-  url.searchParams.set("z", "15");
-  url.searchParams.set("output", "embed");
-  return url.toString();
-}
-
 function pinStatusLabel(place: Place) {
   return place.pinSource === "verified"
     ? "Human-verified EPE LAWA location"
     : place.pinSource === "openstreetmap"
-      ? "Search pin · not staff-verified"
-      : "No verified pin · showing an unverified Google Maps search";
+      ? "Map search pin · not staff-verified"
+      : "Unverified · opens a Google Maps search";
 }
 
-function BrainWaveMark() {
-  return <span className={styles.orbGlow} aria-hidden="true">
-    <svg className={styles.brainWave} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path className={styles.brainOutline} d="M32 8c-4.1-4.7-12.2-2.9-14.1 3.1-6.2-.3-10.4 6.6-7.6 12.2-5.3 4.6-3.8 12.8 2.6 15.2-.8 6.4 5.4 11.4 11.4 9.3C27 53.3 30 56 32 56s5-2.7 7.7-8.2c6 2.1 12.2-2.9 11.4-9.3 6.4-2.4 7.9-10.6 2.6-15.2 2.8-5.6-1.4-12.5-7.6-12.2C44.2 5.1 36.1 3.3 32 8Z" />
-      <path className={styles.brainDivider} d="M32 9v44" />
-      <path className={styles.waveTrace} d="M12 31h8l4-9 7 21 7-26 7 28 4-14h5" />
-    </svg>
+const DATE_FORMAT = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
+
+function verifiedLabel(iso: string | null | undefined, what: string) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return `${what} not yet verified by EPE LAWA`;
+  return `${what} last verified ${DATE_FORMAT.format(new Date(iso))}`;
+}
+
+const HOURS_TEXT = /\bopen|\bclos|\bhours?\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|market days?/i;
+
+function modeIcon(mode: string): "bike" | "cab" | "bus" | "keke" | "boat" | "walk" {
+  const text = mode.toLowerCase();
+  if (/okada|bike|motorcycle/.test(text)) return "bike";
+  if (/keke|tricycle|napep/.test(text)) return "keke";
+  if (/boat|ferry|jetty|water/.test(text)) return "boat";
+  if (/walk|foot/.test(text)) return "walk";
+  if (/bus|danfo|brt|korope|coaster/.test(text)) return "bus";
+  return "cab";
+}
+
+/* ---------- icons (decorative; every control also has a text label) ---------- */
+
+function Svg({ children, size = 18 }: { children: ReactNode; size?: number }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
+}
+const PinPath = () => <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>;
+function SuggestionIcon({ kind }: { kind: "route" | "market" | "ride" | "clock" }) {
+  if (kind === "route") return <Svg><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" /></Svg>;
+  if (kind === "market") return <Svg><path d="M4 9h16l-1.4-5H5.4L4 9Z" /><path d="M5 9v11h14V9" /><path d="M10 20v-6h4v6" /></Svg>;
+  if (kind === "ride") return <Svg><circle cx="5.5" cy="17" r="3" /><circle cx="18.5" cy="17" r="3" /><path d="M5.5 17 9 9h5l4.5 8M9 9H7M14 9l1.5-3H18" /></Svg>;
+  return <Svg><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
+}
+function ModeIcon({ kind }: { kind: ReturnType<typeof modeIcon> }) {
+  if (kind === "bike") return <Svg size={20}><circle cx="5.5" cy="17" r="3" /><circle cx="18.5" cy="17" r="3" /><path d="M5.5 17 9 9h5l4.5 8M9 9H7M14 9l1.5-3H18" /></Svg>;
+  if (kind === "bus") return <Svg size={20}><rect x="4" y="3" width="16" height="15" rx="2" /><path d="M4 11h16M8 21v-3M16 21v-3" /><circle cx="8" cy="15" r=".6" /><circle cx="16" cy="15" r=".6" /></Svg>;
+  if (kind === "keke") return <Svg size={20}><path d="M3 15V8a3 3 0 0 1 3-3h7l4 5h2a2 2 0 0 1 2 2v3H3Z" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></Svg>;
+  if (kind === "boat") return <Svg size={20}><path d="M3 17h18l-2.5 4h-13L3 17Z" /><path d="M12 3v12M12 4l6 9h-6" /></Svg>;
+  if (kind === "walk") return <Svg size={20}><circle cx="13" cy="4" r="2" /><path d="m9 21 3-7 3 3v4M7 12l3-4 4 1 2 4" /></Svg>;
+  return <Svg size={20}><path d="M5 16V11l2-5h10l2 5v5" /><path d="M3 16h18v3H3z" /><circle cx="7.5" cy="13" r=".6" /><circle cx="16.5" cy="13" r=".6" /></Svg>;
+}
+function WhatsAppIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1.1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.7-.6Z" /></svg>;
+}
+
+/** The EPE LAWA mark with a map-pin badge: the assistant's face on the greeting screen. */
+function AssistantMark() {
+  return <span className={styles.mark} aria-hidden="true">
+    {/* eslint-disable-next-line @next/next/no-img-element -- the decorative brand artwork, tiny and cached */}
+    <img src="/brand-logo.webp" alt="" width={52} height={45} decoding="async" />
+    <span className={styles.markPin}><Svg size={14}><PinPath /></Svg></span>
   </span>;
 }
 
 function MicIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>;
+  return <Svg size={20}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Svg>;
+}
+
+/** One place: name, pin status, optional map preview, and the three actions people use most. */
+function PlaceCard({ place, nearest, km, lowData, activeOrigin }: { place: Place; nearest?: boolean; km?: number | null; lowData: boolean; activeOrigin: DeviceOrigin | null }) {
+  const point = coordinate(place);
+  return <div className={styles.place}>
+    <div className={styles.placeHead}>
+      <span className={styles.pinIcon} aria-hidden="true"><Svg><PinPath /></Svg></span>
+      <div>
+        <strong>{place.name}</strong>
+        <span className={styles.pinStatus}>{pinStatusLabel(place)}</span>
+        {typeof km === "number" ? <span className={styles.distance}>
+          <span>{`≈ ${km.toFixed(1)} km from you`}</span>
+          {nearest ? <span className={styles.closestBadge}>Closest to you</span> : null}
+        </span> : null}
+      </div>
+    </div>
+    {lowData ? null : <div className={styles.mapFrameWrap}>
+      <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
+    </div>}
+    <div className={styles.placeActions}>
+      <a className={styles.primaryAction} href={directionsHref(place, activeOrigin)} target="_blank" rel="noopener noreferrer">
+        <Svg size={17}><path d="m3 11 18-8-8 18-2-8-8-2Z" /></Svg>
+        <span>Directions</span>
+        <span className="sr-only">{activeOrigin ? " from your location" : point ? " to the pinned place" : ""} (opens Google Maps in a new tab)</span>
+      </a>
+      <a className={styles.secondaryAction} href={googleMapHref(place)} target="_blank" rel="noopener noreferrer">
+        <Svg size={17}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" /></Svg>
+        <span>Open in Google Maps</span>
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      <a className={`${styles.secondaryAction} ${styles.whatsapp}`} href={whatsappHref(placeShareText(place, activeOrigin))} target="_blank" rel="noopener noreferrer">
+        <WhatsAppIcon />
+        <span>Share via WhatsApp</span>
+        <span className="sr-only"> (opens WhatsApp)</span>
+      </a>
+    </div>
+  </div>;
 }
 
 export default function MapAssistant() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [origin, setOrigin] = useState<DeviceOrigin | null>(null);
   const [originState, setOriginState] = useState<OriginState>("idle");
   const [lowData, setLowData] = useState(false);
+  const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [revealing, setRevealing] = useState(false);
   const conversationId = useRef("");
   const inputId = useId();
+  const menuId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const logRef = useRef<HTMLOListElement>(null);
-  const historyButtonRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const lastQuestionRef = useRef("");
   const voiceRef = useRef<RecognitionLike | null>(null);
-  const revealTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pendingReply = useRef<{ base: Turn[]; full: Turn } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => {
     try { voiceRef.current?.stop(); } catch {}
-    if (revealTimer.current) clearInterval(revealTimer.current);
+    abortRef.current?.abort();
   }, []);
 
   useEffect(() => {
     conversationId.current = `map-${Date.now()}`;
     setHistory(loadHistory());
-    try { setLowData(window.localStorage.getItem(LOW_DATA_KEY) === "1"); } catch {}
+    setVoiceSupported(speechRecognitionCtor() !== null);
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem(LOW_DATA_KEY); } catch {}
+    if (stored === "1" || stored === "0") setLowData(stored === "1");
+    else if (slowConnection()) { setLowData(true); setLowDataAuto(true); }
+    // Follow the connection while the visitor has not chosen for themselves.
+    const info = connection();
+    const onChange = () => {
+      let chosen: string | null = null;
+      try { chosen = window.localStorage.getItem(LOW_DATA_KEY); } catch {}
+      if (chosen === "1" || chosen === "0") return;
+      const slow = slowConnection();
+      setLowData(slow);
+      setLowDataAuto(slow);
+    };
+    info?.addEventListener?.("change", onChange);
+    // Keep the most-asked routes on this device so they still answer offline.
+    void fetch("/api/map/popular", { headers: { accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { routes?: SavedAnswer[] } | null) => {
+        if (!data?.routes?.length) return;
+        try { window.localStorage.setItem(POPULAR_KEY, JSON.stringify({ at: Date.now(), routes: data.routes.slice(0, 20) })); } catch {}
+      })
+      .catch(() => undefined);
+    return () => info?.removeEventListener?.("change", onChange);
   }, []);
 
+  /* ---------- menu, history and settings ---------- */
+
+  useEffect(() => {
+    if (!menuOpen && !historyOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (historyOpen) closeHistory(); else { setMenuOpen(false); menuButtonRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen, historyOpen]);
+
   function openHistory() {
+    setMenuOpen(false);
     setHistory(loadHistory());
     setHistoryOpen(true);
   }
 
   function closeHistory() {
     setHistoryOpen(false);
-    historyButtonRef.current?.focus();
+    menuButtonRef.current?.focus();
   }
-
-  useEffect(() => {
-    if (!historyOpen) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeHistory(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [historyOpen]);
 
   function clearHistory() {
     try { window.localStorage.removeItem(HISTORY_KEY); } catch {}
@@ -215,16 +419,29 @@ export default function MapAssistant() {
       try { window.localStorage.setItem(LOW_DATA_KEY, next ? "1" : "0"); } catch {}
       return next;
     });
+    setLowDataAuto(false);
+  }
+
+  function newChat() {
+    if (busy) return;
+    setMenuOpen(false);
+    setTurns([]);
+    setError("");
+    setNotice("");
+    conversationId.current = `map-${Date.now()}`;
+    inputRef.current?.focus();
   }
 
   function requestOrigin() {
     if (originState === "prompting") return;
+    if (originState === "granted") { setOrigin(null); setOriginState("idle"); setNotice("Location turned off."); return; }
     if (!("geolocation" in navigator)) { setOriginState("unavailable"); return; }
     setOriginState("prompting");
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setOrigin({ latitude: position.coords.latitude, longitude: position.coords.longitude });
         setOriginState("granted");
+        setNotice("Directions will start from your location. It is only used for your question and never saved.");
       },
       (error) => { setOriginState(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"); },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
@@ -232,23 +449,18 @@ export default function MapAssistant() {
   }
 
   function originLabel() {
-    if (originState === "prompting") return "Finding you\u2026";
-    if (originState === "granted" && origin) return insideEpeDivision(origin.latitude, origin.longitude) ? "From your location" : "Outside Epe \u00b7 still routing";
-    if (originState === "denied") return "Location blocked";
+    if (originState === "prompting") return "Finding your location\u2026";
+    if (originState === "granted" && origin) return insideEpeDivision(origin.latitude, origin.longitude) ? "Using your location (tap to turn off)" : "Using your location, outside Epe (tap to turn off)";
+    if (originState === "denied") return "Location blocked in your browser settings";
     if (originState === "unavailable") return "Location unavailable";
     return "Use my location";
   }
 
-  async function shareAnswer(turn: Turn) {
-    if (typeof navigator.share === "function") {
-      try { await navigator.share({ title: "EPE LAWA directions", text: turn.text }); return; } catch { return; }
-    }
-    await copyAnswer(turn);
-  }
+  /* ---------- answer actions ---------- */
 
   async function copyAnswer(turn: Turn) {
     try {
-      await navigator.clipboard.writeText(turn.text);
+      await navigator.clipboard.writeText(answerShareText(turn));
       setNotice("Answer copied to your clipboard.");
     } catch {
       setNotice("Copying is blocked in this browser. Long-press the answer to copy it.");
@@ -267,95 +479,119 @@ export default function MapAssistant() {
     speech.speak(utterance);
   }
 
-  function recentPlaces(): Place[] {
-    const seen = new Set<string>();
-    const found: Place[] = [];
-    for (const entry of history) {
-      for (const turn of entry.turns) {
-        if (turn.role !== "assistant") continue;
-        for (const place of turn.places ?? []) {
-          const key = (place.name || place.query).toLowerCase();
-          if (!key || seen.has(key)) continue;
-          seen.add(key);
-          found.push(place);
-          if (found.length >= 4) return found;
-        }
-      }
-    }
-    return found;
-  }
-
   function reopen(entry: HistoryEntry) {
     if (busy) return;
-    setTurns(entry.turns);
+    setTurns(entry.turns.filter((turn) => !turn.typing));
     conversationId.current = entry.id;
     closeHistory();
     setError("");
     setNotice("");
   }
 
-  function commitTurn(base: Turn[], full: Turn) {
-    const done = [...base.slice(0, -1), full];
+  /* ---------- asking ---------- */
+
+  function finishTurn(next: Turn[], reply: Reply, offline = false) {
+    const full: Turn = {
+      role: "assistant",
+      text: reply.answer,
+      places: reply.places ?? [],
+      options: reply.options ?? [],
+      offTopic: reply.offTopic === true,
+      grounded: reply.grounded === true,
+      unsure: reply.unsure === true,
+      park: reply.park ?? "",
+      followUps: reply.followUps ?? [],
+      verified: reply.verified,
+      nearestKnown: reply.nearestKnown ?? null,
+      fallback: reply.fallback === true,
+      offline,
+    };
+    const done = [...next, full];
     setTurns(done);
     saveHistoryTurn(conversationId.current, done);
     setHistory(loadHistory());
   }
 
-  function finishReveal() {
-    if (revealTimer.current) { clearInterval(revealTimer.current); revealTimer.current = null; }
-    const pending = pendingReply.current;
-    pendingReply.current = null;
-    setRevealing(false);
-    if (pending) commitTurn(pending.base, pending.full);
-  }
-
-  function revealAnswer(base: Turn[], full: Turn) {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { commitTurn(base, full); return; }
-    const words = full.text.split(/(\s+)/);
-    let shown = 0;
-    pendingReply.current = { base, full };
-    setRevealing(true);
-    revealTimer.current = setInterval(() => {
-      shown += 2;
-      if (shown >= words.length) { finishReveal(); return; }
-      const partial = words.slice(0, shown).join("");
-      setTurns((current) => {
-        const last = current.at(-1);
-        if (last?.role !== "assistant" || !last.typing) return current;
-        return [...current.slice(0, -1), { ...last, text: partial }];
-      });
-    }, 30);
+  /** Offline: answer from the most-asked routes kept on this device, or from this device's own history. */
+  function answerOffline(next: Turn[], question: string): boolean {
+    const saved = closestQuestion(question, [...loadPopular(), ...answeredPairs(loadHistory())]);
+    if (!saved) return false;
+    finishTurn(next, saved.reply, true);
+    return true;
   }
 
   async function ask(question: string, base: Turn[] = turns) {
     const clean = question.replace(/\s+/g, " ").trim().slice(0, 500);
-    if (!clean || busy || revealing) return;
-    const next: Turn[] = [...base, { role: "user", text: clean }];
+    if (!clean || busy) return;
+    if (listening) stopVoice();
+    const next: Turn[] = [...base.filter((turn) => !turn.typing), { role: "user", text: clean }];
     lastQuestionRef.current = clean;
     setTurns(next);
     setText("");
     setError("");
     setNotice("");
+    setStatus("Connecting\u2026");
     setBusy(true);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (!answerOffline(next, clean)) setError("You're offline, and there's no saved answer for that question yet. Try again when you're connected.");
+      setBusy(false);
+      setStatus("");
+      return;
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let streamedText = "";
+    let finished = false;
+    const showStreaming = (value: string) => setTurns([...next, { role: "assistant", text: value, typing: true }]);
     try {
       const response = await fetch("/api/map/assistant", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+        signal: controller.signal,
         body: JSON.stringify({
           turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })),
           origin: origin ? { latitude: origin.latitude, longitude: origin.longitude } : null,
         }),
       });
-      const data = (await response.json().catch(() => null)) as { reply?: { answer: string; options?: Option[]; places: Place[]; offTopic?: boolean; grounded?: boolean }; error?: string } | null;
-      if (!response.ok || !data?.reply) { setError(data?.error ?? "The assistant could not answer just now. Please try again."); return; }
-      const full: Turn = { role: "assistant", text: data.reply.answer, places: data.reply.places, options: data.reply.options, offTopic: data.reply.offTopic, grounded: data.reply.grounded === true };
-      const typingBase: Turn[] = [...next, { role: "assistant", text: "", typing: true }];
-      setTurns(typingBase);
-      revealAnswer(typingBase, full);
-    } catch {
-      setError("You seem to be offline. Check your connection and try again.");
+      if (!response.ok || !response.body) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error ?? "The assistant could not answer just now. Please try again.");
+        return;
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const handle = (line: string) => {
+        if (!line.trim()) return;
+        let event: StreamEvent;
+        try { event = JSON.parse(line) as StreamEvent; } catch { return; }
+        if (event.type === "status") setStatus(event.text);
+        else if (event.type === "delta") { streamedText += event.text; showStreaming(streamedText); }
+        else if (event.type === "reset") { streamedText = ""; setTurns(next); setStatus("Trying another way\u2026"); }
+        else if (event.type === "reply") { finished = true; finishTurn(next, event.reply); }
+        else if (event.type === "error") { finished = true; setTurns(next); setError(event.error); }
+      };
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        lines.forEach(handle);
+      }
+      handle(buffer);
+      if (!finished) {
+        setTurns(next);
+        setError("The answer was cut off. Please try again.");
+      }
+    } catch (cause) {
+      if (cause instanceof Error && cause.name === "AbortError") return;
+      setTurns(next);
+      if (!answerOffline(next, clean)) setError("The connection dropped and there's no saved answer for that question. Check your connection and try again.");
     } finally {
+      abortRef.current = null;
       setBusy(false);
+      setStatus("");
     }
   }
 
@@ -365,7 +601,7 @@ export default function MapAssistant() {
   }
 
   function retry() {
-    if (busy || revealing || !lastQuestionRef.current) return;
+    if (busy || !lastQuestionRef.current) return;
     const base = [...turns];
     while (base.length && base.at(-1)?.role === "user") base.pop();
     void ask(lastQuestionRef.current, base);
@@ -383,23 +619,35 @@ export default function MapAssistant() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /* ---------- voice input ---------- */
+
   function stopVoice() {
     try { voiceRef.current?.stop(); } catch {}
     voiceRef.current = null;
     setListening(false);
   }
 
+  const VOICE_ERRORS: Record<string, string> = {
+    "not-allowed": "Microphone blocked. Allow microphone access for epelawa.com in your browser settings, then tap Speak again.",
+    "service-not-allowed": "Voice input is turned off in this browser. Please type your question instead.",
+    "no-speech": "I didn't hear anything. Tap Speak and talk after the beep.",
+    "audio-capture": "No microphone was found on this device.",
+    network: "Voice input needs an internet connection. Please type your question instead.",
+  };
+
   function toggleVoice() {
     if (listening) { stopVoice(); return; }
-    if (busy || revealing) return;
-    const recognition = speechRecognition();
-    if (!recognition) {
+    if (busy) return;
+    const Ctor = speechRecognitionCtor();
+    if (!Ctor) {
       setNotice("Voice input is not available in this browser. Please type your question instead.");
       inputRef.current?.focus();
       return;
     }
+    const recognition = new Ctor();
     const base = text;
     let fallbackTried = false;
+    let heard = false;
     recognition.lang = "en-NG";
     recognition.continuous = false;
     recognition.interimResults = true;
@@ -407,6 +655,7 @@ export default function MapAssistant() {
       let transcript = "";
       for (let index = event.resultIndex; index < event.results.length; index += 1) transcript += event.results[index]?.[0]?.transcript ?? "";
       if (!transcript) return;
+      heard = true;
       setText(`${base}${base && !base.endsWith(" ") ? " " : ""}${transcript}`.replace(/\s+/g, " ").trimStart().slice(0, 500));
     };
     recognition.onerror = (event) => {
@@ -415,43 +664,67 @@ export default function MapAssistant() {
         recognition.lang = "en-US";
         try { recognition.start(); return; } catch { stopVoice(); return; }
       }
+      if (event.error && event.error !== "aborted") setNotice(VOICE_ERRORS[event.error] ?? "Voice input stopped. Please try again or type your question.");
       stopVoice();
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      voiceRef.current = null;
+      setListening(false);
+      if (heard) {
+        setNotice("Check the words, then tap Send.");
+        inputRef.current?.focus();
+      }
+    };
     voiceRef.current = recognition;
     setListening(true);
     setNotice("");
-    try { recognition.start(); } catch { stopVoice(); }
+    try { recognition.start(); } catch { stopVoice(); setNotice("Voice input could not start. Please type your question instead."); }
   }
 
+  /* ---------- render ---------- */
+
   const empty = !turns.length && !busy && !error;
-  const recent = empty ? recentPlaces() : [];
+  const recentQuestions = empty ? [...new Set(answeredPairs(history).map((pair) => pair.question))].slice(0, 3) : [];
   const activeOrigin = originState === "granted" ? origin : null;
+  const lastAssistant = turns.reduce((found, turn, index) => (turn.role === "assistant" && !turn.typing ? index : found), -1);
+  const questionFor = (index: number) => {
+    for (let at = index - 1; at >= 0; at -= 1) if (turns[at]?.role === "user") return turns[at]!.text;
+    return "";
+  };
 
   return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
-    <div className={styles.topbar}>
-      <p className={styles.topbarTitle}>EPE LAWA directions assistant</p>
+    <header className={styles.topbar}>
+      <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><PinPath /></Svg></span>Epe directions</p>
       <div className={styles.topbarActions}>
-        <button type="button" className={styles.originChip} data-state={originState} onClick={requestOrigin} disabled={originState === "prompting"} title="Your location is only used to answer your question and is never saved.">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-          <span>{originLabel()}</span>
+        {turns.length ? <button type="button" className={styles.iconButton} onClick={newChat} disabled={busy}>
+          <Svg size={17}><path d="M12 5v14M5 12h14" /></Svg><span>New chat</span>
+        </button> : null}
+        <button type="button" ref={menuButtonRef} className={styles.iconButton} aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen((open) => !open)}>
+          <Svg size={18}><path d="M4 7h16M4 12h16M4 17h16" /></Svg><span>Menu</span>
         </button>
-        <button type="button" className={styles.historyButton} data-on={lowData ? "true" : "false"} onClick={toggleLowData} aria-pressed={lowData}>
-          <span>Low data</span>
-        </button>
-        <button type="button" ref={historyButtonRef} className={styles.historyButton} onClick={openHistory} aria-expanded={historyOpen}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <span>History</span>
-        </button>
+        {menuOpen ? <div id={menuId} className={styles.menu} role="menu" aria-label="Assistant menu">
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={openHistory}>
+            <Svg size={17}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg><span>History</span>
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={lowData} className={styles.menuItem} onClick={toggleLowData}>
+            <Svg size={17}><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8" /></Svg>
+            <span>Low-data mode<small>{lowData ? (lowDataAuto ? "On · your connection looks slow" : "On · text and links only") : "Off · map previews shown"}</small></span>
+            <span className={styles.switch} data-on={lowData ? "true" : "false"} aria-hidden="true" />
+          </button>
+          <a role="menuitem" className={styles.menuItem} href="/map/contribute">
+            <Svg size={17}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" /></Svg><span>Improve the map</span>
+          </a>
+        </div> : null}
       </div>
-    </div>
+    </header>
+
     {historyOpen ? <div className={styles.historyPanel} role="dialog" aria-label="Assistant history">
       <div className={styles.historyHead}>
         <h2>History</h2>
         <div className={styles.historyHeadActions}>
           {history.length ? <button type="button" className={styles.historyClear} onClick={clearHistory}>Clear all</button> : null}
           <button type="button" className={styles.historyClose} onClick={closeHistory} aria-label="Close history">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            <Svg><path d="M6 6l12 12M18 6 6 18" /></Svg>
           </button>
         </div>
       </div>
@@ -461,104 +734,112 @@ export default function MapAssistant() {
           return <li key={entry.id}>
             <button type="button" className={styles.historyItem} onClick={() => reopen(entry)}>
               <strong>{first}</strong>
-              <span>{new Date(entry.at).toLocaleString()}</span>
+              <span>{new Date(entry.at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Lagos" })}</span>
             </button>
           </li>;
         })}
       </ul> : <p className={styles.historyEmpty}>No saved conversations yet. Chats are kept on this device only and wipe themselves after 10 days.</p>}
     </div> : null}
-    <ol ref={logRef} className={styles.log} tabIndex={0} aria-label="Map assistant conversation" aria-live="polite" aria-relevant="additions text">
-      <li className={styles.greeting}>
-        <BrainWaveMark />
-        <p className={styles.hello}>Hello.</p>
-        <h1 id="map-assistant-title" className={styles.question}>How can I help you today?</h1>
-        <p className={styles.sub}>Ask me about routes, streets and places across Epe Division. When I know a destination, its Google Maps pin opens right below my reply.</p>
-        {recent.length ? <div className={styles.chipRow} role="group" aria-label="Places from your recent conversations">
-          <span className={styles.chipLabel}>Recent</span>
-          {recent.map((place) => <button key={`recent-${place.name}-${place.query}`} type="button" className={styles.chip} onClick={() => void ask(`How do I get to ${place.name}?`)}>{place.name}</button>)}
-        </div> : null}
-        <div className={styles.chipRow} role="group" aria-label="Starter questions">
-          {STARTERS.map((starter) => <button key={starter} type="button" className={styles.chip} onClick={() => void ask(starter)}>{starter}</button>)}
+
+    <ol className={styles.log} tabIndex={0} aria-label="Map assistant conversation" aria-live="polite" aria-relevant="additions text">
+      {empty ? <li className={styles.greeting}>
+        <AssistantMark />
+        <h1 id="map-assistant-title" className={styles.question}>Find your way in Epe</h1>
+        <p className={styles.sub}>Ask about any road, market or landmark in Epe.</p>
+        <div className={styles.suggestions} role="group" aria-label="Suggested questions">
+          {SUGGESTIONS.map((item) => <button key={item.label} type="button" className={styles.suggestion} onClick={() => void ask(item.question)}>
+            <span className={styles.suggestionIcon} aria-hidden="true"><SuggestionIcon kind={item.icon} /></span>
+            <span>{item.label}</span>
+          </button>)}
         </div>
-      </li>
-      {turns.map((turn, index) => <li key={index} className={`${styles.message} ${turn.role === "user" ? styles.me : styles.bot}`}>
-        <span className={styles.speaker}>{turn.role === "user" ? "YOU" : "EPE LAWA ASSISTANT"}</span>
-        <p>{turn.text}</p>
-        {turn.role === "assistant" && !turn.offTopic ? <div className={styles.turnActions}>
-          <button type="button" className={styles.turnAction} onClick={() => void shareAnswer(turn)}>Share</button>
-          <button type="button" className={styles.turnAction} onClick={() => void copyAnswer(turn)}>Copy</button>
-          <button type="button" className={styles.turnAction} onClick={() => listenAnswer(turn, index)} aria-pressed={speakingIndex === index}>{speakingIndex === index ? "Stop" : "Listen"}</button>
-          {turn.grounded ? <span className={styles.groundedBadge}>Grounded in live web search</span> : null}
+        {recentQuestions.length ? <div className={styles.recent} role="group" aria-label="Your recent questions">
+          <span className={styles.recentLabel}>Recent</span>
+          {recentQuestions.map((question) => <button key={question} type="button" className={styles.chip} onClick={() => void ask(question)}>{question}</button>)}
         </div> : null}
-        {turn.role === "assistant" && !turn.offTopic && turn.options?.length ? <div className={styles.optionsTableWrap} tabIndex={0} role="group" aria-label="Ways to travel, side by side">
-          <table className={styles.optionsTable}>
-            <caption>Ways to travel · costs are estimates</caption>
-            <thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Time</th><th scope="col">Good to know</th></tr></thead>
-            <tbody>
-              {turn.options.map((option) => <tr key={`${option.mode}-${option.cost}`}>
-                <td>{option.mode}</td><td>{option.cost}</td><td>{option.time}</td><td>{option.note}</td>
-              </tr>)}
-            </tbody>
-          </table>
-        </div> : null}
-        {turn.role === "assistant" && !turn.offTopic && turn.places?.length ? (() => {
-          const placeList = turn.places ?? [];
-          const nearestIndex = activeOrigin ? nearestPlaceIndex(placeList, activeOrigin) : -1;
-          return <div className={styles.destinations}>
-            {placeList.map((place, placeIndex) => {
-              const point = coordinate(place);
-              const km = activeOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
-                ? distanceKm(activeOrigin, { latitude: place.latitude, longitude: place.longitude })
-                : null;
-              return <div key={`${place.name}-${place.query}`} className={styles.destination}>
-                <div className={styles.destinationHeading}>
-                  <span className={styles.pinIcon} aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-                  <div>
-                    <strong>{place.name}</strong>
-                    <span className={styles.pinStatus}>{pinStatusLabel(place)}</span>
-                    {km !== null ? <span className={styles.distance}>
-                      <span>{`≈ ${km.toFixed(1)} km from you`}</span>
-                      {placeIndex === nearestIndex ? <span className={styles.closestBadge}>Closest to you</span> : null}
-                    </span> : null}
-                  </div>
-                </div>
-                {lowData ? <p className={styles.lowDataNote}>Map preview hidden to save data.</p> : <div className={styles.mapFrameWrap}>
-                  <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
-                </div>}
-                <div className={styles.destinationLinks}>
-                  <a className={styles.directionsLink} href={directionsHref(place, activeOrigin)} target="_blank" rel="noopener noreferrer">
-                    <span>{activeOrigin ? "Open directions from your location in Google Maps" : point ? "Open pinned directions in Google Maps" : "Search this destination in Google Maps"}</span>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                  <a className={styles.mapLink} href={googleMapHref(place)} target="_blank" rel="noopener noreferrer">Open larger map<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg><span className="sr-only"> (opens in a new tab)</span></a>
-                  <a className={styles.mapLink} href={`/map/contribute?about=${encodeURIComponent(place.name || place.query)}`}>Wrong place? Report it</a>
-                </div>
-              </div>;
-            })}
-          </div>;
-        })() : null}
-      </li>)}
-      {busy ? <li className={`${styles.message} ${styles.bot} ${styles.thinking}`} role="status"><span className="sr-only">The assistant is typing…</span><i /><i /><i /></li> : null}
+      </li> : <li className="sr-only"><h1 id="map-assistant-title">Epe directions assistant</h1></li>}
+
+      {turns.map((turn, index) => {
+        if (turn.role === "user") return <li key={index} className={`${styles.message} ${styles.me}`}>
+          <span className={styles.speaker}>You</span>
+          <p>{turn.text}</p>
+        </li>;
+        const question = questionFor(index);
+        const places = turn.places ?? [];
+        const nearestIndex = activeOrigin ? nearestPlaceIndex(places, activeOrigin) : -1;
+        const showHours = !turn.typing && !turn.offTopic && HOURS_TEXT.test(turn.text);
+        return <li key={index} className={`${styles.message} ${styles.bot}`}>
+          <span className={styles.speaker}>EPE LAWA assistant</span>
+          <p data-streaming={turn.typing ? "true" : undefined}>{turn.text}</p>
+          {turn.typing ? null : <>
+            {turn.offline ? <span className={styles.badge}>Saved answer · you&apos;re offline</span> : null}
+            {(turn.unsure || turn.fallback) && turn.nearestKnown ? <div className={styles.unsure}>
+              <p className={styles.unsureTitle}>I&apos;m not sure — here&apos;s the nearest known place</p>
+              <PlaceCard place={turn.nearestKnown} lowData={lowData} activeOrigin={activeOrigin} />
+              <a className={styles.unsureLink} href={reportHref(turn, question)}>Know the right answer? Tell us and a reviewer will check it</a>
+            </div> : null}
+            {turn.unsure && !turn.nearestKnown ? <a className={styles.unsureLink} href={reportHref(turn, question)}>Know this place? Teach the assistant</a> : null}
+            {!turn.offTopic && turn.options?.length ? <div className={styles.fares} role="group" aria-label="Ways to travel, side by side">
+              <p className={styles.faresHead}><strong>Ways to go</strong><span>Fares are estimates · {verifiedLabel(turn.verified?.fares, "fares")}</span></p>
+              <ul className={styles.fareList}>
+                {turn.options.map((option) => <li key={`${option.mode}-${option.cost}`} className={styles.fare}>
+                  <span className={styles.fareIcon} aria-hidden="true"><ModeIcon kind={modeIcon(option.mode)} /></span>
+                  <span className={styles.fareMode}>{option.mode}</span>
+                  <span className={styles.fareCost}>{option.cost}</span>
+                  <span className={styles.fareTime}>{option.time}</span>
+                  {option.note ? <span className={styles.fareNote}>{option.note}</span> : null}
+                </li>)}
+              </ul>
+              {turn.park ? <p className={styles.park}><Svg size={16}><PinPath /></Svg><span><strong>Board at:</strong> {turn.park}</span></p> : null}
+            </div> : null}
+            {showHours ? <p className={styles.verified}>{verifiedLabel(turn.verified?.hours, "Opening hours")}{turn.verified?.hours ? "" : " — confirm before you go"}</p> : null}
+            {!turn.offTopic && places.length ? <div className={styles.places}>
+              {places.map((place, placeIndex) => {
+                const point = coordinate(place);
+                const km = activeOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
+                  ? distanceKm(activeOrigin, { latitude: place.latitude, longitude: place.longitude })
+                  : null;
+                return <PlaceCard key={`${place.name}-${place.query}`} place={place} km={km} nearest={placeIndex === nearestIndex} lowData={lowData} activeOrigin={activeOrigin} />;
+              })}
+            </div> : null}
+            {!turn.offTopic ? <div className={styles.turnActions}>
+              <a className={`${styles.turnAction} ${styles.whatsapp}`} href={whatsappHref(answerShareText(turn))} target="_blank" rel="noopener noreferrer"><WhatsAppIcon /><span>WhatsApp</span><span className="sr-only"> (share this answer)</span></a>
+              <button type="button" className={styles.turnAction} onClick={() => void copyAnswer(turn)}>Copy</button>
+              <button type="button" className={styles.turnAction} onClick={() => listenAnswer(turn, index)} aria-pressed={speakingIndex === index}>{speakingIndex === index ? "Stop" : "Listen"}</button>
+              <a className={`${styles.turnAction} ${styles.report}`} href={reportHref(turn, question)}>
+                <Svg size={15}><path d="M4 21V4h11l-1 4h6l-2 7h-9" /></Svg><span>Report wrong info</span>
+              </a>
+              {turn.grounded ? <span className={styles.badge}>Checked against live web search</span> : null}
+            </div> : null}
+            {index === lastAssistant && !busy && !turn.offTopic && turn.followUps?.length ? <div className={styles.quickReplies} role="group" aria-label="Quick replies">
+              {turn.followUps.map((reply) => <button key={reply} type="button" className={styles.chip} onClick={() => void ask(reply)}>{reply}</button>)}
+            </div> : null}
+          </>}
+        </li>;
+      })}
+      {busy && turns.at(-1)?.role === "user" ? <li className={`${styles.message} ${styles.bot}`} role="status">
+        <span className={styles.thinking}><i /><i /><i /></span>
+        <span className={styles.statusText}>{status || "The assistant is typing\u2026"}</span>
+      </li> : null}
     </ol>
 
     <div className={styles.composer}>
       {error ? <p className={styles.error} role="alert">{error}{lastQuestionRef.current ? <button type="button" className={styles.retry} onClick={retry}>Try again</button> : null}</p> : null}
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+      {listening ? <p className={styles.listening} role="status"><span className={styles.listeningDot} aria-hidden="true" />Listening… speak now. Tap Stop when you&apos;re done.</p> : null}
       <form className={styles.form} onSubmit={submit}>
-        <label htmlFor={inputId} className="sr-only">Ask about directions or a place in Epe Division</label>
-        <textarea id={inputId} ref={inputRef} rows={1} value={text} maxLength={500} placeholder="Ask anything…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
-        <button type="button" className={styles.mic} data-listening={listening ? "true" : "false"} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Dictate your question"}>
-          <MicIcon />
+        <button type="button" className={styles.locate} data-state={originState} onClick={requestOrigin} disabled={originState === "prompting"} aria-pressed={originState === "granted"} aria-label={originLabel()} title="Your location is only used to answer your question and is never saved.">
+          <Svg size={20}><PinPath /></Svg>
         </button>
-        <button type="submit" className={styles.send} disabled={busy || revealing || !text.trim()} aria-label="Ask the assistant">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        <label htmlFor={inputId} className="sr-only">Ask about a road, market or landmark in Epe</label>
+        <textarea id={inputId} ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a road, market or landmark…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
+        {voiceSupported ? <button type="button" className={styles.mic} data-listening={listening ? "true" : "false"} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Speak your question"}>
+          <MicIcon /><span className={styles.micLabel} aria-hidden="true">{listening ? "Stop" : "Speak"}</span>
+        </button> : null}
+        <button type="submit" className={styles.send} disabled={busy || !text.trim()} aria-label="Send">
+          <Svg size={19}><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></Svg>
         </button>
       </form>
-      <div className={styles.footnote}>
-        <span>AI can be wrong. Confirm routes and travel conditions locally.</span>
-        <a href="/map/contribute">Teach the assistant or correct the map</a>
-      </div>
+      <p className={styles.footnote}>AI can be wrong, so confirm fares and routes locally · <a href="/map/contribute">Improve the map</a></p>
     </div>
   </section>;
 }

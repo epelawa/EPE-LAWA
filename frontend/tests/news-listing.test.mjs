@@ -103,12 +103,15 @@ test("News uses the shared editorial footer once and protected routes do not sho
   assert.match(footer, /pathname\.startsWith\("\/admin\/"\)/);
   assert.match(footer, /pathname\.startsWith\("\/dashboard\/"\)/);
   assert.match(footer, /if \(isProtected\) return null/);
-  for (const heading of ['"footer.quickLinks"', '"footer.browseTopics"', '"footer.newsletter"', "Epe Division"]) assert.ok(newsFooter.includes(heading));
+  // Owner brief 2026-11-29: one link list and one newsletter heading; the repeated "Browse topics" list is gone.
+  assert.ok(newsFooter.includes('"footer.newsletter"'));
+  assert.ok(!newsFooter.includes('"footer.browseTopics"') && !newsFooter.includes('"footer.quickLinks"'));
   assert.match(mobileNavigation, /"\/advertise"/);
   assert.match(mobileNavigation, /"\/contact", "Contact"/);
   // Turn 26: no news categories; the footer links Epe Division places instead.
   assert.doesNotMatch(newsFooter, /from\("categories"\)|\?category=/);
-  assert.match(newsFooter, /const EPE_LINKS/);
+  assert.match(newsFooter, /const FOOTER_LINKS/);
+  assert.doesNotMatch(newsFooter, /EPE_LINKS/);
 });
 
 test("public footers and correction links do not imply that unavailable contact intake works", async () => {

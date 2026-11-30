@@ -31,7 +31,11 @@ test("homepage audit: one tagline, one hero CTA, shortcut stubs after the hero, 
   assert.match(homeCss, /@media \(prefers-reduced-motion: reduce\) \{ \.home-shortcuts a \{ transition: none; \}/);
 
   assert.match(header, /label: "About", routes: \[\["\/about", "About"\], \["\/contact", "Contact"\], \["\/advertise", "Advertise"\]\]/);
-  assert.match(footer, /\/privacy[\s\S]*\/terms[\s\S]*\/guidelines[\s\S]*\/photo-credits/);
+  // Owner brief 2026-11-29: the bottom row is © · Photo credits · Privacy · Contact; Terms and
+  // Guidelines stay linked from every information page.
+  assert.match(footer, /\/photo-credits[\s\S]*\/privacy[\s\S]*\/contact/);
+  const info = read("frontend/apps/main/components/information-page.tsx");
+  assert.match(info, /href="\/guidelines"[\s\S]*href="\/terms"/);
   assert.doesNotMatch(footer, /MOBILE_GROUPS/);
   assert.doesNotMatch(footer, /LanguageSwitch/, "the EN\/YO switch lives in the hamburger drawer, not the footer");
 });
@@ -201,12 +205,11 @@ test("site footer uses flat surfaces and rounded rectangles, not pills or gradie
   const social = footerCss.match(/\.socialLinks a \{[^}]*\}/)?.[0] ?? "";
   assert.match(social, /border-radius:12px/);
   assert.doesNotMatch(social, /999px/);
-  const sources = footerCss.match(/\.preferredSources \{[^}]*\}/)?.[0] ?? "";
-  assert.match(sources, /border-top:1px solid rgb\(208 224 247 \/ \.24\)/);
-  assert.doesNotMatch(sources, /background:rgb\(255 255 255 \/ \.06\)/);
-  const sourcesButton = footerCss.match(/\.preferredSourcesButton \{[^}]*\}/)?.[0] ?? "";
-  assert.match(sourcesButton, /background:transparent/);
-  assert.doesNotMatch(sourcesButton, /border:1px solid/);
+  // Fewer dividers: only the bottom row keeps a faint rule; the newsletter button is the one accent.
+  assert.equal((footerCss.match(/border-top:/g) ?? []).length, 1);
+  assert.match(footerCss, /button\[type="submit"\]\)[^{]*\{ background:#F2B33D; color:#0A1023; \}/);
+  assert.match(footerCss, /\.listingLinks a \{[^}]*color:#aebbd2;/);
+  assert.match(footerCss, /\.listingNewsletter h2 \{ margin:0; color:#fff;/);
 
   for (const css of [newsletterCss]) {
     assert.doesNotMatch(css, /border-radius:\s*999px/);
