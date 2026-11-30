@@ -482,7 +482,7 @@ export function SignInForm({ nextPath = "/dashboard" }: { nextPath?: string }) {
         <PasswordField id="login-password" name="password" autoComplete="current-password" placeholder="Enter your password" maxLength={128} required invalid={Boolean(state.fieldErrors?.password)} describedBy="login-password-error" />
         <small id="login-password-error" className="auth-error" hidden={!state.fieldErrors?.password}>{state.fieldErrors?.password}</small>
       </div>
-      <HumanCheck compact purpose="signin" resetOn={state} />
+      <HumanCheck compact purpose="signin" action="member_signin" resetOn={state} />
       <Feedback state={state} />
       <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </form>

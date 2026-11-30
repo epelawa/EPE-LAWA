@@ -48,7 +48,7 @@ export default function GuestCommentForm({ articleId, slug, parentId, signInHref
       <span className="label">Name to show (optional)</span>
       <input className="input" name="guest_name" minLength={2} maxLength={60} autoComplete="nickname" placeholder="Shown as “Guest reader” if empty" />
     </label>
-    <HumanCheck compact resetOn={state} />
+    <HumanCheck compact action="comment" resetOn={state} />
     {state.status === "error" ? <p role="alert" className="ui-form-error">{state.message}</p> : null}
     {state.status === "success" ? <p role="status" className={styles.guestNotice}>{state.message}</p> : null}
     <p className={styles.commentGuidance}>No account needed. Keep it respectful: no links, insults or personal details. Moderators may hide comments that break the <a className="ui-text-link" href="/guidelines">community guidelines</a>. Prefer an account? <a className="ui-text-link" href={signInHref}>Sign in</a>.</p>

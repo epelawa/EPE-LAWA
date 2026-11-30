@@ -54,7 +54,7 @@ function SupportTicketFormInner({ onReset }: { onReset: () => void }) {
     <div className="ui-field"><label htmlFor={`${id}-subject`}>Short title</label><input id={`${id}-subject`} name="subject" minLength={3} maxLength={120} required placeholder="e.g. I can't sign in on my phone" /></div>
     <div className="ui-field"><label htmlFor={`${id}-message`}>Tell us what happened</label><textarea id={`${id}-message`} name="message" minLength={10} maxLength={5000} rows={6} required placeholder="Which page, what you tried, and what you saw." /></div>
     <p className="support-ticket-form__note">Don't include passwords, PINs or card details. Our AI assistant may answer first; anything it can't safely answer goes to a person. See our <Link href="/privacy">privacy notice</Link>.</p>
-    <TurnstileField compact />
+    <TurnstileField compact action="support" resetOn={state} />
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
     <button className="btn-primary" type="submit" disabled={pending}>{pending ? "Opening ticket…" : "Open support ticket"}</button>
     {state.status === "error" && state.message ? <p role="alert">{state.message}</p> : null}

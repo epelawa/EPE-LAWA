@@ -60,9 +60,9 @@ describe("EPE LAWA human check", () => {
     vi.stubEnv("TURNSTILE_SECRET_KEY", "");
     vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
     vi.stubEnv("FORM_RATE_SECRET", SECRET);
-    expect(await verifyHumanCheck(new FormData())).toBe("fail");
+    expect(await verifyHumanCheck(new FormData(), "comment")).toBe("fail");
     vi.stubEnv("FORM_RATE_SECRET", "");
-    expect(await verifyHumanCheck(new FormData())).toBe("off");
+    expect(await verifyHumanCheck(new FormData(), "comment")).toBe("off");
   });
 
   it("sign-in needs the harder challenge, and each solved token is spent once (Strix on PR #280)", async () => {
@@ -75,7 +75,7 @@ describe("EPE LAWA human check", () => {
 
     // A public-form token (14 bits) is not enough for a password check.
     const weak = issueHumanChallenge(issuedAt)!;
-    expect(await verifySigninHumanCheck(form(weak.token, solve(weak.token, weak.difficulty)), later)).toBe("fail");
+    expect(await verifySigninHumanCheck(form(weak.token, solve(weak.token, weak.difficulty)), "member_signin", later)).toBe("fail");
     expect(rpc).not.toHaveBeenCalled();
 
     const strong = issueHumanChallenge(issuedAt, SIGNIN_DIFFICULTY)!;
@@ -83,21 +83,21 @@ describe("EPE LAWA human check", () => {
     const answer = solve(strong.token, strong.difficulty);
     expect(checkHumanSolution(strong.token, answer, later)).toBe(true); // still fine for public forms
     rpc.mockResolvedValueOnce({ data: true, error: null });
-    expect(await verifySigninHumanCheck(form(strong.token, answer), later)).toBe("pass");
+    expect(await verifySigninHumanCheck(form(strong.token, answer), "member_signin", later)).toBe("pass");
     expect(rpc).toHaveBeenCalledWith("human_check_spend", {
       p_token_hash: createHash("sha256").update(strong.token).digest("hex"),
       p_expires_at: new Date(issuedAt + 2 * 60 * 60 * 1000).toISOString(),
     });
     rpc.mockResolvedValueOnce({ data: false, error: null });
-    expect(await verifySigninHumanCheck(form(strong.token, answer), later)).toBe("fail"); // replay
+    expect(await verifySigninHumanCheck(form(strong.token, answer), "member_signin", later)).toBe("fail"); // replay
     rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000" } });
-    expect(await verifySigninHumanCheck(form(strong.token, answer), later)).toBe("fail"); // fail closed
+    expect(await verifySigninHumanCheck(form(strong.token, answer), "member_signin", later)).toBe("fail"); // fail closed
     rpc.mockRejectedValueOnce(new Error("offline"));
-    expect(await verifySigninHumanCheck(form(strong.token, answer), later)).toBe("fail");
-    expect(await verifySigninHumanCheck(form(strong.token, "1"), later)).toBe("fail"); // wrong answer, no spend
+    expect(await verifySigninHumanCheck(form(strong.token, answer), "member_signin", later)).toBe("fail");
+    expect(await verifySigninHumanCheck(form(strong.token, "1"), "member_signin", later)).toBe("fail"); // wrong answer, no spend
     expect(rpc).toHaveBeenCalledTimes(4);
 
     vi.stubEnv("FORM_RATE_SECRET", "");
-    expect(await verifySigninHumanCheck(new FormData())).toBe("off");
+    expect(await verifySigninHumanCheck(new FormData(), "member_signin")).toBe("off");
   });
 });

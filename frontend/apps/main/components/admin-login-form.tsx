@@ -65,7 +65,7 @@ export default function AdminLoginForm({ nextPath }: { nextPath: string }) {
         <label htmlFor="admin-login-password">Password</label>
         <StaffPasswordField />
       </div>
-      <HumanCheck compact purpose="signin" resetOn={state} />
+      <HumanCheck compact purpose="signin" action="staff_signin" resetOn={state} />
       {state.error ? <p className="auth-feedback auth-error" role="alert">{state.error}</p> : null}
       <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </form>

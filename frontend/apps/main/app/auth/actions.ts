@@ -199,7 +199,7 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
   if (!(await formRateAllowance("auth_signin", 15))) return { status: "error", message: await formRateMessage() };
   // One solved, single-use challenge per password check, so arming a lock
   // costs more than a plain request (Strix review on PR #280).
-  if ((await verifySigninHumanCheck(data)) === "fail") return { status: "error", message: signinHumanCheckFailedMessage, values: { email } };
+  if ((await verifySigninHumanCheck(data, "member_signin")) === "fail") return { status: "error", message: signinHumanCheckFailedMessage, values: { email } };
   // Reserve one of this email's password checks (atomic, so parallel requests
   // cannot all slip past the lock). Every path below closes the attempt.
   const gate = await admitSigninAttempt(email);

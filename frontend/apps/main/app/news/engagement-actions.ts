@@ -39,7 +39,7 @@ export async function postGuestComment(_previous: GuestCommentState, form: FormD
   if (name && (name.length < 2 || name.length > 60)) return { status: "error", message: "Use 2 to 60 characters for your name, or leave it empty." };
   if (name && reservedGuestName(name)) return { status: "error", message: "That name is reserved for the newsroom. Choose another, or leave it empty." };
   if (/https?:\/\/|www\.[a-z0-9-]+\./i.test(body)) return { status: "error", message: "Links are not allowed in guest comments. Sign in to share links." };
-  if ((await verifyHumanCheck(form)) === "fail") return { status: "error", message: humanCheckFailedMessage };
+  if ((await verifyHumanCheck(form, "comment")) === "fail") return { status: "error", message: humanCheckFailedMessage };
   if (!(await formRateAllowance("guest_comment", 6))) return { status: "error", message: await formRateMessage() };
   const guestKey = await ensureGuestKey();
   if (!guestKey) return { status: "error", message: "Guest comments are temporarily unavailable. Please try again later." };

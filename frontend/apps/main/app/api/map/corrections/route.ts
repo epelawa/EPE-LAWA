@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   for (const [key, field] of [["hc-token", payload?.hc_token], ["hc-solution", payload?.hc_solution], ["cf-turnstile-response", payload?.turnstile_token]] as const) {
     if (typeof field === "string") humanForm.set(key, field);
   }
-  if ((await verifyHumanCheck(humanForm)) === "fail") return reply(400, { error: humanCheckFailedMessage });
+  if ((await verifyHumanCheck(humanForm, "map_correction")) === "fail") return reply(400, { error: humanCheckFailedMessage });
   if (!(await formRateAllowance("map_correction", RATE_LIMIT))) return reply(429, { error: await formRateMessage() });
   let db;
   try { db = formAdminClient(); } catch { return reply(503, { error: "The correction form is unavailable. Nothing was saved." }); }

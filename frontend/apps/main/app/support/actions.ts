@@ -23,7 +23,7 @@ export async function openSupportTicket(_previous: TicketFormState, form: FormDa
   if (field(form, "website")) return { status: "success", message: "Thank you. Your request has been received." };
   const checked = validateNewTicket({ name: field(form, "name"), email: field(form, "email"), category: field(form, "category"), subject: field(form, "subject"), message: field(form, "message") });
   if (!checked.ok) return { status: "error", message: checked.problem };
-  if ((await verifyTurnstile(form)) === "fail") return { status: "error", message: "Verification failed. Complete the human-verification box and send again." };
+  if ((await verifyTurnstile(form, "support")) === "fail") return { status: "error", message: "Verification failed. Complete the human-verification box and send again." };
   if (!(await formRateAllowance("enquiry", 5))) return { status: "error", message: await formRateMessage() };
   const input = checked.value;
   const db = formAdminClient();

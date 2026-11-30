@@ -25,7 +25,7 @@ export async function submitJobApplication(_previous: ApplicationState, f: FormD
   if (phone && !/^\+?[0-9][0-9 ()-]{6,19}$/.test(phone)) return fail("Enter a valid phone number.");
   if (note.length > 3000) return fail("Keep the cover note under 3000 characters.");
 
-  if ((await verifyHumanCheck(f)) === "fail") return fail(humanCheckFailedMessage);
+  if ((await verifyHumanCheck(f, "careers")) === "fail") return fail(humanCheckFailedMessage);
   if (!(await formRateAllowance("job_application"))) return await fail(await formRateMessage());
 
   let db: ReturnType<typeof formAdminClient>;
