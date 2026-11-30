@@ -120,7 +120,7 @@ test('shared rate ceilings cannot be drained by a few networks or by invented pu
   let mailScopes = 0;
   for (const path of actions) {
     const source = await read(path);
-    if (!/deliverAuthMessage|sendNewsletterConfirmation/.test(source) || path.endsWith('auth/actions.ts')) continue;
+    if (!/deliverResendMessage|sendNewsletterConfirmation/.test(source) || path.endsWith('auth/actions.ts')) continue;
     for (const [, scope] of source.matchAll(/formRateAllowance\("([a-z_]+)"/g)) { mailScopes += 1; assert.ok(!raised.has(scope), `${scope} sends email and must keep the 100/hour ceiling`); }
   }
   assert.ok(mailScopes >= 4, 'business, event, history and correction submissions are recognised as mail-sending');

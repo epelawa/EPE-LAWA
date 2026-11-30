@@ -1,7 +1,6 @@
 import "server-only";
-import nodemailer from "nodemailer";
 import { absoluteUrl } from "./site";
-import { emailShell } from "./auth-mail-hook";
+import { deliverResendMessage, emailShell, mailIdempotencyKey, outgoingMailConfig } from "./auth-mail-hook";
 
 export type NewsletterMessage = {
   email: string;
@@ -9,26 +8,8 @@ export type NewsletterMessage = {
   managementOtp: string;
 };
 
-function required(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing ${name}`);
-  return value;
-}
-
 function escapeHtml(value: string): string {
   return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character);
-}
-
-export function transporter() {
-  const port = Number(process.env.NEWSLETTER_SMTP_PORT ?? "465");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid NEWSLETTER_SMTP_PORT");
-  return nodemailer.createTransport({
-    host: required("NEWSLETTER_SMTP_HOST"),
-    port,
-    secure: process.env.NEWSLETTER_SMTP_SECURE ? process.env.NEWSLETTER_SMTP_SECURE === "true" : port === 465,
-    auth: { user: required("NEWSLETTER_SMTP_USER"), pass: required("NEWSLETTER_SMTP_PASSWORD") },
-    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 8000,
-  });
 }
 
 export function newsletterEmailTemplate(message: NewsletterMessage) {
@@ -60,11 +41,11 @@ export function newsletterEmailTemplate(message: NewsletterMessage) {
 
 export async function sendNewsletterConfirmation(message: NewsletterMessage): Promise<void> {
   const content = newsletterEmailTemplate(message);
-  await transporter().sendMail({
-    from: required("NEWSLETTER_FROM"),
+  await deliverResendMessage({
     to: message.email,
     subject: content.subject,
     text: content.text,
     html: content.html,
-  });
+    idempotencyKey: mailIdempotencyKey("newsletter", message.email.toLowerCase(), message.unsubscribeToken, message.managementOtp),
+  }, outgoingMailConfig(process.env));
 }

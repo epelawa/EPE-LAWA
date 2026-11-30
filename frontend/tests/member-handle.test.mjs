@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../apps/main/lib/member-handle.ts";
+import { decideMemberEntry } from "../apps/main/lib/member-entry.ts";
 const root = new URL("../apps/main/app/", import.meta.url);
 test("handle normalization, syntax and reserved names are enforced", () => {
   assert.equal(normalizeHandle("  Epe_Fan  "), "epe_fan");
@@ -36,6 +37,34 @@ test("profile completion requires verified email and uses scoped bootstrap RPC o
   assert.match(dashboard, /Profile setup needs attention/);
   assert.match(entry, /if \(!input\.emailConfirmed\) return \{ kind: "unverified" \}/);
 });
+
+test("a verified provider user with no display name is sent to editable profile completion", () => {
+  const decision = decideMemberEntry({
+    emailConfirmed: true,
+    profile: null,
+    bootstrap: "failed",
+    displayName: "",
+    rawHandle: "",
+    rawHandleValid: false,
+    handleAvailability: "unavailable",
+  });
+  assert.equal(decision.kind, "needs-handle");
+});
+
+test("Google OAuth uses Supabase and carries a safe destination through profile onboarding", async () => {
+  const actions = await readFile(new URL("auth/actions.ts", root), "utf8");
+  const forms = await readFile(new URL("auth/auth-forms.tsx", root), "utf8");
+  const completion = await readFile(new URL("dashboard/handle-completion-form.tsx", root), "utf8");
+  assert.match(actions, /signInWithOAuth\(\{[\s\S]*?provider: "google"/);
+  assert.match(actions, /safeAuthNext\(field\(data, "next"\) \|\| null\)/);
+  assert.match(actions, /redirectTo: authCallbackUrl\(dashboardDestination\)/);
+  assert.match(forms, /formAction=\{signInWithGoogle\}/);
+  assert.match(forms, /Continue with Google/);
+  assert.match(completion, /name="displayName"/);
+  assert.match(completion, /name="handle"/);
+  assert.match(actions, /data: \{ handle, display_name: displayName \}/);
+  assert.doesNotMatch(actions, /client_secret|GOCSPX/i);
+});
 test("bootstrap handles duplicate races with unique constraint and audits only insert", async () => {
   const migration = await readFile(new URL("../../backend/supabase/migrations/20261114190000_member_handle_and_verified_bootstrap.sql", import.meta.url), "utf8");
   assert.match(migration, /on conflict \(user_id\) do nothing/);
@@ -58,7 +87,7 @@ test("completion UI offers recovery only for verified missing profiles with a co
   assert.match(dashboard, /if \(!profile\)/);
   assert.match(dashboard, /render|<HandleCompletionForm/);
   assert.match(entry, /if \(input\.rawHandleValid && input\.handleAvailability === "unavailable"\) return \{ kind: "setup-error" \}/);
-  assert.match(entry, /if \(!input\.rawHandleValid \|\| input\.handleAvailability === "taken"\)/);
+  assert.match(entry, /if \(!displayNameValid \|\| !input\.rawHandleValid \|\| input\.handleAvailability === "taken"\)/);
   assert.match(dashboard, /if \(profile\.deleted_at\) redirect\("\/login"\)/);
   assert.match(dashboard, /checkHandleAvailability\(metadataHandle\)/);
 });
@@ -74,7 +103,7 @@ test("completion action reauthenticates, checks DB availability, and mutates onl
   assert.match(action, /existing\.deleted_at/);
   assert.match(action, /checkHandleAvailability\(handle\)/);
   assert.match(action, /availability !== "available"/);
-  assert.match(action, /auth\.updateUser\(\{ data: \{ handle \} \}\)/);
+  assert.match(action, /auth\.updateUser\(\{ data: \{ handle, display_name: displayName \} \}\)/);
   assert.match(action, /rpc\("bootstrap_verified_member_profile"\)/);
   assert.doesNotMatch(action, /email\s*:|password\s*:|role\s*:|is_verified\s*:/);
 });

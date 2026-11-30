@@ -5,7 +5,8 @@ import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/f
 import { humanCheckFailedMessage, verifyHumanCheck } from "../../lib/human-check";
 import { resolvePublicSubmitter, validateGuestContact } from "../../lib/public-submitter";
 import { storeSubmissionImage } from "../../lib/media-r2";
-import { authMailConfig, deliverAuthMessage } from "../../lib/auth-mail-hook";
+import { deliverResendMessage, outgoingMailConfig } from "../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { HISTORY_CATEGORIES, HISTORY_CONSENT_TEXT } from "./history-categories";
 
 const CONSENT_VERSION = "history-intake-v2";
@@ -74,11 +75,9 @@ export async function submitHistoryContribution(_prev: HistoryFormState, formDat
   }
 
   try {
-    const config = authMailConfig(process.env);
-    if (config.kind === "gmail") {
-      await deliverAuthMessage({ to: config.user, subject: "New Ìtàn Ilú Mi contribution", text: "A community-history account is awaiting review on the Ìtàn Ilú Mi review page of the staff workspace.", html: "<p>A community-history account is awaiting review on the Ìtàn Ilú Mi review page of the staff workspace.</p>", idempotencyKey: `history-notice/${data.id}` }, config);
-      if (submitter.email) await deliverAuthMessage({ to: submitter.email, subject: "We received your Ìtàn Ilú Mi account", text: "Thank you for contributing to Ìtàn Ilú Mi. Your account is private until our team has reviewed and verified it.", html: "<p>Thank you for contributing to Ìtàn Ilú Mi. Your account is private until our team has reviewed and verified it.</p>", idempotencyKey: `history-ack/${data.id}` }, config);
-    }
+    const config = outgoingMailConfig(process.env);
+    await deliverResendMessage({ to: CONTACT_EMAIL, subject: "New Ìtàn Ilú Mi contribution", text: "A community-history account is awaiting review on the Ìtàn Ilú Mi review page of the staff workspace.", html: "<p>A community-history account is awaiting review on the Ìtàn Ilú Mi review page of the staff workspace.</p>", idempotencyKey: `history-notice/${data.id}` }, config);
+    if (submitter.email) await deliverResendMessage({ to: submitter.email, subject: "We received your Ìtàn Ilú Mi account", text: "Thank you for contributing to Ìtàn Ilú Mi. Your account is private until our team has reviewed and verified it.", html: "<p>Thank you for contributing to Ìtàn Ilú Mi. Your account is private until our team has reviewed and verified it.</p>", idempotencyKey: `history-ack/${data.id}` }, config);
   } catch {
     console.error("history contribution mail unavailable; check the review queue.");
   }

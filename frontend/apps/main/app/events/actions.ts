@@ -5,7 +5,8 @@ import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/f
 import { humanCheckFailedMessage, verifyHumanCheck } from "../../lib/human-check";
 import { resolvePublicSubmitter, slugifyTitle } from "../../lib/public-submitter";
 import { storeSubmissionImage } from "../../lib/media-r2";
-import { authMailConfig, deliverAuthMessage } from "../../lib/auth-mail-hook";
+import { deliverResendMessage, outgoingMailConfig } from "../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { EVENT_CATEGORIES } from "./event-categories";
 
 export type EventSubmitState = { status: "idle" | "error" | "success"; message: string; field?: string };
@@ -83,12 +84,10 @@ export async function submitEvent(_prev: EventSubmitState, form: FormData): Prom
   }
 
   try {
-    const config = authMailConfig(process.env);
-    if (config.kind === "gmail") {
-      await deliverAuthMessage({ to: config.user, subject: "New EPE LAWA event submission", text: "A community event is awaiting review on the Events page of the staff workspace.", html: "<p>A community event is awaiting review on the Events page of the staff workspace.</p>", idempotencyKey: `event-notice/${data.id}` }, config);
-      if (submitter.email) {
-        await deliverAuthMessage({ to: submitter.email, subject: "We received your event", text: "Thank you for sending your event to EPE LAWA. The desk reviews every submission before it appears on the community calendar.", html: "<p>Thank you for sending your event to EPE LAWA. The desk reviews every submission before it appears on the community calendar.</p>", idempotencyKey: `event-ack/${data.id}` }, config);
-      }
+    const config = outgoingMailConfig(process.env);
+    await deliverResendMessage({ to: CONTACT_EMAIL, subject: "New EPE LAWA event submission", text: "A community event is awaiting review on the Events page of the staff workspace.", html: "<p>A community event is awaiting review on the Events page of the staff workspace.</p>", idempotencyKey: `event-notice/${data.id}` }, config);
+    if (submitter.email) {
+      await deliverResendMessage({ to: submitter.email, subject: "We received your event", text: "Thank you for sending your event to EPE LAWA. The desk reviews every submission before it appears on the community calendar.", html: "<p>Thank you for sending your event to EPE LAWA. The desk reviews every submission before it appears on the community calendar.</p>", idempotencyKey: `event-ack/${data.id}` }, config);
     }
   } catch {
     console.error("event submission mail unavailable; check the review queue.");

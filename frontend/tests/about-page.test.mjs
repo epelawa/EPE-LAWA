@@ -12,7 +12,9 @@ test('About page presents the approved public-information paths without invented
   }
   assert.match(source, /approved records/i);
   assert.match(source, /Editorial staff details will appear here once confirmed/i);
-  assert.match(source, /does not receive or store messages/i);
+  assert.match(source, /on-site message forms are unavailable/i);
+  assert.match(source, /CONTACT_EMAIL/);
+  assert.match(source, /mailto:\$\{CONTACT_EMAIL\}/);
   assert.match(source, /Correction requests/);
   assert.match(source, /EnquiryForm kind="correction"/);
   assert.doesNotMatch(source, /Coming Soon/);

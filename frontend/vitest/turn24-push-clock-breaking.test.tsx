@@ -83,10 +83,10 @@ describe("Firebase Cloud Messaging sender", () => {
   });
 
   it("builds the v1 message with the cover image and an absolute click link", () => {
-    const message = fcmMessage("token-1", { title: "T", body: "B", kind: "news", url: "/news/a-story", image: "/news/a-story/cover", tag: "epelawa:news:a-story" }, "https://epelawa.vercel.app");
-    expect(message.message.notification).toEqual({ title: "T", body: "B", image: "https://epelawa.vercel.app/news/a-story/cover" });
+    const message = fcmMessage("token-1", { title: "T", body: "B", kind: "news", url: "/news/a-story", image: "/news/a-story/cover", tag: "epelawa:news:a-story" }, "https://epelawa.com");
+    expect(message.message.notification).toEqual({ title: "T", body: "B", image: "https://epelawa.com/news/a-story/cover" });
     expect(message.message.data).toEqual({ kind: "news", url: "/news/a-story", image: "/news/a-story/cover", tag: "epelawa:news:a-story" });
-    expect(message.message.webpush.fcm_options.link).toBe("https://epelawa.vercel.app/news/a-story");
+    expect(message.message.webpush.fcm_options.link).toBe("https://epelawa.com/news/a-story");
   });
 });
 

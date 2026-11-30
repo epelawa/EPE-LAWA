@@ -1,5 +1,5 @@
-const FALLBACK_SITE_URL = "https://epelawa.vercel.app";
-const PRODUCTION_HOSTS = ["epelawa.vercel.app"];
+const FALLBACK_SITE_URL = "https://epelawa.com";
+const PRODUCTION_HOSTS = ["epelawa.com", "www.epelawa.com"];
 
 function parseAbsoluteUrl(value: string | undefined): URL | null {
   if (!value) return null;

@@ -1,7 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { emailShell } from "./auth-mail-hook";
-import { transporter } from "./newsletter-mailer";
+import { deliverResendMessage, emailShell, mailIdempotencyKey, outgoingMailConfig } from "./auth-mail-hook";
 
 /**
  * Weekly digest auto-send. The service-role client is required because
@@ -41,14 +40,8 @@ function serviceClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 
-export function digestSmtpConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(
-    env.NEWSLETTER_SMTP_HOST?.trim()
-    && env.NEWSLETTER_SMTP_USER?.trim()
-    && env.NEWSLETTER_SMTP_PASSWORD?.trim()
-    && env.NEWSLETTER_FROM?.trim()
-    && !/[\r\n]/.test(env.NEWSLETTER_FROM ?? ""),
-  );
+export function digestMailConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  try { outgoingMailConfig(env); return true; } catch { return false; }
 }
 
 function digestLines(snapshot: DigestSnapshot, origin: string): string[] {
@@ -114,7 +107,7 @@ export function digestEmailHtml(snapshot: DigestSnapshot, origin: string): strin
 }
 
 export async function sendWeeklyDigest(origin: string): Promise<DigestSendResult> {
-  if (!digestSmtpConfigured()) return { state: "not_configured" };
+  if (!digestMailConfigured()) return { state: "not_configured" };
   const db = serviceClient();
   if (!db) return { state: "not_configured" };
 
@@ -132,25 +125,22 @@ export async function sendWeeklyDigest(origin: string): Promise<DigestSendResult
   const recipients = ((subscriberRows ?? []) as { email: string }[]).map((row) => row.email);
   if (recipients.length > MAX_RECIPIENTS) return { state: "too_many", recipients: recipients.length, max: MAX_RECIPIENTS };
 
-  const from = (process.env.NEWSLETTER_FROM ?? "").trim();
+  const mailConfig = outgoingMailConfig(process.env);
   const { subject, text } = digestEmailContent(snapshot, origin);
   const html = digestEmailHtml(snapshot, origin);
   let sent = 0;
   let failedCount = 0;
-  const transport = transporter();
-  try {
-    for (const recipient of recipients) {
-      if (!EMAIL_PATTERN.test(recipient)) { failedCount += 1; continue; }
-      try {
-        const result = await transport.sendMail({ from, to: recipient, subject, text, html });
-        if (!result.accepted.length || result.rejected.length) throw new Error("rejected");
-        sent += 1;
-      } catch {
-        failedCount += 1;
-      }
+  for (const recipient of recipients) {
+    if (!EMAIL_PATTERN.test(recipient)) { failedCount += 1; continue; }
+    try {
+      await deliverResendMessage({
+        to: recipient, subject, text, html,
+        idempotencyKey: mailIdempotencyKey("digest", recipient.toLowerCase(), snapshot.generated_at, subject),
+      }, mailConfig);
+      sent += 1;
+    } catch {
+      failedCount += 1;
     }
-  } finally {
-    transport.close();
   }
   return { state: "ok", sent, failedCount, recipients: recipients.length };
 }

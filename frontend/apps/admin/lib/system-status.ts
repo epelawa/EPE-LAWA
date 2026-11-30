@@ -45,10 +45,10 @@ export function systemReadiness(env: NodeJS.ProcessEnv): ReadinessTile[] {
     href: "/backups",
   });
 
-  const email = allSet(env, ["NEWSLETTER_SMTP_HOST", "NEWSLETTER_SMTP_USER", "NEWSLETTER_SMTP_PASSWORD", "NEWSLETTER_FROM"]);
+  const email = allSet(env, ["RESEND_API_KEY", "AUTH_EMAIL_FROM"]);
   tiles.push({
     label: "Newsletter sending",
-    description: email.missing.length === 0 ? "Newsletter delivery can send through SMTP." : "Newsletter delivery stays disabled until SMTP is complete.",
+    description: email.missing.length === 0 ? "Newsletter delivery can send through Resend." : "Newsletter delivery needs the shared Resend key and sender address.",
     state: email.missing.length === 0 ? "ready" : "off",
     missing: email.missing,
     set: email.set,

@@ -166,10 +166,15 @@ test('main has honest indexable metadata, working public links and security head
       const response = await fetch(base + route);
       assert.equal(response.status, 200, route);
       const html = await response.text();
-      assert.doesNotMatch(html, /info\.epelawa@gmail\.com|mailto:/i, route);
+      assert.doesNotMatch(html, /info\.epelawa@gmail\.com/i, route);
+      if (route === '/about' || route === '/contact') {
+        assert.match(html, /mailto:hello@epelawa\.com/i, route);
+      } else {
+        assert.doesNotMatch(html, /mailto:/i, route);
+      }
       if (route === '/contact') {
-        assert.match(html, /Coming Soon/);
-        assert.match(html, /nothing is sent or stored/i);
+        assert.match(html, /Forms unavailable/);
+        assert.doesNotMatch(html, /Coming Soon|nothing is sent or stored/i);
         assert.doesNotMatch(html.split("</main>")[0], /<form\b/i);
       }
     }

@@ -39,7 +39,7 @@ test('web apps keep Coming Soon labels limited to explicit unavailable-state dis
   }
 });
 
-test('the mailbox address is published nowhere in either app', async () => {
+test('the public .com contact mailbox is published without exposing the private forwarding destination', async () => {
   const files = await textFiles(appsRoot);
   for (const file of files) {
     const relative = path.relative(appsRoot, file);
@@ -47,5 +47,8 @@ test('the mailbox address is published nowhere in either app', async () => {
     assert.doesNotMatch(source, privateAddress, relative);
   }
   const identity = await readFile(path.join(appsRoot, 'main/lib/site-identity.ts'), 'utf8');
-  assert.doesNotMatch(identity, /CONTACT_EMAIL/);
+  assert.match(identity, /CONTACT_EMAIL = "hello@epelawa\.com"/);
+  const contact = await readFile(path.join(appsRoot, 'main/app/contact/page.tsx'), 'utf8');
+  assert.match(contact, /CONTACT_EMAIL/);
+  assert.match(contact, /mailto:/);
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "../../lib/metadata";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { PageFrame, PageIntro, Panel, SectionHeading, TextLink } from "../../components/design-system";
 import EnquiryForm from "../../components/enquiry-form";
 import { createClient } from "../../lib/supabase";
@@ -111,7 +112,7 @@ export default async function AboutPage() {
         <aside className="ui-sidebar">
           <Panel className="ui-subtle">
             <SectionHeading title="Want to reach the team?" />
-            <p className="ui-muted">Contact is currently informational only. It does not receive or store messages.</p>
+            <p className="ui-muted">The on-site message forms are unavailable, but the team can be reached by email at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
             <TextLink href="/contact">View contact availability</TextLink>
           </Panel>
           <Panel className="ui-stack-sm" id="corrections">

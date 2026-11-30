@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { verifyTurnstile } from "../../lib/turnstile";
-import { authMailConfig, deliverAuthMessage, emailShell } from "../../lib/auth-mail-hook";
+import { deliverResendMessage, emailShell, outgoingMailConfig } from "../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { accessToken, addTicketMessage, newReference, sendTicketEmail, ticketForLink, ticketUrl, tokenHash, TICKET_COLUMNS, type TicketRow } from "../../lib/support/tickets";
 import { categoryLabel, validateNewTicket, validateTicketReply } from "../../lib/support/rules";
 
@@ -50,16 +51,14 @@ export async function openSupportTicket(_previous: TicketFormState, form: FormDa
   }
   const emailed = await sendTicketEmail(ticket, "created", `Thanks for contacting EPE LAWA support. Your request “${input.subject}” (${categoryLabel(input.category)}) is now ticket ${ticket.reference}.\n\nOur assistant and team will look at it shortly. You can follow the conversation and reply from your private ticket page at any time.`, `${ticket.id}/created`);
   try {
-    const config = authMailConfig(process.env);
-    if (config.kind === "gmail") {
-      await deliverAuthMessage({
-        to: config.user,
+    const config = outgoingMailConfig(process.env);
+    await deliverResendMessage({
+        to: CONTACT_EMAIL,
         subject: `New support ticket ${ticket.reference} — staff desk`,
         text: `A new support ticket (${categoryLabel(input.category)}) is waiting. Open Admin → Support tickets to pick it up.`,
         html: emailShell("New support ticket", `<p style="margin:0;line-height:1.6">A new <strong>${categoryLabel(input.category)}</strong> ticket is waiting in <strong>Admin → Support tickets</strong>.</p>`, "Routed to the support desk automatically."),
         idempotencyKey: `support-staff/${ticket.id}`,
       }, config);
-    }
   } catch { /* the live dot on the admin menu still shows the new ticket */ }
   revalidatePath("/support");
   return { status: "success", message: `Ticket ${ticket.reference} is open.`, reference: ticket.reference, link: ticketUrl(ticket.reference, ticket.id), emailed };

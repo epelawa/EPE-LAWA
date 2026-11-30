@@ -92,7 +92,7 @@ export default function SiteHeader({
         <Link className="nav-brand" href={staffHref("/", basePath)}><BrandLockup size={32} /></Link>
         <span className="admin-masthead__label">Staff workspace</span>
         <div className="admin-masthead__actions">
-          <a className="admin-public-link" href="https://epelawa.vercel.app">
+          <a className="admin-public-link" href="https://epelawa.com">
             Public site <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" /></svg>
           </a>
           {!login ? <button

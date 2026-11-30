@@ -154,8 +154,8 @@ describe("AI email replies", () => {
     expect(AI_REPLY_DISCLOSURE).toMatch(/AI assistant/);
   });
   it("removes links outside the site", () => {
-    expect(scrubReply("See https://epelawa.vercel.app/news and https://evil.example/x")).toBe("See https://epelawa.vercel.app/news and [link removed]");
-    expect(scrubReply("https://epelawa.vercel.app.evil.example/")).toBe("[link removed]");
+    expect(scrubReply("See https://epelawa.com/news and https://evil.example/x")).toBe("See https://epelawa.com/news and [link removed]");
+    expect(scrubReply("https://epelawa.com.evil.example/")).toBe("[link removed]");
   });
 });
 

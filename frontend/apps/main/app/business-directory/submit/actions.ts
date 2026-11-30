@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { authMailConfig, deliverAuthMessage } from "../../../lib/auth-mail-hook";
+import { deliverResendMessage, outgoingMailConfig } from "../../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../../lib/site-identity";
 import { storeLogoDataUrl } from "../../../lib/media-r2";
 import { parseBusinessHours } from "../../../lib/business-hours";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../lib/form-server";
@@ -63,8 +64,8 @@ export async function submitBusiness(_previous:BusinessSubmitState, f:FormData):
  try { await db.rpc("audit_event",{p_actor_kind:"system",p_action:"business.public_submit",p_resource_type:"business",p_resource_id:result.data.id,p_outcome:"success",p_metadata:{guest:submitter.guest,member:Boolean(submitter.memberId)}}); } catch { /* audit is best effort */ }
  const id=result.data.id as string;
  // A saved listing remains a success even if mail fails; messages contain no listing details.
- try { const config=authMailConfig(process.env); if(config.kind !== "gmail") throw new Error("staff mailbox unavailable"); await deliverAuthMessage({to:config.user,subject:"New EPE LAWA business submission",text:"A new business listing is awaiting review in the private staff workspace.",html:"<p>A new business listing is awaiting review in the private staff workspace.</p>",idempotencyKey:`business-notice/${id}`},config); } catch { console.error("Business submission staff notification unavailable; check the review queue."); }
- try { if(!submitter.email) throw new Error("contact email unavailable"); const config=authMailConfig(process.env); await deliverAuthMessage({to:submitter.email,subject:"We received your business submission",text:"Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.",html:"<p>Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.</p>",idempotencyKey:`business-ack/${id}`},config); } catch { console.error("Business submission acknowledgement unavailable."); }
+ try { const config=outgoingMailConfig(process.env); await deliverResendMessage({to:CONTACT_EMAIL,subject:"New EPE LAWA business submission",text:"A new business listing is awaiting review in the private staff workspace.",html:"<p>A new business listing is awaiting review in the private staff workspace.</p>",idempotencyKey:`business-notice/${id}`},config); } catch { console.error("Business submission staff notification unavailable; check the review queue."); }
+ try { if(!submitter.email) throw new Error("contact email unavailable"); const config=outgoingMailConfig(process.env); await deliverResendMessage({to:submitter.email,subject:"We received your business submission",text:"Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.",html:"<p>Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.</p>",idempotencyKey:`business-ack/${id}`},config); } catch { console.error("Business submission acknowledgement unavailable."); }
  try { revalidatePath("/business-directory"); } catch { console.error("Business directory cache revalidation unavailable."); }
  return {status:"success",message:"Submission received. Your listing is unpublished and awaits staff review. Our team will get in touch soon."};
 }

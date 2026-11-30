@@ -34,6 +34,7 @@ import {
 } from "../../components/icons";
 import { ACTIVITY_COOKIE, MEMBER_INACTIVITY_MS, isInactiveSince } from "../../lib/session-policy";
 import { isValidHandle, normalizeHandle } from "../../lib/member-handle";
+import { safeAuthNext } from "../../lib/safe-auth-next";
 import {
   decideMemberEntry,
   type MemberEntryInput,
@@ -46,7 +47,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-type DashboardSearchParams = { tab?: string; q?: string | string[]; category?: string | string[]; page?: string | string[] };
+type DashboardSearchParams = { tab?: string; q?: string | string[]; category?: string | string[]; page?: string | string[]; after?: string | string[] };
 type NotificationRow = {
   id: string;
   kind: string;
@@ -247,6 +248,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
   // JavaScript was suspended before the client guard could sign out.
   if (isInactiveSince(cookieStore.get(ACTIVITY_COOKIE.member)?.value, MEMBER_INACTIVITY_MS)) redirect("/auth/signout?scope=member");
   const requestedTab = params.tab;
+  const afterPath = safeAuthNext(typeof params.after === "string" ? params.after : null);
   const activeTab: DashboardTab = requestedTab === "discover" || requestedTab === "saved" || requestedTab === "profile" || requestedTab === "notifications" ? requestedTab : "home";
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const category = ""; // No news categories (owner, turn 26).
@@ -297,7 +299,10 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
 
   if (!profile) {
     const metadataHandle = typeof user.user_metadata?.handle === "string" ? normalizeHandle(user.user_metadata.handle) : "";
-    const displayName = typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name.trim() : "";
+    const metadata = user.user_metadata ?? {};
+    const displayName = [metadata.display_name, metadata.full_name, metadata.name]
+      .find((value): value is string => typeof value === "string" && Boolean(value.trim()))
+      ?.trim() ?? "";
     const rawHandleValid = isValidHandle(metadataHandle);
     const availability = !error && rawHandleValid ? await checkHandleAvailability(metadataHandle) : "unavailable";
     const decision = decideMemberEntry({
@@ -321,8 +326,8 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
     if (decision.kind === "needs-handle") {
       return setupScreen({
         title: "Finish your member profile",
-        description: "Choose an available public username. Your verified account is the only thing being updated here.",
-        children: <><HandleCompletionForm initialHandle={decision.initialHandle} note={decision.note} /><p className="auth-footnote"><Link href="/">Explore EPE LAWA</Link></p></>,
+        description: "Add your public display name and choose an available username to finish setting up your member account.",
+        children: <><HandleCompletionForm initialHandle={decision.initialHandle} initialDisplayName={displayName.length <= 60 ? displayName : ""} nextPath={afterPath} note={decision.note} /><p className="auth-footnote"><Link href="/">Explore EPE LAWA</Link></p></>,
       });
     }
     return setupScreen({
@@ -333,6 +338,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
   }
 
   if (profile.deleted_at) redirect("/login");
+  if (afterPath !== "/dashboard") redirect(afterPath);
   const showNewsFeed = activeTab === "home" || activeTab === "discover";
 
   const { data: notificationRows, error: notificationsError } = await supabase

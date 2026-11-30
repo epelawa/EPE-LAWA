@@ -9,10 +9,14 @@ const mainApp = (relativePath) => fs.readFileSync(path.join(root, 'frontend/apps
 const adminApp = (relativePath) => fs.readFileSync(path.join(root, 'frontend/apps/admin', relativePath), 'utf8');
 const repo = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
-test('site identity is centralised as Epe Lawa and the mailbox is never published', () => {
+test('site identity is centralised as Epe Lawa with the public .com contact mailbox', () => {
   const identity = mainApp('lib/site-identity.ts');
   assert.match(identity, /SITE_AUTHOR = "Epe Lawa"/);
-  assert.doesNotMatch(identity, /CONTACT_EMAIL|@gmail/);
+  assert.match(identity, /CONTACT_EMAIL = "hello@epelawa\.com"/);
+  assert.match(mainApp('lib/ai/actor.ts'), /AI_ACTOR_EMAIL = "ai-assistant@epelawa\.com"/);
+  const contact = mainApp('app/contact/page.tsx');
+  assert.match(contact, /CONTACT_EMAIL/);
+  assert.match(contact, /mailto:/);
 });
 
 test('pages, the RSS feed, calendars and structured data never show the Gmail address', () => {
@@ -25,11 +29,11 @@ test('pages, the RSS feed, calendars and structured data never show the Gmail ad
   assert.doesNotMatch(mainApp('app/news/[slug]/page.tsx'), /How this story was produced/);
 });
 
-test('mail identities document the Epe Lawa sender envelope', () => {
+test('outgoing mail documents the Resend sender and excludes Gmail SMTP credentials', () => {
   const env = repo('.env.example');
-  assert.match(env, /^AUTH_EMAIL_FROM=Epe Lawa <info\.epelawa@gmail\.com>$/m);
-  assert.match(env, /^NEWSLETTER_FROM=Epe Lawa <info\.epelawa@gmail\.com>$/m);
-  assert.match(env, /^AUTH_GMAIL_USER=info\.epelawa@gmail\.com$/m);
+  assert.match(env, /^RESEND_API_KEY=/m);
+  assert.match(env, /^AUTH_EMAIL_FROM=EPE LAWA <hello@epelawa\.com>$/m);
+  assert.doesNotMatch(env, /gmail\.com|AUTH_GMAIL|NEWSLETTER_SMTP|NEWSLETTER_FROM/i);
 });
 
 test('correction reports have a forward-only migration with member RPC, staff RPC and review-gated reads', () => {

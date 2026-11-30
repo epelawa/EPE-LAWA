@@ -10,10 +10,8 @@ describe("settings system readiness", () => {
       CLOUDFLARE_API_TOKEN: secret,
       BACKUP_DISPATCH_TOKEN: secret,
       BACKUP_WORKFLOW_REPO: "epelawa/EPE-LAWA",
-      NEWSLETTER_SMTP_HOST: "smtp.example.test",
-      NEWSLETTER_SMTP_USER: "user",
-      NEWSLETTER_SMTP_PASSWORD: secret,
-      NEWSLETTER_FROM: "sender@example.invalid",
+      RESEND_API_KEY: secret,
+      AUTH_EMAIL_FROM: "EPE LAWA <hello@epelawa.com>",
       NEXT_PUBLIC_WEB_PUSH_ENABLED: "false",
     });
 
@@ -31,6 +29,7 @@ describe("settings system readiness", () => {
     const newsletter = tiles.find(tile => tile.label === "Newsletter sending");
     expect(newsletter?.missing).toEqual([]);
     expect(newsletter?.state).toBe("ready");
+    expect(newsletter?.description).toContain("Resend");
     expect(JSON.stringify(tiles)).not.toContain(secret);
   });
 

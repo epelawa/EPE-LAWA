@@ -37,6 +37,11 @@ function authCallbackUrl(nextPath: string): string {
   url.searchParams.set("next", nextPath);
   return url.toString();
 }
+function memberDashboardUrl(nextPath: string): string {
+  if (nextPath === "/dashboard") return "/dashboard";
+  const params = new URLSearchParams({ after: nextPath });
+  return `/dashboard?${params.toString()}`;
+}
 export async function checkHandleAvailability(rawHandle: string): Promise<"available" | "taken" | "unavailable"> {
   const handle = normalizeHandle(typeof rawHandle === "string" ? rawHandle : "");
   if (!isValidHandle(handle)) return "unavailable";
@@ -75,31 +80,53 @@ export async function signUp(_state: AuthState, data: FormData): Promise<AuthSta
 }
 export async function completeVerifiedMemberHandle(_state: AuthState, data: FormData): Promise<AuthState> {
   const handle = normalizeHandle(field(data, "handle"));
-  if (!isValidHandle(handle)) return { status: "error", message: "Choose a handle with 3–24 letters, numbers or underscores.", values: { handle } };
+  const displayName = field(data, "displayName");
+  const nextPath = safeAuthNext(field(data, "next") || null);
+  const values = { handle, displayName };
+  if (!displayName || displayName.length > 60) return { status: "error", message: "Enter a display name of 1–60 characters.", values };
+  if (!isValidHandle(handle)) return { status: "error", message: "Choose a handle with 3–24 letters, numbers or underscores.", values };
   try {
     const supabase = await createClient();
     const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user || !user.email_confirmed_at) return { status: "error", message: "Your verified sign-in is required. Please sign in again.", values: { handle } };
+    if (userError || !user || !user.email_confirmed_at) return { status: "error", message: "Your verified sign-in is required. Please sign in again.", values };
     const { data: existing, error: profileError } = await supabase.from("profiles").select("user_id, handle, display_name, deleted_at").eq("user_id", user.id).maybeSingle();
-    if (profileError) return { status: "error", message: "We couldn’t confirm your profile state. No account changes were made; please try again later.", values: { handle } };
+    if (profileError) return { status: "error", message: "We couldn’t confirm your profile state. No account changes were made; please try again later.", values };
     if (existing) {
-      if (existing.deleted_at) return { status: "error", message: "This profile is unavailable and cannot be reactivated here.", values: { handle } };
-      return { status: "error", message: "A member profile already exists. Refresh the page to continue.", values: { handle } };
+      if (existing.deleted_at) return { status: "error", message: "This profile is unavailable and cannot be reactivated here.", values };
+      return { status: "error", message: "A member profile already exists. Refresh the page to continue.", values };
     }
-    const displayName = typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name.trim() : "";
-    if (!displayName || displayName.length > 60) return { status: "error", message: "Your profile name needs attention. Contact support; no account changes were made.", values: { handle } };
     const availability = await checkHandleAvailability(handle);
-    if (availability === "taken") return { status: "error", message: "That handle is already in use. Choose another handle.", values: { handle } };
-    if (availability !== "available") return { status: "error", message: "Handle availability could not be confirmed. No account changes were made; please try again later.", values: { handle } };
-    // Deliberately update only this user-selected profile metadata key.
-    const { error: updateError } = await supabase.auth.updateUser({ data: { handle } });
-    if (updateError) return { status: "error", message: "Your handle could not be saved. Please try again later.", values: { handle } };
+    if (availability === "taken") return { status: "error", message: "That handle is already in use. Choose another handle.", values };
+    if (availability !== "available") return { status: "error", message: "Handle availability could not be confirmed. No account changes were made; please try again later.", values };
+    // Save only the public name and handle selected for this member profile.
+    const { error: updateError } = await supabase.auth.updateUser({ data: { handle, display_name: displayName } });
+    if (updateError) return { status: "error", message: "Your profile details could not be saved. Please try again later.", values };
     const { data: created, error: bootstrapError } = await supabase.rpc("bootstrap_verified_member_profile");
-    if (bootstrapError || created !== true) return { status: "error", message: "The handle was saved, but profile setup could not be confirmed. Try again later or contact support.", values: { handle } };
-    redirect("/dashboard");
+    if (bootstrapError || created !== true) return { status: "error", message: "Your profile details were saved, but profile setup could not be confirmed. Try again later or contact support.", values };
+    redirect(nextPath);
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
-    return { status: "error", message: "We couldn’t complete profile setup. No further changes were made.", values: { handle } };
+    return { status: "error", message: "We couldn’t complete profile setup. Please try again.", values };
+  }
+}
+
+export async function signInWithGoogle(data: FormData): Promise<void> {
+  const nextPath = safeAuthNext(field(data, "next") || null);
+  const dashboardDestination = memberDashboardUrl(nextPath);
+  try {
+    const supabase = await createClient();
+    const { data: oauth, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: authCallbackUrl(dashboardDestination),
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error || !oauth.url) redirect("/login?google_error=1");
+    redirect(oauth.url);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    redirect("/login?google_error=1");
   }
 }
 
@@ -146,8 +173,8 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
       return { status: "error", message: mapAuthProviderError(error, "signin") };
     }
     await close("verified");
-    // Sign-in goes straight to the member dashboard for a finished profile;
-    // only accounts that still need a handle or bootstrap see the completion step.
+    // Keep incomplete accounts in the dashboard's profile-completion flow, even
+    // when sign-in began from a protected page.
     const userId = data.user?.id;
     if (userId) {
       const { data: profile, error: profileError } = await supabase
@@ -155,21 +182,22 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
         .select("user_id, deleted_at")
         .eq("user_id", userId)
         .maybeSingle();
-      if (!profileError && profile && !profile.deleted_at) {
-        try {
-          const cookieStore = await cookies();
-          cookieStore.set(ACTIVITY_COOKIE.member, String(Date.now()), {
-            path: "/",
-            maxAge: ACTIVITY_COOKIE_MAX_AGE_SECONDS,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            httpOnly: false,
-          });
-        } catch {
-          // The client guard records activity on the dashboard even if this write is refused.
-        }
-        redirect(nextPath);
+      if (profileError || !profile || profile.deleted_at) {
+        redirect(memberDashboardUrl(nextPath));
       }
+      try {
+        const cookieStore = await cookies();
+        cookieStore.set(ACTIVITY_COOKIE.member, String(Date.now()), {
+          path: "/",
+          maxAge: ACTIVITY_COOKIE_MAX_AGE_SECONDS,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          httpOnly: false,
+        });
+      } catch {
+        // The client guard records activity on the dashboard even if this write is refused.
+      }
+      redirect(nextPath);
     }
     redirect(nextPath);
   } catch (error) {

@@ -56,10 +56,10 @@ export function decideMemberEntry(input: MemberEntryInput): MemberEntryDecision 
   if (input.bootstrap === "created") return { kind: "setup-error" };
 
   const displayName = input.displayName.trim();
-  if (displayName.length < 1 || displayName.length > 60) return { kind: "setup-error" };
+  const displayNameValid = displayName.length >= 1 && displayName.length <= 60;
   if (input.rawHandleValid && input.handleAvailability === "unavailable") return { kind: "setup-error" };
 
-  if (!input.rawHandleValid || input.handleAvailability === "taken") {
+  if (!displayNameValid || !input.rawHandleValid || input.handleAvailability === "taken") {
     return {
       kind: "needs-handle",
       initialHandle: input.rawHandle,

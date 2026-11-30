@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useFormStatus } from "react-dom";
 import { validateField, type FieldRules } from "@epelawa/ui";
 import Link from "next/link";
-import { requestPasswordReset, signIn, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";
+import { requestPasswordReset, signIn, signInWithGoogle, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";
 import HumanCheck from "../../components/human-check";
 
 const initial: AuthState = { status: "idle", message: "" };
@@ -169,12 +170,18 @@ function PasswordField({ id, name, autoComplete, placeholder, minLength, maxLeng
   );
 }
 
-function GoogleSignInUnavailable() {
+function GoogleSignInButton() {
+  const { pending } = useFormStatus();
   return (
     <div className="auth-provider">
-      <button className="auth-provider__button" type="button" disabled aria-disabled="true" aria-label="Google sign-in, Coming Soon">
-        <span>Continue with Google</span>
-        <span className="auth-coming-soon">Coming Soon</span>
+      <button className="auth-provider__button" type="submit" formAction={signInWithGoogle} formNoValidate disabled={pending}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+          <path fill="#4285F4" d="M21.6 12.23c0-.72-.06-1.42-.18-2.09H12v3.96h5.37a4.6 4.6 0 0 1-1.99 3.02v2.47h3.22c1.89-1.74 3-4.3 3-7.36Z" />
+          <path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.63-2.42l-3.22-2.47c-.9.6-2.05.96-3.41.96-2.62 0-4.84-1.77-5.64-4.15H3.03v2.55A10 10 0 0 0 12 22Z" />
+          <path fill="#FBBC05" d="M6.36 13.92a6.02 6.02 0 0 1 0-3.84V7.53H3.03a10 10 0 0 0 0 8.94l3.33-2.55Z" />
+          <path fill="#EA4335" d="M12 5.93c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.96 2.92 14.7 2 12 2a10 10 0 0 0-8.97 5.53l3.33 2.55C7.16 7.7 9.38 5.93 12 5.93Z" />
+        </svg>
+        <span>{pending ? "Connecting to Google…" : "Continue with Google"}</span>
       </button>
       <p className="auth-divider" aria-hidden="true"><span>or</span></p>
     </div>
@@ -325,7 +332,7 @@ export function SignUpForm() {
 
   return (
     <form ref={flow.formRef} action={action} noValidate onSubmit={flow.onSubmit} className="auth-form auth-form--stepped" data-enhanced={flow.enhanced} data-step={flow.step} aria-busy={pending}>
-      {!flow.enhanced || flow.step === 1 ? <GoogleSignInUnavailable /> : null}
+      {!flow.enhanced || flow.step === 1 ? <GoogleSignInButton /> : null}
       {flow.enhanced ? <StepProgress step={flow.step} total={4} label={["Your name", "Choose a handle", "Email address", "Password"][flow.step - 1] ?? "Your name"} /> : null}
       <fieldset className="auth-step" data-step="1" hidden={flow.enhanced && flow.step !== 1}>
         <legend className="auth-visually-hidden">Step 1 of 4: your name</legend>
@@ -374,7 +381,7 @@ export function SignInForm({ nextPath = "/dashboard" }: { nextPath?: string }) {
   return (
     <form action={action} noValidate className="auth-form" aria-busy={pending} draggable={false} onDragStart={(event) => event.preventDefault()}>
       <input type="hidden" name="next" value={nextPath} />
-      <GoogleSignInUnavailable />
+      <GoogleSignInButton />
       <div className="auth-field">
         <label htmlFor="login-email">Email address</label>
         <input id="login-email" name="email" type="email" autoComplete="email" placeholder="name@example.com" maxLength={254} required aria-invalid={Boolean(state.fieldErrors?.email)} aria-describedby="login-email-help login-email-error" />

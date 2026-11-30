@@ -42,7 +42,9 @@ test("signup remains guided while member sign-in is one accessible screen", asyn
   assert.doesNotMatch(signIn, /useAuthSteps|StepProgress|StepActions|auth-step/);
   assert.match(signIn, /id="login-email"/);
   assert.match(signIn, /id="login-password"/);
-  assert.match(signIn, /<GoogleSignInUnavailable \/>/);
+  assert.match(signIn, /<GoogleSignInButton \/>/);
+  assert.match(forms, /formAction=\{signInWithGoogle\}/);
+  assert.match(forms, /Continue with Google/);
   assert.match(signIn, /name="next" value=\{nextPath\}/);
   assert.match(signIn, /draggable=\{false\}/);
   assert.match(signIn, /onDragStart=\{\(event\) => event\.preventDefault\(\)\}/);
@@ -61,15 +63,14 @@ test("signup remains guided while member sign-in is one accessible screen", asyn
   assert.match(forms, /placeholder="name@example\.com"/);
   assert.match(forms, /placeholder="your_handle"/);
   assert.match(forms, /placeholder="At least 10 characters"/);
-  assert.match(forms, /Google sign-in/);
-  assert.match(forms, /Coming Soon/);
+  assert.match(forms, /className="auth-provider__button" type="submit" formAction=\{signInWithGoogle\}/);
+  assert.doesNotMatch(forms, /GoogleSignInUnavailable/);
   assert.match(forms, /type=\{visible \? "text" : "password"\}/);
   assert.match(forms, /aria-label=\{visible \? "Hide password" : "Show password"\}/);
   assert.match(forms, /aria-pressed=\{visible\}/);
   assert.match(forms, /aria-controls=\{id\}/);
-  assert.match(forms, /className="auth-provider__button" type="button" disabled aria-disabled="true"/);
-  assert.match(forms, /!flow\.enhanced \|\| flow\.step === 1 \? <GoogleSignInUnavailable \/>/);
-  assert.match(forms, /function SignUpForm\(\)[\s\S]*GoogleSignInUnavailable/);
+  assert.doesNotMatch(forms, /className="auth-provider__button" type="button" disabled aria-disabled="true"/);
+  assert.doesNotMatch(forms, /GoogleSignInUnavailable/);
   assert.match(actions, /If an account exists for that address/);
   assert.match(actions, /Enter a valid email address\./);
   assert.match(actions, /Enter your password\./);
@@ -129,7 +130,7 @@ test("transactional email templates use Supabase confirmation placeholder and no
   }
 });
 
-test("320px sign-in stays fixed without scroll/drag and keeps Google visibly disabled", async () => {
+test("320px sign-in stays fixed without scroll/drag and keeps Google sign-in available", async () => {
   const styles = await readFile(new URL("auth/auth.css", root), "utf8");
   const forms = await readFile(new URL("auth/auth-forms.tsx", root), "utf8");
   const shell = await readFile(new URL("../components/account-shell.tsx", root), "utf8");
@@ -139,8 +140,8 @@ test("320px sign-in stays fixed without scroll/drag and keeps Google visibly dis
   assert.match(styles, /\.auth-page--fixed-viewport\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(styles, /\.auth-page--fixed-viewport\s*\{[^}]*overscroll-behavior:\s*none/s);
   assert.match(styles, /body:has\(\.auth-page--fixed-viewport\) \.site-main\s*\{[^}]*overflow:\s*hidden/s);
-  assert.match(forms, /export function SignInForm[\s\S]*?<GoogleSignInUnavailable \/>/);
-  assert.match(forms, /className="auth-provider__button" type="button" disabled aria-disabled="true"/);
+  assert.match(forms, /export function SignInForm[\s\S]*?<GoogleSignInButton \/>/);
+  assert.match(forms, /className="auth-provider__button" type="submit" formAction=\{signInWithGoogle\} formNoValidate disabled=\{pending\}/);
   assert.match(forms, /draggable=\{false\} onDragStart=\{\(event\) => event\.preventDefault\(\)\}/);
   assert.match(staffForm, /draggable=\{false\} onDragStart=\{\(event\) => event\.preventDefault\(\)\}/);
   assert.doesNotMatch(staffForm, /scrollHeight|scrollTop/);
