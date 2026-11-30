@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
         // allowed site-wide because the policy is fixed per document, so a visitor who reaches
         // /map through in-app navigation keeps the policy of the page they first loaded; a
         // deny-by-default value there made the browser reject the request without a prompt.
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
         // Only the configured public origin; no wildcard and no credentials. Read from
         // NEXT_PUBLIC_SITE_URL so the Cloud Run domain is never hardcoded.
         { key: "Access-Control-Allow-Origin", value: siteUrl },

@@ -84,7 +84,7 @@ test("member Home and Discover use published story data and distinguish loading,
   assert.doesNotMatch(newsContent, /from\("articles"\)|sampleStory|mockArticles|fakeStory/i);
 });
 
-test("admin sign-in preserves the compact navy shell and disabled Google row without continuous logo movement", async () => {
+test("admin sign-in preserves the compact navy shell and a working Google row without continuous logo movement", async () => {
   const [authStyles, adminLogin, adminForm, brand] = await Promise.all([
     readFile(new URL("auth/auth.css", app), "utf8"),
     readFile(new URL("admin/login/page.tsx", app), "utf8"),
@@ -95,6 +95,6 @@ test("admin sign-in preserves the compact navy shell and disabled Google row wit
   assert.doesNotMatch(brand, /animation|keyframes|translateY/);
   assert.match(authStyles, /prefers-reduced-motion:\s*reduce/);
   assert.match(adminLogin, /<AccountShell/);
-  assert.match(adminForm, /disabled aria-disabled="true" aria-label="Google sign-in, Coming Soon"/);
+  assert.match(adminForm, /formAction=\{startAdminGoogleSignIn\}/);
   assert.match(authStyles, /\.auth-page[\s\S]*?var\(--palette-(?:navy|midnight)\)|\.auth-page/);
 });

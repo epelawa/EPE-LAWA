@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { pageMetadata } from "../../lib/metadata";
 import MapAssistant from "./map-assistant";
 
-export const metadata: Metadata = {
-  title: "Map & Navigation",
-  description: "Ask the EPE LAWA directions assistant about any road, market or landmark in Epe Division: routes, bike, cab and bus fares, and Google Maps directions you can share on WhatsApp.",
-  alternates: { canonical: "/map" },
-};
+// Route-specific title, description, canonical and Open Graph/Twitter cards, so a
+// /map link shared on WhatsApp previews as the directions assistant, not the homepage.
+// The preview image is app/map/opengraph-image.tsx (file-based, overrides share.png).
+export const metadata: Metadata = pageMetadata({
+  title: "Map & Directions in Epe",
+  description: "Ask the EPE LAWA directions assistant about roads, markets and landmarks in Epe Division: routes, bike, cab and bus fares, and Google Maps directions you can share on WhatsApp.",
+  path: "/map",
+});
 
 /** The on-screen keyboard shrinks the layout (and 100dvh) instead of covering the composer. */
 export const viewport: Viewport = { themeColor: "#F1F4FA", interactiveWidget: "resizes-content" };

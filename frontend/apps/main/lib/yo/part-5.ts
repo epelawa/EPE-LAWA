@@ -31,7 +31,6 @@ export const PART_5: Record<string, string> = {
   "Legal obligations": "Ojúṣe òfin",
   "Legitimate interests": "Àǹfààní tó tọ́",
   "Member accounts.": "Àkáǹtì ọmọ ẹgbẹ́.",
-  "Plerdy site verification.": "Ìfìdímúlẹ̀ ojú-òpó Plerdy.",
   "Privacy": "Ìpamọ́",
   "Service providers": "Olùpèsè iṣẹ́",
   "Subject to applicable law, you have the right to:": "Gẹ́gẹ́ bí òfin tó wúlò, o ní ẹ̀tọ́ láti:",

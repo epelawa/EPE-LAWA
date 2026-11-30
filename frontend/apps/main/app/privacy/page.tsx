@@ -32,7 +32,7 @@ export default function PrivacyPage() {
 
       <h3>2.2 Information collected automatically</h3>
       <p><strong>Essential cookies and browser storage.</strong> We use essential session cookies so the site can keep you signed in securely, and small browser storage entries to remember your theme choice, the dismissal of the storage notice, whether you have answered the alerts prompt and which alert topics you chose. We do not use advertising cookies.</p>
-      <p><strong>Plerdy site verification.</strong> We load Plerdy’s asynchronous site script on every page to verify that this website is connected to our Plerdy account. The script may process technical information and page interactions such as clicks to provide Plerdy’s services. Information sent to Plerdy is subject to its own processing practices. We do not use advertising cookies.</p>
+      <p><strong>No analytics or tracking scripts.</strong> We do not load third-party analytics, click-tracking or advertising scripts.</p>
       <p><strong>Technical logs.</strong> Our hosting and account-service providers may process technical information such as IP address, device and request details needed to serve pages, secure accounts, prevent abuse and investigate failures.</p>
 
       <h3>2.3 Our AI assistant</h3>
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
       <p>We process personal information only where we have a lawful basis:</p>
       <ul>
         <li><strong>To provide the service you asked for</strong> — creating and operating your account, publishing content you submit, processing enquiries you send (contract / consent).</li>
-        <li><strong>Legitimate interests</strong> — keeping the platform secure, preventing abuse, fraud and spam, moderation, debugging, maintaining service stability and verifying our website connection to Plerdy.</li>
+        <li><strong>Legitimate interests</strong> — keeping the platform secure, preventing abuse, fraud and spam, moderation, debugging, and maintaining service stability.</li>
         <li><strong>Legal obligations</strong> — keeping records where required by Nigerian law and responding to lawful requests from authorities.</li>
         <li><strong>Consent</strong> — newsletters you explicitly confirm, push notifications you turn on, and optional features that require a browser permission such as location.</li>
         <li><strong>Legitimate interests in running a small newsroom efficiently</strong> — using the AI assistant to triage and answer enquiries and support tickets, moderate comments and summarise staff activity, with a person available on request.</li>
@@ -59,7 +59,6 @@ export default function PrivacyPage() {
       <p>We do not sell personal information. We share it only with:</p>
       <ul>
         <li><strong>Service providers</strong> who help us operate the platform: our hosting, account and media storage providers, email delivery providers for account, acknowledgement, support and newsletter emails, browser push services for alerts you turn on, and the AI model providers behind the assistant described in section 2.3. They process information on our instructions or under their own published terms.</li>
-        <li><strong>Plerdy</strong> receives information through its site script for website verification and its configured site services.</li>
         <li><strong>Authorised staff</strong> who review submissions, contributions and enquiries.</li>
         <li><strong>Authorities</strong> where the law requires or permits it, such as to respond to a valid legal request, or to protect someone's safety.</li>
       </ul>
