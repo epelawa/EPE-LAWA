@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formAdminClient, formClientKey } from "../form-server";
-import { deliverResendMessage, mailIdempotencyKey, outgoingMailConfig } from "../auth-mail-hook";
+import { deliverResendMessage, MailDeliveryError, mailIdempotencyKey, outgoingMailConfig } from "../auth-mail-hook";
 import { createClient } from "../supabase";
 import { siteUrl } from "../site";
 import {
@@ -47,14 +47,27 @@ export async function lookupAccount(db: SupabaseClient, email: string): Promise<
   };
 }
 
-async function deliver(to: string, email: RenderedEmail, keyParts: string[]): Promise<boolean> {
+/** Short, secret-free reason for the audit log, e.g. "mail_failed:403:validation_error". */
+export function failureEvent(error: unknown): string {
+  if (error instanceof MailDeliveryError) return `mail_failed:${error.status || error.stage}:${error.code}`.slice(0, 40);
+  return "mail_failed:unknown";
+}
+
+async function deliver(db: SupabaseClient, to: string, email: RenderedEmail, keyParts: string[], purpose: TokenPurpose): Promise<boolean> {
   try {
     await deliverResendMessage({ to, ...email, idempotencyKey: mailIdempotencyKey("auth-v2", ...keyParts) }, outgoingMailConfig(process.env));
+    await logEvent(db, "mail_sent", purpose, to);
     return true;
-  } catch {
-    console.error("auth email delivery failed", { kind: keyParts[0] });
+  } catch (error) {
+    const detail = error instanceof MailDeliveryError ? error.detail : "";
+    console.error("auth email delivery failed", { kind: keyParts[0], reason: failureEvent(error), detail });
+    await logEvent(db, failureEvent(error), purpose, to);
     return false;
   }
+}
+
+async function logEvent(db: SupabaseClient, event: string, purpose: TokenPurpose, email: string): Promise<void> {
+  await db.rpc("auth_email_log", { p_event: event, p_purpose: purpose, p_user_id: null, p_email: email, p_ip_hash: null }).then(() => undefined, () => undefined);
 }
 
 function link(path: string, token: string): string {
@@ -63,7 +76,7 @@ function link(path: string, token: string): string {
   return url.toString();
 }
 
-async function issue(db: SupabaseClient, input: { userId: string | null; email: string; purpose: TokenPurpose; codeHash: string | null; linkHash: string | null; codeTtl: number; linkTtl: number | null }): Promise<SendOutcome & { ok: boolean }> {
+async function issue(db: SupabaseClient, input: { userId: string | null; email: string; purpose: TokenPurpose; codeHash: string | null; linkHash: string | null; codeTtl: number; linkTtl: number | null }): Promise<SendOutcome & { ok: boolean; id?: string }> {
   const { data, error } = await db.rpc("auth_email_token_issue", {
     p_user_id: input.userId, p_email: input.email, p_purpose: input.purpose,
     p_code_hash: input.codeHash, p_link_hash: input.linkHash,
@@ -75,7 +88,17 @@ async function issue(db: SupabaseClient, input: { userId: string | null; email: 
   const retryAfter = typeof result.retry_after === "number" ? result.retry_after : undefined;
   if (result.status === "cooldown") return { ok: false, status: "cooldown", retryAfter };
   if (result.status === "limited") return { ok: false, status: "limited", retryAfter };
-  return result.status === "ok" ? { ok: true, status: "sent" } : { ok: false, status: "failed" };
+  return result.status === "ok" ? { ok: true, status: "sent", id: typeof result.id === "string" ? result.id : undefined } : { ok: false, status: "failed" };
+}
+
+/**
+ * The email never left: drop the token so it cannot be used and does not
+ * start the 60-second cooldown (otherwise a retry would show the code screen
+ * for an email that was never sent).
+ */
+async function discard(db: SupabaseClient, id: string | undefined): Promise<void> {
+  if (!id) return;
+  await db.from("auth_email_tokens").delete().eq("id", id).then(() => undefined, () => undefined);
 }
 
 /** A 6-digit code and a one-tap link in one email. Older codes stop working. */
@@ -89,8 +112,9 @@ export async function sendSignupVerification(db: SupabaseClient, account: { id: 
     codeTtl: CODE_TTL_SECONDS, linkTtl: SIGNUP_LINK_TTL_SECONDS,
   });
   if (!issued.ok) return issued;
-  const sent = await deliver(email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token]);
-  return sent ? { status: "sent", retryAfter: 60 } : { status: "failed", retryAfter: 60 };
+  const sent = await deliver(db, email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token], "signup");
+  if (!sent) await discard(db, issued.id);
+  return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
 }
 
 /** Sent instead of a code when the address already has a confirmed account (no enumeration on screen). */
@@ -98,7 +122,8 @@ export async function sendExistingAccountNotice(db: SupabaseClient, account: { i
   const email = account.email.toLowerCase();
   const issued = await issue(db, { userId: account.id, email, purpose: "notice", codeHash: null, linkHash: null, codeTtl: 60, linkTtl: null });
   if (!issued.ok) return issued;
-  const sent = await deliver(email, existingAccountEmail({ name: account.name, signInUrl: new URL("/login", siteUrl).toString(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["existing", email, String(Date.now())]);
+  const sent = await deliver(db, email, existingAccountEmail({ name: account.name, signInUrl: new URL("/login", siteUrl).toString(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["existing", email, String(Date.now())], "notice");
+  if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
 }
 
@@ -110,7 +135,8 @@ export async function sendPasswordReset(db: SupabaseClient, account: { id: strin
   const issued = await issue(db, { userId: account.id, email, purpose, codeHash: null, linkHash: linkDigest(purpose, token), codeTtl: 60, linkTtl: ttl });
   if (!issued.ok) return issued;
   const target = link("/auth/reset", token) + (invite ? "&invite=1" : "");
-  const sent = await deliver(email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [purpose, email, token]);
+  const sent = await deliver(db, email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [purpose, email, token], purpose);
+  if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent" } : { status: "failed" };
 }
 
@@ -171,9 +197,9 @@ export async function revokeSessions(db: SupabaseClient, userId: string): Promis
 }
 
 export async function sendWelcome(email: string, name: string | null): Promise<void> {
-  await deliver(email, welcomeEmail({ name, dashboardUrl: new URL("/dashboard", siteUrl).toString() }), ["welcome", email]);
+  await deliver(authAdmin(), email, welcomeEmail({ name, dashboardUrl: new URL("/dashboard", siteUrl).toString() }), ["welcome", email], "notice");
 }
 
 export async function sendPasswordChanged(email: string, name: string | null): Promise<void> {
-  await deliver(email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())]);
+  await deliver(authAdmin(), email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())], "notice");
 }

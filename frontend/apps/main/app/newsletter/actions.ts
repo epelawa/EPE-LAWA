@@ -30,7 +30,7 @@ export async function subscribeNewsletter(_previous: NewsletterState = idleState
     const result = await requestNewsletterConfirmation({ email: data.get("email"), consent: data.get("consent") === "yes", clientKey, origin: process.env.NEXT_PUBLIC_SITE_URL ?? "" }, {
       allow: async key => { const { data, error } = await client.rpc("form_rate_limit", { p_scope: "newsletter", p_fingerprint: key }); if (error) throw error; return data === true; },
       createPending: async pending => { const { data, error } = await client.rpc("newsletter_request_verified", { p_email: pending.email, p_confirmation_hash: pending.confirmationHash, p_unsubscribe_hash: pending.unsubscribeHash, p_otp_hash: pending.otpHash }); if (error) throw error; return data === true; },
-      send: async message => deliverResendMessage(message, mail),
+      send: async message => { await deliverResendMessage(message, mail); },
     });
     if (result === "invalid") return { status: "error", message: "Enter a valid email address and agree to receive the newsletter." };
     if (result === "limited") return { status: "error", message: "Too many requests. Please try again later." };

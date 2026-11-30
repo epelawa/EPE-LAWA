@@ -73,11 +73,14 @@ function senderUsesEpeLawaDomain(from: string): boolean {
   return mailbox.test(value) || namedMailbox.test(value);
 }
 
+/** The sender every EPE LAWA email uses unless AUTH_EMAIL_FROM overrides it (not a secret). */
+export const DEFAULT_SENDER = "EPE LAWA <hello@epelawa.com>";
+
 export function outgoingMailConfig(env: NodeJS.ProcessEnv): ResendMailConfig {
   const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.AUTH_EMAIL_FROM?.trim();
-  if (!apiKey || /[\r\n]/.test(apiKey)) throw new Error("missing mail provider");
-  if (!from || /[\r\n]/.test(from) || !senderUsesEpeLawaDomain(from)) throw new Error("sender must use @epelawa.com");
+  const from = env.AUTH_EMAIL_FROM?.trim() || DEFAULT_SENDER;
+  if (!apiKey || /[\r\n]/.test(apiKey)) throw new MailDeliveryError("config", 0, "missing_api_key", "RESEND_API_KEY is not set");
+  if (/[\r\n]/.test(from) || !senderUsesEpeLawaDomain(from)) throw new MailDeliveryError("config", 0, "invalid_sender", "sender must use @epelawa.com");
   return { apiKey, from };
 }
 
@@ -85,12 +88,37 @@ export function mailIdempotencyKey(namespace: string, ...parts: string[]): strin
   return `${namespace}/${createHash("sha256").update(JSON.stringify(parts)).digest("hex")}`;
 }
 
-export async function deliverResendMessage(message: OutgoingMessage, config: ResendMailConfig, fetcher: typeof fetch = fetch): Promise<void> {
-  if (!config.apiKey || /[\r\n]/.test(config.apiKey) || !config.from || /[\r\n]/.test(config.from) || !senderUsesEpeLawaDomain(config.from)) throw new Error("invalid mail configuration");
-  const response = await fetcher("https://api.resend.com/emails", {
-    method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": message.idempotencyKey },
-    body: JSON.stringify({ from: config.from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error("mail provider rejected request");
+/**
+ * Why a message was not sent. `code` is Resend's error name (for example
+ * validation_error when the domain is not verified); `detail` is Resend's own
+ * message, trimmed. Neither ever contains the API key or the email body.
+ */
+export class MailDeliveryError extends Error {
+  constructor(readonly stage: "config" | "provider" | "network", readonly status: number, readonly code: string, readonly detail: string) {
+    super(`mail ${stage} failure: ${status} ${code}`);
+    this.name = "MailDeliveryError";
+  }
+}
+
+function safeDetail(value: unknown): string {
+  return typeof value === "string" ? value.replace(/re_[A-Za-z0-9_]+/g, "re_…").replace(/\s+/g, " ").slice(0, 240) : "";
+}
+
+export async function deliverResendMessage(message: OutgoingMessage, config: ResendMailConfig, fetcher: typeof fetch = fetch): Promise<{ id: string | null }> {
+  if (!config.apiKey || /[\r\n]/.test(config.apiKey) || !config.from || /[\r\n]/.test(config.from) || !senderUsesEpeLawaDomain(config.from)) throw new MailDeliveryError("config", 0, "invalid_config", "invalid mail configuration");
+  let response: Response;
+  try {
+    response = await fetcher("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": message.idempotencyKey },
+      body: JSON.stringify({ from: config.from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (cause) {
+    throw new MailDeliveryError("network", 0, cause instanceof Error && cause.name === "TimeoutError" ? "timeout" : "network_error", "could not reach the mail provider");
+  }
+  const body = (await response.json().catch(() => null)) as { id?: unknown; name?: unknown; message?: unknown } | null;
+  if (!response.ok) {
+    throw new MailDeliveryError("provider", response.status, typeof body?.name === "string" ? body.name.slice(0, 40) : "http_error", safeDetail(body?.message));
+  }
+  return { id: typeof body?.id === "string" ? body.id : null };
 }
