@@ -52,6 +52,10 @@ test("flagship forms dropped native validation in favour of shared rules", () =>
 test("confirm-submit uses the branded dialog, not window.confirm", () => {
   const source = repo("frontend/apps/admin/components/confirm-submit.tsx");
   assert.ok(!source.includes("window.confirm"), "window.confirm removed");
+  assert.doesNotMatch(source, /checkValidity|reportValidity/);
+  assert.match(source, /control\.willValidate && !control\.validity\.valid/);
+  assert.match(source, /form\.noValidate = true/);
+  assert.match(source, /role="alert"/);
   assert.match(source, /BrandedDialog/);
 });
 
