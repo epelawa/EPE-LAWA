@@ -27,14 +27,12 @@ test('hero rotation has no pause button and retains motion safeguards', async ()
   assert.match(carousel, /focused \|\| hovered \|\| !pageVisible \|\| reducedMotion/);
 });
 
-test('support enters the private queue and staff can reply with its reference', async () => {
+test('every enquiry becomes a support ticket and the admin desk is the only queue', async () => {
   const action = await read('frontend/apps/main/app/enquiry/actions.ts');
-  const admin = await read('frontend/apps/admin/app/(protected)/enquiries/page.tsx');
-  assert.match(action, /private_enquiry_submit/);
-  assert.match(action, /\[Support request\]/);
-  assert.match(admin, /staff_enquiry_list/);
-  assert.match(admin, /mailto:/);
-  assert.match(admin, /row\.id/);
+  assert.match(action, /from\("support_tickets"\)\.insert/);
+  assert.match(action, /newReference\(\)/);
+  assert.match(action, /addTicketMessage/);
+  assert.doesNotMatch(action, /private_enquiry_submit/);
 });
 
 test('follow notifications satisfy the table contract and respect news preference', async () => {

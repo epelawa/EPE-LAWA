@@ -15,7 +15,6 @@ export type LiveQueues = {
   submissions: number | null;
   corrections: number | null;
   articleCorrections: number | null;
-  enquiries: number | null;
   supportTickets: number | null;
   events: number | null;
   appeals: number | null;
@@ -27,7 +26,7 @@ export type LiveQueues = {
 };
 
 export const EMPTY_QUEUES: LiveQueues = {
-  submissions: null, corrections: null, articleCorrections: null, enquiries: null, supportTickets: null, events: null, appeals: null,
+  submissions: null, corrections: null, articleCorrections: null, supportTickets: null, events: null, appeals: null,
   forumReports: null, commentReports: null, aiEscalations: null, aiRunning: null, storageRunning: null,
 };
 
@@ -40,11 +39,10 @@ const RUNNING_WINDOW_MS = 15 * 60 * 1000;
 export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Promise<LiveQueues> {
   const since = new Date(now - RUNNING_WINDOW_MS).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [business, corrections, articleCorrections, enquiries, support, events, appeals, forumReports, commentReports, escalations, running, primary] = await Promise.all([
+  const [business, corrections, articleCorrections, support, events, appeals, forumReports, commentReports, escalations, running, primary] = await Promise.all([
     db.from("businesses").select("id", head).in("status", ["submitted", "reviewing"]).is("deleted_at", null),
     db.from("people_corrections").select("id", head).eq("state", "open"),
     db.from("article_correction_reports").select("id", head).eq("status", "open"),
-    db.rpc("staff_enquiry_list"),
     db.rpc("staff_support_list", { p_status: "attention" }),
     db.from("events").select("id", head).eq("status", "submitted"),
     db.from("moderation_appeals").select("id", head).eq("status", "open"),
@@ -54,9 +52,6 @@ export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Prom
     db.from("ai_runs").select("id", head).eq("status", "running").neq("job", "tick").gte("started_at", since),
     db.rpc("staff_roles_authorized"),
   ]);
-  const openEnquiries = Array.isArray(enquiries.data)
-    ? (enquiries.data as { status?: string }[]).filter((row) => row?.status === "open").length
-    : 0;
   const isPrimary = !primary.error && primary.data === true;
   let storageRunning: number | null = null;
   if (isPrimary) {
@@ -69,7 +64,6 @@ export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Prom
     submissions: counted(business),
     corrections: counted(corrections),
     articleCorrections: counted(articleCorrections),
-    enquiries: enquiries.error ? null : openEnquiries,
     supportTickets: support.error ? null : Array.isArray(support.data) ? support.data.length : 0,
     events: counted(events),
     appeals: counted(appeals),

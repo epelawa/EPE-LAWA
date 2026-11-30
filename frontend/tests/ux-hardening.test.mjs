@@ -67,7 +67,7 @@ test("live queue counts cover every pending-work queue", () => {
   // endpoint no longer counts radio_song_requests (the table is kept, unchanged, for its history).
   assert.doesNotMatch(queues, /radio_song_requests|songRequests/);
   const hook = repo("frontend/apps/admin/components/use-live-queue-counts.ts");
-  for (const key of ["submissions", "corrections", "enquiries", "events", "appeals", "forumReports", "commentReports", "aiRunning", "storageRunning"]) {
+  for (const key of ["submissions", "corrections", "events", "appeals", "forumReports", "commentReports", "aiRunning", "storageRunning"]) {
     assert.match(hook, new RegExp(`${key}: number \\| null`));
   }
   assert.doesNotMatch(hook, /songRequests: number \| null/, "song requests have no admin page to badge");

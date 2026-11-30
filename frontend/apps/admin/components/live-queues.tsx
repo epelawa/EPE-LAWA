@@ -4,7 +4,6 @@ import { staffHref } from "../lib/admin-path";
 export type QueueCountsData = {
   submissions?: number;
   corrections?: number;
-  enquiries?: number;
   appeals?: number;
   forumReports?: number;
 } | null;
@@ -54,12 +53,6 @@ export function LiveQueues({ queues }: { queues: QueueCountsData }) {
         label="Corrections"
         count={queues?.corrections || 0}
         href="/corrections"
-        badge
-      />
-      <QueueItem
-        label="Enquiries"
-        count={queues?.enquiries || 0}
-        href="/enquiries"
         badge
       />
       <QueueItem

@@ -8,7 +8,6 @@ const labels: { key: keyof QueueCounts; label: string; href: string }[] = [
   { key: "submissions", label: "Directory submissions", href: "/business-review" },
   { key: "corrections", label: "Profile corrections", href: "/people" },
   { key: "articleCorrections", label: "Story corrections", href: "/corrections" },
-  { key: "enquiries", label: "Enquiries", href: "/enquiries" },
   { key: "events", label: "Event submissions", href: "/events" },
   { key: "appeals", label: "Appeals", href: "/appeals" },
   { key: "forumReports", label: "Forum reports", href: "/moderation/forum" },

@@ -473,6 +473,38 @@ export async function reviseArticle(formData: FormData): Promise<void> {
 export async function publishArticle(formData: FormData): Promise<void> {
   await articleTransition(formData, "article_publish", "published");
 }
+
+/** Publishes every current version that is not yet public in one pass. */
+export async function publishAllDrafts(): Promise<void> {
+  const supabase = await createStaffClient();
+  const allowed = await supabase.rpc("has_capability", { p_capability: "article.publish" });
+  if (allowed.error || allowed.data !== true) return await fail(`${adminHref("/newsroom")}?error=publish_denied`);
+  const { data, error } = await supabase
+    .from("articles")
+    .select("id, revision, current_version_id, published_version_id, current_version:current_version_id ( state )")
+    .not("current_version_id", "is", null)
+    .limit(500);
+  if (error) return await fail(`${adminHref("/newsroom")}?error=publish`);
+  const candidates = ((data ?? []) as unknown as {
+    id: string;
+    revision: number;
+    current_version_id: string | null;
+    published_version_id: string | null;
+    current_version: { state: string } | null;
+  }[]).filter((article) =>
+    article.current_version_id &&
+    article.published_version_id !== article.current_version_id &&
+    article.current_version?.state !== "rejected"
+  );
+  let published = 0;
+  for (const article of candidates) {
+    if (await autoPublishArticle(supabase, article.id, article.revision)) published += 1;
+  }
+  revalidatePath(adminHref("/newsroom"));
+  revalidatePath("/news");
+  revalidatePath("/");
+  return await redirect(`${adminHref("/newsroom")}?published=${published}`);
+}
 export async function unpublishArticle(formData: FormData): Promise<void> {
   const articleId = text(formData, "articleId", 64);
   if (!UUID.test(articleId)) return await fail("/newsroom?error=invalid");

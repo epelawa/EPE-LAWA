@@ -91,14 +91,14 @@ describe("Firebase Cloud Messaging sender", () => {
 });
 
 describe("admin live dots", () => {
-  const counts: QueueCounts = { submissions: 0, corrections: null, articleCorrections: 2, enquiries: 3, events: 0, appeals: 0, forumReports: 0, commentReports: 0, aiEscalations: 1, aiRunning: 1, storageRunning: 0 };
+  const counts: QueueCounts = { submissions: 0, corrections: null, articleCorrections: 2, supportTickets: 3, events: 0, appeals: 0, forumReports: 0, commentReports: 0, aiEscalations: 1, aiRunning: 1, storageRunning: 0 };
   it("maps live counts and running jobs to navigation items", () => {
-    expect(liveBadges(counts, "/enquiries")).toEqual([{ kind: "count", value: 3, label: "3 new messages waiting", key: "enquiries" }]);
+    expect(liveBadges(counts, "/support")).toEqual([{ kind: "count", value: 3, label: "3 support tickets need a reply", key: "supportTickets" }]);
     expect(liveBadges(counts, "/ai-processes").map((badge) => badge.kind)).toEqual(["running", "count"]);
     expect(liveBadges(counts, "/storage")).toEqual([]);
-    expect(liveBadges(null, "/enquiries")).toEqual([]);
+    expect(liveBadges(null, "/support")).toEqual([]);
     expect(anyLive(counts)).toBe(true);
-    expect(anyLive({ ...counts, articleCorrections: 0, enquiries: 0, aiEscalations: 0, aiRunning: 0 })).toBe(false);
+    expect(anyLive({ ...counts, articleCorrections: 0, supportTickets: 0, aiEscalations: 0, aiRunning: 0 })).toBe(false);
   });
 });
 
