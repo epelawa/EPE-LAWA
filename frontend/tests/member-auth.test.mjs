@@ -11,10 +11,12 @@ test("member auth uses the public Supabase client and validates profile/session 
   const serverClient = await readFile(new URL("../lib/supabase.ts", root), "utf8");
   assert.match(actions, /signUp\(/);
   assert.match(actions, /signInWithPassword/);
-  assert.match(actions, /resetPasswordForEmail/);
+  // Supabase sends no auth email: no signUp/resend/resetPasswordForEmail calls remain.
+  assert.doesNotMatch(actions, /resetPasswordForEmail|auth\.signUp\(|auth\.resend\(/);
+  assert.match(actions, /sendPasswordReset\(db/);
   assert.match(actions, /updateUser\(\{ password \}\)/);
   assert.match(actions, /function passwordField\(data: FormData\)[\s\S]*?return typeof value === "string" \? value : ""/);
-  assert.equal((actions.match(/const password = passwordField\(data\);/g) ?? []).length, 3, "signup, sign-in and password update must preserve exact passwords");
+  assert.equal((actions.match(/const password = passwordField\(data\);/g) ?? []).length, 4, "signup, sign-in, password update and reset must preserve exact passwords");
   assert.doesNotMatch(actions + dashboard, /SERVICE_ROLE|service_role/i);
   assert.match(dashboard, /email_confirmed_at/);
   assert.match(dashboard, /rpc\("bootstrap_verified_member_profile"\)/);
@@ -71,7 +73,7 @@ test("signup remains guided while member sign-in is one accessible screen", asyn
   assert.match(forms, /aria-controls=\{id\}/);
   assert.doesNotMatch(forms, /className="auth-provider__button" type="button" disabled aria-disabled="true"/);
   assert.doesNotMatch(forms, /GoogleSignInUnavailable/);
-  assert.match(actions, /If an account exists for that address/);
+  assert.match(actions, /If an account uses \$\{email\}, we’ve emailed it a reset link/);
   assert.match(actions, /Enter a valid email address\./);
   assert.match(actions, /Enter your password\./);
   assert.match(actions, /Choose a handle with 3–24 letters, numbers or underscores\./);
@@ -91,7 +93,7 @@ test("signup remains guided while member sign-in is one accessible screen", asyn
   assert.match(resend, /aria-describedby="verification-email-help"/);
 });
 
-test("email verification uses a branded noindex OTP route and Supabase signup-code actions", async () => {
+test("email verification uses a branded noindex OTP route and EPE LAWA's own code actions", async () => {
   const verifyPage = await readFile(new URL("auth/verify/page.tsx", root), "utf8");
   const forms = await readFile(new URL("auth/auth-forms.tsx", root), "utf8");
   const actions = await readFile(new URL("auth/actions.ts", root), "utf8");
@@ -101,17 +103,15 @@ test("email verification uses a branded noindex OTP route and Supabase signup-co
   assert.match(verifyPage, /VerificationForm/);
   assert.match(verifyPage, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
   assert.match(forms, /id="verify-email" name="email" type="email"/);
-  assert.match(forms, /autoComplete="one-time-code"/);
+  assert.match(forms, /autoComplete=\{index === 0 \? "one-time-code" : "off"\}/);
   assert.match(forms, /name="intent" value="verify"/);
   assert.match(forms, /name="intent" value="resend" formNoValidate/);
-  assert.match(forms, /one-time code and a secure link/);
-  assert.match(actions, /handleVerifyEmailOtp\(data, createClient, authCallbackUrl\("\/dashboard"\)\)/);
+  assert.match(forms, /Confirm my email/);
+  assert.match(actions, /handleVerifyEmailOtp\(data, \{/);
+  assert.match(actions, /consume: \(email, code\) => consumeSignupCode\(db, email, code\)/);
   assert.match(actions, /redirect\(outcome\.redirectTo\)/);
-  assert.match(otpLogic, /verifyOtp\(\{ email, token, type: "signup" \}\)/);
   assert.match(actions, /resendSignupVerification/);
-  assert.match(otpLogic, /type: "signup"/);
-  assert.match(actions, /authCallbackUrl\("\/dashboard"\)/);
-  assert.match(otpLogic, /options: \{ emailRedirectTo \}/);
+  assert.doesNotMatch(otpLogic, /verifyOtp|auth\.resend/);
   assert.doesNotMatch(actions + otpLogic, /auth\/complete/);
   assert.doesNotMatch(actions, /SERVICE_ROLE|service_role/i);
 });

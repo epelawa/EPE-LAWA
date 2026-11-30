@@ -151,6 +151,9 @@
       "path": "/admin/users"
     },
     {
+      "path": "/auth/confirm"
+    },
+    {
       "path": "/auth/link-expired"
     },
     {
@@ -158,6 +161,9 @@
     },
     {
       "path": "/auth/new-password"
+    },
+    {
+      "path": "/auth/reset"
     },
     {
       "path": "/auth/verify"

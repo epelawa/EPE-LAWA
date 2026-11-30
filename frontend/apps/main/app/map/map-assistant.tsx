@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
 import { closestQuestion } from "../../lib/map-aliases";
+import { coarse, findArea, LOCATION_QUESTION, needsLocation, type LocationContext } from "../../lib/map-location";
+import { LocationCard, type GpsState } from "./location-card";
 import styles from "./map-assistant.module.css";
 
 type CoordinateSource = "verified" | "openstreetmap";
@@ -21,6 +23,7 @@ type Reply = {
   verified?: Verified;
   nearestKnown?: Place | null;
   fallback?: boolean;
+  needsLocation?: boolean;
 };
 type Turn = {
   role: "user" | "assistant";
@@ -37,10 +40,13 @@ type Turn = {
   fallback?: boolean;
   /** Answered from the copy saved on this device, because the network was unavailable. */
   offline?: boolean;
+  /** The assistant asked where the visitor is; the location card shows under this turn. */
+  needsLocation?: boolean;
   typing?: boolean;
 };
-type DeviceOrigin = { latitude: number; longitude: number };
-type OriginState = "idle" | "prompting" | "granted" | "denied" | "unavailable";
+type GpsPoint = { latitude: number; longitude: number };
+/** Where directions start: rounded GPS, or the area name the visitor typed. */
+type DeviceOrigin = GpsPoint | { label: string };
 type StreamEvent = { type: "status"; text: string } | { type: "delta"; text: string } | { type: "reset" } | { type: "reply"; reply: Reply } | { type: "error"; error: string };
 type RecognitionEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript?: string }> & { isFinal?: boolean }> };
 type RecognitionLike = {
@@ -75,6 +81,43 @@ function slowConnection(): boolean {
 const HISTORY_KEY = "epelawa_map_history";
 const LOW_DATA_KEY = "epelawa_map_lowdata";
 const POPULAR_KEY = "epelawa_map_popular";
+const LOCATION_KEY = "epelawa_map_location";
+/** Typed areas are kept until changed; a GPS fix is forgotten after a day. */
+const GPS_LOCATION_TTL = 24 * 60 * 60 * 1000;
+
+function loadLocation(): LocationContext | null {
+  try {
+    const raw = window.localStorage.getItem(LOCATION_KEY);
+    const saved = raw ? (JSON.parse(raw) as LocationContext) : null;
+    if (!saved || typeof saved !== "object") return null;
+    if (saved.source === "manual") { const area = findArea(String(saved.label ?? "")); return area ? { source: "manual", label: area.name, kind: area.kind, approximate: true, updatedAt: Number(saved.updatedAt) || Date.now() } : null; }
+    if (saved.source === "gps" && Number.isFinite(saved.latitude) && Number.isFinite(saved.longitude) && Date.now() - Number(saved.updatedAt) < GPS_LOCATION_TTL) {
+      return { source: "gps", label: "Current location", approximate: true, latitude: coarse(Number(saved.latitude)), longitude: coarse(Number(saved.longitude)), updatedAt: Number(saved.updatedAt) };
+    }
+  } catch {}
+  return null;
+}
+
+function saveLocation(value: LocationContext | null) {
+  try {
+    if (value) window.localStorage.setItem(LOCATION_KEY, JSON.stringify(value));
+    else window.localStorage.removeItem(LOCATION_KEY);
+  } catch {}
+}
+
+function originFor(location: LocationContext | null): DeviceOrigin | null {
+  if (!location) return null;
+  if (location.source === "gps" && typeof location.latitude === "number" && typeof location.longitude === "number") return { latitude: location.latitude, longitude: location.longitude };
+  return location.source === "manual" ? { label: location.label } : null;
+}
+
+/** What the server is told: an area name, or GPS rounded to ~110 m. */
+function locationPayload(location: LocationContext | null) {
+  if (!location) return null;
+  return location.source === "manual"
+    ? { source: "manual", label: location.label }
+    : { source: "gps", latitude: location.latitude, longitude: location.longitude };
+}
 const POPULAR_MAX_AGE = 3 * 24 * 60 * 60 * 1000;
 const HISTORY_TTL = 10 * 24 * 60 * 60 * 1000;
 const HISTORY_MAX = 30;
@@ -156,7 +199,7 @@ function coordinate(place: Place): string | null {
 function directionsHref(place: Place, origin: DeviceOrigin | null) {
   const url = new URL("https://www.google.com/maps/dir/");
   url.searchParams.set("api", "1");
-  if (origin) url.searchParams.set("origin", `${origin.latitude.toFixed(6)},${origin.longitude.toFixed(6)}`);
+  if (origin) url.searchParams.set("origin", "label" in origin ? `${origin.label}, Nigeria` : `${origin.latitude.toFixed(3)},${origin.longitude.toFixed(3)}`);
   url.searchParams.set("destination", coordinate(place) ?? epeScopedQuery(place.query));
   return url.toString();
 }
@@ -184,8 +227,9 @@ function whatsappHref(text: string) {
   return url.toString();
 }
 
-function placeShareText(place: Place, origin: DeviceOrigin | null) {
-  return `${place.name} — directions on Google Maps: ${directionsHref(place, origin)}\n\nFound with EPE LAWA: https://epelawa.com/map`;
+/** Shared links never carry the visitor's own location. */
+function placeShareText(place: Place, _origin: DeviceOrigin | null) {
+  return `${place.name} — directions on Google Maps: ${directionsHref(place, null)}\n\nFound with EPE LAWA: https://epelawa.com/map`;
 }
 
 function answerShareText(turn: Turn) {
@@ -203,14 +247,14 @@ function reportHref(turn: Turn, question: string) {
 
 const EARTH_RADIUS_KM = 6371;
 
-function distanceKm(from: DeviceOrigin, to: DeviceOrigin): number {
+function distanceKm(from: GpsPoint, to: GpsPoint): number {
   const toRad = (value: number) => (value * Math.PI) / 180;
   const midLat = Math.sin(toRad(to.latitude - from.latitude) / 2) ** 2
     + Math.cos(toRad(from.latitude)) * Math.cos(toRad(to.latitude)) * Math.sin(toRad(to.longitude - from.longitude) / 2) ** 2;
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(midLat)));
 }
 
-function nearestPlaceIndex(places: Place[], origin: DeviceOrigin): number {
+function nearestPlaceIndex(places: Place[], origin: GpsPoint): number {
   let best = -1;
   let bestDistance = Number.POSITIVE_INFINITY;
   places.forEach((place, index) => {
@@ -288,6 +332,8 @@ function MicIcon() {
 /** One place: name, pin status, optional map preview, and the three actions people use most. */
 function PlaceCard({ place, nearest, km, lowData, activeOrigin }: { place: Place; nearest?: boolean; km?: number | null; lowData: boolean; activeOrigin: DeviceOrigin | null }) {
   const point = coordinate(place);
+  // Google's embed weighs ~1 MB and sets cookies, so it loads only when asked for.
+  const [showMap, setShowMap] = useState(false);
   return <div className={styles.place}>
     <div className={styles.placeHead}>
       <span className={styles.pinIcon} aria-hidden="true"><Svg><PinPath /></Svg></span>
@@ -300,9 +346,12 @@ function PlaceCard({ place, nearest, km, lowData, activeOrigin }: { place: Place
         </span> : null}
       </div>
     </div>
-    {lowData ? null : <div className={styles.mapFrameWrap}>
+    {lowData ? null : showMap ? <div className={styles.mapFrameWrap}>
       <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
-    </div>}
+    </div> : <button type="button" className={styles.mapLoad} onClick={() => setShowMap(true)}>
+      <Svg size={17}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" /></Svg>
+      <span>Show map preview</span><span className="sr-only"> for {place.name} (loads Google Maps)</span>
+    </button>}
     <div className={styles.placeActions}>
       <a className={styles.primaryAction} href={directionsHref(place, activeOrigin)} target="_blank" rel="noopener noreferrer">
         <Svg size={17}><path d="m3 11 18-8-8 18-2-8-8-2Z" /></Svg>
@@ -333,8 +382,9 @@ export default function MapAssistant() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [origin, setOrigin] = useState<DeviceOrigin | null>(null);
-  const [originState, setOriginState] = useState<OriginState>("idle");
+  const [location, setLocation] = useState<LocationContext | null>(null);
+  const [originState, setOriginState] = useState<GpsState>("idle");
+  const [locationOpen, setLocationOpen] = useState(false);
   const [lowData, setLowData] = useState(false);
   const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
@@ -357,6 +407,8 @@ export default function MapAssistant() {
   useEffect(() => {
     conversationId.current = `map-${Date.now()}`;
     setHistory(loadHistory());
+    const saved = loadLocation();
+    if (saved) { setLocation(saved); if (saved.source === "gps") setOriginState("granted"); }
     setVoiceSupported(speechRecognitionCtor() !== null);
     let stored: string | null = null;
     try { stored = window.localStorage.getItem(LOW_DATA_KEY); } catch {}
@@ -432,28 +484,50 @@ export default function MapAssistant() {
     inputRef.current?.focus();
   }
 
+  /** Remember the location, and answer the question that was waiting for it. */
+  function applyLocation(next: LocationContext | null, message: string) {
+    setLocation(next);
+    saveLocation(next);
+    setNotice(message);
+    setLocationOpen(false);
+    if (!next) return;
+    const at = turns.length - 1;
+    const waiting = turns[at]?.role === "assistant" && turns[at]?.needsLocation ? turns[at - 1] : null;
+    if (waiting?.role === "user" && !busy) void ask(waiting.text, turns.slice(0, at - 1), next);
+  }
+
+  /** Geolocation only after a tap, at low accuracy: an area is enough for directions. */
   function requestOrigin() {
     if (originState === "prompting") return;
-    if (originState === "granted") { setOrigin(null); setOriginState("idle"); setNotice("Location turned off."); return; }
     if (!("geolocation" in navigator)) { setOriginState("unavailable"); return; }
     setOriginState("prompting");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setOrigin({ latitude: position.coords.latitude, longitude: position.coords.longitude });
         setOriginState("granted");
-        setNotice("Directions will start from your location. It is only used for your question and never saved.");
+        applyLocation({ source: "gps", label: "Current location", approximate: true, latitude: coarse(position.coords.latitude), longitude: coarse(position.coords.longitude), updatedAt: Date.now() },
+          "Directions will start from your approximate location. It stays on this device.");
       },
-      (error) => { setOriginState(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"); },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+      (error) => { setOriginState(error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "timeout" : "unavailable"); },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
     );
+  }
+
+  function chooseArea(area: string) {
+    const found = findArea(area);
+    if (!found) return;
+    applyLocation({ source: "manual", label: found.name, kind: found.kind, approximate: true, updatedAt: Date.now() }, `Directions will start from ${found.name}.`);
+  }
+
+  function clearLocation() {
+    setOriginState("idle");
+    applyLocation(null, "Location forgotten.");
   }
 
   function originLabel() {
     if (originState === "prompting") return "Finding your location\u2026";
-    if (originState === "granted" && origin) return insideEpeDivision(origin.latitude, origin.longitude) ? "Using your location (tap to turn off)" : "Using your location, outside Epe (tap to turn off)";
-    if (originState === "denied") return "Location blocked in your browser settings";
-    if (originState === "unavailable") return "Location unavailable";
-    return "Use my location";
+    if (location?.source === "gps" && typeof location.latitude === "number" && typeof location.longitude === "number") return insideEpeDivision(location.latitude, location.longitude) ? "Using your location (tap to change)" : "Using your location, outside Epe (tap to change)";
+    if (location?.source === "manual") return `Your area: ${location.label} (tap to change)`;
+    return "Set your location";
   }
 
   /* ---------- answer actions ---------- */
@@ -505,6 +579,7 @@ export default function MapAssistant() {
       nearestKnown: reply.nearestKnown ?? null,
       fallback: reply.fallback === true,
       offline,
+      needsLocation: reply.needsLocation === true,
     };
     const done = [...next, full];
     setTurns(done);
@@ -520,11 +595,31 @@ export default function MapAssistant() {
     return true;
   }
 
-  async function ask(question: string, base: Turn[] = turns) {
+  async function ask(question: string, base: Turn[] = turns, where: LocationContext | null = location) {
     const clean = question.replace(/\s+/g, " ").trim().slice(0, 500);
     if (!clean || busy) return;
     if (listening) stopVoice();
-    const next: Turn[] = [...base.filter((turn) => !turn.typing), { role: "user", text: clean }];
+    const prior = base.filter((turn) => !turn.typing);
+    const askedWhere = prior.at(-1)?.role === "assistant" && prior.at(-1)?.needsLocation === true;
+    // "Which area are you currently in?" answered with a known area: remember it and answer the original question.
+    if (askedWhere && prior.at(-2)?.role === "user") {
+      const area = findArea(clean.replace(/^(i(['’]m| am) (in|at)|in|at)\s+/i, "").replace(/[.!]+$/, ""));
+      if (area) {
+        const chosen: LocationContext = { source: "manual", label: area.name, kind: area.kind, approximate: true, updatedAt: Date.now() };
+        setLocation(chosen);
+        saveLocation(chosen);
+        return ask(prior.at(-2)!.text, prior.slice(0, -2), chosen);
+      }
+    }
+    const next: Turn[] = [...prior, { role: "user", text: clean }];
+    // The starting point matters and is unknown: ask first, without a network round trip.
+    if (!where && !askedWhere && needsLocation(clean)) {
+      lastQuestionRef.current = clean;
+      setText("");
+      setError("");
+      finishTurn(next, { answer: LOCATION_QUESTION, needsLocation: true });
+      return;
+    }
     lastQuestionRef.current = clean;
     setTurns(next);
     setText("");
@@ -550,7 +645,7 @@ export default function MapAssistant() {
         signal: controller.signal,
         body: JSON.stringify({
           turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })),
-          origin: origin ? { latitude: origin.latitude, longitude: origin.longitude } : null,
+          location: locationPayload(where),
         }),
       });
       if (!response.ok || !response.body) {
@@ -685,7 +780,8 @@ export default function MapAssistant() {
 
   const empty = !turns.length && !busy && !error;
   const recentQuestions = empty ? [...new Set(answeredPairs(history).map((pair) => pair.question))].slice(0, 3) : [];
-  const activeOrigin = originState === "granted" ? origin : null;
+  const activeOrigin = originFor(location);
+  const gpsOrigin = activeOrigin && "latitude" in activeOrigin ? activeOrigin : null;
   const lastAssistant = turns.reduce((found, turn, index) => (turn.role === "assistant" && !turn.typing ? index : found), -1);
   const questionFor = (index: number) => {
     for (let at = index - 1; at >= 0; at -= 1) if (turns[at]?.role === "user") return turns[at]!.text;
@@ -752,6 +848,7 @@ export default function MapAssistant() {
             <span>{item.label}</span>
           </button>)}
         </div>
+        {!location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} /> : null}
         {recentQuestions.length ? <div className={styles.recent} role="group" aria-label="Your recent questions">
           <span className={styles.recentLabel}>Recent</span>
           {recentQuestions.map((question) => <button key={question} type="button" className={styles.chip} onClick={() => void ask(question)}>{question}</button>)}
@@ -765,7 +862,7 @@ export default function MapAssistant() {
         </li>;
         const question = questionFor(index);
         const places = turn.places ?? [];
-        const nearestIndex = activeOrigin ? nearestPlaceIndex(places, activeOrigin) : -1;
+        const nearestIndex = gpsOrigin ? nearestPlaceIndex(places, gpsOrigin) : -1;
         const showHours = !turn.typing && !turn.offTopic && HOURS_TEXT.test(turn.text);
         return <li key={index} className={`${styles.message} ${styles.bot}`}>
           <span className={styles.speaker}>EPE LAWA assistant</span>
@@ -777,7 +874,7 @@ export default function MapAssistant() {
               <PlaceCard place={turn.nearestKnown} lowData={lowData} activeOrigin={activeOrigin} />
               <a className={styles.unsureLink} href={reportHref(turn, question)}>Know the right answer? Tell us and a reviewer will check it</a>
             </div> : null}
-            {turn.unsure && !turn.nearestKnown ? <a className={styles.unsureLink} href={reportHref(turn, question)}>Know this place? Teach the assistant</a> : null}
+            {turn.needsLocation && index === lastAssistant && !location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} intro="Share your location, or type the area you're in, and I'll answer from there." /> : null}
             {!turn.offTopic && turn.options?.length ? <div className={styles.fares} role="group" aria-label="Ways to travel, side by side">
               <p className={styles.faresHead}><strong>Ways to go</strong><span>Fares are estimates · {verifiedLabel(turn.verified?.fares, "fares")}</span></p>
               <ul className={styles.fareList}>
@@ -795,13 +892,13 @@ export default function MapAssistant() {
             {!turn.offTopic && places.length ? <div className={styles.places}>
               {places.map((place, placeIndex) => {
                 const point = coordinate(place);
-                const km = activeOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
-                  ? distanceKm(activeOrigin, { latitude: place.latitude, longitude: place.longitude })
+                const km = gpsOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
+                  ? distanceKm(gpsOrigin, { latitude: place.latitude, longitude: place.longitude })
                   : null;
                 return <PlaceCard key={`${place.name}-${place.query}`} place={place} km={km} nearest={placeIndex === nearestIndex} lowData={lowData} activeOrigin={activeOrigin} />;
               })}
             </div> : null}
-            {!turn.offTopic ? <div className={styles.turnActions}>
+            {!turn.offTopic && !turn.needsLocation ? <div className={styles.turnActions}>
               <a className={`${styles.turnAction} ${styles.whatsapp}`} href={whatsappHref(answerShareText(turn))} target="_blank" rel="noopener noreferrer"><WhatsAppIcon /><span>WhatsApp</span><span className="sr-only"> (share this answer)</span></a>
               <button type="button" className={styles.turnAction} onClick={() => void copyAnswer(turn)}>Copy</button>
               <button type="button" className={styles.turnAction} onClick={() => listenAnswer(turn, index)} aria-pressed={speakingIndex === index}>{speakingIndex === index ? "Stop" : "Listen"}</button>
@@ -825,9 +922,10 @@ export default function MapAssistant() {
     <div className={styles.composer}>
       {error ? <p className={styles.error} role="alert">{error}{lastQuestionRef.current ? <button type="button" className={styles.retry} onClick={retry}>Try again</button> : null}</p> : null}
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+      {locationOpen ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} autoFocus /> : null}
       {listening ? <p className={styles.listening} role="status"><span className={styles.listeningDot} aria-hidden="true" />Listening… speak now. Tap Stop when you&apos;re done.</p> : null}
       <form className={styles.form} onSubmit={submit}>
-        <button type="button" className={styles.locate} data-state={originState} onClick={requestOrigin} disabled={originState === "prompting"} aria-pressed={originState === "granted"} aria-label={originLabel()} title="Your location is only used to answer your question and is never saved.">
+        <button type="button" className={styles.locate} data-state={location ? "granted" : originState} onClick={() => setLocationOpen((open) => !open)} aria-expanded={locationOpen} aria-label={originLabel()} title="Your location stays on this device and is only used to answer your questions.">
           <Svg size={20}><PinPath /></Svg>
         </button>
         <label htmlFor={inputId} className="sr-only">Ask about a road, market or landmark in Epe</label>

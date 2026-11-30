@@ -40,7 +40,7 @@ test('no generic brain icon: the greeting uses the EPE LAWA mark with a map pin'
 
 test('the top chips are gone: location sits in the input bar, low data and history live in the menu', () => {
   assert.doesNotMatch(assistant, /originChip|historyButton/);
-  assert.match(assistant, /className=\{styles\.locate\} data-state=\{originState\} onClick=\{requestOrigin\}/);
+  assert.match(assistant, /className=\{styles\.locate\} data-state=\{location \? "granted" : originState\} onClick=\{\(\) => setLocationOpen\(\(open\) => !open\)\}/);
   const form = assistant.slice(assistant.indexOf('<form className={styles.form}'), assistant.indexOf('</form>'));
   assert.ok(form.includes('styles.locate'), 'the location button is inside the input bar');
   assert.match(assistant, /role="menu" aria-label="Assistant menu"/);
@@ -88,7 +88,9 @@ test('place cards show the name, Directions, Open in Google Maps and Share via W
 
 test('map frames render only under assistant answers and never in low-data mode', () => {
   assert.equal((assistant.match(/<iframe/g) ?? []).length, 1);
-  assert.match(assistant, /\{lowData \? null : <div className=\{styles\.mapFrameWrap\}>/);
+  // Turn 28: tap-to-load — the Google embed loads only after "Show map preview".
+  assert.match(assistant, /\{lowData \? null : showMap \? <div className=\{styles\.mapFrameWrap\}>/);
+  assert.match(assistant, /onClick=\{\(\) => setShowMap\(true\)\}/);
   assert.doesNotMatch(page, /<iframe/);
 });
 
@@ -128,7 +130,7 @@ test('when the assistant is not sure it offers the nearest known place and a cor
 
 test('replies stream as NDJSON so words appear at once on weak networks', () => {
   assert.match(assistantRoute, /"content-type": "application\/x-ndjson; charset=utf-8"/);
-  assert.match(assistantRoute, /answerMapQuestionStream\(db, turns, deviceOrigin, send\)/);
+  assert.match(assistantRoute, /answerMapQuestionStream\(db, turns, location, send\)/);
   assert.match(openrouter, /export async function chatStream<T>/);
   assert.match(openrouter, /stream: true/);
   assert.match(ai, /FORMAT \(strict\): first write the answer text/);
@@ -173,14 +175,16 @@ test('voice input works through the Web Speech API, is clearly labelled and expl
   assert.match(assistantCss, /\.mic\[data-listening="true"\]/);
 });
 
-test('the device location is requested only from the input-bar button and stays session-only', () => {
+test('the device location is requested only after a tap, coarsely, with a manual fallback (turn 28)', () => {
   assert.match(assistant, /function requestOrigin\(\) \{[\s\S]*?navigator\.geolocation\.getCurrentPosition/);
   assert.equal(assistant.match(/getCurrentPosition/g)?.length, 1);
-  assert.match(assistant, /error\.code === error\.PERMISSION_DENIED \? "denied" : "unavailable"/);
-  assert.match(assistant, /Your location is only used to answer your question and is never saved\./);
+  assert.match(assistant, /error\.code === error\.PERMISSION_DENIED \? "denied" : error\.code === error\.TIMEOUT \? "timeout" : "unavailable"/);
+  assert.match(assistant, /enableHighAccuracy: false/);
+  assert.match(assistant, /latitude: coarse\(position\.coords\.latitude\)/);
+  assert.match(assistant, /Your location stays on this device and is only used to answer your questions\./);
   assert.match(assistantCss, /\.locate\[data-state="granted"\]/);
-  assert.match(assistantRoute, /function parseOrigin\(value: unknown\): AssistantOrigin \| null \{/);
-  assert.match(ai, /device GPS, unverified/);
+  assert.match(assistantRoute, /function parseLocation\(location: unknown, legacyOrigin: unknown\): LocationContext \| null \{/);
+  assert.match(ai, /describeLocationForModel\(location/);
 });
 
 test('directions start from the granted location, with distances and a closest badge', () => {

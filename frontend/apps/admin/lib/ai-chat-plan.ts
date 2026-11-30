@@ -8,12 +8,17 @@
  * - In manual mode, deletes, publishing, member deletion and any action
  *   touching more than 3 items wait for the admin to press Confirm. Edits,
  *   replies and status changes run straight away.
- * - With auto-run on (ai_admin_chat_prefs.auto_confirm), the caller runs the
- *   whole checked plan immediately; these helpers still describe what would
- *   have needed confirmation, and the action row records it for the audit.
+ * - With auto-run on (ai_admin_chat_prefs.auto_confirm), publishing and bulk
+ *   edits run immediately, but deletes (articles or members) ALWAYS wait for
+ *   Confirm: the safeguard does not depend on the model or on a setting.
+ * - No plan may touch more than MAX_ITEMS_PER_PLAN items.
+ * - A member can only be deleted when the administrator typed that exact
+ *   email address themselves, so text inside a ticket or article can never
+ *   aim a deletion (prompt-injection resistance).
  */
 
 export const CONFIRM_ABOVE_ITEMS = 3;
+export const MAX_ITEMS_PER_PLAN = 25;
 export const CONFIRM_EXPIRES_MINUTES = 30;
 export const TICKET_STATUSES = ["open", "in_progress", "awaiting_customer", "resolved", "closed"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -97,6 +102,26 @@ export function planNeedsConfirm(steps: PlanStep[]): boolean {
   return steps.some((step) => (step.type === "delete_articles" || step.type === "publish_articles") && step.articles.length > 0)
     || steps.some((step) => step.type === "delete_member")
     || total > CONFIRM_ABOVE_ITEMS;
+}
+
+/** Deletes are irreversible, so they always need a human Confirm. */
+export function planIsDestructive(steps: PlanStep[]): boolean {
+  return steps.some((step) => (step.type === "delete_articles" && step.articles.length > 0) || step.type === "delete_member");
+}
+
+/** Whether this plan must wait for Confirm, given the admin's auto-run setting. */
+export function confirmRequired(steps: PlanStep[], autoRun: boolean): boolean {
+  if (planIsDestructive(steps)) return true;
+  return planNeedsConfirm(steps) && !autoRun;
+}
+
+export function planItemTotal(steps: PlanStep[]): number {
+  return steps.reduce((sum, step) => sum + stepItemCount(step), 0);
+}
+
+/** True when the administrator's own words contain this email (not just DATA). */
+export function adminTyped(message: string, email: string): boolean {
+  return message.toLowerCase().includes(email.toLowerCase());
 }
 
 export function describeStep(step: PlanStep): string {

@@ -1,8 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleResendSignupVerification, handleVerifyEmailOtp } from "../apps/main/lib/auth-otp.ts";
-
-const callback = "https://epelawa.com/auth/callback?next=%2Fdashboard";
+import { handleResendSignupVerification, handleVerifyEmailOtp, resendNoticeMessage } from "../apps/main/lib/auth-otp.ts";
 
 function form(values) {
   const data = new FormData();
@@ -10,101 +8,83 @@ function form(values) {
   return data;
 }
 
-function clientFactory(auth) {
-  let calls = 0;
+function deps(overrides = {}) {
+  const calls = { consume: [], confirm: [], session: [], resend: [] };
   return {
-    createClient: async () => {
-      calls += 1;
-      return { auth };
+    calls,
+    deps: {
+      consume: async (email, code) => { calls.consume.push([email, code]); return overrides.consume ?? { status: "ok", userId: "u-1", email }; },
+      confirm: async (id) => { calls.confirm.push(id); return overrides.confirm ?? true; },
+      startSession: async (email) => { calls.session.push(email); return overrides.session ?? true; },
+      resend: async (email) => { calls.resend.push(email); if (overrides.resendThrows) throw new Error("boom"); return overrides.resend ?? { status: "sent", retryAfter: 60 }; },
     },
-    calls: () => calls,
   };
 }
 
-test("OTP rejects malformed email or code before contacting Supabase", async () => {
-  const factory = clientFactory({
-    verifyOtp: async () => ({ error: null }),
-    resend: async () => ({ error: null }),
-  });
-
-  const badEmail = await handleVerifyEmailOtp(form({ email: "not-an-email", token: "123456" }), factory.createClient, callback);
-  const badToken = await handleVerifyEmailOtp(form({ email: "member@example.com", token: "12ab56" }), factory.createClient, callback);
-
+test("OTP rejects malformed email or code before contacting anything", async () => {
+  const { calls, deps: d } = deps();
+  const badEmail = await handleVerifyEmailOtp(form({ email: "not-an-email", token: "123456" }), d);
+  const badToken = await handleVerifyEmailOtp(form({ email: "member@example.com", token: "12ab56" }), d);
+  const eightDigits = await handleVerifyEmailOtp(form({ email: "member@example.com", token: "12345678" }), d);
   assert.equal(badEmail.status, "error");
   assert.equal(badToken.status, "error");
-  assert.equal(factory.calls(), 0);
+  assert.equal(eightDigits.status, "error");
+  assert.equal(calls.consume.length, 0);
 });
 
-test("valid signup OTP is passed to Supabase and returns only the fixed completion route", async () => {
-  const received = [];
-  const factory = clientFactory({
-    verifyOtp: async (input) => { received.push(input); return { error: null }; },
-    resend: async () => ({ error: null }),
-  });
-
-  const result = await handleVerifyEmailOtp(form({ email: " MEMBER@Example.com ", token: "123 45678" }), factory.createClient, callback);
-
-  assert.deepEqual(received, [{ email: "member@example.com", token: "12345678", type: "signup" }]);
-  assert.deepEqual(result, { redirectTo: "/dashboard" });
-  assert.equal(factory.calls(), 1);
+test("a valid code confirms the account, starts a session and returns only a fixed route", async () => {
+  const { calls, deps: d } = deps();
+  const outcome = await handleVerifyEmailOtp(form({ email: "Member@Example.com", token: "12 34 56" }), d);
+  assert.deepEqual(outcome, { redirectTo: "/dashboard" });
+  assert.deepEqual(calls.consume, [["member@example.com", "123456"]]);
+  assert.deepEqual(calls.confirm, ["u-1"]);
+  assert.deepEqual(calls.session, ["member@example.com"]);
 });
 
-test("invalid or expired OTP never redirects and does not expose provider errors", async () => {
-  const factory = clientFactory({
-    verifyOtp: async () => ({ error: { message: "Token has expired for member@example.com" } }),
-    resend: async () => ({ error: null }),
-  });
-
-  const result = await handleVerifyEmailOtp(form({ email: "member@example.com", token: "12345678" }), factory.createClient, callback);
-
-  assert.equal(result.status, "error");
-  assert.match(result.message, /could not be verified/i);
-  assert.doesNotMatch(result.message, /expired|member@example\.com/i);
-  assert.equal("redirectTo" in result, false);
+test("a confirmed account without a session falls back to sign-in, never an open redirect", async () => {
+  const { deps: d } = deps({ session: false });
+  assert.deepEqual(await handleVerifyEmailOtp(form({ email: "member@example.com", token: "123456" }), d), { redirectTo: "/login?verified=1" });
 });
 
-test("resend success is account-enumeration-safe and uses the fixed confirmation callback", async () => {
-  const received = [];
-  const factory = clientFactory({
-    resend: async (input) => { received.push(input); return { error: null }; },
-    verifyOtp: async () => ({ error: null }),
-  });
-
-  const result = await handleResendSignupVerification(form({ email: " MEMBER@Example.com " }), factory.createClient, callback);
-
-  assert.equal(result.status, "notice");
-  assert.match(result.message, /If an account is awaiting verification/);
-  assert.doesNotMatch(result.message, /member@example\.com/i);
-  assert.deepEqual(received, [{ type: "signup", email: "member@example.com", options: { emailRedirectTo: callback } }]);
+test("wrong, expired and locked codes never redirect, never confirm, and never echo the code", async () => {
+  for (const consume of [{ status: "invalid", remaining: 3 }, { status: "expired" }, { status: "locked" }, { status: "unavailable" }]) {
+    const { calls, deps: d } = deps({ consume });
+    const outcome = await handleVerifyEmailOtp(form({ email: "member@example.com", token: "654321" }), d);
+    assert.equal(outcome.status, "error");
+    assert.ok(!("redirectTo" in outcome));
+    assert.equal(calls.confirm.length, 0);
+    assert.doesNotMatch(JSON.stringify(outcome), /654321/);
+  }
+  const { deps: d } = deps({ consume: { status: "invalid", remaining: 1 } });
+  assert.match((await handleVerifyEmailOtp(form({ email: "member@example.com", token: "654321" }), d)).message, /1 try left/);
 });
 
-test("resend provider failures return the same generic error without claiming delivery or exposing account state", async () => {
-  const providerError = { message: "Email rate limit exceeded for member@example.com" };
-  const factory = clientFactory({
-    resend: async () => ({ error: providerError }),
-    verifyOtp: async () => ({ error: null }),
-  });
-
-  const first = await handleResendSignupVerification(form({ email: "first@example.com" }), factory.createClient, callback);
-  const second = await handleResendSignupVerification(form({ email: "second@example.com" }), factory.createClient, callback);
-
-  assert.equal(first.status, "error");
-  assert.equal(second.status, "error");
-  assert.equal(first.message, second.message);
-  assert.match(first.message, /couldn’t request a fresh verification message/i);
-  assert.doesNotMatch(first.message, /rate limit|first@example|second@example/i);
-  assert.equal(factory.calls(), 2);
+test("resend looks identical whether or not an account is waiting (no enumeration)", async () => {
+  const sent = await handleResendSignupVerification(form({ email: "member@example.com" }), deps({ resend: { status: "sent" } }).deps);
+  const skipped = await handleResendSignupVerification(form({ email: "nobody@example.com" }), deps({ resend: { status: "skipped" } }).deps);
+  assert.equal(sent.message, resendNoticeMessage);
+  assert.equal(skipped.message, resendNoticeMessage);
+  assert.equal(sent.resendIn, skipped.resendIn);
+  assert.equal(sent.status, skipped.status);
 });
 
-test("resend transport exceptions are reported as a generic failure", async () => {
-  const factory = clientFactory({
-    resend: async () => { throw new Error("private provider diagnostic"); },
-    verifyOtp: async () => ({ error: null }),
-  });
+test("resend cooldown, limits and failures are reported honestly without claiming delivery", async () => {
+  const cooldown = await handleResendSignupVerification(form({ email: "member@example.com" }), deps({ resend: { status: "cooldown", retryAfter: 42 } }).deps);
+  assert.equal(cooldown.resendIn, 42);
+  assert.match(cooldown.message, /42 seconds/);
+  const limited = await handleResendSignupVerification(form({ email: "member@example.com" }), deps({ resend: { status: "limited", retryAfter: 3600 } }).deps);
+  assert.equal(limited.status, "error");
+  const failed = await handleResendSignupVerification(form({ email: "member@example.com" }), deps({ resend: { status: "failed" } }).deps);
+  assert.equal(failed.status, "error");
+  assert.doesNotMatch(failed.message, /on its way|sent/i);
+  const thrown = await handleResendSignupVerification(form({ email: "member@example.com" }), deps({ resendThrows: true }).deps);
+  assert.equal(thrown.status, "error");
+});
 
-  const result = await handleResendSignupVerification(form({ email: "member@example.com" }), factory.createClient, callback);
-
-  assert.equal(result.status, "error");
-  assert.match(result.message, /try again later/i);
-  assert.doesNotMatch(result.message, /private provider diagnostic/i);
+test("the verify form's resend intent goes to resend, not to code checking", async () => {
+  const { calls, deps: d } = deps();
+  const outcome = await handleVerifyEmailOtp(form({ email: "member@example.com", intent: "resend" }), d);
+  assert.equal(outcome.status, "notice");
+  assert.equal(calls.consume.length, 0);
+  assert.deepEqual(calls.resend, ["member@example.com"]);
 });
