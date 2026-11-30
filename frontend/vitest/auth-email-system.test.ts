@@ -131,3 +131,13 @@ describe("delivery failures are explained and do not fake a sent email", () => {
     expect(route).toMatch(/to: "delivered@resend\.dev"/);
   });
 });
+
+describe("sender value from Vercel", () => {
+  it("turns a name-only AUTH_EMAIL_FROM (production had 'EPE LAWA') into a full sender", async () => {
+    const { outgoingMailConfig, senderFrom } = await import("../apps/main/lib/auth-mail-hook");
+    expect(senderFrom("EPE LAWA")).toBe("EPE LAWA <hello@epelawa.com>");
+    expect(outgoingMailConfig({ RESEND_API_KEY: "k", AUTH_EMAIL_FROM: "EPE LAWA" } as NodeJS.ProcessEnv).from).toBe("EPE LAWA <hello@epelawa.com>");
+    expect(senderFrom("EPE LAWA <news@epelawa.com>")).toBe("EPE LAWA <news@epelawa.com>");
+    expect(() => outgoingMailConfig({ RESEND_API_KEY: "k", AUTH_EMAIL_FROM: "x@gmail.com" } as NodeJS.ProcessEnv)).toThrow();
+  });
+});
