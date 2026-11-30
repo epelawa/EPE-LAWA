@@ -1,8 +1,8 @@
 import { Webhook } from "standardwebhooks";
 import { createHash } from "node:crypto";
-import nodemailer from "nodemailer";
 
-type Message = { to: string; subject: string; text: string; html: string; idempotencyKey: string };
+export type OutgoingMessage = { to: string; subject: string; text: string; html: string; idempotencyKey: string };
+export type ResendMailConfig = { apiKey: string; from: string };
 type RecordValue = Record<string, unknown>;
 const subjects: Record<string, string> = {
   signup: "Confirm your EPE LAWA account", recovery: "Reset your EPE LAWA password",
@@ -24,13 +24,13 @@ export function verifyAuthMail(body: string, headers: Record<string, string>, se
 /** Branded HTML5 email shell: navy header band, white content card, quiet footer. */
 export function emailShell(title: string, bodyHtml: string, note?: string): string {
   return `<div style="margin:0;padding:24px 12px;background:#eef2fa;font-family:Arial,Helvetica,sans-serif">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#101b33;border-radius:14px 14px 0 0;overflow:hidden"><tr><td style="padding:22px 28px;background:#101b33"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td style="vertical-align:middle"><img src="https://epelawa.vercel.app/brand-logo.png" alt="EPE LAWA" width="36" height="32" style="display:inline-block;vertical-align:middle" /></td><td align="right" style="color:#a7c5f5;font-size:12px;font-weight:bold;letter-spacing:2px;vertical-align:middle">THE VOICE OF EPE DIVISION</td></tr></table></td></tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#101b33;border-radius:14px 14px 0 0;overflow:hidden"><tr><td style="padding:22px 28px;background:#101b33"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td style="vertical-align:middle"><img src="https://epelawa.com/brand-logo.png" alt="EPE LAWA" width="36" height="32" style="display:inline-block;vertical-align:middle" /></td><td align="right" style="color:#a7c5f5;font-size:12px;font-weight:bold;letter-spacing:2px;vertical-align:middle">THE VOICE OF EPE DIVISION</td></tr></table></td></tr></table>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#ffffff;border-radius:0 0 14px 14px"><tr><td style="padding:28px"><h1 style="margin:0 0 16px;font-size:21px;color:#17264a">${escape(title)}</h1>${bodyHtml}</td></tr><tr><td style="padding:14px 28px;border-top:1px solid #e3eaf6;color:#8a90a2;font-size:12px">${escape(note ?? "You are receiving this because of activity on your EPE LAWA account or enquiry.")}<br />© EPE LAWA · Rooted in Epe. Connected everywhere.</td></tr></table>
 </div>`;
 }
 
 /** Render all supported Auth actions, including both secure-email-change recipients. */
-export function renderAuthMessages(payload: unknown, projectUrl: string, allowedOrigin: string): Message[] {
+export function renderAuthMessages(payload: unknown, projectUrl: string, allowedOrigin: string): OutgoingMessage[] {
   const root = record(payload), user = record(root.user), data = record(root.email_data);
   const action = str(data.email_action_type);
   if (!Object.hasOwn(subjects, action)) throw new Error("unsupported action");
@@ -38,7 +38,7 @@ export function renderAuthMessages(payload: unknown, projectUrl: string, allowed
   if (project.protocol !== "https:" || project.username || project.password || project.pathname !== "/" || project.search || project.hash || allowed.protocol !== "https:" || allowed.username || allowed.password || allowed.pathname !== "/" || allowed.search || allowed.hash) throw new Error("invalid configuration");
   const redirect = action === "reauthentication" ? null : new URL(str(data.redirect_to));
   if (redirect && (redirect.origin !== allowed.origin || redirect.username || redirect.password)) throw new Error("invalid redirect");
-  const make = (recipient: string, token: unknown, hash: unknown): Message => {
+  const make = (recipient: string, token: unknown, hash: unknown): OutgoingMessage => {
     const code = str(token);
     if (!/^\d{6,8}$/.test(code)) throw new Error("invalid token");
     let link = "";
@@ -66,49 +66,31 @@ export function renderAuthMessages(payload: unknown, projectUrl: string, allowed
   return [make(newEmail, data.token || data.token_new, data.token_hash)];
 }
 
-export async function deliverResendAuthMessage(message: Message, config: { apiKey: string; from: string }, fetcher: typeof fetch = fetch): Promise<void> {
-  if (!config.apiKey || !config.from || /[\r\n]/.test(config.from)) throw new Error("missing mail configuration");
+function senderUsesEpeLawaDomain(from: string): boolean {
+  const value = from.trim();
+  const mailbox = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@epelawa\.com$/i;
+  const namedMailbox = /^(?:[^<>,"\r\n]+|"[^",\r\n]+")\s*<[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@epelawa\.com>$/i;
+  return mailbox.test(value) || namedMailbox.test(value);
+}
+
+export function outgoingMailConfig(env: NodeJS.ProcessEnv): ResendMailConfig {
+  const apiKey = env.RESEND_API_KEY?.trim();
+  const from = env.AUTH_EMAIL_FROM?.trim();
+  if (!apiKey || /[\r\n]/.test(apiKey)) throw new Error("missing mail provider");
+  if (!from || /[\r\n]/.test(from) || !senderUsesEpeLawaDomain(from)) throw new Error("sender must use @epelawa.com");
+  return { apiKey, from };
+}
+
+export function mailIdempotencyKey(namespace: string, ...parts: string[]): string {
+  return `${namespace}/${createHash("sha256").update(JSON.stringify(parts)).digest("hex")}`;
+}
+
+export async function deliverResendMessage(message: OutgoingMessage, config: ResendMailConfig, fetcher: typeof fetch = fetch): Promise<void> {
+  if (!config.apiKey || /[\r\n]/.test(config.apiKey) || !config.from || /[\r\n]/.test(config.from) || !senderUsesEpeLawaDomain(config.from)) throw new Error("invalid mail configuration");
   const response = await fetcher("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": message.idempotencyKey },
     body: JSON.stringify({ from: config.from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("mail provider rejected request");
-}
-
-export type AuthMailConfig =
-  | { kind: "gmail"; user: string; password: string; from: string; host: "smtp.gmail.com"; port: 465 | 587 }
-  | { kind: "resend"; apiKey: string; from: string };
-
-/** Choose Gmail when configured; only use Resend when Gmail is wholly absent.
- * Partial Gmail configuration is an error, not permission to change providers. */
-export function authMailConfig(env: NodeJS.ProcessEnv): AuthMailConfig {
-  const from = env.AUTH_EMAIL_FROM?.trim();
-  const user = env.AUTH_GMAIL_USER?.trim();
-  const password = env.AUTH_GMAIL_APP_PASSWORD;
-  if (!from || /[\r\n]/.test(from)) throw new Error("missing sender");
-  if (user || password) {
-    if (!user || !password || /[\r\n]/.test(user)) throw new Error("incomplete Gmail configuration");
-    const host = env.AUTH_GMAIL_SMTP_HOST?.trim() || "smtp.gmail.com";
-    const port = env.AUTH_GMAIL_SMTP_PORT?.trim() || "465";
-    if (host !== "smtp.gmail.com" || (port !== "465" && port !== "587")) throw new Error("invalid Gmail SMTP configuration");
-    return { kind: "gmail", user, password, from, host, port: port === "465" ? 465 : 587 };
-  }
-  if (!env.RESEND_API_KEY?.trim()) throw new Error("missing mail provider");
-  return { kind: "resend", apiKey: env.RESEND_API_KEY.trim(), from };
-}
-
-/** SMTP has no provider-level idempotency guarantee. Never fall back after a
- * send error: the server might already have accepted the message. */
-export async function deliverAuthMessage(message: Message, config: AuthMailConfig): Promise<void> {
-  if (config.kind === "resend") return deliverResendAuthMessage(message, config);
-  const transport = nodemailer.createTransport({
-    host: config.host, port: config.port, secure: config.port === 465, requireTLS: true,
-    auth: { user: config.user, pass: config.password },
-    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 8000,
-  });
-  try {
-    const result = await transport.sendMail({ from: config.from, to: message.to, subject: message.subject, text: message.text, html: message.html });
-    if (!result.accepted.length || result.rejected.length) throw new Error("mail provider rejected request");
-  } finally { transport.close(); }
 }

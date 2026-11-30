@@ -83,9 +83,9 @@ describe("decideMemberEntry", () => {
     }))).toEqual({ kind: "setup-error" });
   });
 
-  it("requires a display name before it will create a profile", () => {
-    expect(decideMemberEntry(input({ profile: null, bootstrap: "failed", displayName: "  " }))).toEqual({
-      kind: "setup-error",
+  it("offers profile completion when a provider account has no display name", () => {
+    expect(decideMemberEntry(input({ profile: null, bootstrap: "failed", displayName: "  " }))).toMatchObject({
+      kind: "needs-handle",
     });
   });
 

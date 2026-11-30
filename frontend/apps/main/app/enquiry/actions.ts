@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { verifyTurnstile } from "../../lib/turnstile";
-import { authMailConfig, deliverAuthMessage, emailShell } from "../../lib/auth-mail-hook";
+import { deliverResendMessage, emailShell, outgoingMailConfig } from "../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { accessToken, addTicketMessage, newReference, sendTicketEmail, tokenHash, TICKET_COLUMNS, type TicketRow } from "../../lib/support/tickets";
 
 export type EnquiryState = { status: "idle" | "success" | "error"; message: string; ticket?: string; acknowledgement?: "accepted" | "unavailable" };
@@ -55,21 +56,19 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
     }
     await sendTicketEmail(ticket, "created", `${meta.ack}\n\nYour ticket number is ${ticket.reference}. You can follow the conversation and reply from your private ticket page at any time.`, `${ticket.id}/created`);
     try {
-      const config = authMailConfig(process.env);
-      if (config.kind === "gmail") {
-        await deliverAuthMessage({
-          to: config.user,
+      const config = outgoingMailConfig(process.env);
+      await deliverResendMessage({
+          to: CONTACT_EMAIL,
           subject: `New ${meta.label} ${ticket.reference} — staff desk`,
           text: `A new ${meta.label} is waiting. Open Admin → Support tickets to pick it up.`,
           html: emailShell("New support ticket", `<p style="margin:0;line-height:1.6">A new <strong>${meta.label}</strong> is waiting in <strong>Admin → Support tickets</strong>.</p>`, "Routed to the support desk automatically."),
           idempotencyKey: `enquiry/${ticket.id}`,
         }, config);
-      }
     } catch { console.error("Support notification delivery unavailable; check the staff desk."); }
     let acknowledgementStatus: "accepted" | "unavailable" = "unavailable";
     try {
-      const config = authMailConfig(process.env);
-      await deliverAuthMessage({
+      const config = outgoingMailConfig(process.env);
+      await deliverResendMessage({
         to: email,
         subject: `Your EPE LAWA ticket ${ticket.reference}`,
         text: `${meta.ack} Your ticket number is ${ticket.reference}. Please keep it for reference.`,

@@ -117,7 +117,7 @@ export default function AdminSidebar({
       </div>
       <span className="admin-sidebar__role">{userRole}</span>
       <div className="admin-sidebar__userActions">
-        <a className="admin-sidebar__public" href="https://epelawa.vercel.app">
+        <a className="admin-sidebar__public" href="https://epelawa.com">
           View public site <span aria-hidden="true">↗</span>
         </a>
         <form action={signOutStaffManual}>

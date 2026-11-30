@@ -82,7 +82,7 @@ function baseFor(provider: Provider): string {
 function headers(provider: Provider, key: string): Record<string, string> {
   const base: Record<string, string> = { authorization: `Bearer ${key}`, "content-type": "application/json" };
   if (provider.id === "openrouter" || provider.id === "kilo") {
-    base["http-referer"] = "https://epelawa.vercel.app";
+    base["http-referer"] = "https://epelawa.com";
     base["x-title"] = "EPE LAWA AI Desk";
   }
   return base;

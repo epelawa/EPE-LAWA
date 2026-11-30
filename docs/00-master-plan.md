@@ -2,7 +2,7 @@
 
 **Single source of truth.** This file consolidates every active project document (master plan, product requirements, page specs, design system, architecture, security, integrations, roadmap, tracker, schema runbook, execution checklists, progress logs and all handoff notes). Superseded files were removed from `docs/`; historical snapshots remain only in `docs/archive/` and in git history.
 
-**Last updated:** 2026-11-23 · branch `vibe/feature-program-65dede` · owner: Epe Lawa (info.epelawa@gmail.com)
+**Last updated:** 2026-11-30 · branch `feat/google-oauth-signin-20261129` · owner: Epe Lawa (hello@epelawa.com)
 
 ---
 
@@ -60,7 +60,7 @@ Cross-cutting: member signup/OTP email verification/login/recovery, secure separ
 ## 4. Security and permissions
 
 - Authorization enforced server-side and in RLS policy — hiding a button is not authorization. Staff and member sessions are separate; staff actions re-check capability fresh per action.
-- Public contact identity is "Epe Lawa" with inbox `info.epelawa@gmail.com`, sourced only from `frontend/apps/main/lib/site-identity.ts`.
+- Public contact identity is "Epe Lawa" with inbox `hello@epelawa.com`, sourced from `frontend/apps/main/lib/site-identity.ts`; Cloudflare Email Routing forwards this address to the verified destination.
 - Editing staff member with `article.publish` publishes directly; revision transitions validate `expectedRevision`, reject stale values, and audit.
 - Form actions return `{status, message}` states; RPC errors mapped to honest member-facing messages.
 - Member security: email verified at signup (OTP), password change re-verifies the current password via `signInWithPassword` then `auth.updateUser`, sign-out-everywhere on demand.
@@ -80,11 +80,11 @@ Cross-cutting: member signup/OTP email verification/login/recovery, secure separ
 
 | Concern | Status |
 | --- | --- |
-| Hosting | Vercel; verified live on `https://epelawa.vercel.app` (preview deploys per PR). |
+| Hosting | Vercel; canonical production domain is `https://epelawa.com` (preview deploys per PR). |
 | Database/auth | Supabase `igqmybuiovaxqmrteebd` (eu-west-3), live and used for all reads/writes. |
 | R2 image uploads | **Shipped (merged via PR #249, 2026-11-22):** application image writes use the Cloudflare REST API and current `r2.dev` setup; server-side optimization normalizes accepted raster images to metadata-stripped WebP, caps dimensions at 2048px and stored output at 900 KiB. Avatar preview payloads are capped at 200 KiB. Existing R2 objects have not been rewritten. |
 | Advert payment | **Manual** for now (owner decision). No PSP in the app. |
-| Transactional email | Supabase Auth mail hook with branded PNG-logo template. Newsletter SMTP (`NEWSLETTER_SMTP_*`, `NEWSLETTER_FROM`) not yet configured/verified — the digest composer deliberately copies text for manual sending. |
+| Transactional email | Supabase Auth hook, support, submissions, newsletter and digest use one Resend API sender: `EPE LAWA <hello@epelawa.com>`. Resend domain verification, DNS records and Vercel `RESEND_API_KEY`/`AUTH_EMAIL_FROM` remain owner setup steps; Gmail SMTP was removed. |
 | Payments | Removed. Never claim live payment behavior. |
 | Maps | Outbound search/directions URLs only; no API key. |
 | Analytics | Admin analytics from real queries (`article_views`, `business_contact_clicks`, `profiles`); unavailable ≠ zero. |
@@ -100,7 +100,7 @@ Newsroom (list/editor/revisions/diff/settings/tags), Reviews (business, itan, mo
 
 Compiled from code state on 2026-11-23, not from stale checklists:
 
-1. **Email delivery** — digest auto-send is built (2026-11-24): weekly digest composer gained a Delivery action (capability-gated `article.publish`, `useActionState` pending UI) that renders every active subscriber (cap 500) through `digest-mailer.ts` → staff `staff_digest_snapshot` RPC → escaped email shell with an honest unsubscribe footer; SMTP readiness is surfaced on the page via `digestSmtpConfigured()`. Remaining: verify SMTP variables + sender-domain auth (SPF/DKIM/DMARC) with a private test recipient.
+1. **Email delivery** — digest auto-send is built (2026-11-24): weekly digest composer gained a Delivery action (capability-gated `article.publish`, `useActionState` pending UI) that renders every active subscriber (cap 500) through `digest-mailer.ts` → staff `staff_digest_snapshot` RPC → escaped email shell with an honest unsubscribe footer; Resend readiness is surfaced on the page. Remaining: verify the Resend domain and its DNS records, set the Vercel variables, and test with a private recipient.
 2. **Full Yoruba i18n** — shipped: toggle, footer chrome, header nav + drawer groups, homepage hero/shortcuts/news/community sections, `<html lang>` switching, dictionary parity test. Remaining: page bodies inside each module (news article UI, forum, business, tourism, member dashboard tabs).
 3. **Browser-smoke refresh** — `/events`, `/radio/archive` and `/radio/programmes` added to the public-routes audit (2026-11-24); remaining: admin-route smoke passes (analytics/appeals/digest/poll/events/radio-requests) and re-runs across all widths.
 4. **Admin compat surface** — extend `frontend/apps/main/app/admin` re-exports if same-origin parity matters for any yet-existing route (new routes are stubbed now).
@@ -127,7 +127,7 @@ Compiled from code state on 2026-11-23, not from stale checklists:
 
 ## 9. Known honest limitations
 
-- Email digest: auto-send action is built (staff-triggered, capability-gated); nothing leaves the server until SMTP variables are verified (owner copies text outward as fallback).
+- Email digest: auto-send action is built (staff-triggered, capability-gated); sending stays unavailable until the Resend key and verified `.com` sender are configured (owner copies text outward as fallback).
 - Appeals: ban-only (see §4).
 - Admin analytics data (`article_views`/`business_contact_clicks`) only has meaningful volume after traffic; empty renders must say "no data yet", not claim zero activity.
 - Paystack environment variables were removed from Vercel; ensure nobody re-adds them.

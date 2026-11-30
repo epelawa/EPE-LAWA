@@ -18,7 +18,8 @@ test('the digest mailer stays within the recipient cap and escapes every databas
   assert.match(mailer, /emailShell/);
   for (const call of ['digestEmailHtml', 'escapeHtml']) assert.match(mailer, new RegExp(call));
   const newsletterMailer = await read('frontend/apps/main/lib/newsletter-mailer.ts');
-  assert.match(newsletterMailer, /connectionTimeout: 8000/);
+  assert.match(newsletterMailer, /deliverResendMessage/);
   assert.match(mailer, /Unsubscribe with the private link in your signup confirmation email\./);
-  assert.match(mailer, /export function digestSmtpConfigured/);
+  assert.match(mailer, /export function digestMailConfigured/);
+  assert.match(mailer, /idempotencyKey: mailIdempotencyKey\("digest"/);
 });

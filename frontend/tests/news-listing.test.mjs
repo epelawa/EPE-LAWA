@@ -122,7 +122,8 @@ test("public footers and correction links do not imply that unavailable contact 
   assert.doesNotMatch(informationPage, /Contact the team/);
   assert.match(errorPage, /View contact availability/);
   assert.doesNotMatch(errorPage, /contact the team|with the page address/i);
-  assert.match(contact, /nothing is sent or stored/);
+  assert.match(contact, /CONTACT_EMAIL/);
+  assert.match(contact, /mailto:/);
   // Turn 4: corrections use the in-page form for everyone (components/correction-form.tsx).
   assert.match(article, /<CorrectionForm /);
   assert.doesNotMatch(article, /contact the newsroom/i);
@@ -133,7 +134,7 @@ test("Newsletter signup fails closed while unsubscribe remains available", () =>
   assert.match(newsletter, /disabled/);
   assert.doesNotMatch(newsletterAction, /rpc\("newsletter_subscribe_request"/);
   assert.match(newsletterAction, /rpc\("newsletter_unsubscribe"/);
-  assert.match(newsletterMailer, /NEWSLETTER_SMTP_HOST/);
+  assert.match(newsletterMailer, /deliverResendMessage/);
   assert.match(newsletterMailer, /newsletter\/unsubscribe\?token=/);
   assert.doesNotMatch(newsletterAction, /auth\.signInWithOtp|auth\.verifyOtp|emailRedirectTo/);
   assert.match(advertise, /does not collect or store contact details/);

@@ -4,7 +4,8 @@ import { formAdminClient, formRateAllowance, formRateMessage } from "../../../li
 import { humanCheckFailedMessage, verifyHumanCheck } from "../../../lib/human-check";
 import { createClient } from "../../../lib/supabase";
 import { validateGuestContact } from "../../../lib/public-submitter";
-import { authMailConfig, deliverAuthMessage } from "../../../lib/auth-mail-hook";
+import { deliverResendMessage, outgoingMailConfig } from "../../../lib/auth-mail-hook";
+import { CONTACT_EMAIL } from "../../../lib/site-identity";
 
 export type CorrectionState = { status: "idle" | "error" | "success"; message: string; field?: string };
 const text = (f: FormData, k: string, max: number) => { const v = f.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
@@ -51,11 +52,9 @@ export async function submitHistoryCorrection(_prev: CorrectionState, form: Form
     return fail("Your request could not be saved. Please try again in a moment.");
   }
   try {
-    const config = authMailConfig(process.env);
-    if (config.kind === "gmail") {
-      await deliverAuthMessage({ to: config.user, subject: "New Ìtàn Ilú Mi correction request", text: "A correction or removal request is waiting on the Ìtàn Ilú Mi review page of the staff workspace.", html: "<p>A correction or removal request is waiting on the Ìtàn Ilú Mi review page of the staff workspace.</p>", idempotencyKey: `history-correction/${data.id}` }, config);
-      await deliverAuthMessage({ to: email, subject: "We received your Ìtàn Ilú Mi request", text: "Thank you. The Ìtàn Ilú Mi team will check the record and reply to this address. Nothing changes on the site until staff approve it.", html: "<p>Thank you. The Ìtàn Ilú Mi team will check the record and reply to this address. Nothing changes on the site until staff approve it.</p>", idempotencyKey: `history-correction-ack/${data.id}` }, config);
-    }
+    const config = outgoingMailConfig(process.env);
+    await deliverResendMessage({ to: CONTACT_EMAIL, subject: "New Ìtàn Ilú Mi correction request", text: "A correction or removal request is waiting on the Ìtàn Ilú Mi review page of the staff workspace.", html: "<p>A correction or removal request is waiting on the Ìtàn Ilú Mi review page of the staff workspace.</p>", idempotencyKey: `history-correction/${data.id}` }, config);
+    await deliverResendMessage({ to: email, subject: "We received your Ìtàn Ilú Mi request", text: "Thank you. The Ìtàn Ilú Mi team will check the record and reply to this address. Nothing changes on the site until staff approve it.", html: "<p>Thank you. The Ìtàn Ilú Mi team will check the record and reply to this address. Nothing changes on the site until staff approve it.</p>", idempotencyKey: `history-correction-ack/${data.id}` }, config);
   } catch { console.error("history correction mail unavailable; check the review queue."); }
   return { status: "success", message: "Your request was sent to the Ìtàn Ilú Mi team. We will reply by email after checking; nothing changes on the site until staff approve it." };
 }

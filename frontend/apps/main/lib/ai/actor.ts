@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * only the capabilities listed in ai_actor_bootstrap.
  */
 
-export const AI_ACTOR_EMAIL = "ai-assistant@epelawa.vercel.app";
+export const AI_ACTOR_EMAIL = "ai-assistant@epelawa.com";
 export const AI_ACTOR_NAME = "EPE LAWA AI Assistant";
 
 export async function ensureAiActor(db: SupabaseClient): Promise<string> {
@@ -18,6 +18,28 @@ export async function ensureAiActor(db: SupabaseClient): Promise<string> {
   if (userId) {
     const { data } = await db.auth.admin.getUserById(userId);
     if (data?.user?.app_metadata?.epe_lawa_ai !== true) userId = null;
+    else if (data.user.email?.toLowerCase() !== AI_ACTOR_EMAIL) {
+      const { error } = await db.auth.admin.updateUserById(userId, { email: AI_ACTOR_EMAIL, email_confirm: true });
+      if (error) throw new Error("ai_actor_email_update_failed");
+    }
+  }
+  if (!userId) {
+    // Reuse a previously provisioned AI identity if its settings pointer was
+    // lost, rather than creating a second assistant during the domain move.
+    for (let page = 1; page <= 10 && !userId; page += 1) {
+      const { data } = await db.auth.admin.listUsers({ page, perPage: 200 });
+      const match = data?.users.find((user) => user.app_metadata?.epe_lawa_ai === true);
+      if (match) userId = match.id;
+      if (!data || data.users.length < 200) break;
+    }
+  }
+  if (userId) {
+    const { data } = await db.auth.admin.getUserById(userId);
+    if (data?.user?.app_metadata?.epe_lawa_ai !== true) userId = null;
+    else if (data.user.email?.toLowerCase() !== AI_ACTOR_EMAIL) {
+      const { error } = await db.auth.admin.updateUserById(userId, { email: AI_ACTOR_EMAIL, email_confirm: true });
+      if (error) throw new Error("ai_actor_email_update_failed");
+    }
   }
   if (!userId) {
     const created = await db.auth.admin.createUser({
@@ -29,15 +51,6 @@ export async function ensureAiActor(db: SupabaseClient): Promise<string> {
       user_metadata: { full_name: AI_ACTOR_NAME, display_name: AI_ACTOR_NAME },
     });
     if (created.data?.user) userId = created.data.user.id;
-    else {
-      // Already created by an earlier run that could not save its id: find it.
-      for (let page = 1; page <= 10 && !userId; page += 1) {
-        const { data } = await db.auth.admin.listUsers({ page, perPage: 200 });
-        const match = data?.users.find((user) => user.email?.toLowerCase() === AI_ACTOR_EMAIL && user.app_metadata?.epe_lawa_ai === true);
-        if (match) userId = match.id;
-        if (!data || data.users.length < 200) break;
-      }
-    }
   }
   if (!userId) throw new Error("ai_actor_unavailable");
   const { error } = await db.rpc("ai_actor_bootstrap", { p_user_id: userId });

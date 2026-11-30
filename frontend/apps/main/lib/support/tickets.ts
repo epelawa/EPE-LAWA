@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { authMailConfig, deliverAuthMessage, emailShell } from "../auth-mail-hook";
+import { deliverResendMessage, emailShell, outgoingMailConfig } from "../auth-mail-hook";
 import { absoluteUrl } from "../site";
 import { withGreeting } from "../ai/greeting";
 import { AI_REPLY_DISCLOSURE, escapeHtml, scrubReply } from "../ai/jobs/enquiries";
@@ -100,13 +100,13 @@ export async function sendTicketEmail(ticket: { id: string; reference: string; s
   const banner = kind === "ai" ? `<p style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#eef4ff;color:#17264a;font-size:13px;line-height:1.5"><strong>AI assistant reply.</strong> ${escapeHtml(AI_REPLY_DISCLOSURE)}</p>` : "";
   const button = link ? `<p style="margin:18px 0 6px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#1d4ed8;color:#ffffff;font-weight:bold;text-decoration:none">Open ticket ${escapeHtml(ticket.reference)}</a></p>` : `<p style="margin:12px 0 0;color:#475069">Ticket <strong>${escapeHtml(ticket.reference)}</strong></p>`;
   try {
-    await deliverAuthMessage({
+    await deliverResendMessage({
       to: ticket.requester_email,
       subject: SUBJECTS[kind](ticket).slice(0, 180),
       text,
       html: emailShell(kind === "created" ? "Your support ticket is open" : kind === "resolved" ? "Your ticket is resolved" : kind === "link" ? "Your private ticket link" : `Ticket ${ticket.reference}`, `${banner}${paragraphs}${button}`, "You are receiving this because you opened an EPE LAWA support ticket. Keep this link private."),
       idempotencyKey: `support/${idempotencyKey}`.slice(0, 200),
-    }, authMailConfig(process.env));
+    }, outgoingMailConfig(process.env));
     return true;
   } catch {
     return false;

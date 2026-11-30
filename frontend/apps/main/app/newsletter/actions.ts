@@ -5,7 +5,7 @@ import { createClient } from "../../lib/supabase";
 import { formAdminClient, formClientKey } from "../../lib/form-server";
 import { verifyTurnstile } from "../../lib/turnstile";
 import { requestNewsletterConfirmation } from "../../lib/newsletter-confirmation";
-import { authMailConfig, deliverAuthMessage } from "../../lib/auth-mail-hook";
+import { deliverResendMessage, outgoingMailConfig } from "../../lib/auth-mail-hook";
 
 export type NewsletterState = { status: "idle" | "success" | "error"; message: string };
 
@@ -26,11 +26,11 @@ export async function subscribeNewsletter(_previous: NewsletterState = idleState
   if (process.env.NEWSLETTER_SIGNUP_ENABLED !== "true") return { status: "error", message: "Newsletter sign-up is temporarily unavailable." };
   if ((await verifyTurnstile(data)) === "fail") return { status: "error", message: "Verification failed. Complete the human-verification box and try again." };
   try {
-    const clientKey = await formClientKey(), client = formAdminClient(), mail = authMailConfig(process.env);
+    const clientKey = await formClientKey(), client = formAdminClient(), mail = outgoingMailConfig(process.env);
     const result = await requestNewsletterConfirmation({ email: data.get("email"), consent: data.get("consent") === "yes", clientKey, origin: process.env.NEXT_PUBLIC_SITE_URL ?? "" }, {
       allow: async key => { const { data, error } = await client.rpc("form_rate_limit", { p_scope: "newsletter", p_fingerprint: key }); if (error) throw error; return data === true; },
       createPending: async pending => { const { data, error } = await client.rpc("newsletter_request_verified", { p_email: pending.email, p_confirmation_hash: pending.confirmationHash, p_unsubscribe_hash: pending.unsubscribeHash, p_otp_hash: pending.otpHash }); if (error) throw error; return data === true; },
-      send: async message => deliverAuthMessage(message, mail),
+      send: async message => deliverResendMessage(message, mail),
     });
     if (result === "invalid") return { status: "error", message: "Enter a valid email address and agree to receive the newsletter." };
     if (result === "limited") return { status: "error", message: "Too many requests. Please try again later." };

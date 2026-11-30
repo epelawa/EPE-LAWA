@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ insert: vi.fn(), category: vi.fn(), audit: vi.fn(), who: vi.fn(), config: vi.fn(), mail: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("../apps/main/node_modules/next/cache.js", () => ({ revalidatePath: m.revalidate }));
-vi.mock("../apps/main/lib/auth-mail-hook", () => ({ authMailConfig: m.config, deliverAuthMessage: m.mail }));
+vi.mock("../apps/main/lib/auth-mail-hook", () => ({ outgoingMailConfig: m.config, deliverResendMessage: m.mail }));
 vi.mock("../apps/main/lib/human-check", () => ({ verifyHumanCheck: async () => "pass", humanCheckFailedMessage: "human check failed" }));
 vi.mock("../apps/main/lib/public-submitter", () => ({ resolvePublicSubmitter: m.who, slugifyTitle: () => "example-business-abc123" }));
 vi.mock("../apps/main/lib/media-r2", () => ({ storeLogoDataUrl: vi.fn() }));
@@ -29,7 +29,7 @@ beforeEach(() => {
   m.category.mockResolvedValue({ data: { id: "category" } });
   m.insert.mockReturnValue({ data: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, error: null });
   m.audit.mockResolvedValue({ data: null, error: null });
-  m.config.mockReturnValue({ kind: "gmail", user: "staff@example.invalid" });
+  m.config.mockReturnValue({ apiKey: "synthetic", from: "EPE LAWA <hello@epelawa.com>" });
   m.mail.mockResolvedValue(undefined);
 });
 describe("business submission", () => {
@@ -38,7 +38,7 @@ describe("business submission", () => {
     expect(m.insert).toHaveBeenCalledOnce();
     expect(m.insert.mock.calls[0][0]).toMatchObject({ status: "submitted", owner_user_id: "u1", submitter_email: null });
     expect(m.mail).toHaveBeenCalledTimes(2);
-    expect(m.mail.mock.calls[0][0].to).toBe("staff@example.invalid");
+    expect(m.mail.mock.calls[0][0].to).toBe("hello@epelawa.com");
     expect(m.mail.mock.calls[1][0].to).toBe("member@example.invalid");
     expect(JSON.stringify(m.mail.mock.calls[0])).not.toContain("Example Business");
   });

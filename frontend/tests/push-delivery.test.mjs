@@ -28,13 +28,13 @@ function makeVapidKeyPair() {
 test('a VAPID jwt is ES256, audience-bound, expiring in 12h and signature-verifiable', () => {
   const keys = makeVapidKeyPair();
   const now = 1700000000000;
-  const token = webPushVapidJwt('https://fcm.googleapis.com', 'mailto:info.epelawa@gmail.com', keys.publicKey, keys.privateKey, now);
+  const token = webPushVapidJwt('https://fcm.googleapis.com', 'mailto:hello@epelawa.com', keys.publicKey, keys.privateKey, now);
   const [head, body, signature] = token.split('.');
   assert.equal(token.split('.').length, 3);
   assert.deepEqual(JSON.parse(fromB64u(head).toString('utf8')), { typ: 'JWT', alg: 'ES256' });
   const claims = JSON.parse(fromB64u(body).toString('utf8'));
   assert.equal(claims.aud, 'https://fcm.googleapis.com');
-  assert.equal(claims.sub, 'mailto:info.epelawa@gmail.com');
+  assert.equal(claims.sub, 'mailto:hello@epelawa.com');
   assert.equal(claims.exp, Math.floor(now / 1000) + 12 * 60 * 60);
   const signatureBytes = fromB64u(signature);
   assert.equal(signatureBytes.length, 64, 'raw r||s, not DER');
@@ -101,7 +101,7 @@ test('dispatch readiness and bearer checks fail closed', () => {
     NEXT_PUBLIC_WEB_PUSH_ENABLED: 'true',
     WEB_PUSH_VAPID_PUBLIC_KEY: 'k',
     WEB_PUSH_VAPID_PRIVATE_KEY: 's',
-    WEB_PUSH_VAPID_SUBJECT: 'mailto:info.epelawa@gmail.com',
+    WEB_PUSH_VAPID_SUBJECT: 'mailto:hello@epelawa.com',
     PUSH_DISPATCH_SECRET: 'secret-secret-secret-secret-secret',
   };
   assert.equal(pushSenderReady(env), true);

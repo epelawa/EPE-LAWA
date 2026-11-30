@@ -69,7 +69,7 @@ export async function fetchPublicBytes(raw: string, options: FetchOptions = {}):
         cache: "no-store",
         headers: {
           accept,
-          "user-agent": "Mozilla/5.0 (compatible; EPE-LAWA-NewsDesk/1.0; +https://epelawa.vercel.app/about)",
+          "user-agent": "Mozilla/5.0 (compatible; EPE-LAWA-NewsDesk/1.0; +https://epelawa.com/about)",
           "accept-language": "en-NG,en;q=0.9",
         },
       });

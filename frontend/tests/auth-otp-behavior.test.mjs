@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleResendSignupVerification, handleVerifyEmailOtp } from "../apps/main/lib/auth-otp.ts";
 
-const callback = "https://epelawa.vercel.app/auth/callback?next=%2Fdashboard";
+const callback = "https://epelawa.com/auth/callback?next=%2Fdashboard";
 
 function form(values) {
   const data = new FormData();
