@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual, webcrypto } from "node:crypto";
 import { safeAdminNextPath } from "./admin-path";
 
 /**
@@ -19,8 +19,10 @@ export type AdminOAuthPending = { state: string; verifier: string; next: string;
 
 const b64url = (bytes: Buffer) => bytes.toString("base64url");
 
-export function pkceChallenge(verifier: string): string {
-  return b64url(createHash("sha256").update(verifier).digest());
+/** RFC 7636 S256: BASE64URL(SHA-256(code_verifier)). The verifier is 48 random bytes, not a password. */
+export async function pkceChallenge(codeVerifier: string): Promise<string> {
+  const digest = await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
+  return b64url(Buffer.from(digest));
 }
 
 /** Hosts that may receive the Google return (the cookie is host-only, so start and callback must share one). */
@@ -35,7 +37,7 @@ export function trustedAdminOrigin(host: string | null | undefined, proto: strin
   try { return new URL(fallback).origin; } catch { return "https://epelawa.com"; }
 }
 
-export function createAdminOAuthStart(input: { supabaseUrl: string; origin: string; next: unknown; now?: number }) {
+export async function createAdminOAuthStart(input: { supabaseUrl: string; origin: string; next: unknown; now?: number }) {
   const state = b64url(randomBytes(24));
   const verifier = b64url(randomBytes(48));
   const pending: AdminOAuthPending = {
@@ -48,7 +50,7 @@ export function createAdminOAuthStart(input: { supabaseUrl: string; origin: stri
   const authorize = new URL("/auth/v1/authorize", input.supabaseUrl);
   authorize.searchParams.set("provider", "google");
   authorize.searchParams.set("redirect_to", redirectTo);
-  authorize.searchParams.set("code_challenge", pkceChallenge(verifier));
+  authorize.searchParams.set("code_challenge", await pkceChallenge(verifier));
   authorize.searchParams.set("code_challenge_method", "s256");
   authorize.searchParams.set("prompt", "select_account");
   return { pending, cookieValue: b64url(Buffer.from(JSON.stringify(pending))), authorizeUrl: authorize.toString() };
@@ -64,6 +66,16 @@ export function readAdminOAuthCookie(value: string | undefined, now = Date.now()
   } catch {
     return null;
   }
+}
+
+/**
+ * The PKCE verifier for this return, or null when the returned state is not the
+ * one we issued (or the pending cookie is missing/expired). Returning the
+ * verifier as data keeps the exchange dependent on our own cookie, not on a flag.
+ */
+export function verifierForReturn(pending: AdminOAuthPending | null, receivedState: string | null): string | null {
+  if (!pending) return null;
+  return oauthStateMatches(pending.state, receivedState) ? pending.verifier : null;
 }
 
 export function oauthStateMatches(expected: string, received: string | null): boolean {

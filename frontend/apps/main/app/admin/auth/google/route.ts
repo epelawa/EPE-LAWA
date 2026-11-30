@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_OAUTH_COOKIE,
   adminGoogleReturnIssue,
-  oauthStateMatches,
+  verifierForReturn,
   readAdminOAuthCookie,
   type AdminGoogleIssue,
 } from "../../../../../admin/lib/google-oauth";
@@ -35,11 +35,12 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const returned = adminGoogleReturnIssue(params);
   if (returned) return toLogin(request, returned);
-  if (!pending || !oauthStateMatches(pending.state, params.get("state"))) return toLogin(request, "expired");
+  const verifier = verifierForReturn(pending, params.get("state"));
+  if (verifier === null || !pending) return toLogin(request, "expired");
   const code = params.get("code");
   if (!code) return toLogin(request, "error");
 
-  const result = await signInAdminWithGoogleCode(code, pending.verifier, {
+  const result = await signInAdminWithGoogleCode(code, verifier, {
     getAll: () => cookieStore.getAll().map(({ name, value }) => ({ name, value })),
     setAll: (entries) => {
       for (const entry of entries) {

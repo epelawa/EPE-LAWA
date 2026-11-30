@@ -4,19 +4,22 @@ import {
   createAdminOAuthStart,
   oauthStateMatches,
   pkceChallenge,
+  verifierForReturn,
   readAdminOAuthCookie,
   trustedAdminOrigin,
 } from "../apps/admin/lib/google-oauth";
 import { crossSiteApiWrite } from "../apps/main/lib/api-origin";
 
 describe("staff Google sign-in (PKCE + state)", () => {
-  it("builds a Supabase authorize URL with an S256 challenge and a state-bearing callback on the same host", () => {
-    const start = createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "/admin/news" });
+  it("builds a Supabase authorize URL with an S256 challenge and a state-bearing callback on the same host", async () => {
+    const start = await createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "/admin/news" });
     const url = new URL(start.authorizeUrl);
     expect(url.origin + url.pathname).toBe("https://abc.supabase.co/auth/v1/authorize");
     expect(url.searchParams.get("provider")).toBe("google");
     expect(url.searchParams.get("code_challenge_method")).toBe("s256");
-    expect(url.searchParams.get("code_challenge")).toBe(pkceChallenge(start.pending.verifier));
+    expect(url.searchParams.get("code_challenge")).toBe(await pkceChallenge(start.pending.verifier));
+    // RFC 7636 appendix B test vector.
+    expect(await pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
     const back = new URL(url.searchParams.get("redirect_to") as string);
     expect(back.origin + back.pathname).toBe("https://epelawa.com/admin/auth/google");
     expect(back.searchParams.get("state")).toBe(start.pending.state);
@@ -24,15 +27,15 @@ describe("staff Google sign-in (PKCE + state)", () => {
     expect(start.authorizeUrl).not.toContain(start.pending.verifier);
   });
 
-  it("keeps next inside /admin and drops open redirects", () => {
-    const start = createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "https://evil.example/admin" });
+  it("keeps next inside /admin and drops open redirects", async () => {
+    const start = await createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "https://evil.example/admin" });
     expect(start.pending.next.startsWith("/")).toBe(true);
     expect(start.pending.next).not.toContain("evil");
   });
 
-  it("round-trips the pending cookie and rejects expired, tampered or mismatched state", () => {
+  it("round-trips the pending cookie and rejects expired, tampered or mismatched state", async () => {
     const now = Date.now();
-    const start = createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "/admin", now });
+    const start = await createAdminOAuthStart({ supabaseUrl: "https://abc.supabase.co", origin: "https://epelawa.com", next: "/admin", now });
     const read = readAdminOAuthCookie(start.cookieValue, now + 1000);
     expect(read?.state).toBe(start.pending.state);
     expect(readAdminOAuthCookie(start.cookieValue, now + 11 * 60 * 1000)).toBeNull();
@@ -40,6 +43,9 @@ describe("staff Google sign-in (PKCE + state)", () => {
     expect(oauthStateMatches(start.pending.state, start.pending.state)).toBe(true);
     expect(oauthStateMatches(start.pending.state, start.pending.state.slice(0, -1) + "x")).toBe(false);
     expect(oauthStateMatches(start.pending.state, null)).toBe(false);
+    expect(verifierForReturn(start.pending, start.pending.state)).toBe(start.pending.verifier);
+    expect(verifierForReturn(start.pending, "forged")).toBeNull();
+    expect(verifierForReturn(null, start.pending.state)).toBeNull();
   });
 
   it("maps a cancelled consent screen and provider errors", () => {
