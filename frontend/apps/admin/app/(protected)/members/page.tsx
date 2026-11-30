@@ -14,6 +14,7 @@ export default async function MembersPage({searchParams}:{searchParams:Promise<{
  :status==="delete-confirm"?<Notice tone="warning" role="alert">Type the member’s email address to confirm the deletion.</Notice>
  :status==="delete-denied"?<Notice tone="danger" role="alert">Only the verified primary administrator with an active account may delete members.</Notice>
  :status==="delete-mismatch"?<Notice tone="danger" role="alert">That account is a staff account, already deleted, or the typed email did not match. Staff accounts are managed in the roles workspace.</Notice>
+ :status==="delete-orders"?<Notice tone="warning" role="alert">This member has purchase records, which must be kept. Ban the account instead of deleting it.</Notice>
  :status==="delete-failed"?<Notice tone="danger" role="alert">Deletion failed. Records subject to restrictions can prevent deletion. Try again shortly.</Notice>:null}
  <form method="get" className="ui-row"><label>Search email or handle<input name="q" defaultValue={search} maxLength={100}/></label><button type="submit">Search</button></form>
  {error?<p role="alert">Member directory unavailable. The database migration may not be applied.</p>:members.length===0?<p>No members found.</p>:<ul>{members.map(m=><li key={m.user_id} className="ui-stack" style={{padding:"1rem 0"}}><strong>{m.display_name} (@{m.handle})</strong><span>{m.email}</span>

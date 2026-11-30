@@ -96,8 +96,12 @@ describe("password policy", () => {
     expect(passwordProblem("aaaaaaaaaaaa")).toMatch(/repeat/);
     expect(passwordProblem("1234567890")).not.toBeNull();
     expect(passwordProblem("adebello-2026!", { email: "adebello@example.com" })).toMatch(/email or handle/);
-    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7")).toBeNull();
-    expect(passwordProblem("lagoon-market-sunrise")).toBeNull();
+    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7!")).toBeNull();
+    expect(passwordProblem("lagoon-market-sunrise-7")).toBeNull();
+    // Turn 28: letter + number + special character.
+    expect(passwordProblem("lagoon-market-sunrise")).toMatch(/number/);
+    expect(passwordProblem("lagoonmarket7")).toMatch(/special character/);
+    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7")).toMatch(/special character/);
   });
 });
 

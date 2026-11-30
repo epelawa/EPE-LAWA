@@ -520,3 +520,20 @@ body:has(.auth-page--fixed-viewport) .site-main { height: 100vh; min-height: 0; 
     to { transform: rotate(360deg); }
   }
 }
+
+/* Turn 28: live validation hints + password strength. */
+.auth-live { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; }
+.auth-live--ok { color: #13703a; }
+.auth-live--error { color: #b42318; }
+.auth-live--info { color: #344a7a; }
+.auth-strength { margin-top: 6px; }
+.auth-strength__bar { height: 6px; border-radius: 999px; background: #e3e8f2; overflow: hidden; }
+.auth-strength__bar span { display: block; height: 100%; border-radius: inherit; background: #b42318; transition: width .2s ease; }
+.auth-strength[data-score="2"] .auth-strength__bar span { background: #c77700; }
+.auth-strength[data-score="3"] .auth-strength__bar span { background: #2e7d32; }
+.auth-strength[data-score="4"] .auth-strength__bar span { background: #13703a; }
+.auth-strength__label { margin: 4px 0 2px; font-size: 12px; font-weight: 600; color: #17264a; }
+.auth-strength__checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: #5a6782; }
+.auth-strength__checks li[data-ok] { color: #13703a; }
+@media (max-width: 360px) { .auth-strength__checks { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .auth-strength__bar span { transition: none; } }

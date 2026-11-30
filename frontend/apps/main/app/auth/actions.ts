@@ -11,6 +11,8 @@ import { signinHumanCheckFailedMessage, verifySigninHumanCheck } from "../../lib
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../lib/member-handle";
 import { handleResendSignupVerification, handleVerifyEmailOtp, OTP_TTL_SECONDS, RESEND_SECONDS, type AuthState, type ResendResult } from "../../lib/auth-otp";
 import { passwordProblem } from "../../lib/password-policy";
+import { nameProblem } from "../../lib/live-validation";
+import { createVerifiedProfileDirect } from "../../lib/member-profile-repair";
 import {
   authAdmin, consumeLink, consumeSignupCode, lookupAccount, markConfirmed, peekLink, revokeSessions,
   sendExistingAccountNotice, sendPasswordChanged, sendPasswordReset, sendSignupVerification, sendWelcome, startSession,
@@ -32,6 +34,8 @@ type SignupField = "displayName" | "handle" | "email" | "password";
 function signupValidationError(input: { email: string; password: string; handle: string; displayName: string }): { field: SignupField; message: string } | null {
   if (!input.displayName) return { field: "displayName", message: "Enter your name to create an account." };
   if (input.displayName.length > 60) return { field: "displayName", message: "Your name must be 60 characters or fewer." };
+  const nameIssue = nameProblem(input.displayName);
+  if (nameIssue) return { field: "displayName", message: nameIssue };
   if (!isValidHandle(input.handle)) return { field: "handle", message: "Choose a handle with 3–24 letters, numbers or underscores." };
   if (!validEmail(input.email)) return { field: "email", message: "Enter a valid email address." };
   const weak = passwordProblem(input.password, { email: input.email, handle: input.handle });
@@ -111,12 +115,24 @@ export async function signUp(_state: AuthState, data: FormData): Promise<AuthSta
     };
   } catch (error) { return fail(mapAuthProviderError(error, "signup")); }
 }
+/** Suggest a free handle from a name or email (Google sign-ups arrive without one). */
+export async function suggestMemberHandle(seed: string): Promise<string> {
+  const base = (seed.split("@")[0] ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 18) || "member";
+  const stem = base.length >= 3 ? base : `${base}_epe`.slice(0, 18);
+  const candidates = [stem, ...Array.from({ length: 6 }, () => `${stem}${Math.floor(10 + Math.random() * 9990)}`)];
+  for (const candidate of candidates) {
+    if ((await checkHandleAvailability(candidate)) === "available") return candidate;
+  }
+  return "";
+}
 export async function completeVerifiedMemberHandle(_state: AuthState, data: FormData): Promise<AuthState> {
   const handle = normalizeHandle(field(data, "handle"));
   const displayName = field(data, "displayName");
   const nextPath = safeAuthNext(field(data, "next") || null);
   const values = { handle, displayName };
   if (!displayName || displayName.length > 60) return { status: "error", message: "Enter a display name of 1–60 characters.", values };
+  const nameIssue = nameProblem(displayName);
+  if (nameIssue) return { status: "error", message: nameIssue, values, fieldErrors: { displayName: nameIssue } };
   if (!isValidHandle(handle)) return { status: "error", message: "Choose a handle with 3–24 letters, numbers or underscores.", values };
   try {
     const supabase = await createClient();
@@ -135,7 +151,14 @@ export async function completeVerifiedMemberHandle(_state: AuthState, data: Form
     const { error: updateError } = await supabase.auth.updateUser({ data: { handle, display_name: displayName } });
     if (updateError) return { status: "error", message: "Your profile details could not be saved. Please try again later.", values };
     const { data: created, error: bootstrapError } = await supabase.rpc("bootstrap_verified_member_profile");
-    if (bootstrapError || created !== true) return { status: "error", message: "Your profile details were saved, but profile setup could not be confirmed. Try again later or contact support.", values };
+    if (bootstrapError || created !== true) {
+      console.error("member bootstrap did not create a profile", { code: bootstrapError?.code ?? null, created });
+      // Fallback (Google sign-ups got stuck here): the user is verified server-side
+      // above and the handle was just checked, so create the row with the service role.
+      const outcome = await createVerifiedProfileDirect(user.id, handle, displayName);
+      if (outcome === "taken") return { status: "error", message: "That handle was just taken. Choose another one.", values, fieldErrors: { handle: "That handle was just taken. Choose another one." } };
+      if (outcome !== "ok") return { status: "error", message: "Your profile details were saved, but profile setup could not be confirmed. Try again in a minute or contact support.", values };
+    }
     redirect(nextPath);
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
@@ -310,7 +333,7 @@ export async function verifyEmailOtp(_state: AuthState, data: FormData): Promise
   const outcome = await handleVerifyEmailOtp(data, {
     consume: (email, code) => consumeSignupCode(db, email, code),
     confirm: (userId) => markConfirmed(db, userId),
-    startSession: (email) => startSession(db, email),
+    startSession: async (email) => { const ok = await startSession(db, email); if (ok) await stampMemberActivity(); return ok; },
     afterConfirm: async (email) => {
       const account = await lookupAccount(db, email).catch(() => null);
       await sendWelcome(email, account?.displayName ?? null);
@@ -324,10 +347,19 @@ export async function verifyEmailOtp(_state: AuthState, data: FormData): Promise
   }
   return outcome;
 }
+/** A fresh sign-in starts a fresh member inactivity window (a stale stamp would bounce /dashboard to sign-out). */
+async function stampMemberActivity(): Promise<void> {
+  try {
+    (await cookies()).set(ACTIVITY_COOKIE.member, String(Date.now()), {
+      path: "/", maxAge: ACTIVITY_COOKIE_MAX_AGE_SECONDS, sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false,
+    });
+  } catch { /* The client guard records activity on the dashboard even if this write is refused. */ }
+}
 /** The one-tap link from the verification email. Runs on a button press, never on page load, so mail scanners consume nothing. */
 export async function confirmEmailLink(_state: AuthState, data: FormData): Promise<AuthState> {
   const token = field(data, "token");
   if (!(await formRateAllowance("auth_otp", 10))) return { status: "error", message: await formRateMessage() };
+  let done: string | null = null;
   try {
     const db = authAdmin();
     const used = await consumeLink(db, "signup", token);
@@ -337,8 +369,10 @@ export async function confirmEmailLink(_state: AuthState, data: FormData): Promi
     const account = await lookupAccount(db, used.email).catch(() => null);
     await sendWelcome(used.email, account?.displayName ?? null);
     const signedIn = await startSession(db, used.email);
-    return { status: "notice", message: signedIn ? "Your email is confirmed and you’re signed in." : "Your email is confirmed. Sign in to continue.", values: { email: used.email }, next: signedIn ? "/dashboard" : "/login?verified=1" };
+    if (signedIn) await stampMemberActivity();
+    done = signedIn ? "/auth/done?kind=confirmed-signed-in" : "/auth/done?kind=confirmed";
   } catch { return { status: "error", message: genericError }; }
+  redirect(done);
 }
 /** Our own reset (and staff invitation) link: checks the token, the new password, then rotates every session. */
 export async function completePasswordReset(_state: AuthState, data: FormData): Promise<AuthState> {
@@ -351,6 +385,9 @@ export async function completePasswordReset(_state: AuthState, data: FormData): 
   if (firstCheck) return { status: "error", message: firstCheck, fieldErrors: { password: firstCheck } };
   if (!(await formRateAllowance("auth_otp", 10))) return { status: "error", message: await formRateMessage() };
   const purpose = invite ? "invite" : "reset";
+  // Success leaves through a redirect to /auth/done: signing in sets cookies, which
+  // re-renders this route, and the (now spent) link would otherwise show "expired".
+  let done: string | null = null;
   try {
     const db = authAdmin();
     const state = await peekLink(db, purpose, token);
@@ -370,11 +407,16 @@ export async function completePasswordReset(_state: AuthState, data: FormData): 
     await recordSigninOutcome(used.email, "verified");
     const account = await lookupAccount(db, used.email).catch(() => null);
     await sendPasswordChanged(used.email, account?.displayName ?? null).catch(() => undefined);
-    if (invite) return { status: "notice", message: "Your password is set. Sign in to the staff workspace with it.", next: "/admin/login" };
-    const supabase = await createClient();
-    const signedIn = !(await supabase.auth.signInWithPassword({ email: used.email, password })).error;
-    return { status: "notice", message: signedIn ? "Your password has been changed and other devices were signed out." : "Your password has been changed. Sign in with your new password.", next: signedIn ? "/dashboard" : "/login" };
+    if (invite) {
+      done = "/auth/done?kind=invite";
+    } else {
+      const supabase = await createClient();
+      const signedIn = !(await supabase.auth.signInWithPassword({ email: used.email, password })).error;
+      if (signedIn) await stampMemberActivity();
+      done = signedIn ? "/auth/done?kind=password-signed-in" : "/auth/done?kind=password";
+    }
   } catch { return { status: "error", message: genericError }; }
+  redirect(done);
 }
 export async function signOut() {
   try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* Always return to a signed-out screen. */ }

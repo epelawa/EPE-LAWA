@@ -28,12 +28,12 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   if (status !== "ok") {
     return (
       <AccountShell
-        title={status === "unavailable" ? "We couldn’t check this link" : "This link has expired"}
-        description={status === "unavailable" ? "Please try again in a minute." : invite ? "Invitation links work once and expire after 48 hours. Ask an administrator to send a new one." : "Reset links work once and expire after 30 minutes. Request a new one below."}
+        title={status === "used" ? "This link was already used" : status === "unavailable" ? "We couldn’t check this link" : "This link has expired"}
+        description={status === "used" ? (invite ? "Your password is already set. Sign in to the staff workspace." : "If you just changed your password, you’re all set. Sign in with your new password.") : status === "unavailable" ? "Please try again in a minute." : invite ? "Invitation links work once and expire after 48 hours. Ask an administrator to send a new one." : "Reset links work once and expire after 30 minutes. Request a new one below."}
       >
         <nav className="auth-link-issue__actions" aria-label="Account options">
-          {invite ? null : <Link className="auth-submit" href="/forgot-password">Request a new link</Link>}
-          <Link className="btn-secondary" href="/login">Return to sign in</Link>
+          {invite || status === "used" ? null : <Link className="auth-submit" href="/forgot-password">Request a new link</Link>}
+          <Link className={status === "used" ? "auth-submit" : "btn-secondary"} href={invite ? "/admin/login" : "/login"}>{status === "used" ? "Sign in" : "Return to sign in"}</Link>
         </nav>
       </AccountShell>
     );

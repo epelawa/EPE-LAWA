@@ -166,6 +166,9 @@
       "path": "/auth/reset"
     },
     {
+      "path": "/auth/done"
+    },
+    {
       "path": "/auth/verify"
     },
     {
