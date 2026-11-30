@@ -19,9 +19,10 @@ test("the AI chat publishes, deletes members and never refuses work its tools ca
   assert.match(plan, /\| \{ type: "delete_member"; email: string \}/);
 });
 
-test("auto-run bypasses confirmation; manual mode keeps the owner's Confirm rules", () => {
+test("auto-run skips Confirm only for non-destructive plans; deletes always wait (Turn 28)", () => {
   assert.match(actions, /ai_admin_chat_prefs"\)\.select\("auto_confirm"\)/);
-  assert.match(actions, /const needsConfirm = wantedConfirm && !autoRun;/);
+  assert.match(actions, /const needsConfirm = confirmRequired\(steps, autoRun\);/);
+  assert.match(plan, /if \(planIsDestructive\(steps\)\) return true;/);
   assert.match(actions, /needs_confirm: wantedConfirm/);
   assert.match(actions, /export async function toggleAdminChatAutoConfirm/);
   assert.match(plan, /steps\.some\(\(step\) => step\.type === "delete_member"\)/);

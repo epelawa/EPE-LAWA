@@ -4,7 +4,7 @@ import { EmptyPanel, Notice, PageFrame, PageIntro, Panel, StatusBadge, SubmitBut
 import { createStaffClient } from "../../../lib/supabase";
 import { adminHref } from "../../../lib/admin-path";
 import { cancelAdminChatAction, clearAdminChat, confirmAdminChatAction, sendAdminChat, toggleAdminChatAutoConfirm } from "../../../lib/ai-chat-actions";
-import { CONFIRM_ABOVE_ITEMS, CONFIRM_EXPIRES_MINUTES } from "../../../lib/ai-chat-plan";
+import { CONFIRM_ABOVE_ITEMS, MAX_ITEMS_PER_PLAN, CONFIRM_EXPIRES_MINUTES } from "../../../lib/ai-chat-plan";
 import { formAdminClient } from "../../../../main/lib/form-server";
 import styles from "./ai-chat.module.css";
 
@@ -23,7 +23,7 @@ const RESULTS: Record<string, { tone: "neutral" | "success" | "warning" | "dange
   unavailable: { tone: "danger", text: "The AI chat is unavailable right now (server key missing). Nothing was changed." },
   stale: { tone: "warning", text: "That plan was already confirmed, cancelled or expired." },
   cleared: { tone: "neutral", text: "The conversation was cleared. Pending plans were cancelled." },
-  "auto-on": { tone: "warning", text: "Auto-run is ON — the AI now executes every checked action immediately, including deletes, publishing and member removal. Each run is recorded in the audit." },
+  "auto-on": { tone: "warning", text: "Auto-run is ON — publishing and bulk edits run immediately. Deletes and member removal still wait for your Confirm. Each run is recorded in the audit." },
   "auto-off": { tone: "success", text: "Auto-run is OFF — deletes, publishing and bulk actions wait for your Confirm again." },
 };
 
@@ -83,7 +83,7 @@ export default async function AiChatPage({ searchParams }: { searchParams: Promi
   const notice = result ? RESULTS[result] : undefined;
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="AI chat" description={<>Ask the AI to work on EPE LAWA&apos;s articles (by article ID, shown in the <Link href={adminHref("/newsroom")} className="ui-text-link">newsroom</Link>), support tickets (by number, EPE-XXXXXX) and member accounts (by exact email). It publishes, unpublishes, deletes, edits and replies — exactly as asked. With <strong>Auto-run on</strong> it executes immediately; otherwise deletes, publishing and anything touching more than {CONFIRM_ABOVE_ITEMS} items wait for your Confirm.</>}
+    <PageIntro title="AI chat" description={<>Ask the AI to work on EPE LAWA&apos;s articles (by article ID, shown in the <Link href={adminHref("/newsroom")} className="ui-text-link">newsroom</Link>), support tickets (by number, EPE-XXXXXX) and member accounts (by exact email). It publishes, unpublishes, deletes, edits and replies — exactly as asked. Deletes always wait for your Confirm. With <strong>Auto-run on</strong> publishing and bulk edits run immediately; otherwise publishing and anything touching more than {CONFIRM_ABOVE_ITEMS} items also wait. At most {MAX_ITEMS_PER_PLAN} items per request.</>}
       actions={messages.length ? <form action={clearAdminChat}><SubmitButton className={buttonClassName("secondary")} pendingLabel="Clearing…">Clear conversation</SubmitButton></form> : undefined} />
     {notice ? <Notice tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}>{notice.text}</Notice> : null}
     {loadFailed ? <Notice tone="danger" role="alert">The conversation could not be loaded. Sending still works.</Notice> : null}
@@ -94,12 +94,12 @@ export default async function AiChatPage({ searchParams }: { searchParams: Promi
         </span>
         <div className={styles.chatHeadText}>
           <strong>EPE LAWA assistant</strong>
-          <span>{autoConfirm ? "Auto-run on · executes immediately" : "Auto-run off · asks before risky actions"}</span>
+          <span>{autoConfirm ? "Auto-run on · deletes still ask first" : "Auto-run off · asks before risky actions"}</span>
         </div>
         <form action={toggleAdminChatAutoConfirm}><SubmitButton className={buttonClassName(autoConfirm ? "danger" : "secondary")} pendingLabel="Switching…" aria-pressed={autoConfirm}>{autoConfirm ? "Auto-run ON" : "Auto-run OFF"}</SubmitButton></form>
       </div>
       <ol className={styles.log} aria-label="Conversation with the AI">
-        {!messages.length ? <li className={`${styles.bubble} ${styles.ai}`}>Hello! I publish, unpublish, delete and edit articles by ID, reply to and update support tickets by number, and remove member accounts by email — for Epe Division content only. {autoConfirm ? "Auto-run is on: I execute straight away." : "Deletes, publishing and bulk actions wait for your Confirm."} What would you like me to do?</li> : null}
+        {!messages.length ? <li className={`${styles.bubble} ${styles.ai}`}>Hello! I publish, unpublish, delete and edit articles by ID, reply to and update support tickets by number, and remove member accounts by email — for Epe Division content only. {autoConfirm ? "Auto-run is on: publishing and edits run straight away; deletes still wait for your Confirm." : "Deletes, publishing and bulk actions wait for your Confirm."} What would you like me to do?</li> : null}
         {messages.map((message) => {
           const action = message.action_id ? actions.get(message.action_id) : undefined;
           const pending = action?.status === "pending" && lastForAction.get(action.id) === message.id;

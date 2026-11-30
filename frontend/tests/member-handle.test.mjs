@@ -23,7 +23,7 @@ test("server checks at Continue and rechecks before signup; schema failures fail
   assert.match(actions, /member_handle_availability/);
   assert.match(actions, /availability !== "available"/);
   assert.match(actions, /isValidHandle\(handle\)/);
-  assert.match(forms, /verifyHandleBeforeContinue\(input\.value\)/);
+  assert.match(forms, /verifyHandleBeforeContinue\(values\.handle\)/);
   assert.match(forms, /result === "taken"/);
   assert.match(forms, /result === "taken" \?/);
 });
@@ -78,7 +78,9 @@ test("recovery preserves exact anti-enumeration title, body and progress label",
   const forms = await readFile(new URL("auth/auth-forms.tsx", root), "utf8");
   assert.match(forms, /title="Check your inbox"/);
   assert.match(forms, /progress="Step 2 of 2 · Recovery request"/);
-  assert.match(actions, /If an account exists for that address, password-reset instructions may be sent\. Delivery depends on this project’s configured email provider\./);
+  // One answer whether or not the address has an account (no enumeration).
+  assert.match(actions, /If an account uses \$\{email\}, we’ve emailed it a reset link\. The link works once and expires in 30 minutes — check your spam folder too\./);
+  assert.match(actions, /if \(account\) await sendPasswordReset\(db, \{ id: account\.id, email, name: account\.displayName \}\);\n    return notice;/);
 });
 
 test("completion UI offers recovery only for verified missing profiles with a correctable handle", async () => {

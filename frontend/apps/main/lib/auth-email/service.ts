@@ -1,0 +1,179 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { formAdminClient, formClientKey } from "../form-server";
+import { deliverResendMessage, mailIdempotencyKey, outgoingMailConfig } from "../auth-mail-hook";
+import { createClient } from "../supabase";
+import { siteUrl } from "../site";
+import {
+  CODE_TTL_SECONDS, INVITE_LINK_TTL_SECONDS, RESET_LINK_TTL_SECONDS, SIGNUP_LINK_TTL_SECONDS,
+  codeDigest, linkDigest, newCode, newLinkToken, validCodeShape, validLinkShape, type TokenPurpose,
+} from "./crypto";
+import { existingAccountEmail, passwordChangedEmail, resetEmail, verificationEmail, welcomeEmail, type RenderedEmail } from "./templates";
+
+/**
+ * EPE LAWA's own auth email flows. Supabase Auth keeps the identities; this
+ * module issues codes/links, sends them through Resend, and applies the result
+ * with service-role admin calls. Nothing here returns a code or token to a
+ * caller, and nothing logs one.
+ */
+
+export type AccountRow = { id: string; confirmed: boolean; displayName: string | null; hasPassword: boolean };
+export type SendOutcome = { status: "sent" | "cooldown" | "limited" | "failed"; retryAfter?: number };
+export type CodeOutcome = { status: "ok"; userId: string; email: string } | { status: "invalid"; remaining?: number } | { status: "expired" | "locked" | "unavailable" };
+export type LinkState = "ok" | "used" | "expired" | "invalid" | "unavailable";
+
+export function authAdmin(): SupabaseClient {
+  return formAdminClient();
+}
+
+export async function requestIpHash(): Promise<string | null> {
+  try { return await formClientKey(); } catch { return null; }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+export async function lookupAccount(db: SupabaseClient, email: string): Promise<AccountRow | null> {
+  const { data, error } = await db.rpc("auth_user_lookup", { p_email: email });
+  if (error) throw new Error("account lookup unavailable");
+  const row = Array.isArray(data) ? record(data[0]) : record(data);
+  if (typeof row.user_id !== "string") return null;
+  return {
+    id: row.user_id,
+    confirmed: row.confirmed === true,
+    displayName: typeof row.display_name === "string" ? row.display_name : null,
+    hasPassword: row.has_password === true,
+  };
+}
+
+async function deliver(to: string, email: RenderedEmail, keyParts: string[]): Promise<boolean> {
+  try {
+    await deliverResendMessage({ to, ...email, idempotencyKey: mailIdempotencyKey("auth-v2", ...keyParts) }, outgoingMailConfig(process.env));
+    return true;
+  } catch {
+    console.error("auth email delivery failed", { kind: keyParts[0] });
+    return false;
+  }
+}
+
+function link(path: string, token: string): string {
+  const url = new URL(path, siteUrl);
+  url.searchParams.set("token", token);
+  return url.toString();
+}
+
+async function issue(db: SupabaseClient, input: { userId: string | null; email: string; purpose: TokenPurpose; codeHash: string | null; linkHash: string | null; codeTtl: number; linkTtl: number | null }): Promise<SendOutcome & { ok: boolean }> {
+  const { data, error } = await db.rpc("auth_email_token_issue", {
+    p_user_id: input.userId, p_email: input.email, p_purpose: input.purpose,
+    p_code_hash: input.codeHash, p_link_hash: input.linkHash,
+    p_code_ttl_seconds: input.codeTtl, p_link_ttl_seconds: input.linkTtl,
+    p_ip_hash: await requestIpHash(),
+  });
+  const result = record(data);
+  if (error) return { ok: false, status: "failed" };
+  const retryAfter = typeof result.retry_after === "number" ? result.retry_after : undefined;
+  if (result.status === "cooldown") return { ok: false, status: "cooldown", retryAfter };
+  if (result.status === "limited") return { ok: false, status: "limited", retryAfter };
+  return result.status === "ok" ? { ok: true, status: "sent" } : { ok: false, status: "failed" };
+}
+
+/** A 6-digit code and a one-tap link in one email. Older codes stop working. */
+export async function sendSignupVerification(db: SupabaseClient, account: { id: string; email: string; name: string | null }): Promise<SendOutcome> {
+  const email = account.email.toLowerCase();
+  const code = newCode();
+  const token = newLinkToken();
+  const issued = await issue(db, {
+    userId: account.id, email, purpose: "signup",
+    codeHash: codeDigest("signup", email, code), linkHash: linkDigest("signup", token),
+    codeTtl: CODE_TTL_SECONDS, linkTtl: SIGNUP_LINK_TTL_SECONDS,
+  });
+  if (!issued.ok) return issued;
+  const sent = await deliver(email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token]);
+  return sent ? { status: "sent", retryAfter: 60 } : { status: "failed", retryAfter: 60 };
+}
+
+/** Sent instead of a code when the address already has a confirmed account (no enumeration on screen). */
+export async function sendExistingAccountNotice(db: SupabaseClient, account: { id: string; email: string; name: string | null }): Promise<SendOutcome> {
+  const email = account.email.toLowerCase();
+  const issued = await issue(db, { userId: account.id, email, purpose: "notice", codeHash: null, linkHash: null, codeTtl: 60, linkTtl: null });
+  if (!issued.ok) return issued;
+  const sent = await deliver(email, existingAccountEmail({ name: account.name, signInUrl: new URL("/login", siteUrl).toString(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["existing", email, String(Date.now())]);
+  return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
+}
+
+export async function sendPasswordReset(db: SupabaseClient, account: { id: string; email: string; name: string | null }, invite = false): Promise<SendOutcome> {
+  const email = account.email.toLowerCase();
+  const purpose: TokenPurpose = invite ? "invite" : "reset";
+  const ttl = invite ? INVITE_LINK_TTL_SECONDS : RESET_LINK_TTL_SECONDS;
+  const token = newLinkToken();
+  const issued = await issue(db, { userId: account.id, email, purpose, codeHash: null, linkHash: linkDigest(purpose, token), codeTtl: 60, linkTtl: ttl });
+  if (!issued.ok) return issued;
+  const target = link("/auth/reset", token) + (invite ? "&invite=1" : "");
+  const sent = await deliver(email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [purpose, email, token]);
+  return sent ? { status: "sent" } : { status: "failed" };
+}
+
+export async function consumeSignupCode(db: SupabaseClient, email: string, code: string): Promise<CodeOutcome> {
+  const clean = email.trim().toLowerCase();
+  if (!validCodeShape(code)) return { status: "invalid" };
+  const { data, error } = await db.rpc("auth_email_code_consume", { p_email: clean, p_purpose: "signup", p_code_hash: codeDigest("signup", clean, code), p_ip_hash: await requestIpHash() });
+  if (error) return { status: "unavailable" };
+  const result = record(data);
+  if (result.status === "ok" && typeof result.user_id === "string") return { status: "ok", userId: result.user_id, email: clean };
+  if (result.status === "expired" || result.status === "locked") return { status: result.status };
+  return { status: "invalid", remaining: typeof result.remaining === "number" ? result.remaining : undefined };
+}
+
+export async function peekLink(db: SupabaseClient, purpose: TokenPurpose, token: string): Promise<LinkState> {
+  if (!validLinkShape(token)) return "invalid";
+  const { data, error } = await db.rpc("auth_email_link_peek", { p_purpose: purpose, p_link_hash: linkDigest(purpose, token) });
+  if (error) return "unavailable";
+  const status = record(data).status;
+  return status === "ok" || status === "used" || status === "expired" ? status : "invalid";
+}
+
+export async function consumeLink(db: SupabaseClient, purpose: TokenPurpose, token: string): Promise<{ status: "ok"; userId: string; email: string } | { status: "invalid" | "unavailable" }> {
+  if (!validLinkShape(token)) return { status: "invalid" };
+  const { data, error } = await db.rpc("auth_email_link_consume", { p_purpose: purpose, p_link_hash: linkDigest(purpose, token), p_ip_hash: await requestIpHash() });
+  if (error) return { status: "unavailable" };
+  const result = record(data);
+  return result.status === "ok" && typeof result.user_id === "string" && typeof result.email === "string"
+    ? { status: "ok", userId: result.user_id, email: result.email }
+    : { status: "invalid" };
+}
+
+export async function markConfirmed(db: SupabaseClient, userId: string): Promise<boolean> {
+  const { error } = await db.auth.admin.updateUserById(userId, { email_confirm: true });
+  return !error;
+}
+
+/**
+ * Sign the visitor in after they proved control of the inbox, without a
+ * password: an admin-generated one-time link hash (never emailed) is verified
+ * straight away by this server, which sets the session cookies.
+ */
+export async function startSession(db: SupabaseClient, email: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
+    const hashed = data?.properties?.hashed_token;
+    if (error || !hashed) return false;
+    const supabase = await createClient();
+    const first = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: hashed });
+    return !first.error;
+  } catch {
+    return false;
+  }
+}
+
+export async function revokeSessions(db: SupabaseClient, userId: string): Promise<void> {
+  await db.rpc("auth_revoke_user_sessions", { p_user_id: userId });
+}
+
+export async function sendWelcome(email: string, name: string | null): Promise<void> {
+  await deliver(email, welcomeEmail({ name, dashboardUrl: new URL("/dashboard", siteUrl).toString() }), ["welcome", email]);
+}
+
+export async function sendPasswordChanged(email: string, name: string | null): Promise<void> {
+  await deliver(email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())]);
+}

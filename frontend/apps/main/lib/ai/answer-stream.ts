@@ -27,16 +27,20 @@ export class AnswerStreamSplitter {
       this.jsonOnly = start.startsWith("{") || start.startsWith("`");
     }
     if (this.jsonOnly || this.markerAt >= 0) return "";
-    const found = this.raw.indexOf(DATA_MARKER);
+    // Models sometimes skip the marker and go straight to ```json or a bare
+    // {"…": …} object. Treat those as the start of the data too.
+    const found = dataBoundary(this.raw);
     let safeEnd: number;
     if (found >= 0) {
       this.markerAt = found;
       safeEnd = found;
     } else {
-      // Hold back a tail that might be the beginning of the marker.
+      // Hold back a tail that might be the beginning of the marker, a fence or a JSON object.
       safeEnd = this.raw.length;
+      const fence = this.raw.match(/(`{1,2}|\{\s*)$/);
+      if (fence) safeEnd = this.raw.length - fence[0].length;
       for (let keep = Math.min(DATA_MARKER.length - 1, this.raw.length); keep > 0; keep -= 1) {
-        if (DATA_MARKER.startsWith(this.raw.slice(-keep))) { safeEnd = this.raw.length - keep; break; }
+        if (DATA_MARKER.startsWith(this.raw.slice(-keep))) { safeEnd = Math.min(safeEnd, this.raw.length - keep); break; }
       }
     }
     if (safeEnd <= this.sent) return "";
@@ -54,10 +58,18 @@ export class AnswerStreamSplitter {
   /** The whole reply split into the answer text and the raw data part. */
   finish(): { answer: string; data: string; jsonOnly: boolean } {
     if (this.jsonOnly) return { answer: "", data: this.raw, jsonOnly: true };
-    const at = this.raw.indexOf(DATA_MARKER);
+    const at = dataBoundary(this.raw);
     if (at < 0) return { answer: this.raw.trim(), data: "", jsonOnly: false };
-    return { answer: this.raw.slice(0, at).trim(), data: this.raw.slice(at + DATA_MARKER.length).trim(), jsonOnly: false };
+    const rest = this.raw.slice(at);
+    const data = rest.startsWith(DATA_MARKER) ? rest.slice(DATA_MARKER.length) : rest;
+    return { answer: this.raw.slice(0, at).trim(), data: data.trim(), jsonOnly: false };
   }
+}
+
+/** Where the data part of a reply starts: the marker, a code fence or a JSON object, or -1. */
+export function dataBoundary(text: string): number {
+  const found = [text.indexOf(DATA_MARKER), text.indexOf("```"), text.search(/\{\s*"/)].filter((index) => index >= 0);
+  return found.length ? Math.min(...found) : -1;
 }
 
 /** Parses one server-sent-events chunk stream into `data:` payloads. */

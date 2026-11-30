@@ -1,0 +1,124 @@
+/**
+ * Where the map assistant's visitor is, at the least precision that helps.
+ * Safe for client and server. No coordinates are invented here: manual areas
+ * are names only; GPS is rounded to ~110 m before it leaves the device.
+ */
+
+export type LocationSource = "gps" | "manual";
+export type LocationContext = {
+  source: LocationSource;
+  /** Area name the visitor chose, or a short label for GPS ("Your current location"). */
+  label: string;
+  /** Always true for manual areas and coarsened GPS. */
+  approximate: boolean;
+  latitude?: number;
+  longitude?: number;
+  /** Which kind of area the label is, when it came from the list. */
+  kind?: AreaKind;
+  updatedAt: number;
+};
+export type AreaKind = "town" | "lga" | "state";
+export type Area = { name: string; kind: AreaKind; context: string };
+
+const EPE_DIVISION = "Epe Division, Lagos";
+const LAGOS = "Lagos State";
+
+/** Towns and communities in Epe Division (the assistant's own area). */
+const EPE_TOWNS = [
+  "Epe", "Eredo", "Ejinrin", "Ikosi", "Itoikin", "Agbowa", "Noforija", "Odomola", "Poka", "Ibonwon", "Ilara",
+  "Orugbo", "Odoragunsin", "Ise", "Mojoda", "Lakowe", "Awoyaya", "Eleko", "Akodo", "Bogije", "Ibeju", "Lekki Free Trade Zone",
+  "Orimedu", "Magbon-Alade", "Igando-Oloja", "Abijo",
+];
+
+/** Lagos State's 20 local government areas. */
+const LAGOS_LGAS = [
+  "Agege", "Ajeromi-Ifelodun", "Alimosho", "Amuwo-Odofin", "Apapa", "Badagry", "Epe", "Eti-Osa", "Ibeju-Lekki", "Ifako-Ijaiye",
+  "Ikeja", "Ikorodu", "Kosofe", "Lagos Island", "Lagos Mainland", "Mushin", "Ojo", "Oshodi-Isolo", "Shomolu", "Surulere",
+];
+
+/** Well-known Lagos districts people travel to Epe from. */
+const LAGOS_DISTRICTS = ["Ajah", "Sangotedo", "Lekki Phase 1", "Victoria Island", "Ikoyi", "Yaba", "Obalende", "Oshodi", "Ojota", "Maryland", "Berger", "Mile 12", "Ketu", "CMS"];
+
+const STATES = [
+  "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti",
+  "Enugu", "FCT Abuja", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger",
+  "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
+];
+
+export const AREAS: readonly Area[] = [
+  ...EPE_TOWNS.map((name) => ({ name, kind: "town" as const, context: EPE_DIVISION })),
+  ...LAGOS_LGAS.map((name) => ({ name: `${name} LGA`, kind: "lga" as const, context: LAGOS })),
+  ...LAGOS_DISTRICTS.map((name) => ({ name, kind: "town" as const, context: LAGOS })),
+  ...STATES.map((name) => ({ name: name === "FCT Abuja" ? name : `${name} State`, kind: "state" as const, context: "Nigeria" })),
+];
+
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Prefix matches first, then word and substring matches; Epe Division towns win ties. */
+export function searchAreas(query: string, limit = 8): Area[] {
+  const q = fold(query);
+  if (!q) return AREAS.filter((area) => area.context === EPE_DIVISION).slice(0, limit);
+  const scored: { area: Area; score: number }[] = [];
+  for (const area of AREAS) {
+    const name = fold(area.name);
+    let score = -1;
+    if (name === q) score = 0;
+    else if (name.startsWith(q)) score = 1;
+    else if (name.split(" ").some((word) => word.startsWith(q))) score = 2;
+    else if (name.includes(q)) score = 3;
+    if (score < 0) continue;
+    if (area.context === EPE_DIVISION) score -= 0.5;
+    scored.push({ area, score });
+  }
+  return scored.sort((a, b) => a.score - b.score || a.area.name.localeCompare(b.area.name)).slice(0, limit).map((entry) => entry.area);
+}
+
+export function findArea(name: string): Area | null {
+  const q = fold(name);
+  return AREAS.find((area) => fold(area.name) === q) ?? null;
+}
+
+/** ~110 m: enough for "nearest bus stop", not enough to pinpoint a house. */
+export function coarse(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** Questions whose answer depends on where the visitor is now. */
+export function needsLocation(question: string): boolean {
+  const text = question.toLowerCase();
+  if (/\bfrom\s+[a-z]/i.test(text) && !/\bfrom\s+(here|my location|where i am)\b/.test(text)) return false;
+  return /\b(near me|nearby|nearest|closest|around me|around here|from here|where i am|my location|how (do|can) i (get|go|reach)|how far|directions? to|route to|take me to|get to|go to|bus to|cab to|okada to|keke to|wetin be the way|how i fit reach)\b/.test(text);
+}
+
+export const LOCATION_QUESTION = "Which area are you currently in?";
+
+/** Server-side check of what the browser sent. Unknown shapes are dropped. */
+export function parseLocationContext(value: unknown): LocationContext | null {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  if (!record) return null;
+  const source = record.source === "gps" || record.source === "manual" ? record.source : null;
+  if (!source) return null;
+  if (source === "manual") {
+    const area = typeof record.label === "string" ? findArea(record.label.slice(0, 80)) : null;
+    if (!area) return null;
+    return { source, label: area.name, kind: area.kind, approximate: true, updatedAt: Date.now() };
+  }
+  const latitude = Number(record.latitude), longitude = Number(record.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  if (Math.abs(latitude) < 0.01 && Math.abs(longitude) < 0.01) return null;
+  return { source, label: "Current location", approximate: true, latitude: coarse(latitude), longitude: coarse(longitude), updatedAt: Date.now() };
+}
+
+/** What the model is told about the visitor's position (no more than it needs). */
+export function describeLocationForModel(location: LocationContext, inside: boolean | null): Record<string, unknown> {
+  if (location.source === "manual") {
+    const area = findArea(location.label);
+    return { area: location.label, area_type: area?.kind ?? "area", region: area?.context ?? "", source: "typed by the visitor", approximate: true, note: "start directions from this area; ask for a landmark if you need more precision" };
+  }
+  return {
+    latitude: location.latitude, longitude: location.longitude, source: "device GPS (rounded to about 100 m)", approximate: true,
+    note: `${inside === null ? "" : inside ? "inside" : "outside"} Epe Division; give directions from here when asked how to get somewhere`.trim(),
+  };
+}

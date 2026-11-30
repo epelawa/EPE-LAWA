@@ -1,5 +1,6 @@
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../../lib/form-server";
-import { answerMapQuestionStream, type AssistantEvent, type AssistantOrigin, type AssistantTurn } from "../../../../lib/ai/map-assistant";
+import { answerMapQuestionStream, type AssistantEvent, type AssistantTurn } from "../../../../lib/ai/map-assistant";
+import { parseLocationContext, type LocationContext } from "../../../../lib/map-location";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,24 +32,29 @@ function parseTurns(value: unknown): AssistantTurn[] | null {
   return turns.at(-1)?.role === "user" ? turns : null;
 }
 
-function parseOrigin(value: unknown): AssistantOrigin | null {
-  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
-  const latitude = Number(record?.latitude), longitude = Number(record?.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || Math.abs(latitude) < 0.01 || Math.abs(longitude) < 0.01) return null;
-  return { latitude, longitude };
+/** `location` (typed area or rounded GPS); older pages send a bare GPS `origin`. Both end up coarse. */
+function parseLocation(location: unknown, legacyOrigin: unknown): LocationContext | null {
+  return parseLocationContext(location)
+    ?? (legacyOrigin && typeof legacyOrigin === "object" ? parseLocationContext({ ...(legacyOrigin as Record<string, unknown>), source: "gps" }) : null);
+}
+
+/** Browsers always send Origin (or Sec-Fetch-Site) on a same-site fetch POST; anything else is a script elsewhere. */
+function sameSite(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === new URL(request.url).origin;
+  const site = request.headers.get("sec-fetch-site");
+  return site === "same-origin";
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return reply(403, { error: "Requests must come from this site." });
+  if (!sameSite(request)) return reply(403, { error: "Requests must come from this site." });
   const raw = await request.text().catch(() => "");
   if (!raw || raw.length > MAX_BYTES) return reply(400, { error: "Ask a shorter question." });
-  let parsed: { turns?: unknown; origin?: unknown } | null = null;
-  try { parsed = JSON.parse(raw) as { turns?: unknown; origin?: unknown }; } catch { parsed = null; }
+  let parsed: { turns?: unknown; origin?: unknown; location?: unknown } | null = null;
+  try { parsed = JSON.parse(raw) as { turns?: unknown; origin?: unknown; location?: unknown }; } catch { parsed = null; }
   const turns = parsed ? parseTurns(parsed.turns) : null;
   if (!turns) return reply(400, { error: "Ask a question about a place or route in Epe Division." });
-  const deviceOrigin = parsed ? parseOrigin(parsed.origin) : null;
+  const location = parsed ? parseLocation(parsed.location, parsed.origin) : null;
   if (!(await formRateAllowance("map_assistant", PER_NETWORK_PER_HOUR))) return reply(429, { error: await formRateMessage() });
   let db;
   try { db = formAdminClient(); } catch { return reply(503, { error: "The assistant is unavailable right now." }); }
@@ -62,7 +68,7 @@ export async function POST(request: Request) {
         try { controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch { /* the visitor left */ }
       };
       try {
-        await answerMapQuestionStream(db, turns, deviceOrigin, send);
+        await answerMapQuestionStream(db, turns, location, send);
       } catch {
         send({ type: "error", error: "The assistant could not answer just now. Please try again." });
       } finally {

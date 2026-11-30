@@ -24,7 +24,7 @@ describe("post-sign-in destination", () => {
 
     expect(auth).toMatch(/signInWithPassword[\s\S]*?redirect\("\/dashboard"\)/);
     expect(callback).toContain('safeAuthNext(params.get("next"))');
-    expect(otp).toContain('{ redirectTo: "/dashboard" }');
+    expect(otp).toContain('? "/dashboard" : "/login?verified=1"');
     expect(manifest.routes.map((route: { path: string }) => route.path)).not.toContain("/auth/complete");
   });
 

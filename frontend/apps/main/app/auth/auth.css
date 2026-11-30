@@ -301,7 +301,9 @@ body:has(.auth-page--fixed-viewport) .site-main { height: 100vh; min-height: 0; 
 .auth-submit,
 .auth-step-back,
 .auth-step-continue { min-height: 48px; border-radius: var(--ep-radius-md, 12px); font-weight: 700; }
-.auth-submit { background: var(--palette-cobalt); color: var(--palette-midnight); }
+.auth-submit { background: #17264a; color: #ffffff; border-color: #17264a; }
+.auth-submit:hover:not(:disabled) { background: #22366a; }
+.auth-submit:disabled { background: #8d97ad; border-color: #8d97ad; color: #ffffff; }
 .auth-step-back { border-color: hsl(var(--border)); }
 .auth-step-back:hover:not(:disabled) { background: hsl(var(--secondary)); }
 .auth-step-continue { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
@@ -423,43 +425,56 @@ body:has(.auth-page--fixed-viewport) .site-main { height: 100vh; min-height: 0; 
   line-height: 1.55;
 }
 
-/* One-time-code card: digit pills, flash entrance, pulse, shake, verifying spinner. */
+/* One-time-code card: six boxes, countdowns, change-email. Mobile-first: the
+   boxes share the width at 320px (6 x 40px + gaps) and grow to 52px. */
 .auth-otp {
   display: grid;
-  gap: 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 18px 16px;
   border: 1px solid hsl(var(--border));
   border-radius: 16px;
-  background: hsl(var(--secondary) / .46);
-}
-.auth-otp h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
-.auth-otp__intro { margin: 0; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.55; }
-.auth-otp__form-gap { display: none; }
-.auth-otp .auth-otp__pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.auth-otp__pill {
-  width: 44px;
-  height: 52px;
-  padding: 0;
-  border: 1.5px solid hsl(var(--border));
-  border-radius: 13px;
   background: hsl(var(--card));
+}
+.auth-otp h2 { margin: 0; font-size: 1.2rem; line-height: 1.25; color: #17264a; }
+.auth-otp__sent { margin: 0; font-size: 14px; line-height: 1.5; color: hsl(var(--foreground)); overflow-wrap: anywhere; }
+.auth-otp__change { min-height: 44px; padding: 0 2px; border: 0; background: none; color: #1d4fb8; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.auth-otp__intro { margin: 0; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.55; }
+.auth-otp__intro.auth-error { color: #b42318; }
+.auth-otp__fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.auth-otp__legend { padding: 0; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: hsl(var(--foreground)); }
+.auth-otp__boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 2vw, 10px); max-width: 372px; }
+.auth-otp__box {
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 1.5px solid #c9d3e6;
+  border-radius: 12px;
+  background: #ffffff;
   box-sizing: border-box;
-  color: hsl(var(--foreground));
-  font-size: 1.35rem;
+  color: #17264a;
+  font-size: 1.5rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
-  caret-color: var(--palette-cobalt);
+  caret-color: #17264a;
 }
-.auth-otp__pill:disabled { opacity: .6; }
-.auth-otp__pill--filled {
-  border-color: var(--palette-cobalt);
-  background: hsl(var(--primary) / .06);
-  box-shadow: 0 4px 14px hsl(var(--primary) / .16);
-}
-.auth-otp__pill:focus-visible { outline: 2px solid var(--palette-cobalt); outline-offset: 2px; }
-.auth-otp .auth-step-actions { margin-top: 4px; }
+.auth-otp__box:focus { outline: none; border-color: #17264a; box-shadow: 0 0 0 3px rgb(23 38 74 / .18); }
+.auth-otp__box--filled { border-color: #17264a; background: #f1f4fa; }
+.auth-otp__box[aria-invalid="true"] { border-color: #d92d20; }
+.auth-otp__box:disabled { opacity: .6; }
+.auth-otp__timer { margin: 8px 0 0; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.auth-otp__clock { font-variant-numeric: tabular-nums; font-weight: 700; color: hsl(var(--foreground)); }
+.auth-otp__actions { display: grid; gap: 8px; }
+.auth-otp__resend { min-height: 44px; border: 1px solid #c9d3e6; border-radius: 12px; background: #ffffff; color: #17264a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.auth-otp__resend:disabled { color: hsl(var(--muted-foreground)); background: #f6f8fc; cursor: default; }
+.auth-otp__resend:focus-visible, .auth-otp__change:focus-visible { outline: 2px solid #17264a; outline-offset: 2px; }
 .auth-otp .auth-footnote { margin-top: 0; }
+.auth-success { text-align: center; justify-items: center; }
+.auth-success__mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #e7f6ec; color: #127a3a; }
+.auth-success__cta { display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; text-decoration: none; }
+@media (min-width: 420px) { .auth-otp__actions { grid-template-columns: 1fr 1fr; } }
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes auth-otp-flash {
@@ -485,9 +500,8 @@ body:has(.auth-page--fixed-viewport) .site-main { height: 100vh; min-height: 0; 
     100% { transform: scale(1); }
   }
   .auth-otp { animation: auth-otp-flash 320ms ease-out both; }
-  .auth-otp__intro.auth-otp__pulse { animation: auth-otp-pulse 2.4s ease-in-out 4; }
   .auth-otp--shake { animation: auth-otp-shake 620ms ease-in-out both; }
-  .auth-otp__pill--filled { animation: auth-otp-pill-pop 180ms ease-out both; }
+  .auth-otp__box--filled { animation: auth-otp-pill-pop 180ms ease-out both; }
   .auth-otp__verify--pending { color: transparent !important; position: relative; }
   .auth-otp__verify--pending::after {
     content: "";

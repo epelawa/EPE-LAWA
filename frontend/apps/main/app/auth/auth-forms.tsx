@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { validateField, type FieldRules } from "@epelawa/ui";
 import Link from "next/link";
-import { requestPasswordReset, signIn, signInWithGoogle, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";
+import { completePasswordReset, confirmEmailLink, requestPasswordReset, signIn, signInWithGoogle, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";
+import { passwordProblem } from "../../lib/password-policy";
 import HumanCheck from "../../components/human-check";
 
 const initial: AuthState = { status: "idle", message: "" };
@@ -16,6 +17,7 @@ type StepFlow = {
   stepError: string;
   next: () => void;
   back: () => void;
+  goTo: (target: number) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
@@ -26,7 +28,7 @@ const AUTH_RULES: Record<string, FieldRules> = {
   password: { required: true, minLength: 10, maxLength: 128, message: "Use at least 10 characters." },
 };
 
-function useAuthSteps(totalSteps: number, validateHandle?: () => Promise<boolean>): StepFlow {
+function useAuthSteps(totalSteps: number, validateHandle?: () => Promise<boolean>, finalSubmit?: (data: FormData) => void): StepFlow {
   const formRef = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState(1);
   const [stepError, setStepError] = useState("");
@@ -67,14 +69,27 @@ function useAuthSteps(totalSteps: number, validateHandle?: () => Promise<boolean
     focusStep(target);
   };
 
+  const goTo = (target: number) => {
+    const bounded = Math.min(Math.max(target, 1), totalSteps);
+    setStep(bounded);
+    focusStep(bounded);
+  };
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    if (enhanced && step < totalSteps) {
-      event.preventDefault();
-      next();
+    if (!enhanced) return;
+    event.preventDefault();
+    if (step < totalSteps) { next(); return; }
+    // Dispatch ourselves instead of letting React's form action run: React
+    // resets an action form after every submit, which used to blank the name
+    // and handle typed in earlier steps, so a corrected retry failed with
+    // "Enter your name to create an account." even though the name was given.
+    if (finalSubmit && formRef.current) {
+      const data = new FormData(formRef.current);
+      startTransition(() => finalSubmit(data));
     }
   };
 
-  return { formRef, step, enhanced, stepError, next, back, onSubmit };
+  return { formRef, step, enhanced, stepError, next, back, goTo, onSubmit };
 }
 
 function StepProgress({ step, total, label }: { step: number; total: number; label: string }) {
@@ -153,13 +168,15 @@ type PasswordFieldProps = {
   required: boolean;
   describedBy?: string;
   invalid?: boolean;
+  value?: string;
+  onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
-function PasswordField({ id, name, autoComplete, placeholder, minLength, maxLength, required, describedBy, invalid }: PasswordFieldProps) {
+function PasswordField({ id, name, autoComplete, placeholder, minLength, maxLength, required, describedBy, invalid, value, onChange }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="auth-password-control">
-      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={autoComplete} placeholder={placeholder} minLength={minLength} maxLength={maxLength} required={required} aria-describedby={describedBy} aria-invalid={invalid || undefined} />
+      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={autoComplete} placeholder={placeholder} minLength={minLength} maxLength={maxLength} required={required} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...(onChange ? { value: value ?? "", onChange } : {})} />
       <button className="auth-password-toggle" type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} aria-controls={id} onClick={() => setVisible((current) => !current)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2.2 12s3.4-6.6 9.8-6.6 9.8 6.6 9.8 6.6-3.4 6.6-9.8 6.6S2.2 12 2.2 12Z" />
@@ -190,134 +207,180 @@ function GoogleSignInButton() {
 
 const OTP_DIGITS = 6;
 
-function OtpCard({ defaultEmail, message }: { defaultEmail: string; message: string }) {
+function clock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+}
+
+type OtpCardProps = {
+  email?: string;
+  message: string;
+  resendIn?: number;
+  expiresIn?: number;
+  onChangeEmail?: () => void;
+};
+
+/**
+ * Six single-digit boxes: type, paste or let the phone autofill the code; it
+ * moves on by itself, Backspace steps back, arrows move between boxes, and the
+ * code submits itself when the sixth digit lands. Countdowns show when the
+ * code expires and when a new one may be requested.
+ */
+export function OtpCard({ email = "", message, resendIn = 60, expiresIn = 300, onChangeEmail }: OtpCardProps) {
   const [state, action, pending] = useActionState(verifyEmailOtp, initial);
   const formRef = useRef<HTMLFormElement>(null);
   const lastSubmitted = useRef("");
-  const pillRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const boxes = useRef<Array<HTMLInputElement | null>>([]);
   const [digits, setDigits] = useState<string[]>(() => Array(OTP_DIGITS).fill(""));
   const [shake, setShake] = useState(false);
-  const [seconds, setSeconds] = useState(45);
+  const [resendLeft, setResendLeft] = useState(resendIn);
+  const [expiresLeft, setExpiresLeft] = useState(expiresIn);
+  const [typedEmail, setTypedEmail] = useState(email);
 
   useEffect(() => {
-    if (seconds <= 0) return;
-    const timer = setInterval(() => setSeconds((current) => (current > 0 ? current - 1 : 0)), 1000);
+    const timer = setInterval(() => {
+      setResendLeft((value) => (value > 0 ? value - 1 : 0));
+      setExpiresLeft((value) => (value > 0 ? value - 1 : 0));
+    }, 1000);
     return () => clearInterval(timer);
-  }, [seconds > 0]);
+  }, []);
 
   useEffect(() => {
+    if (state.status === "idle") return;
+    if (typeof state.resendIn === "number") setResendLeft(state.resendIn);
+    if (typeof state.expiresIn === "number") setExpiresLeft(state.expiresIn);
+    if (state.status === "error" || typeof state.expiresIn === "number") {
+      // Wrong or replaced code: clear the boxes and start again from the first.
+      lastSubmitted.current = "";
+      setDigits(Array(OTP_DIGITS).fill(""));
+      queueMicrotask(() => boxes.current[0]?.focus());
+    }
     if (state.status !== "error") return;
     setShake(true);
-    const timer = setTimeout(() => setShake(false), 700);
+    const timer = setTimeout(() => setShake(false), 600);
     return () => clearTimeout(timer);
   }, [state]);
 
-  const token = digits.join("");
-  const maybeAutoVerify = (next: string[]) => {
-    if (pending) return;
+  const code = digits.join("");
+  const submitWhenComplete = (next: string[]) => {
     const value = next.join("");
-    if (value.length < OTP_DIGITS || !/^\d+$/.test(value)) return;
-    if (lastSubmitted.current === value) return;
+    if (pending || value.length !== OTP_DIGITS || !/^\d+$/.test(value) || lastSubmitted.current === value) return;
     lastSubmitted.current = value;
-    formRef.current?.requestSubmit();
+    queueMicrotask(() => formRef.current?.requestSubmit());
   };
 
-  const setDigit = (index: number, raw: string) => {
-    const clean = raw.replace(/[^0-9]/g, "");
+  const fillFrom = (index: number, raw: string) => {
+    const clean = raw.replace(/\D/g, "");
     if (!clean) return;
     setDigits((current) => {
       const next = [...current];
-      next[index] = clean[clean.length - 1];
-      const focusTarget = index < OTP_DIGITS - 1 ? index + 1 : index;
-      queueMicrotask(() => pillRefs.current[focusTarget]?.focus());
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(8);
-      maybeAutoVerify(next);
+      // One digit, or a whole code from paste / SMS-style autofill.
+      clean.slice(0, OTP_DIGITS - index).split("").forEach((digit, offset) => { next[index + offset] = digit; });
+      const firstEmpty = next.findIndex((digit) => !digit);
+      queueMicrotask(() => boxes.current[firstEmpty === -1 ? OTP_DIGITS - 1 : firstEmpty]?.focus());
+      submitWhenComplete(next);
       return next;
     });
   };
 
-  const onPillKeyDown = (index: number) => (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Backspace") return;
+  const onKeyDown = (index: number) => (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowLeft" && index > 0) { event.preventDefault(); boxes.current[index - 1]?.focus(); return; }
+    if (event.key === "ArrowRight" && index < OTP_DIGITS - 1) { event.preventDefault(); boxes.current[index + 1]?.focus(); return; }
+    if (event.key === "Home") { event.preventDefault(); boxes.current[0]?.focus(); return; }
+    if (event.key === "End") { event.preventDefault(); boxes.current[OTP_DIGITS - 1]?.focus(); return; }
+    if (event.key !== "Backspace" && event.key !== "Delete") return;
     event.preventDefault();
     setDigits((current) => {
       const next = [...current];
       if (next[index]) next[index] = "";
-      else if (index > 0) { next[index - 1] = ""; queueMicrotask(() => pillRefs.current[index - 1]?.focus()); }
+      else if (event.key === "Backspace" && index > 0) { next[index - 1] = ""; queueMicrotask(() => boxes.current[index - 1]?.focus()); }
       return next;
     });
   };
 
-  const onPillPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+  const onPaste = (index: number) => (event: ClipboardEvent<HTMLInputElement>) => {
     event.preventDefault();
-    const clean = event.clipboardData.getData("text").replace(/[^0-9]/g, "").slice(0, OTP_DIGITS);
-    if (!clean) return;
-    const next = Array(OTP_DIGITS).fill("");
-    clean.split("").forEach((digit, offset) => { next[offset] = digit; });
-    setDigits(next);
-    queueMicrotask(() => pillRefs.current[Math.min(clean.length, OTP_DIGITS - 1)]?.focus());
-    maybeAutoVerify(next);
+    fillFrom(index, event.clipboardData.getData("text"));
   };
+
+  const feedback = state.status === "idle" ? message : state.message;
+  const expired = expiresLeft <= 0;
+  const shownEmail = email || typedEmail;
 
   return (
     <section className={shake ? "auth-otp auth-otp--shake" : "auth-otp"} aria-labelledby="auth-otp-title">
-      <p className="auth-confirmation__progress">Next step · One-time code</p>
-      <h2 id="auth-otp-title">Check your inbox</h2>
-      <p className="auth-otp__intro auth-otp__pulse" role="status" aria-live="polite">{message}</p>
-      <form ref={formRef} action={action} className="auth-form" aria-busy={pending}>
-        <div className="auth-field">
-          <label htmlFor="verify-email">Email address</label>
-          <input id="verify-email" name="email" type="email" autoComplete="email" maxLength={254} required defaultValue={defaultEmail} />
-        </div>
-        <input type="hidden" name="token" value={token} autoComplete="one-time-code" />
-        <div className="auth-field">
-          <label htmlFor="signup-otp-0">Verification code</label>
-          <div className="auth-otp__pills" role="group" aria-describedby="signup-otp-help">
+      <h2 id="auth-otp-title">Enter your code</h2>
+      {email ? (
+        <p className="auth-otp__sent">
+          Sent to <strong>{email}</strong>
+          {onChangeEmail ? <> · <button type="button" className="auth-otp__change" onClick={onChangeEmail}>Change email</button></> : null}
+        </p>
+      ) : null}
+      <p className={state.status === "error" ? "auth-otp__intro auth-error" : "auth-otp__intro"} role={state.status === "error" ? "alert" : "status"} aria-live="polite">{feedback}</p>
+      <form ref={formRef} action={action} className="auth-form auth-otp__form" aria-busy={pending}>
+        {email ? <input type="hidden" name="email" value={email} /> : (
+          <div className="auth-field">
+            <label htmlFor="verify-email">Email address</label>
+            <input id="verify-email" name="email" type="email" autoComplete="email" maxLength={254} required value={typedEmail} onChange={(event) => setTypedEmail(event.target.value)} />
+          </div>
+        )}
+        <input type="hidden" name="token" value={code} />
+        <fieldset className="auth-otp__fieldset">
+          <legend className="auth-otp__legend">6-digit code</legend>
+          <div className="auth-otp__boxes" role="group" aria-describedby="otp-help">
             {Array.from({ length: OTP_DIGITS }, (_, index) => (
               <input
                 key={index}
-                id={`signup-otp-${index}`}
-                ref={(node) => { pillRefs.current[index] = node; }}
-                className={digits[index] ? "auth-otp__pill auth-otp__pill--filled" : "auth-otp__pill"}
+                id={`otp-${index}`}
+                ref={(node) => { boxes.current[index] = node; }}
+                className={digits[index] ? "auth-otp__box auth-otp__box--filled" : "auth-otp__box"}
+                type="text"
                 inputMode="numeric"
                 autoComplete={index === 0 ? "one-time-code" : "off"}
-                maxLength={1}
-                pattern="[0-9]"
+                enterKeyHint={index === OTP_DIGITS - 1 ? "done" : "next"}
+                maxLength={index === 0 ? OTP_DIGITS : 1}
+                pattern="[0-9]*"
                 value={digits[index]}
-                required={index === 0}
-                autoFocus={index === 0}
+                autoFocus={index === 0 && Boolean(email)}
                 disabled={pending}
                 aria-label={`Digit ${index + 1} of ${OTP_DIGITS}`}
-                onChange={(event) => setDigit(index, event.currentTarget.value)}
-                onKeyDown={onPillKeyDown(index)}
-                onPaste={onPillPaste}
+                aria-invalid={state.status === "error" || undefined}
+                onChange={(event) => fillFrom(index, event.currentTarget.value)}
+                onKeyDown={onKeyDown(index)}
+                onPaste={onPaste(index)}
                 onFocus={(event) => event.currentTarget.select()}
               />
             ))}
           </div>
-          <small id="signup-otp-help">Enter the code from your EPE LAWA verification email. It verifies itself when the last digit lands.</small>
-        </div>
-        <Feedback state={state} />
-        <div className="auth-step-actions">
-          <button className={pending ? "auth-submit auth-otp__verify--pending" : "auth-submit"} type="submit" name="intent" value="verify" disabled={pending}>{pending ? "Verifying" : "Verify and continue"}</button>
-          <button className="btn-secondary" type="submit" name="intent" value="resend" formNoValidate disabled={pending} onClick={() => setSeconds(45)}>{seconds > 0 ? `Resend in ${seconds}s` : "Resend code"}</button>
+          <p id="otp-help" className="auth-otp__timer" aria-live="off">
+            {expired ? "This code has expired. Ask for a new one below." : <>Code expires in <span className="auth-otp__clock">{clock(expiresLeft)}</span></>}
+          </p>
+        </fieldset>
+        <div className="auth-otp__actions">
+          <button className="auth-submit" type="submit" name="intent" value="verify" disabled={pending || code.length !== OTP_DIGITS || !shownEmail}>{pending ? "Checking…" : "Verify"}</button>
+          <button className="auth-otp__resend" type="submit" name="intent" value="resend" formNoValidate disabled={pending || resendLeft > 0 || !shownEmail}>
+            {resendLeft > 0 ? <>Resend code in <span className="auth-otp__clock">{clock(resendLeft)}</span></> : "Resend code"}
+          </button>
         </div>
       </form>
-      <p className="auth-footnote">Your verification email includes a one-time code and a secure link — either one activates your account. <Link href="/auth/verify">Moved page?</Link></p>
+      <p className="auth-footnote">Can’t find it? Check spam or promotions. The email also has a one-tap “Confirm my email” link.</p>
     </section>
   );
 }
 
+const SIGNUP_STEPS: Record<"displayName" | "handle" | "email" | "password", number> = { displayName: 1, handle: 2, email: 3, password: 4 };
+
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUp, initial);
+  const [values, setValues] = useState({ displayName: "", handle: "", email: "", password: "" });
+  const [otpOpen, setOtpOpen] = useState(false);
   const [handleMessage, setHandleMessage] = useState("");
   const [checkingHandle, setCheckingHandle] = useState(false);
   const flow = useAuthSteps(4, async () => {
-    const input = flow.formRef.current?.querySelector<HTMLInputElement>("#handle");
-    if (!input) return false;
     setCheckingHandle(true);
     setHandleMessage("");
     try {
-      const result = await verifyHandleBeforeContinue(input.value);
+      const result = await verifyHandleBeforeContinue(values.handle);
       if (result === "available") { setHandleMessage("This handle is available."); return true; }
       setHandleMessage(result === "taken" ? "That handle is already in use. Choose another." : "We couldn’t check handle availability. Please try again later.");
       return false;
@@ -325,10 +388,27 @@ export function SignUpForm() {
       setHandleMessage("We couldn’t check handle availability. Please try again later.");
       return false;
     } finally { setCheckingHandle(false); }
-  });
-  if (state.status === "notice") {
-    return <OtpCard defaultEmail={state.values?.email ?? ""} message={state.message} />;
+  }, action);
+
+  useEffect(() => {
+    if (state.status === "notice") { setOtpOpen(true); return; }
+    if (state.status !== "error") return;
+    // Send the person straight to the field the server refused.
+    const fieldName = Object.keys(state.fieldErrors ?? {})[0] as keyof typeof SIGNUP_STEPS | undefined;
+    if (fieldName && SIGNUP_STEPS[fieldName] !== flow.step) flow.goTo(SIGNUP_STEPS[fieldName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  if (otpOpen && state.status === "notice") {
+    return <OtpCard email={state.values?.email ?? values.email} message={state.message} resendIn={state.resendIn} expiresIn={state.expiresIn} onChangeEmail={() => { setOtpOpen(false); flow.goTo(3); }} />;
   }
+
+  const set = (key: keyof typeof values) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setValues((current) => ({ ...current, [key]: value }));
+    if (key === "handle") setHandleMessage("");
+  };
+  const fieldError = (key: keyof typeof SIGNUP_STEPS) => (state.status === "error" ? state.fieldErrors?.[key] : undefined);
 
   return (
     <form ref={flow.formRef} action={action} noValidate onSubmit={flow.onSubmit} className="auth-form auth-form--stepped" data-enhanced={flow.enhanced} data-step={flow.step} aria-busy={pending}>
@@ -338,7 +418,7 @@ export function SignUpForm() {
         <legend className="auth-visually-hidden">Step 1 of 4: your name</legend>
         <div className="auth-field">
           <label htmlFor="displayName">Your name</label>
-          <input id="displayName" name="displayName" autoComplete="name" placeholder="Your name" maxLength={60} required={!flow.enhanced || flow.step === 1} aria-describedby="name-help" />
+          <input id="displayName" name="displayName" autoComplete="name" placeholder="Your name" maxLength={60} required={!flow.enhanced || flow.step === 1} aria-describedby="name-help" aria-invalid={Boolean(fieldError("displayName")) || undefined} value={values.displayName} onChange={set("displayName")} />
           <small id="name-help">Shown on your member profile.</small>
         </div>
       </fieldset>
@@ -346,7 +426,7 @@ export function SignUpForm() {
         <legend className="auth-visually-hidden">Step 2 of 4: choose a handle</legend>
         <div className="auth-field">
           <label htmlFor="handle">Choose a handle</label>
-          <input id="handle" name="handle" autoComplete="username" placeholder="your_handle" minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]{3,24}" required={!flow.enhanced || flow.step === 2} aria-describedby="handle-help" />
+          <input id="handle" name="handle" autoComplete="username" placeholder="your_handle" minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]{3,24}" required={!flow.enhanced || flow.step === 2} aria-describedby="handle-help" aria-invalid={Boolean(fieldError("handle")) || undefined} value={values.handle} onChange={set("handle")} />
           <small id="handle-help">3–24 letters, numbers or underscores.</small>
           {handleMessage ? <small role={handleMessage.includes("available") ? "status" : "alert"}>{handleMessage}</small> : null}
         </div>
@@ -355,15 +435,15 @@ export function SignUpForm() {
         <legend className="auth-visually-hidden">Step 3 of 4: email address</legend>
         <div className="auth-field">
           <label htmlFor="signup-email">Email address</label>
-          <input id="signup-email" name="email" type="email" autoComplete="email" placeholder="name@example.com" maxLength={254} required={!flow.enhanced || flow.step === 3} />
+          <input id="signup-email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="name@example.com" maxLength={254} required={!flow.enhanced || flow.step === 3} aria-invalid={Boolean(fieldError("email")) || undefined} value={values.email} onChange={set("email")} />
         </div>
       </fieldset>
       <fieldset className="auth-step" data-step="4" hidden={flow.enhanced && flow.step !== 4}>
         <legend className="auth-visually-hidden">Step 4 of 4: password</legend>
         <div className="auth-field">
           <label htmlFor="signup-password">Password</label>
-          <PasswordField id="signup-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required={!flow.enhanced || flow.step === 4} describedBy="password-help" />
-          <small id="password-help">Use at least 10 characters.</small>
+          <PasswordField id="signup-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required={!flow.enhanced || flow.step === 4} describedBy="password-help" invalid={Boolean(fieldError("password"))} value={values.password} onChange={set("password")} />
+          <small id="password-help">{values.password ? passwordProblem(values.password, { email: values.email, handle: values.handle }) ?? "Looks good." : "At least 10 characters. Avoid common passwords and your email."}</small>
         </div>
       </fieldset>
       <Feedback state={state} />
@@ -375,8 +455,10 @@ export function SignUpForm() {
 
 export function SignInForm({ nextPath = "/dashboard" }: { nextPath?: string }) {
   const [state, action, pending] = useActionState(signIn, initial);
-  if (state.status === "notice") {
-    return <OtpCard defaultEmail={state.values?.email ?? ""} message={state.message} />;
+  const [otpOpen, setOtpOpen] = useState(false);
+  useEffect(() => { if (state.status === "notice") setOtpOpen(true); }, [state]);
+  if (otpOpen && state.status === "notice") {
+    return <OtpCard email={state.values?.email ?? ""} message={state.message} resendIn={state.resendIn} expiresIn={state.expiresIn} onChangeEmail={() => setOtpOpen(false)} />;
   }
   return (
     <form action={action} noValidate className="auth-form" aria-busy={pending} draggable={false} onDragStart={(event) => event.preventDefault()}>
@@ -408,15 +490,48 @@ export function ResetForm() {
 
   return (
     <form action={action} className="auth-form" aria-busy={pending}>
-      <p className="auth-progress__label">Step 1 of 2 <span aria-hidden="true">·</span> Recovery email</p>
+      <p className="auth-progress__label">We’ll email you a secure link to choose a new password.</p>
       <div className="auth-field">
         <label htmlFor="reset-email">Email address</label>
         <input id="reset-email" name="email" type="email" autoComplete="email" placeholder="name@example.com" maxLength={254} required aria-describedby="reset-email-help" />
         <small id="reset-email-help">We won’t reveal whether an address has an account.</small>
       </div>
       <Feedback state={state} />
-      <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Sending request…" : "Send reset instructions"}</button>
+      <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Sending…" : "Email me a reset link"}</button>
     </form>
+  );
+}
+
+function NewPasswordFields({ email = "" }: { email?: string }) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const problem = password ? passwordProblem(password, { email }) : null;
+  return (
+    <>
+      <div className="auth-field">
+        <label htmlFor="new-password">New password</label>
+        <PasswordField id="new-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required describedBy="new-password-help" invalid={Boolean(problem)} value={password} onChange={(event) => setPassword(event.target.value)} />
+        <small id="new-password-help">{password ? problem ?? "Looks good." : "At least 10 characters. Avoid common passwords and your email."}</small>
+      </div>
+      <div className="auth-field">
+        <label htmlFor="confirm-password">Repeat new password</label>
+        <PasswordField id="confirm-password" name="confirm" autoComplete="new-password" placeholder="Type it again" minLength={10} maxLength={128} required describedBy="confirm-password-help" invalid={Boolean(confirm) && confirm !== password} value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+        <small id="confirm-password-help">{confirm && confirm !== password ? "The two passwords don’t match yet." : "\u00a0"}</small>
+      </div>
+    </>
+  );
+}
+
+function SuccessPanel({ title, message, next, cta }: { title: string; message: string; next?: string; cta: string }) {
+  return (
+    <section className="auth-confirmation auth-success" aria-labelledby="auth-success-title">
+      <span className="auth-success__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      </span>
+      <h2 id="auth-success-title">{title}</h2>
+      <p role="status" aria-live="polite">{message}</p>
+      <Link className="auth-submit auth-success__cta" href={next ?? "/login"}>{cta}</Link>
+    </section>
   );
 }
 
@@ -424,17 +539,48 @@ export function NewPasswordForm() {
   const [state, action, pending] = useActionState(updatePassword, initial);
   return (
     <form action={action} className="auth-form" aria-busy={pending}>
-      <div className="auth-field">
-        <label htmlFor="new-password">New password</label>
-        <PasswordField id="new-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required describedBy="new-password-help" />
-        <small id="new-password-help">Use at least 10 characters and avoid reusing another password.</small>
-      </div>
+      <NewPasswordFields />
       <Feedback state={state} />
       <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Updating…" : "Update password"}</button>
     </form>
   );
 }
 
+/** The page behind our own reset (and staff invitation) email link. */
+export function ResetPasswordForm({ token, invite = false, email = "" }: { token: string; invite?: boolean; email?: string }) {
+  const [state, action, pending] = useActionState(completePasswordReset, initial);
+  if (state.status === "notice") {
+    return <SuccessPanel title={invite ? "Password set" : "Password changed"} message={state.message} next={state.next} cta={state.next === "/dashboard" ? "Continue to your dashboard" : "Sign in"} />;
+  }
+  return (
+    <form action={action} className="auth-form" aria-busy={pending}>
+      <input type="hidden" name="token" value={token} />
+      {invite ? <input type="hidden" name="invite" value="1" /> : null}
+      {email ? <p className="auth-otp__sent">For <strong>{email}</strong></p> : null}
+      <NewPasswordFields email={email} />
+      <Feedback state={state} />
+      <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Saving…" : invite ? "Set my password" : "Change password"}</button>
+    </form>
+  );
+}
+
+/** The one-tap confirmation link lands here; a button press (not the page load) confirms. */
+export function ConfirmEmailForm({ token, email = "" }: { token: string; email?: string }) {
+  const [state, action, pending] = useActionState(confirmEmailLink, initial);
+  if (state.status === "notice") {
+    return <SuccessPanel title="Email confirmed" message={state.message} next={state.next} cta={state.next === "/dashboard" ? "Continue to your dashboard" : "Sign in"} />;
+  }
+  return (
+    <form action={action} className="auth-form" aria-busy={pending}>
+      <input type="hidden" name="token" value={token} />
+      {email ? <p className="auth-otp__sent">Confirming <strong>{email}</strong></p> : null}
+      <Feedback state={state} />
+      <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Confirming…" : "Confirm my email"}</button>
+      {state.status === "error" ? <p className="auth-footnote"><Link href="/auth/verify">Enter a code instead</Link> · <Link href="/login">Sign in</Link></p> : null}
+    </form>
+  );
+}
+
 export function VerificationForm() {
-  return <OtpCard defaultEmail="" message="Enter the one-time code we sent to your email to activate your member sign-in." />;
+  return <OtpCard message="Enter your email and the 6-digit code we sent you." resendIn={0} />;
 }

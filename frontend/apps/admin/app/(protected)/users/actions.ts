@@ -19,22 +19,28 @@ export async function setStaffActive(form: FormData) {
   revalidatePath("/users");
 }
 export async function inviteStaff(form: FormData) {
-  const db = await primaryAdmin();
+  await primaryAdmin();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Enter a valid email address.");
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const origin = process.env.ADMIN_ORIGIN;
-  if (!url || !key || !origin) throw new Error("Invitations are unavailable: the server-side invite configuration is missing.");
-  // No credentials or invitation tokens are logged or returned. The user receives
-  // Supabase's invite-only setup link through its configured Auth email provider.
-  const { createClient: createAdmin } = await import("@supabase/supabase-js");
-  const admin = createAdmin(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const callback = new URL("/auth/callback", origin);
-  callback.searchParams.set("next", "/auth/new-password?returnTo=staff");
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: callback.toString() });
-  if (error || !data.user) throw new Error("The staff invitation could not be sent.");
-  const { error: profileError } = await admin.from("staff_profiles").upsert({ user_id: data.user.id, is_active: false }, { onConflict: "user_id" });
-  if (profileError) throw new Error("Invitation sent, but staff activation is pending administrator review.");
+  // EPE LAWA sends the invitation itself (Resend); Supabase sends no auth email.
+  // No credentials or invitation tokens are logged or returned.
+  const { authAdmin, lookupAccount, sendPasswordReset } = await import("../../../../main/lib/auth-email/service");
+  let admin;
+  try { admin = authAdmin(); } catch { throw new Error("Invitations are unavailable: the server-side invite configuration is missing."); }
+  let account = await lookupAccount(admin, email);
+  let userId = account?.id ?? null;
+  if (!userId) {
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: false });
+    if (error || !data.user) throw new Error("The staff invitation could not be created.");
+    userId = data.user.id;
+    account = { id: userId, confirmed: false, displayName: null, hasPassword: false };
+  }
+  const { error: profileError } = await admin.from("staff_profiles").upsert({ user_id: userId, is_active: false }, { onConflict: "user_id" });
+  if (profileError) throw new Error("Staff activation is pending administrator review.");
+  // An existing account keeps its password; a new one gets a one-use "set your password" link.
+  if (!account?.hasPassword) {
+    const sent = await sendPasswordReset(admin, { id: userId, email, name: account?.displayName ?? null }, true);
+    if (sent.status !== "sent") throw new Error(sent.status === "cooldown" ? "An invitation was sent a moment ago. Try again in a minute." : "The staff invitation email could not be sent.");
+  }
   revalidatePath("/users");
 }

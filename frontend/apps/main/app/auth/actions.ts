@@ -9,7 +9,12 @@ import { formRateAllowance, formRateMessage, formRateUnavailableMessage } from "
 import { admitSigninAttempt, normaliseSigninEmail, recordSigninOutcome, signinBusyMessage, signinLockExitAllowed, signinLockedMessage, type SigninOutcome } from "../../../admin/lib/signin-throttle";
 import { signinHumanCheckFailedMessage, verifySigninHumanCheck } from "../../lib/human-check";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../lib/member-handle";
-import { handleResendSignupVerification, handleVerifyEmailOtp, type AuthState } from "../../lib/auth-otp";
+import { handleResendSignupVerification, handleVerifyEmailOtp, OTP_TTL_SECONDS, RESEND_SECONDS, type AuthState, type ResendResult } from "../../lib/auth-otp";
+import { passwordProblem } from "../../lib/password-policy";
+import {
+  authAdmin, consumeLink, consumeSignupCode, lookupAccount, markConfirmed, peekLink, revokeSessions,
+  sendExistingAccountNotice, sendPasswordChanged, sendPasswordReset, sendSignupVerification, sendWelcome, startSession,
+} from "../../lib/auth-email/service";
 import { safeAuthNext } from "../../lib/safe-auth-next";
 export type { AuthState } from "../../lib/auth-otp";
 const genericError = "We couldn’t complete that request. Check your details and try again.";
@@ -23,13 +28,14 @@ function passwordField(data: FormData): string {
   return typeof value === "string" ? value : "";
 }
 function validEmail(email: string) { return email.length <= 254 && emailPattern.test(email); }
-function signupValidationError(input: { email: string; password: string; handle: string; displayName: string }): string | null {
-  if (!input.displayName) return "Enter your name to create an account.";
-  if (input.displayName.length > 60) return "Your name must be 60 characters or fewer.";
-  if (!isValidHandle(input.handle)) return "Choose a handle with 3–24 letters, numbers or underscores.";
-  if (!validEmail(input.email)) return "Enter a valid email address.";
-  if (input.password.length < 10) return "Use a password with at least 10 characters.";
-  if (input.password.length > 128) return "Use a password with no more than 128 characters.";
+type SignupField = "displayName" | "handle" | "email" | "password";
+function signupValidationError(input: { email: string; password: string; handle: string; displayName: string }): { field: SignupField; message: string } | null {
+  if (!input.displayName) return { field: "displayName", message: "Enter your name to create an account." };
+  if (input.displayName.length > 60) return { field: "displayName", message: "Your name must be 60 characters or fewer." };
+  if (!isValidHandle(input.handle)) return { field: "handle", message: "Choose a handle with 3–24 letters, numbers or underscores." };
+  if (!validEmail(input.email)) return { field: "email", message: "Enter a valid email address." };
+  const weak = passwordProblem(input.password, { email: input.email, handle: input.handle });
+  if (weak) return { field: "password", message: weak };
   return null;
 }
 function authCallbackUrl(nextPath: string): string {
@@ -60,23 +66,50 @@ export async function signUp(_state: AuthState, data: FormData): Promise<AuthSta
   const password = passwordField(data);
   const handle = normalizeHandle(field(data, "handle"));
   const displayName = field(data, "displayName");
-  const validationError = signupValidationError({ email, password, handle, displayName });
-  if (validationError) return { status: "error", message: validationError };
-  if (!(await formRateAllowance("auth_signup"))) return { status: "error", message: await formRateMessage() };
+  const values = { email, handle, displayName };
+  // Every refusal returns what was typed, so the form never loses the name,
+  // handle or email between attempts, and names the field to fix.
+  const fail = (message: string, fieldName?: SignupField): AuthState => ({ status: "error", message, values, fieldErrors: fieldName ? { [fieldName]: message } : undefined });
+  const invalid = signupValidationError({ email, password, handle, displayName });
+  if (invalid) return fail(invalid.message, invalid.field);
+  if (!(await formRateAllowance("auth_signup"))) return fail(await formRateMessage());
   const availability = await checkHandleAvailability(handle);
-  if (availability === "taken") return { status: "error", message: "That handle is already in use. Choose another handle." };
-  if (availability !== "available") return { status: "error", message: "Handle availability could not be checked because account setup is temporarily unavailable. Please try again later." };
+  if (availability === "taken") return fail("That handle is already in use. Choose another handle.", "handle");
+  if (availability !== "available") return fail("Handle availability could not be checked because account setup is temporarily unavailable. Please try again later.");
+  let db;
+  try { db = authAdmin(); } catch { return fail("Account setup is temporarily unavailable. Please try again later."); }
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signUp({
-      email, password,
-      options: { emailRedirectTo: authCallbackUrl("/dashboard"), data: { handle, display_name: displayName } },
-    });
-    if (error) return { status: "error", message: mapAuthProviderError(error, "signup") };
-    // Hand straight to the OTP card: the confirmation email is sent at this moment,
-    // and the card offers verify + resend so nothing waits on a second page load.
-    return { status: "notice", message: "Enter the one-time code from the confirmation email we just sent to your inbox to activate your sign-in. If it has not arrived in a few minutes, resend it from the card below.", values: { email } };
-  } catch (error) { return { status: "error", message: mapAuthProviderError(error, "signup") }; }
+    const existing = await lookupAccount(db, email);
+    let outcome;
+    if (existing?.confirmed) {
+      // Same screen as a new sign-up; the inbox gets "you already have an account".
+      outcome = await sendExistingAccountNotice(db, { id: existing.id, email, name: existing.displayName ?? displayName });
+    } else {
+      let userId = existing?.id ?? null;
+      if (userId) {
+        // Unconfirmed: the latest sign-up attempt sets the details; older codes stop working.
+        const { error } = await db.auth.admin.updateUserById(userId, { password, user_metadata: { handle, display_name: displayName } });
+        if (error) return fail(mapAuthProviderError(error, "signup"));
+      } else {
+        // Created unconfirmed through the admin API: Supabase sends nothing.
+        const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: false, user_metadata: { handle, display_name: displayName } });
+        if (error || !created.user) return fail(mapAuthProviderError(error, "signup"));
+        userId = created.user.id;
+      }
+      outcome = await sendSignupVerification(db, { id: userId, email, name: displayName });
+    }
+    if (outcome.status === "limited") return fail("Too many codes were requested for this address. Please wait an hour and try again.");
+    if (outcome.status === "failed") return fail("We couldn’t send the verification email right now. Please try again in a minute.");
+    return {
+      status: "notice",
+      message: outcome.status === "cooldown"
+        ? `We emailed ${email} a moment ago. Enter that 6-digit code, or ask for a new one shortly.`
+        : `We emailed a 6-digit code to ${email}. If you already have an account, the email explains how to sign in instead.`,
+      values,
+      resendIn: outcome.retryAfter ?? RESEND_SECONDS,
+      expiresIn: OTP_TTL_SECONDS,
+    };
+  } catch (error) { return fail(mapAuthProviderError(error, "signup")); }
 }
 export async function completeVerifiedMemberHandle(_state: AuthState, data: FormData): Promise<AuthState> {
   const handle = normalizeHandle(field(data, "handle"));
@@ -166,7 +199,16 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
       if (error.code === "email_not_confirmed") {
         // The password was right; only the address is unconfirmed.
         await close("verified");
-        return { status: "notice", message: "Enter the one-time code we sent to this address to confirm your email and finish signing in. If it has not arrived in a few minutes, resend it from the card below.", values: { email } };
+        const sent = await resendFor(email).catch((): ResendResult => ({ status: "failed" }));
+        return {
+          status: "notice",
+          message: sent.status === "failed"
+            ? "Your email isn’t confirmed yet. Tap “Resend code” to get a 6-digit code."
+            : `Your email isn’t confirmed yet. We emailed a 6-digit code to ${email}.`,
+          values: { email },
+          resendIn: sent.status === "failed" ? 0 : sent.retryAfter ?? RESEND_SECONDS,
+          expiresIn: OTP_TTL_SECONDS,
+        };
       }
       // Provider outage or rate limit: no password was judged.
       await close("unknown");
@@ -212,27 +254,44 @@ export async function requestPasswordReset(_state: AuthState, data: FormData): P
   // A locked address keeps a small reserved lane, so filling the shared reset
   // budget cannot close the way out of a lock (Strix review on PR #280).
   if (!(await formRateAllowance("auth_reset")) && !(await signinLockExitAllowed(email, "reset"))) return { status: "error", message: await formRateMessage() };
+  const notice: AuthState = { status: "notice", message: `If an account uses ${email}, we’ve emailed it a reset link. The link works once and expires in 30 minutes — check your spam folder too.`, values: { email } };
   try {
-    const supabase = await createClient();
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo: authCallbackUrl("/auth/new-password") });
-    return { status: "notice", message: "If an account exists for that address, password-reset instructions may be sent. Delivery depends on this project’s configured email provider." };
+    const db = authAdmin();
+    const account = await lookupAccount(db, email);
+    // Same answer whether or not the address has an account.
+    if (account) await sendPasswordReset(db, { id: account.id, email, name: account.displayName });
+    return notice;
   } catch { return { status: "error", message: genericError }; }
+}
+/** Resend for an address waiting for confirmation; anything else is silently skipped. */
+async function resendFor(email: string): Promise<ResendResult> {
+  const db = authAdmin();
+  const account = await lookupAccount(db, email);
+  if (!account || account.confirmed) return { status: "skipped" };
+  return sendSignupVerification(db, { id: account.id, email, name: account.displayName });
 }
 export async function resendSignupVerification(_state: AuthState, data: FormData): Promise<AuthState> {
   if (!(await formRateAllowance("auth_resend"))) return { status: "error", message: await formRateMessage() };
-  return handleResendSignupVerification(data, createClient, authCallbackUrl("/dashboard"));
+  return handleResendSignupVerification(data, { resend: resendFor });
 }
 export async function updatePassword(_state: AuthState, data: FormData): Promise<AuthState> {
   const password = passwordField(data);
-  if (password.length < 10 || password.length > 128) return { status: "error", message: "Use a password between 10 and 128 characters." };
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { status: "error", message: "Your recovery session is missing or expired. Request a new password reset." };
+    if (!user) return { status: "error", message: "Your session has ended. Sign in again, or request a password reset." };
+    const weak = passwordProblem(password, { email: user.email ?? "" });
+    if (weak) return { status: "error", message: weak };
+    if (!(await formRateAllowance("auth_password_change"))) return { status: "error", message: await formRateMessage() };
     const { error } = await supabase.auth.updateUser({ password });
     if (error) return { status: "error", message: genericError };
-    // A completed reset proves control of the inbox, so it lifts any sign-in lock.
-    if (user.email) await recordSigninOutcome(user.email, "verified");
+    // Sign out every other device that had the old password; this one stays signed in.
+    await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+    if (user.email) {
+      // A completed change lifts any sign-in lock and tells the owner.
+      await recordSigninOutcome(user.email, "verified");
+      await sendPasswordChanged(user.email, typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name : null).catch(() => undefined);
+    }
     redirect("/dashboard");
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
@@ -246,13 +305,76 @@ export async function verifyEmailOtp(_state: AuthState, data: FormData): Promise
   if (field(data, "intent") === "resend") return resendSignupVerification(_state, data);
   // Same reserved lane as reset for a locked address (Strix review on PR #280).
   if (!(await formRateAllowance("auth_otp", 10)) && !(await signinLockExitAllowed(normaliseSigninEmail(field(data, "email")), "code"))) return { status: "error", message: await formRateMessage() };
-  const outcome = await handleVerifyEmailOtp(data, createClient, authCallbackUrl("/dashboard"));
+  let db;
+  try { db = authAdmin(); } catch { return { status: "error", message: "Verification is temporarily unavailable. Please try again in a minute." }; }
+  const outcome = await handleVerifyEmailOtp(data, {
+    consume: (email, code) => consumeSignupCode(db, email, code),
+    confirm: (userId) => markConfirmed(db, userId),
+    startSession: (email) => startSession(db, email),
+    afterConfirm: async (email) => {
+      const account = await lookupAccount(db, email).catch(() => null);
+      await sendWelcome(email, account?.displayName ?? null);
+    },
+    resend: resendFor,
+  });
   if ("redirectTo" in outcome) {
     // A valid emailed code proves control of the address: lift any sign-in lock on it.
     await recordSigninOutcome(normaliseSigninEmail(field(data, "email")), "verified");
     redirect(outcome.redirectTo);
   }
   return outcome;
+}
+/** The one-tap link from the verification email. Runs on a button press, never on page load, so mail scanners consume nothing. */
+export async function confirmEmailLink(_state: AuthState, data: FormData): Promise<AuthState> {
+  const token = field(data, "token");
+  if (!(await formRateAllowance("auth_otp", 10))) return { status: "error", message: await formRateMessage() };
+  try {
+    const db = authAdmin();
+    const used = await consumeLink(db, "signup", token);
+    if (used.status !== "ok") return { status: "error", message: used.status === "unavailable" ? "Confirmation is temporarily unavailable. Please try again in a minute." : "This link has expired or was already used. Sign in, or request a new code below." };
+    if (!(await markConfirmed(db, used.userId))) return { status: "error", message: "We couldn’t activate your account just now. Please try the link again shortly." };
+    await recordSigninOutcome(used.email, "verified");
+    const account = await lookupAccount(db, used.email).catch(() => null);
+    await sendWelcome(used.email, account?.displayName ?? null);
+    const signedIn = await startSession(db, used.email);
+    return { status: "notice", message: signedIn ? "Your email is confirmed and you’re signed in." : "Your email is confirmed. Sign in to continue.", values: { email: used.email }, next: signedIn ? "/dashboard" : "/login?verified=1" };
+  } catch { return { status: "error", message: genericError }; }
+}
+/** Our own reset (and staff invitation) link: checks the token, the new password, then rotates every session. */
+export async function completePasswordReset(_state: AuthState, data: FormData): Promise<AuthState> {
+  const token = field(data, "token");
+  const invite = field(data, "invite") === "1";
+  const password = passwordField(data);
+  const confirm = typeof data.get("confirm") === "string" ? String(data.get("confirm")) : "";
+  if (password !== confirm) return { status: "error", message: "The two passwords don’t match.", fieldErrors: { password: "The two passwords don’t match." } };
+  const firstCheck = passwordProblem(password);
+  if (firstCheck) return { status: "error", message: firstCheck, fieldErrors: { password: firstCheck } };
+  if (!(await formRateAllowance("auth_otp", 10))) return { status: "error", message: await formRateMessage() };
+  const purpose = invite ? "invite" : "reset";
+  try {
+    const db = authAdmin();
+    const state = await peekLink(db, purpose, token);
+    if (state !== "ok") return { status: "error", message: state === "unavailable" ? "Password reset is temporarily unavailable. Please try again in a minute." : "This link has expired or was already used. Request a new one." };
+    const used = await consumeLink(db, purpose, token);
+    if (used.status !== "ok") return { status: "error", message: "This link has expired or was already used. Request a new one." };
+    const weak = passwordProblem(password, { email: used.email });
+    if (weak) {
+      // The link is spent; send a fresh one so the owner is not stranded.
+      const account = await lookupAccount(db, used.email).catch(() => null);
+      if (account) await sendPasswordReset(db, { id: account.id, email: used.email, name: account.displayName }, invite).catch(() => undefined);
+      return { status: "error", message: `${weak} We’ve emailed you a fresh link to try again.` };
+    }
+    const { error } = await db.auth.admin.updateUserById(used.userId, { password, email_confirm: true });
+    if (error) return { status: "error", message: "Your new password could not be saved. Request a new link and try again." };
+    await revokeSessions(db, used.userId).catch(() => undefined);
+    await recordSigninOutcome(used.email, "verified");
+    const account = await lookupAccount(db, used.email).catch(() => null);
+    await sendPasswordChanged(used.email, account?.displayName ?? null).catch(() => undefined);
+    if (invite) return { status: "notice", message: "Your password is set. Sign in to the staff workspace with it.", next: "/admin/login" };
+    const supabase = await createClient();
+    const signedIn = !(await supabase.auth.signInWithPassword({ email: used.email, password })).error;
+    return { status: "notice", message: signedIn ? "Your password has been changed and other devices were signed out." : "Your password has been changed. Sign in with your new password.", next: signedIn ? "/dashboard" : "/login" };
+  } catch { return { status: "error", message: genericError }; }
 }
 export async function signOut() {
   try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* Always return to a signed-out screen. */ }
