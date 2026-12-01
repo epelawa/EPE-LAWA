@@ -9,8 +9,11 @@ export default function robots(): MetadataRoute.Robots {
   if (!isIndexingAllowed()) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
+  // Crawlers (including AI scrapers) never need the staff workspace, any API
+  // route, or the auth entry points; blocking them keeps scraper bursts off
+  // the serverless functions.
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/login", "/auth", "/dashboard"] },
     sitemap: absoluteUrl("/sitemap.xml"),
   };
 }

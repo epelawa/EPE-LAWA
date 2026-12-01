@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ["*.e2b.app"],
   transpilePackages: ["@epelawa/ui", "@epelawa/image-optimizer"],
+  // Function bundles stay small: build-time tooling and test-only packages are
+  // never needed at request time, so they are kept out of the traced files.
+  outputFileTracingExcludes: {
+    "*": [
+      "./public/**/*",
+      "**/node_modules/typescript/**",
+      "**/node_modules/@swc/**",
+      "**/node_modules/@next/swc*/**",
+      "**/node_modules/@electric-sql/pglite/**",
+      "**/node_modules/playwright*/**",
+      "**/node_modules/@playwright/**",
+      "**/node_modules/@esbuild/**",
+      "**/node_modules/@turbo/**",
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: [
       { key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" },

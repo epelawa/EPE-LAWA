@@ -6,6 +6,21 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // @epelawa/ui ships TypeScript source so the apps compile one copy of it.
   transpilePackages: ["@epelawa/ui", "@epelawa/image-optimizer"],
+  // Function bundles stay small: build-time tooling and test-only packages are
+  // never needed at request time, so they are kept out of the traced files.
+  outputFileTracingExcludes: {
+    "*": [
+      "./public/**/*",
+      "**/node_modules/typescript/**",
+      "**/node_modules/@swc/**",
+      "**/node_modules/@next/swc*/**",
+      "**/node_modules/@electric-sql/pglite/**",
+      "**/node_modules/playwright*/**",
+      "**/node_modules/@playwright/**",
+      "**/node_modules/@esbuild/**",
+      "**/node_modules/@turbo/**",
+    ],
+  },
   env: { NEXT_PUBLIC_ADMIN_BASE_PATH: "/admin" },
   allowedDevOrigins: ["*.e2b.app"],
   // The Next dev badge overlaps the fixed mini-player in end-to-end checks, blocking real input.

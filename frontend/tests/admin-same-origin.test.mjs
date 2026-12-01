@@ -60,7 +60,7 @@ test("each staff section is mounted at the chosen same-origin /admin path", () =
   assert.match(shellCss, /\.brand-lockup__text\s*\{/);
   assert.match(shellCss, /\.ep-button--primary\s*\{/);
   assert.doesNotMatch(shellCss, /theme-toggle|appearance/i);
-  assert.match(read("frontend/apps/main/app/robots.ts"), /disallow: \["\/admin"\]/);
+  assert.match(read("frontend/apps/main/app/robots.ts"), /disallow: \["\/admin", "\/api\/", "\/login", "\/auth", "\/dashboard"\]/);
   assert.equal(adminHref("/newsroom"), "/admin/newsroom");
   assert.equal(staffHref("/newsroom", "/admin"), "/admin/newsroom");
   assert.equal(staffHref("/admin/newsroom", "/admin"), "/admin/newsroom");

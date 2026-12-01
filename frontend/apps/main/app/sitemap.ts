@@ -6,6 +6,10 @@ import { createClient } from "../lib/supabase";
  * Only public pages that actually render content. Members pages, the status reference
  * route and anything behind a session stay out.
  */
+// Cached at the edge and rebuilt at most hourly; detail pages are added when
+// they are published and crawlers do not need a fresh list on every hit.
+export const revalidate = 3600;
+
 export const publicPaths = [
   "/",
   "/news",
