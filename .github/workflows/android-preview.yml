@@ -1,0 +1,96 @@
+name: Android preview build
+
+# Deliberate, manual builds only — never on every commit.
+# Requires the EXPO_TOKEN repository secret (Expo EAS access token).
+# Builds an installable preview APK via Expo EAS Build (EAS Free tier).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Android preview / EAS APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Guard — Expo token required
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set on this repository."
+            echo "Add it under Settings → Secrets and variables → Actions:"
+            echo "  1. Create an Expo account at https://expo.dev (free)."
+            echo "  2. Run: eas login && eas init (inside frontend/apps/mobile)."
+            echo "  3. Create an access token at https://expo.dev/accounts/[account]/settings/access-tokens"
+            echo "  4. Save it as the EXPO_TOKEN secret."
+            exit 1
+          fi
+          echo "EXPO_TOKEN present."
+
+      - name: Build preview APK (EAS)
+        id: eas
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes eas-cli@latest build \
+            --profile preview \
+            --platform android \
+            --non-interactive \
+            --no-wait \
+            --json > /tmp/eas-build.json
+          node - <<'__REPORT__' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require("fs");
+          const builds = JSON.parse(fs.readFileSync("/tmp/eas-build.json", "utf8"));
+          for (const b of Array.isArray(builds) ? builds : [builds]) {
+            console.log(`## EAS preview build triggered`);
+            console.log(`- Build id: ${b.id ?? "unknown"}`);
+            console.log(`- Status: ${b.status ?? "queued"}`);
+            console.log(`- Profile: preview (APK)`);
+            console.log(`- Commit: ${process.env.GITHUB_SHA}`);
+            console.log(`- Track progress: ${b.logFilesUrl ?? "https://expo.dev" }`);
+            console.log(`- APK link appears on the build page once it finishes.`);
+          }
+          __REPORT__
+
+      - name: Report build identifiers
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          node -e '
+            const builds = require("/tmp/eas-build.json");
+            const list = Array.isArray(builds) ? builds : [builds];
+            for (const b of list) console.log(`BUILD_ID=${b.id ?? ""}`);
+          ' >> "$GITHUB_ENV" || true
+          echo "Build submitted. Check the EAS dashboard or run 'eas build:list --limit 1' for the final status and APK download link."
