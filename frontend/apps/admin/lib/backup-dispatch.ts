@@ -13,7 +13,8 @@ export type DispatchResult =
   | { ok: true }
   | { ok: false; reason: "unconfigured"; missing: string[] }
   | { ok: false; reason: "approval-required" | "approval-unavailable" }
-  | { ok: false; reason: "rejected" | "unavailable" };
+  | { ok: false; reason: "rejected"; status: number; detail: string }
+  | { ok: false; reason: "unavailable" };
 
 const API_ROOT = "https://api.github.com";
 const WORKFLOW_REPO = "epelawa/EPE-LAWA";
@@ -33,8 +34,33 @@ function hasRequiredReviewer(payload: unknown): boolean {
   });
 }
 
+/**
+ * The token as GitHub expects it. Tolerates the usual paste mistakes in the Vercel field:
+ * surrounding quotes, a "Bearer " or "token " prefix, and stray whitespace or line breaks.
+ */
+export function normaliseDispatchToken(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let token = raw.replace(/[\r\n]/g, "").trim();
+  if (/^(["'`]).*\1$/.test(token)) token = token.slice(1, -1).trim();
+  token = token.replace(/^(bearer|token)\s+/i, "").trim();
+  return token || undefined;
+}
+
+/**
+ * GitHub's own short error text ("Bad credentials", "Resource not accessible by personal
+ * access token", "No ref found for: x"). It never contains the token. Kept to one printable
+ * line so it is safe to show to staff who can run backups.
+ */
+async function githubErrorDetail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body?.message === "string") return body.message.replace(/[^\x20-\x7E]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+  } catch { /* not JSON */ }
+  return "";
+}
+
 export function backupDispatchConfigured(): boolean {
-  const token = process.env.BACKUP_DISPATCH_TOKEN?.trim();
+  const token = normaliseDispatchToken(process.env.BACKUP_DISPATCH_TOKEN);
   const repo = process.env.BACKUP_WORKFLOW_REPO?.trim();
   return Boolean(token && repo && isCanonicalRepo(repo));
 }
@@ -43,7 +69,7 @@ export async function dispatchBackupWorkflow(
   workflowFile: "db-backup.yml" | "db-restore.yml",
   inputs: Record<string, string>,
 ): Promise<DispatchResult> {
-  const token = process.env.BACKUP_DISPATCH_TOKEN?.trim();
+  const token = normaliseDispatchToken(process.env.BACKUP_DISPATCH_TOKEN);
   const repo = process.env.BACKUP_WORKFLOW_REPO?.trim();
   const ref = process.env.BACKUP_WORKFLOW_REF?.trim() || "main";
 
@@ -54,7 +80,7 @@ export async function dispatchBackupWorkflow(
     return { ok: false, reason: "unconfigured", missing };
   }
   if (workflowFile !== "db-backup.yml" && workflowFile !== "db-restore.yml") {
-    return { ok: false, reason: "rejected" };
+    return { ok: false, reason: "rejected", status: 0, detail: "Unknown workflow." };
   }
 
   try {
@@ -95,8 +121,9 @@ export async function dispatchBackupWorkflow(
     );
     // GitHub returns 204 No Content on an accepted dispatch.
     if (response.status === 204) return { ok: true };
-    if (response.status === 401 || response.status === 403 || response.status === 422) {
-      return { ok: false, reason: "rejected" };
+    // 404 is what GitHub answers when the token cannot see the repository or workflow at all.
+    if ([401, 403, 404, 422].includes(response.status)) {
+      return { ok: false, reason: "rejected", status: response.status, detail: await githubErrorDetail(response) };
     }
     return { ok: false, reason: "unavailable" };
   } catch {

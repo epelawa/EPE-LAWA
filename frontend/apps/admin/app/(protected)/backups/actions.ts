@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, createStaffClient } from "../../../lib/supabase";
 import { dispatchBackupWorkflow, type DispatchResult } from "../../../lib/backup-dispatch";
 import { isRestorableBackupKey } from "../../../lib/backup-r2";
+import { rejectionMessage } from "../../../lib/backup-messages";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -59,7 +60,7 @@ function describe(result: DispatchResult, operation: "backup" | "restore"): Acti
   if (result.reason === "approval-unavailable") {
     return { status: "error", message: "Restore was not dispatched because the required-reviewer gate could not be verified. Check GitHub environment read permission for the server token; nothing was dispatched." };
   }
-  if (result.reason === "rejected") return { status: "error", message: "The automation provider rejected this request." };
+  if (result.reason === "rejected") return { status: "error", message: rejectionMessage(result.status, result.detail) };
   return { status: "error", message: "The automation provider is unavailable. Nothing was dispatched." };
 }
 
