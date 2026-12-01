@@ -201,7 +201,7 @@ const server = createServer((request, response) => {
       const categories = [{ slug: "services", label: "Services" }, { slug: "food-drink", label: "Food & Drink" }, { slug: "trades", label: "Trades" }, { slug: "health", label: "Health" }];
       const listings = mode !== "directory" ? [] : Array.from({ length: 15 }, (_, i) => ({
         id: `00000000-0000-4000-9000-${String(i + 1).padStart(12, "0")}`, slug: `fixture-business-${i + 1}`,
-        name: i === 2 ? "Fixture Business With An Exceptionally Long Name For Wrapping Checks Limited" : `Fixture Business ${i + 1}`,
+        name: i === 2 ? "Fixture Business 3 With An Exceptionally Long Name For Wrapping Checks Limited" : `Fixture Business ${i + 1}`,
         category_slug: categories[i % 4].slug, category_label: categories[i % 4].label,
         description: i % 3 === 0 ? null : "Synthetic browser-test listing. Not a real business; used only to check layout and behaviour.",
         area: i % 2 ? "Fixture Area" : null, address: i % 2 ? null : "1 Fixture Road", landmark: null,
