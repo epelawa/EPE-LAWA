@@ -246,3 +246,22 @@ account, and the staff login had no limit at all. Both sign-in forms now share a
   Rotation tests dispatch a scroll first, because hero motion waits for the first interaction.
 - **Push schedule origin:** `push_schedule_settings.site_origin` is `https://epelawa.com`. It was
   previously the `vercel.app` alias. The pg_net calls still return 202.
+
+## Backup dispatch errors (December 2026)
+
+- "The automation provider rejected this request" was the only message for any GitHub refusal.
+  `lib/backup-dispatch.ts` now keeps GitHub's HTTP status and its short error text. A 404 (the token
+  cannot see the repository) is also treated as a rejection. `lib/backup-messages.ts` turns each status
+  into the change to make:
+  - 401: the token is wrong, expired or revoked.
+  - 403: the token lacks Actions "Read and write" (restore also needs Environments "Read-only"),
+    or, for a classic token, the `repo` and `workflow` scopes.
+  - 404: the token has no access to `epelawa/EPE-LAWA`.
+  - 422: bad `BACKUP_WORKFLOW_REF`.
+- `BACKUP_DISPATCH_TOKEN` is cleaned before use: surrounding quotes, a `Bearer `/`token ` prefix and
+  line breaks are dropped.
+- **Still owner steps:**
+  - The workflows need the GitHub Actions secrets `DATABASE_URL`, `R2_ACCESS_KEY_ID`,
+    `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID` and `R2_BUCKET_PRIVATE`.
+  - Restore also needs a `production-restore` environment with at least one required reviewer. On
+    1 December 2026 only a `copilot` environment existed, and `DB backup to R2` had never run.

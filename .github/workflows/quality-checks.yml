@@ -1,0 +1,117 @@
+name: Mobile quality checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "frontend/apps/mobile/**"
+      - ".github/workflows/quality-checks.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/apps/mobile/**"
+      - ".github/workflows/quality-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    name: Mobile quality / verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript
+        run: pnpm typecheck
+
+      - name: Expo configuration
+        run: pnpm exec expo config --type public
+
+      - name: Dependency compatibility (Expo SDK)
+        run: pnpm exec expo install --check
+
+      - name: Build configuration validation
+        run: |
+          node - <<'__VALIDATE__'
+          const fs = require("fs");
+
+          const appJson = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          const easJson = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+
+          const pkg = appJson?.expo?.android?.package;
+          if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(pkg || "")) {
+            throw new Error(`app.json: invalid android.package: ${JSON.stringify(pkg)}`);
+          }
+          if (pkg.includes("epelawa") === false) {
+            throw new Error("app.json: android.package must be an EPE LAWA identifier");
+          }
+
+          for (const profile of ["development", "preview", "production"]) {
+            if (!easJson?.build?.[profile]) {
+              throw new Error(`eas.json: missing required build profile "${profile}"`);
+            }
+          }
+          if (easJson.build.development.developmentClient !== true) {
+            throw new Error('eas.json: "development" profile must enable developmentClient');
+          }
+          if (easJson.build.preview.android?.buildType !== "apk") {
+            throw new Error('eas.json: "preview" profile must build an APK');
+          }
+          if (easJson.build.production.android?.buildType !== "app-bundle") {
+            throw new Error('eas.json: "production" profile must build an app-bundle');
+          }
+
+          const envExample = fs.readFileSync(".env.example", "utf8");
+          for (const key of ["EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_ANON_KEY"]) {
+            if (!envExample.includes(key)) {
+              throw new Error(`.env.example must document ${key}`);
+            }
+          }
+          if (/service_role|SERVICE_ROLE|service-role/.test(envExample)) {
+            throw new Error(".env.example must not reference service-role credentials");
+          }
+
+          console.log("Mobile build configuration OK:", { pkg });
+          __VALIDATE__
+
+      - name: No committed secrets in mobile app
+        run: |
+          if grep -rIl --exclude-dir=node_modules --exclude-dir=.expo \
+            -E "SUPABASE_SERVICE_ROLE|service_role\.ey|resend_ey|sk-(ant|proj)-" .; then
+            echo "Forbidden secret material found in mobile sources" >&2
+            exit 1
+          fi
+          if find . -path ./node_modules -prune -o -name ".env" -print | grep -q .; then
+            echo "A committed .env file must never exist in the mobile app" >&2
+            exit 1
+          fi
+          echo "No secret material committed."

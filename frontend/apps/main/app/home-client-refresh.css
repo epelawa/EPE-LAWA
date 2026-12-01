@@ -152,11 +152,9 @@
 
 /* Keep the homepage accents consistent with the EPE LAWA palette. */
 .home-hero__lede { padding: 0; background: transparent; color: #f1f4fa; font-weight: 500; }
-.home-shortcuts a, .home-shortcuts a:last-child,
-.home-shortcuts a:nth-child(2), .home-shortcuts a:nth-child(3),
-.home-shortcuts a:nth-child(4), .home-shortcuts a:nth-child(5),
-.home-shortcuts a:nth-child(6) { background: #fff; color: #17264a; border: 1px solid #dce3ee; box-shadow: 0 5px 16px rgb(10 16 35 / .06); }
-.home-shortcuts a:hover { color: #294b91; background: #f1f4fa; }
+/* The shortcut tiles keep their colour gradients (set above in the radio-led home block): the client
+   asked for the coloured tiles on the homepage, so they are deliberately not flattened to white here. */
+.home-shortcuts a:focus-visible { outline: 3px solid #ffdb29; outline-offset: 3px; }
 .home-radio__action { background: #a7c5f5; border-color: #a7c5f5; color: #0a1023; }
 .home-radio__action:hover { background: #dbe9ff; color: #0a1023; }
 .home-news__heading h2 { border-color: #477fe0; }
