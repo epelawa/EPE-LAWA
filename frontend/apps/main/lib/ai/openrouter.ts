@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normaliseJobModels, type ModelJob } from "./settings";
+import { normaliseJobModels, disabledProviderIds, type ModelJob } from "./settings";
 import { runStep } from "./activity";
 import { loadStoredKeys } from "./key-vault";
 import { AnswerStreamSplitter, SseLineReader, deltaText } from "./answer-stream";
@@ -119,12 +119,16 @@ export async function loadFreeModels(db: SupabaseClient, options: { reuse?: bool
   if (options.reuse && liveMemo && Date.now() - liveMemo.at < LIVE_REUSE_MS) return liveMemo.list;
   await refreshKeys(db);
   const configured = configuredProviders(process.env, storedKeys);
-  const wanted = configured.length ? configured : [openRouter];
+  const disabledRow = await db.from("ai_settings").select("disabled_providers").eq("id", 1).maybeSingle();
+  const off = new Set(disabledProviderIds(disabledRow.data?.disabled_providers));
+  // A provider switched off on the AI Scheduler page is never loaded, even with a key.
+  const enabled = configured.filter((provider) => !off.has(provider.id));
+  const wanted = enabled.length ? enabled : off.has(openRouter.id) ? [] : [openRouter];
   const [results, savedRow] = await Promise.all([
     Promise.all(wanted.map((provider) => loadProvider(provider))),
     db.from("ai_settings").select("model_cache,model_cache_at").eq("id", 1).maybeSingle(),
   ]);
-  const saved = Array.isArray(savedRow.data?.model_cache) ? (savedRow.data.model_cache as FreeModel[]) : [];
+  const saved = Array.isArray(savedRow.data?.model_cache) ? (savedRow.data.model_cache as FreeModel[]).filter((model) => !off.has(model.via ?? "openrouter")) : [];
   const models: FreeModel[] = [];
   const providers: ModelList["providers"] = {};
   const errors: string[] = [];
@@ -268,10 +272,12 @@ export async function chatJson<T>(
   const exhausted = (options.budget.exhausted ??= {});
   const [catalogue, settingsRow] = await Promise.all([
     freeModels(db),
-    db.from("ai_settings").select("job_models").eq("id", 1).maybeSingle(),
+    db.from("ai_settings").select("job_models,disabled_providers").eq("id", 1).maybeSingle(),
   ]);
+  const off = new Set(disabledProviderIds(settingsRow.data?.disabled_providers));
+  const liveCatalogue = catalogue.filter((model) => !off.has(model.via ?? "openrouter"));
   const chosen = normaliseJobModels(settingsRow.data?.job_models)[options.job];
-  const { queue, missing } = modelQueue(catalogue, chosen, options.maxAttempts ?? 4);
+  const { queue, missing } = modelQueue(liveCatalogue, chosen, options.maxAttempts ?? 4);
   const errors: string[] = [];
   if (missing.length) errors.push(`chosen model${missing.length > 1 ? "s" : ""} no longer free, skipped: ${missing.join(", ")}`);
   if (!queue.length) return { ok: false, error: [...errors, "no free model available"].join("; "), attempts: 0 };
@@ -279,7 +285,7 @@ export async function chatJson<T>(
   let attempts = 0;
   // After the chosen models, keep going down the live free lists (fixed order,
   // spread across providers, never shuffled) while there is time.
-  const backups = defaultModelIds(catalogue).filter((id) => !queue.includes(id)).slice(0, 6);
+  const backups = defaultModelIds(liveCatalogue).filter((id) => !queue.includes(id)).slice(0, 6);
   const plan = [...queue, ...backups];
   const configured = configuredProviders(process.env, storedKeys);
   for (const [position, model] of plan.entries()) {
@@ -295,7 +301,7 @@ export async function chatJson<T>(
     const route = parseModelRef(model);
     const provider = providerById(route.provider)!;
     const key = providerKey(provider, process.env, storedKeys);
-    if (!key || exhausted[provider.id]) continue;
+    if (!key || exhausted[provider.id] || off.has(provider.id)) continue;
     attempts += 1;
     options.budget.remaining -= 1;
     await runStep(db, options.runId, `Asking ${model} on ${provider.label} (${position === 0 ? "1st choice" : position < queue.length ? `backup ${position} of ${queue.length - 1}` : "extra backup from the free lists"})…`);
@@ -384,11 +390,13 @@ export async function chatStream<T>(
   if (!anyAiKey()) return { ok: false, error: "No AI provider key is saved.", attempts: 0 };
   const [catalogue, settingsRow] = await Promise.all([
     freeModels(db),
-    db.from("ai_settings").select("job_models").eq("id", 1).maybeSingle(),
+    db.from("ai_settings").select("job_models,disabled_providers").eq("id", 1).maybeSingle(),
   ]);
+  const off = new Set(disabledProviderIds(settingsRow.data?.disabled_providers));
+  const liveCatalogue = catalogue.filter((model) => !off.has(model.via ?? "openrouter"));
   const chosen = normaliseJobModels(settingsRow.data?.job_models)[options.job];
-  const { queue } = modelQueue(catalogue, chosen, options.maxAttempts ?? 3);
-  const backups = defaultModelIds(catalogue).filter((id) => !queue.includes(id)).slice(0, 4);
+  const { queue } = modelQueue(liveCatalogue, chosen, options.maxAttempts ?? 3);
+  const backups = defaultModelIds(liveCatalogue).filter((id) => !queue.includes(id)).slice(0, 4);
   const plan = [...queue, ...backups];
   if (!plan.length) return { ok: false, error: "no free model available", attempts: 0 };
   const exhausted: Partial<Record<ProviderId, true>> = {};
@@ -401,7 +409,7 @@ export async function chatStream<T>(
     const route = parseModelRef(model);
     const provider = providerById(route.provider)!;
     const key = providerKey(provider, process.env, storedKeys);
-    if (!key || exhausted[provider.id]) continue;
+    if (!key || exhausted[provider.id] || off.has(provider.id)) continue;
     attempts += 1;
     const started = Date.now();
     const controller = new AbortController();

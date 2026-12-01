@@ -7,11 +7,11 @@ import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
 import { createStaffClient } from "./supabase";
 import { readAdminSessionFromCookies } from "./supabase-access";
-import { AI_CAPABILITIES, MAX_MODELS_PER_JOB, MODEL_JOBS, normaliseJobModels } from "../../main/lib/ai/settings";
+import { AI_CAPABILITIES, MAX_MODELS_PER_JOB, MODEL_JOBS, disabledProviderIds, normaliseJobModels } from "../../main/lib/ai/settings";
 import { normaliseJobSchedules } from "../../main/lib/ai/job-schedule";
 import { cleanNewsTimes, NEWS_LIMITS } from "../../main/lib/ai/news-schedule";
 import { JOB_INTERVAL_LIMITS, SCHEDULED_JOBS, type JobSchedule } from "../../main/lib/ai/job-schedule";
-import { loadFreeModels } from "../../main/lib/ai/openrouter";
+import { loadFreeModels, providerStatuses } from "../../main/lib/ai/openrouter";
 import { isAllowedModelId, plausibleKey, providerById, type ProviderId } from "../../main/lib/ai/providers";
 import { removeKey, storeKey, vaultReady } from "../../main/lib/ai/key-vault";
 import { runAutopilotPass, AI_JOB_LABELS } from "../../main/lib/ai/runner";
@@ -273,6 +273,33 @@ export async function removeProviderKey(form: FormData): Promise<void> {
   if (!error) await formAdminClient().from("ai_activity").insert({ job: "schedule", action: "settings.provider_key", outcome: "done", title: `${provider.label} key removed`, details: { provider: provider.id }, actor_id: admin.userId });
   revalidatePath(adminHref("/ai-scheduler"));
   return await redirect(back(error ? "key-failed" : "key-removed"));
+}
+
+/**
+ * Switch a gateway (OpenRouter, Kilo, Gemini, Groq, Cerebras, Mistral, NVIDIA)
+ * off or on. A switched-off provider is never loaded, offered or called by any
+ * AI job, even if its key is saved or set as an environment variable.
+ */
+export async function toggleProvider(form: FormData): Promise<void> {
+  const admin = await primaryAdmin();
+  if (!admin) return await redirect(back("denied"));
+  const provider = providerById(String(form.get("provider") ?? ""));
+  if (!provider) return await redirect(back("key-invalid"));
+  const current = await admin.db.from("ai_settings").select("disabled_providers").eq("id", 1).maybeSingle();
+  if (current.error) return await redirect(back("providers-failed"));
+  const off = new Set(disabledProviderIds(current.data?.disabled_providers));
+  const switchingOff = !off.has(provider.id);
+  if (switchingOff) {
+    // Keep at least one keyed gateway switched on, so the AI desk never goes dark by accident.
+    const stillUsable = providerStatuses(process.env).filter((entry) => entry.configured && entry.provider.id !== provider.id && !off.has(entry.provider.id));
+    if (!stillUsable.length) return await redirect(back("providers-last"));
+    off.add(provider.id);
+  } else off.delete(provider.id);
+  const saved = await admin.db.rpc("ai_providers_save", { p_disabled: JSON.stringify([...off]) });
+  if (saved.error) return await redirect(back("providers-failed"));
+  await formAdminClient().from("ai_activity").insert({ job: "schedule", action: "settings.provider_toggle", outcome: "done", title: `${provider.label} ${switchingOff ? "switched off" : "switched on"}`, details: { provider: provider.id, disabled_providers: [...off] }, actor_id: admin.userId });
+  revalidatePath(adminHref("/ai-scheduler"));
+  return await redirect(back("providers-saved"));
 }
 
 /** "ok" when the provider accepted the key, "rejected" on 401/403, "unverified" when it could not be reached. */

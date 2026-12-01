@@ -4,7 +4,7 @@ import { EmptyPanel, Notice, PageFrame, PageIntro, Panel, SectionHeading, Status
 import { createStaffClient } from "../../../lib/supabase";
 import { adminHref } from "../../../lib/admin-path";
 import { lagosExact, lagosInputValue } from "../../../lib/lagos-time";
-import { removeProviderKey, runAiJobNow, saveAiJobSchedules, saveAiModels, saveAiSettings, saveProviderKey } from "../../../lib/ai-actions";
+import { removeProviderKey, runAiJobNow, saveAiJobSchedules, saveAiModels, saveAiSettings, saveProviderKey, toggleProvider } from "../../../lib/ai-actions";
 import { AI_CAPABILITIES, AI_SETTINGS_COLUMNS, MAX_MODELS_PER_JOB, MODEL_JOBS, normaliseSettings } from "../../../../main/lib/ai/settings";
 import { AI_JOB_LABELS } from "../../../../main/lib/ai/runner";
 import { keyStatus, loadFreeModels, modelQueue, providerStatuses, requestsToday, type ModelList } from "../../../../main/lib/ai/openrouter";
@@ -46,6 +46,9 @@ const messages: Record<string, { tone: "success" | "danger" | "warning"; text: s
   "key-vault": { tone: "danger", text: "Keys cannot be saved yet: the server's encryption secret (AI_KEYS_SECRET) is missing in the hosting environment." },
   "key-failed": { tone: "danger", text: "The key could not be saved. Try again." },
   "key-removed": { tone: "success", text: "Key removed. The provider is no longer used unless its environment variable is set." },
+  "providers-saved": { tone: "success", text: "Gateway switch saved. The AI loads and calls only the gateways that are switched on." },
+  "providers-failed": { tone: "danger", text: "The gateway switch could not be saved. Try again." },
+  "providers-last": { tone: "warning", text: "That is the only gateway with a key that is still switched on, so it stays on. Add another provider key first." },
 };
 
 function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
@@ -84,6 +87,7 @@ export default async function AiSchedulerPage({ searchParams }: { searchParams: 
   try { const { count } = await formAdminClient().from("ai_article_meta").select("article_id", { count: "exact", head: true }).is("revised_at", null); unrevised = count ?? 0; } catch { unrevised = 0; }
   const key = await keyStatus(process.env, formAdminClient());
   const statuses = providerStatuses();
+  const disabled = settings.disabled_providers;
   let saved: SavedKeyInfo[] = [];
   try { saved = await savedKeyInfo(formAdminClient()); } catch { saved = []; }
   const vault = vaultReady();
@@ -184,10 +188,11 @@ export default async function AiSchedulerPage({ searchParams }: { searchParams: 
           {statuses.map(({ provider, configured, placeholder, from }) => {
             const info = saved.find((entry) => entry.provider === provider.id);
             const loaded = list.providers?.[provider.id];
+            const off = disabled.includes(provider.id);
             return (
-              <div key={provider.id} className={styles.job}>
+              <div key={provider.id} className={styles.job} style={off ? { opacity: 0.6 } : undefined}>
                 <div className={styles.jobHead}>
-                  <h3>{provider.label} {configured ? <StatusBadge tone="success">Ready</StatusBadge> : placeholder ? <StatusBadge tone="warning">Test key</StatusBadge> : <StatusBadge>No key</StatusBadge>}</h3>
+                  <h3>{provider.label} {off ? <StatusBadge tone="neutral">Off</StatusBadge> : configured ? <StatusBadge tone="success">Ready</StatusBadge> : placeholder ? <StatusBadge tone="warning">Test key</StatusBadge> : <StatusBadge>No key</StatusBadge>}</h3>
                   <p>{provider.freeNote}</p>
                 </div>
                 <p className="ui-meta" style={{ margin: 0 }}>
@@ -204,7 +209,13 @@ export default async function AiSchedulerPage({ searchParams }: { searchParams: 
                     <a className="ui-text-link" href={provider.keyUrl} target="_blank" rel="noreferrer">Get a free key ↗</a>
                   </div>
                 </form>
-                {info ? <form action={removeProviderKey}><input type="hidden" name="provider" value={provider.id} /><SubmitButton className="btn-secondary" useLegacyClasses pendingLabel="Removing…">Remove saved key</SubmitButton></form> : null}
+                <div className={styles.keyActions}>
+                  <form action={toggleProvider}>
+                    <input type="hidden" name="provider" value={provider.id} />
+                    <SubmitButton className="btn-secondary" useLegacyClasses pendingLabel="Switching…">{off ? "Use this gateway" : "Stop using this gateway"}</SubmitButton>
+                  </form>
+                  {info ? <form action={removeProviderKey}><input type="hidden" name="provider" value={provider.id} /><SubmitButton className="btn-secondary" useLegacyClasses pendingLabel="Removing…">Remove saved key</SubmitButton></form> : null}
+                </div>
               </div>
             );
           })}

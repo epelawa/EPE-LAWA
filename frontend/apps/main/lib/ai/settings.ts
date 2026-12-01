@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isAllowedModelId } from "./providers";
+import { isAllowedModelId, PROVIDERS, type ProviderId } from "./providers";
 import { cleanNewsTimes } from "./news-schedule";
 import { normaliseJobSchedules, normaliseLastDue, type JobSchedule, type ScheduledJob } from "./job-schedule";
 
@@ -33,6 +33,13 @@ export const MODEL_JOBS = [
 ] as const;
 export type ModelJob = (typeof MODEL_JOBS)[number]["key"];
 export const MAX_MODELS_PER_JOB = 5;
+
+/** Providers switched off on the AI Scheduler page: never loaded, offered or called. */
+export function disabledProviderIds(raw: unknown): ProviderId[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(PROVIDERS.map((provider) => provider.id));
+  return [...new Set(raw.filter((id): id is ProviderId => typeof id === "string" && known.has(id as ProviderId)))];
+}
 
 export function normaliseJobModels(raw: unknown): Partial<Record<ModelJob, string[]>> {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -69,6 +76,7 @@ export type AiSettings = {
   /** When each scheduled job was last checked. */
   job_last_due: Partial<Record<ScheduledJob, string>>;
   job_models: Partial<Record<ModelJob, string[]>>;
+  disabled_providers: ProviderId[];
   actor_user_id: string | null;
   last_news_run_at: string | null;
   last_ads_run_at: string | null;
@@ -76,7 +84,7 @@ export type AiSettings = {
   updated_at: string | null;
 };
 
-export const AI_SETTINGS_COLUMNS = "autopilot_enabled,schedule_enabled,daily_start,daily_stop,auto_on_at,auto_off_at,news_interval_minutes,articles_per_run,daily_request_budget,push_daily_limit,breaking_hours,breaking_max,news_times,news_owed,capabilities,job_schedules,job_last_due,job_models,actor_user_id,last_news_run_at,last_ads_run_at,last_explain_run_at,updated_at";
+export const AI_SETTINGS_COLUMNS = "autopilot_enabled,schedule_enabled,daily_start,daily_stop,auto_on_at,auto_off_at,news_interval_minutes,articles_per_run,daily_request_budget,push_daily_limit,breaking_hours,breaking_max,news_times,news_owed,capabilities,job_schedules,job_last_due,job_models,disabled_providers,actor_user_id,last_news_run_at,last_ads_run_at,last_explain_run_at,updated_at";
 
 export function normaliseSettings(row: Record<string, unknown> | null): AiSettings | null {
   if (!row) return null;
@@ -88,7 +96,7 @@ export function normaliseSettings(row: Record<string, unknown> | null): AiSettin
   const most = Number(row.breaking_max);
   return { ...(row as unknown as AiSettings), capabilities,
     breaking_hours: Number.isInteger(hours) && hours >= 1 && hours <= 72 ? hours : 6,
-    breaking_max: Number.isInteger(most) && most >= 1 && most <= 10 ? most : 5, job_models: normaliseJobModels(row.job_models), job_schedules: normaliseJobSchedules(row.job_schedules), job_last_due: normaliseLastDue(row.job_last_due), news_times: newsTimes, news_owed: Number.isInteger(owed) && owed > 0 ? owed : 0 };
+    breaking_max: Number.isInteger(most) && most >= 1 && most <= 10 ? most : 5, disabled_providers: disabledProviderIds(row.disabled_providers), job_models: normaliseJobModels(row.job_models), job_schedules: normaliseJobSchedules(row.job_schedules), job_last_due: normaliseLastDue(row.job_last_due), news_times: newsTimes, news_owed: Number.isInteger(owed) && owed > 0 ? owed : 0 };
 }
 
 export async function loadAiSettings(db: SupabaseClient): Promise<AiSettings | null> {
