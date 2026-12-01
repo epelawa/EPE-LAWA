@@ -48,3 +48,24 @@ test("page weight and accessibility fixes from the PageSpeed report", () => {
   assert.doesNotMatch(layout, /rel="preconnect" href=\{publicOrigin\(process\.env\.NEXT_PUBLIC_SUPABASE_URL\)/);
   assert.match(read("app/page.tsx"), /className="home-story-read" href=\{storyHref\} aria-label=\{`\$\{t\(lang, "home\.story\.read"\)\}: \$\{story\.title\}`\}/);
 });
+
+test("staff Google sign-in starts with one plain-link redirect and gives instant feedback", () => {
+  const route = read("app/admin/auth/google/start/route.ts");
+  assert.match(route, /export async function GET\(request: NextRequest\)/);
+  assert.match(route, /formRateAllowance\("auth_signin", 15\)/, "same shared sign-in budget as before");
+  assert.match(route, /response\.cookies\.set\(ADMIN_OAUTH_COOKIE, start\.cookieValue, \{\s*httpOnly: true,\s*secure: true,\s*sameSite: "lax"/);
+  assert.match(route, /NextResponse\.redirect\(start\.authorizeUrl, 303\)/);
+  assert.match(readFileSync(new URL("../apps/admin/app/auth/google/start/route.ts", import.meta.url), "utf8"), /export \{ GET, dynamic \} from/);
+  const button = read("components/admin-google-button.tsx");
+  assert.match(button, /href=\{href\}/);
+  assert.doesNotMatch(button, /from "next\/link"/, "next/link would prefetch the route and start a flow");
+  assert.match(button, /Opening Google…/);
+  assert.match(button, /addEventListener\("pageshow", reset\)/);
+  for (const form of [read("components/admin-login-form.tsx"), readFileSync(new URL("../apps/admin/app/login/login-form.tsx", import.meta.url), "utf8")]) {
+    assert.match(form, /<AdminGoogleButton nextPath=\{nextPath\}/);
+    assert.doesNotMatch(form, /startAdminGoogleSignIn/);
+  }
+  assert.equal(existsSync(new URL("../apps/admin/lib/google-login-actions.ts", import.meta.url)), false);
+  const callback = read("app/admin/auth/google/route.ts");
+  assert.match(callback, /after\(\(\) => log\(request, "login", result\.email, result\.userId, "Google"\)\)/, "the audit write no longer delays the redirect");
+});

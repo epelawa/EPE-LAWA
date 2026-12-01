@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_OAUTH_COOKIE,
   adminGoogleReturnIssue,
@@ -56,10 +56,11 @@ export async function GET(request: NextRequest) {
     },
   });
   if (!result.allowed) {
-    await log(request, "login_failed", result.email, null, result.userId ? "Google account is not active staff with admin access" : "Google sign-in could not be verified");
+    // Logged after the response so the redirect is not held up by the audit write.
+    after(() => log(request, "login_failed", result.email, null, result.userId ? "Google account is not active staff with admin access" : "Google sign-in could not be verified"));
     return toLogin(request, result.userId ? "denied" : "error");
   }
-  await log(request, "login", result.email, result.userId, "Google");
+  after(() => log(request, "login", result.email, result.userId, "Google"));
   cookieStore.set(ACTIVITY_COOKIE.staff, String(Date.now()), {
     path: "/",
     maxAge: ACTIVITY_COOKIE_MAX_AGE_SECONDS,
