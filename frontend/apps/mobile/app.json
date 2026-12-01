@@ -6,6 +6,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
+    "android": {
+      "package": "com.epelawa.mobile"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",

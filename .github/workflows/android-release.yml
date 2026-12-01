@@ -1,0 +1,91 @@
+name: Android release build
+
+# Production AAB. Two deliberate paths:
+#   1. Pushing a protected release tag (mobile-v*).
+#   2. Manual dispatch — protect this by adding an "epe-lawa-android-release"
+#      GitHub environment with required reviewers under
+#      Settings → Environments → epe-lawa-android-release.
+# Requires the EXPO_TOKEN repository secret.
+# Signing credentials live in EAS Secure Credentials — never in this repo.
+
+on:
+  push:
+    tags:
+      - "mobile-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Android release / EAS AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: epe-lawa-android-release
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript gate
+        run: pnpm typecheck
+
+      - name: Guard — Expo token required
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set on this repository."
+            exit 1
+          fi
+          echo "EXPO_TOKEN present."
+
+      - name: Build production AAB (EAS)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes eas-cli@latest build \
+            --profile production \
+            --platform android \
+            --non-interactive \
+            --no-wait
+          echo "Production AAB submitted to EAS."
+          echo "Track status: 'eas build:list --limit 1' or the Expo dashboard."
+          echo "Signing credentials are managed by EAS Secure Credentials."
+
+      - name: Release summary
+        run: |
+          {
+            echo "## Android release build"
+            echo "- Profile: production (AAB)"
+            echo "- Commit: $GITHUB_SHA"
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "- Tag: ${GITHUB_REF#refs/tags/}"
+            fi
+            echo "- Status is visible on the Expo dashboard / eas build:list."
+          } >> "$GITHUB_STEP_SUMMARY"
