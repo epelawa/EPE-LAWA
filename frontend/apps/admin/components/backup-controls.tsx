@@ -90,7 +90,7 @@ export default function BackupControls({
                   <span className={styles.itemMeta}>{formatDate(backup.uploaded)} · {formatSize(backup.size)}</span>
                   <code className={styles.key}>{backup.key}</code>
                 </div>
-                {canRestore ? (
+                {canRestore && backup.restorable ? (
                   <button
                     type="button"
                     className={styles.restoreButton}
@@ -99,6 +99,8 @@ export default function BackupControls({
                   >
                     Restore
                   </button>
+                ) : canRestore ? (
+                  <span className={styles.muted}>Legacy archive — create a new backup before restoring.</span>
                 ) : null}
               </li>
             ))}
@@ -117,7 +119,7 @@ export default function BackupControls({
             </button>
           </div>
           <Alert variant="error">
-            Restoring overwrites the live database. A fresh safety backup is taken automatically before the restore begins. This cannot be undone from this screen.
+            Restoring overwrites database objects in a single PostgreSQL transaction. A fresh safety archive is uploaded first; if replay fails, the transaction rolls back. Before dispatch, the server verifies that GitHub&apos;s <code>production-restore</code> environment requires at least one reviewer. This cannot be undone from this screen after commit.
           </Alert>
           <p className={styles.muted}>
             Type the exact key below to confirm:

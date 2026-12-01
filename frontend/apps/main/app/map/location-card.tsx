@@ -41,7 +41,7 @@ export function LocationCard({ location, gps, onUseGps, onManual, onClear, intro
     if (showManual) inputRef.current?.focus();
   }, [showManual]);
 
-  function confirm(event: FormEvent) {
+  function handleManualSubmit(event: FormEvent) {
     event.preventDefault();
     const area = findArea(value) ?? searchAreas(value, 1)[0] ?? null;
     if (!value.trim() || !area) { setProblem("Pick your area from the suggestions, for example Epe, Ajah or Ikorodu LGA."); return; }
@@ -74,7 +74,7 @@ export function LocationCard({ location, gps, onUseGps, onManual, onClear, intro
       {!showManual ? <button type="button" className={styles.locationSecondary} onClick={() => setManual(true)}>Enter manually</button> : null}
     </div>
     {gpsProblem ? <p className={styles.locationProblem} role="status">{gpsProblem}</p> : null}
-    {showManual ? <form className={styles.locationForm} onSubmit={confirm}>
+    {showManual ? <form className={styles.locationForm} onSubmit={handleManualSubmit}>
       <label htmlFor={inputId}>Your area, town or state</label>
       <div className={styles.locationRow}>
         <input id={inputId} ref={inputRef} list={listId} value={value} autoComplete="off" enterKeyHint="done" maxLength={80}

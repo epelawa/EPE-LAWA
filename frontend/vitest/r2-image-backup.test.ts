@@ -52,6 +52,7 @@ describe("R2 image and backup regressions", () => {
         key: "db-backups/2026-11-21T120000Z/live.sql.gz",
         size: 4096,
         uploaded: "2026-11-21T12:00:00.000Z",
+        restorable: false,
       }],
       cursor: null,
       isTruncated: false,
@@ -117,8 +118,8 @@ describe("R2 image and backup regressions", () => {
     expect(result).toEqual({
       state: "ready",
       backups: [
-        { key: "db-backups/2026-11-21T120000Z/live.sql.gz", size: 8192, uploaded: "2026-11-21T12:00:00.000Z" },
-        { key: "db-backups/2026-11-20T120000Z/live.sql.gz", size: 4096, uploaded: "2026-11-20T12:00:00.000Z" },
+        { key: "db-backups/2026-11-21T120000Z/live.sql.gz", size: 8192, uploaded: "2026-11-21T12:00:00.000Z", restorable: false },
+        { key: "db-backups/2026-11-20T120000Z/live.sql.gz", size: 4096, uploaded: "2026-11-20T12:00:00.000Z", restorable: false },
       ],
     });
   });

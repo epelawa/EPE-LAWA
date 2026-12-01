@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "EPE LAWA",
+    "slug": "epe-lawa-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "epelawa"
+  }
+}

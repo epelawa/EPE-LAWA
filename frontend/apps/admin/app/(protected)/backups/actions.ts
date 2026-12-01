@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient, createStaffClient } from "../../../lib/supabase";
 import { dispatchBackupWorkflow, type DispatchResult } from "../../../lib/backup-dispatch";
-import { isBackupKey } from "../../../lib/backup-r2";
+import { isRestorableBackupKey } from "../../../lib/backup-r2";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -43,10 +43,21 @@ async function audit(
   });
 }
 
-function describe(result: DispatchResult): ActionState {
-  if (result.ok) return { status: "success", message: "Workflow accepted. Track progress in GitHub Actions." };
+function describe(result: DispatchResult, operation: "backup" | "restore"): ActionState {
+  if (result.ok) {
+    const message = operation === "backup"
+      ? "GitHub accepted the backup workflow dispatch. This does not confirm the backup completed; check the run in GitHub Actions."
+      : "GitHub accepted the restore workflow dispatch. This does not confirm the restore completed; approve the protected run if prompted and verify its final status in GitHub Actions.";
+    return { status: "success", message };
+  }
   if (result.reason === "unconfigured") {
     return { status: "error", message: `Backup automation is not configured. Missing server variables: ${result.missing.join(", ")}.` };
+  }
+  if (result.reason === "approval-required") {
+    return { status: "error", message: "Restore was not dispatched. Configure the GitHub production-restore environment with at least one required reviewer, then try again." };
+  }
+  if (result.reason === "approval-unavailable") {
+    return { status: "error", message: "Restore was not dispatched because the required-reviewer gate could not be verified. Check GitHub environment read permission for the server token; nothing was dispatched." };
   }
   if (result.reason === "rejected") return { status: "error", message: "The automation provider rejected this request." };
   return { status: "error", message: "The automation provider is unavailable. Nothing was dispatched." };
@@ -63,7 +74,7 @@ export async function requestBackup(_previous: ActionState, form: FormData): Pro
     const result = await dispatchBackupWorkflow("db-backup.yml", inputs);
     if (result.ok) await audit(db, "backup.request", `on-demand:${Date.now()}`, "requested");
     revalidatePath("/backups");
-    return describe(result);
+    return describe(result, "backup");
   } catch {
     return { status: "error", message: "This action is not authorised for your role." };
   }
@@ -74,12 +85,12 @@ export async function restoreBackup(_previous: ActionState, form: FormData): Pro
   try {
     const db = await requireCapability("backup.restore");
     key = String(form.get("key") ?? "").trim();
-    const confirmation = String(form.get("confirmation") ?? "").trim();
+    const confirmation = String(form.get("confirmation") ?? "");
 
     // Type-to-confirm must be byte-for-byte the key. No fuzzy match, no fallback.
-    if (!isBackupKey(key) || confirmation !== key) {
+    if (!isRestorableBackupKey(key) || confirmation !== key) {
       await audit(db, "backup.restore", key.slice(0, 200), "rejected");
-      return { status: "error", message: "Confirmation did not match the backup key. Nothing was restored." };
+      return { status: "error", message: "This backup format is not supported for restore or the confirmation did not match. Nothing was dispatched." };
     }
 
     // The restore workflow uploads the safety snapshot before it can restore.
@@ -87,7 +98,7 @@ export async function restoreBackup(_previous: ActionState, form: FormData): Pro
     if (result.ok) await audit(db, "backup.restore", key, "requested");
     else await audit(db, "backup.restore", key, "rejected");
     revalidatePath("/backups");
-    return describe(result);
+    return describe(result, "restore");
   } catch {
     return { status: "error", message: "This action is not authorised for your role." };
   }

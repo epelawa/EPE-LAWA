@@ -52,7 +52,7 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
           done
 
-      - name: Dump, compress and checksum
+      - name: Create custom-format archive and checksum
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           STAMP: ${{ github.run_number }}
@@ -60,11 +60,11 @@ jobs:
           set -euo pipefail
           UTC=$(date -u +%Y%m%dT%H%M%SZ)
           OBJECT="db-backups/${UTC}-run${STAMP}"
-          FILE="epelawa-${UTC}-run${STAMP}.sql.gz"
+          FILE="epelawa-${UTC}-run${STAMP}.dump"
           mkdir -p out
-          # Fail loudly on any dump error; --no-owner/--no-privileges keeps the dump portable.
+          # Custom format supports dependency-aware clean restores; compression is built in.
           pg_dump "$DATABASE_URL" --no-owner --no-privileges --no-tablespaces \
-            --format=plain | gzip -9 > "out/${FILE}"
+            --format=custom --compress=9 --file="out/${FILE}"
           test -s "out/${FILE}"
           (cd out && sha256sum "${FILE}" > "${FILE}.sha256")
           echo "OBJECT=${OBJECT}" >> "$GITHUB_ENV"
