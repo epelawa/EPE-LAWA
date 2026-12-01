@@ -98,7 +98,7 @@ jobs:
           }
           // Only flag secret-shaped assignments; the file is expected to WARN
           // against service-role credentials in prose.
-          if (/^[ \t]*EXPO_PUBLIC_\w+[ \t]*=[ \t]*.*(service.role|resend_|sk-(ant|proj)-)/im.test(envExample)) {
+          if (/^[\uFEFF \t]*EXPO_PUBLIC_\w+[ \t]*=[ \t]*.*(service.role|resend_|sk-(ant|proj)-)/im.test(envExample)) {
             throw new Error(".env.example must not carry secret-shaped values");
           }
           if (!/NEVER/i.test(envExample)) {
