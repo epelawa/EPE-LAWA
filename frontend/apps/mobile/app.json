@@ -6,13 +6,34 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF9F5"
+    },
     "android": {
-      "package": "com.epelawa.mobile"
+      "package": "com.epelawa.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FAF9F5"
+      }
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c9c0775b-2162-4173-9437-6d061199bcc0"
+      }
+    },
+    "owner": "epelawacom"
   }
 }
