@@ -13,6 +13,25 @@ declare global {
   }
 }
 
+const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+/**
+ * Loads Cloudflare's script once, only on pages that actually show a widget
+ * (it used to load on every page, costing every visitor a third-party
+ * download). The CSP's 'strict-dynamic' trusts scripts added by the app's own
+ * nonced scripts; the page nonce is copied across as well.
+ */
+export function loadTurnstileScript(doc: Document = document): void {
+  if (doc.querySelector(`script[src="${TURNSTILE_SRC}"]`)) return;
+  const script = doc.createElement("script");
+  script.src = TURNSTILE_SRC;
+  script.async = true;
+  script.defer = true;
+  const nonce = (doc.querySelector("script[nonce]") as HTMLScriptElement | null)?.nonce;
+  if (nonce) script.nonce = nonce;
+  doc.head.appendChild(script);
+}
+
 /**
  * Renders the Turnstile widget (explicit rendering) inside a form and mirrors
  * the token into a hidden `cf-turnstile-response` input for the server action.
@@ -33,6 +52,7 @@ export default function TurnstileField({ compact, action, resetOn }: { compact?:
     const target = container.current;
     if (!target || !siteKey) return;
     let dismissed = false;
+    loadTurnstileScript();
     const started = Date.now();
     const poll = window.setInterval(() => {
       if (dismissed) return;

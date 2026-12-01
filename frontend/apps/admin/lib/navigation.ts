@@ -65,6 +65,7 @@ const systemPages: NavItem[] = [
   { label: "AI Scheduler", href: "/ai-scheduler", hint: "Autopilot, schedule and what the AI may do", primary: true, group: "SYSTEM" },
   { label: "AI chat", href: "/ai-chat", hint: "Ask the AI to act on articles and support tickets", group: "SYSTEM" },
   { label: "AI processes", href: "/ai-processes", hint: "Everything the AI did, skipped or escalated", group: "SYSTEM" },
+  { label: "Emails", href: "/emails", hint: "Sent, delivered, bounced, failed and queued account emails", group: "SYSTEM" },
   { label: "Logs", href: "/logs", hint: "Admin sign-ins, actions, devices and locations", group: "SYSTEM" },
 ];
 
@@ -121,6 +122,7 @@ const itemCapabilities: Record<string, string[]> = {
   "/storage": ["staff.manage"],
   "/settings": ["staff.manage"],
   "/settings/cron": ["staff.manage"],
+  "/emails": ["audit.read"],
 };
 
 export function filterNavigationByCapabilities(

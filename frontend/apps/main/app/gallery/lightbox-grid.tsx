@@ -64,7 +64,7 @@ export default function GalleryLightboxGrid({ photos }: { photos: LightboxPhoto[
         {photo ? (
           <div className={styles.lightboxBody}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.url} alt={photo.alt} referrerPolicy="no-referrer" className={styles.lightboxImage} />
+            <img src={photo.url} alt={photo.alt} referrerPolicy="no-referrer" decoding="async" className={styles.lightboxImage} />
             <p className="ui-meta">{photo.credit ? `Photograph by ${photo.credit}` : "Credit on record"}</p>
             <div className="ui-actions">
               <button className="btn-secondary" type="button" onClick={() => step(-1)}>Previous</button>

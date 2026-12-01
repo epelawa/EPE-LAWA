@@ -16,6 +16,8 @@ const MACHINE_PREFIXES = [
   "/api/push/scheduled",
   "/api/auth/send-email",
   "/api/health/",
+  "/api/auth/email-queue",
+  "/api/webhooks/",
 ];
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

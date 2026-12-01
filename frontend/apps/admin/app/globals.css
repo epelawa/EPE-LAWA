@@ -133,6 +133,9 @@ button:not([class]) { display:inline-flex; align-items:center; justify-content:c
 .site-footer__meta { width:100%; padding-top:18px; border-top:1px solid hsl(var(--border)); }
 .admin-login { width:min(560px,calc(100% - 48px)); margin:auto; }
 .admin-login__panel,.admin-login__form { display:grid; gap:24px; }
+.admin-login__google { display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:48px; }
+.admin-login__divider { display:flex; align-items:center; gap:12px; margin:0; color:hsl(var(--muted-foreground)); font-size:13px; }
+.admin-login__divider::before,.admin-login__divider::after { content:""; flex:1; height:1px; background:hsl(var(--border)); }
 .admin-dashboard-note { color:hsl(var(--muted-foreground)); font-size:14px; }
 .skip-link { position:fixed; top:12px; left:16px; z-index:150; transform:translateY(-160%); padding:12px 20px; background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); border-radius:12px; }
 .skip-link:focus { transform:none; }

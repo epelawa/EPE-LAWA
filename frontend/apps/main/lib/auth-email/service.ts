@@ -53,21 +53,42 @@ export function failureEvent(error: unknown): string {
   return "mail_failed:unknown";
 }
 
-async function deliver(db: SupabaseClient, to: string, email: RenderedEmail, keyParts: string[], purpose: TokenPurpose): Promise<boolean> {
+export type QueueKind = "verify" | "existing" | "reset" | "invite" | "welcome" | "changed";
+/** Set when a queued email is being sent: no re-queue, no settle (the queue runner records the result). */
+export type DeliverOptions = { fromQueue?: boolean };
+
+/**
+ * Failures that may clear on their own (quota, outage, network, sender/API
+ * configuration) go to the overnight queue. A rejected recipient (400/404/422)
+ * would fail again, so it is only logged.
+ */
+export function queueableFailure(error: unknown): boolean {
+  if (!(error instanceof MailDeliveryError)) return true;
+  if (error.stage !== "provider") return true;
+  return ![400, 404, 422].includes(error.status);
+}
+
+async function deliver(db: SupabaseClient, to: string, email: RenderedEmail, keyParts: [QueueKind, ...string[]], purpose: TokenPurpose, options: DeliverOptions = {}): Promise<boolean> {
   try {
-    await deliverResendMessage({ to, ...email, idempotencyKey: mailIdempotencyKey("auth-v2", ...keyParts) }, outgoingMailConfig(process.env));
-    await logEvent(db, "mail_sent", purpose, to);
+    const result = await deliverResendMessage({ to, ...email, idempotencyKey: mailIdempotencyKey("auth-v2", ...keyParts) }, outgoingMailConfig(process.env));
+    await logEvent(db, "mail_sent", purpose, to, result.id);
+    if (!options.fromQueue) await db.rpc("auth_email_queue_settle", { p_kind: keyParts[0], p_email: to }).then(() => undefined, () => undefined);
     return true;
   } catch (error) {
     const detail = error instanceof MailDeliveryError ? error.detail : "";
     console.error("auth email delivery failed", { kind: keyParts[0], reason: failureEvent(error), detail });
     await logEvent(db, failureEvent(error), purpose, to);
+    if (!options.fromQueue && queueableFailure(error)) {
+      await db.rpc("auth_email_enqueue", { p_kind: keyParts[0], p_email: to, p_reason: failureEvent(error) }).then(() => undefined, () => undefined);
+    }
     return false;
   }
 }
 
-async function logEvent(db: SupabaseClient, event: string, purpose: TokenPurpose, email: string): Promise<void> {
-  await db.rpc("auth_email_log", { p_event: event, p_purpose: purpose, p_user_id: null, p_email: email, p_ip_hash: null }).then(() => undefined, () => undefined);
+async function logEvent(db: SupabaseClient, event: string, purpose: TokenPurpose, email: string, providerId: string | null = null): Promise<void> {
+  const args: Record<string, unknown> = { p_event: event, p_purpose: purpose, p_user_id: null, p_email: email, p_ip_hash: null };
+  if (providerId) args.p_provider_id = providerId;
+  await db.rpc("auth_email_log", args).then(() => undefined, () => undefined);
 }
 
 function link(path: string, token: string): string {
@@ -102,7 +123,7 @@ async function discard(db: SupabaseClient, id: string | undefined): Promise<void
 }
 
 /** A 6-digit code and a one-tap link in one email. Older codes stop working. */
-export async function sendSignupVerification(db: SupabaseClient, account: { id: string; email: string; name: string | null }): Promise<SendOutcome> {
+export async function sendSignupVerification(db: SupabaseClient, account: { id: string; email: string; name: string | null }, options: DeliverOptions = {}): Promise<SendOutcome> {
   const email = account.email.toLowerCase();
   const code = newCode();
   const token = newLinkToken();
@@ -112,22 +133,22 @@ export async function sendSignupVerification(db: SupabaseClient, account: { id: 
     codeTtl: CODE_TTL_SECONDS, linkTtl: SIGNUP_LINK_TTL_SECONDS,
   });
   if (!issued.ok) return issued;
-  const sent = await deliver(db, email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token], "signup");
+  const sent = await deliver(db, email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token], "signup", options);
   if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
 }
 
 /** Sent instead of a code when the address already has a confirmed account (no enumeration on screen). */
-export async function sendExistingAccountNotice(db: SupabaseClient, account: { id: string; email: string; name: string | null }): Promise<SendOutcome> {
+export async function sendExistingAccountNotice(db: SupabaseClient, account: { id: string; email: string; name: string | null }, options: DeliverOptions = {}): Promise<SendOutcome> {
   const email = account.email.toLowerCase();
   const issued = await issue(db, { userId: account.id, email, purpose: "notice", codeHash: null, linkHash: null, codeTtl: 60, linkTtl: null });
   if (!issued.ok) return issued;
-  const sent = await deliver(db, email, existingAccountEmail({ name: account.name, signInUrl: new URL("/login", siteUrl).toString(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["existing", email, String(Date.now())], "notice");
+  const sent = await deliver(db, email, existingAccountEmail({ name: account.name, signInUrl: new URL("/login", siteUrl).toString(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["existing", email, String(Date.now())], "notice", options);
   if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
 }
 
-export async function sendPasswordReset(db: SupabaseClient, account: { id: string; email: string; name: string | null }, invite = false): Promise<SendOutcome> {
+export async function sendPasswordReset(db: SupabaseClient, account: { id: string; email: string; name: string | null }, invite = false, options: DeliverOptions = {}): Promise<SendOutcome> {
   const email = account.email.toLowerCase();
   const purpose: TokenPurpose = invite ? "invite" : "reset";
   const ttl = invite ? INVITE_LINK_TTL_SECONDS : RESET_LINK_TTL_SECONDS;
@@ -135,7 +156,7 @@ export async function sendPasswordReset(db: SupabaseClient, account: { id: strin
   const issued = await issue(db, { userId: account.id, email, purpose, codeHash: null, linkHash: linkDigest(purpose, token), codeTtl: 60, linkTtl: ttl });
   if (!issued.ok) return issued;
   const target = link("/auth/reset", token) + (invite ? "&invite=1" : "");
-  const sent = await deliver(db, email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [purpose, email, token], purpose);
+  const sent = await deliver(db, email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [invite ? "invite" : "reset", email, token], purpose, options);
   if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent" } : { status: "failed" };
 }
@@ -196,10 +217,10 @@ export async function revokeSessions(db: SupabaseClient, userId: string): Promis
   await db.rpc("auth_revoke_user_sessions", { p_user_id: userId });
 }
 
-export async function sendWelcome(email: string, name: string | null): Promise<void> {
-  await deliver(authAdmin(), email, welcomeEmail({ name, dashboardUrl: new URL("/dashboard", siteUrl).toString() }), ["welcome", email], "notice");
+export async function sendWelcome(email: string, name: string | null, options: DeliverOptions = {}): Promise<boolean> {
+  return deliver(authAdmin(), email, welcomeEmail({ name, dashboardUrl: new URL("/dashboard", siteUrl).toString() }), ["welcome", email], "notice", options);
 }
 
-export async function sendPasswordChanged(email: string, name: string | null): Promise<void> {
-  await deliver(authAdmin(), email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())], "notice");
+export async function sendPasswordChanged(email: string, name: string | null, options: DeliverOptions = {}): Promise<boolean> {
+  return deliver(authAdmin(), email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())], "notice", options);
 }

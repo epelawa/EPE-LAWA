@@ -1,4 +1,4 @@
-import { SubmitButton } from "@epelawa/ui";
+import { AutoPager, SubmitButton } from "@epelawa/ui";
 import { NotificationSoundSettings } from "../../components/notification-sound";
 import NotificationLiveRefresh from "../../components/notification-live-refresh";
 import Link from "next/link";
@@ -176,7 +176,7 @@ async function DashboardSaved() {
           <p className={styles.helper}>Open any published story and use the save control to add it to this list.</p>
           <Link className="btn-secondary" href="/dashboard?tab=discover">Discover stories</Link>
         </div>
-        : <ul className={styles.savedGrid}>
+        : <ul className={styles.savedGrid} data-paginate>
           {items.map((story) => <li className={styles.savedItem} key={story.id}>
             <span className={styles.savedCopy}>
               <Link className={styles.savedTitle} href={`/news/${story.slug}`}>{story.title}</Link>
@@ -219,7 +219,7 @@ function DashboardNotifications({ notifications, error, preferences }: { notific
           <p>Updates from the EPE LAWA team and new stories in news topics you follow can appear here.</p>
           <Link className="btn-secondary" href="/dashboard?tab=discover">Browse published stories</Link>
         </div>
-        : <ul className={styles.notificationList}>
+        : <ul className={styles.notificationList} data-paginate>
           {notifications.map((row) => {
             const content = <>
               <span className={styles.notificationDot} data-unread={row.read_at ? undefined : "true"} aria-hidden="true" />
@@ -370,6 +370,8 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
       <NotificationLiveRefresh userId={user.id} />
       <MemberTopbar displayName={profile.display_name} handle={profile.handle} unreadCount={unreadCount} />
       <SessionGuard scope="member" timeoutMs={MEMBER_INACTIVITY_MS} signOutAction={signOut} />
+      {/* Saved stories and notifications show six at a time. */}
+      <AutoPager pageSize={6} selector="ul[data-paginate]" />
       <main className={`${styles.shell} member-dashboard-shell`}>
         <LayoutVariation area="member">
         <DashboardTabs active={activeTab} />
