@@ -20,6 +20,9 @@ import SecurityCard from "./security-card";
 import AppealsPanel from "./appeals-panel";
 import AvatarEditor from "./avatar-editor";
 import HandleCompletionForm from "./handle-completion-form";
+import { suggestMemberHandle } from "../auth/actions";
+import { createVerifiedProfileDirect } from "../../lib/member-profile-repair";
+import { nameProblem } from "../../lib/live-validation";
 import { DashboardDiscoverNews, DashboardHomeNews, safePage } from "./news-content";
 import { formatPublishedDate, formatLagosDateTime } from "../../lib/dates";
 import { publicMediaUrl } from "../../lib/media";
@@ -305,6 +308,13 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
       ?.trim() ?? "";
     const rawHandleValid = isValidHandle(metadataHandle);
     const availability = !error && rawHandleValid ? await checkHandleAvailability(metadataHandle) : "unavailable";
+    // The bootstrap RPC refused or failed although the verified metadata is
+    // complete and the handle is free: create the row directly instead of
+    // parking the member on a setup screen they cannot get past.
+    if (bootstrap !== "created" && rawHandleValid && availability === "available" && displayName.length >= 1 && displayName.length <= 60 && !nameProblem(displayName)) {
+      console.error("dashboard bootstrap fallback", { bootstrap });
+      if ((await createVerifiedProfileDirect(user.id, metadataHandle, displayName)) === "ok") redirect(afterPath);
+    }
     const decision = decideMemberEntry({
       emailConfirmed: Boolean(user.email_confirmed_at),
       profile: null,
@@ -327,7 +337,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
       return setupScreen({
         title: "Finish your member profile",
         description: "Add your public display name and choose an available username to finish setting up your member account.",
-        children: <><HandleCompletionForm initialHandle={decision.initialHandle} initialDisplayName={displayName.length <= 60 ? displayName : ""} nextPath={afterPath} note={decision.note} /><p className="auth-footnote"><Link href="/">Explore EPE LAWA</Link></p></>,
+        children: <><HandleCompletionForm initialHandle={decision.initialHandle || await suggestMemberHandle(displayName || user.email || "")} initialDisplayName={displayName.length <= 60 ? displayName : ""} nextPath={afterPath} note={decision.note} /><p className="auth-footnote"><Link href="/">Explore EPE LAWA</Link></p></>,
       });
     }
     return setupScreen({

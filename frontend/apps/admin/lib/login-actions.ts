@@ -37,7 +37,7 @@ export async function signInAdmin(_previous: LoginState, formData: FormData): Pr
   // per-account table nor cheaply re-arm a staff lock (Strix review on PR #280).
   if (!(await formRateAllowance("auth_signin", 15))) return { error: await formRateMessage() };
   // A solved, single-use challenge per password check (Strix review on PR #280).
-  if ((await verifySigninHumanCheck(formData)) === "fail") return { error: signinHumanCheckFailedMessage };
+  if ((await verifySigninHumanCheck(formData, "staff_signin")) === "fail") return { error: signinHumanCheckFailedMessage };
   // Per-account lock (shared with member sign-in): a slot is reserved atomically
   // before the password is sent anywhere, and every email string is treated the
   // same way, so it reveals nothing about which addresses are staff accounts.

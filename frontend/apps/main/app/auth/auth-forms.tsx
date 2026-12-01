@@ -4,6 +4,8 @@ import { startTransition, useActionState, useEffect, useRef, useState, type Clip
 import { useFormStatus } from "react-dom";
 import { validateField, type FieldRules } from "@epelawa/ui";
 import Link from "next/link";
+import { LiveHint, PasswordStrengthMeter, useHandleAvailability } from "./live-fields";
+import { emailHint, nameHint, nameProblem } from "../../lib/live-validation";
 import { completePasswordReset, confirmEmailLink, requestPasswordReset, signIn, signInWithGoogle, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";
 import { passwordProblem } from "../../lib/password-policy";
 import HumanCheck from "../../components/human-check";
@@ -49,7 +51,10 @@ function useAuthSteps(totalSteps: number, validateHandle?: () => Promise<boolean
     const currentFieldset = formRef.current?.querySelector<HTMLFieldSetElement>(`fieldset[data-step="${step}"]`);
     const fields = Array.from(currentFieldset?.querySelectorAll<HTMLInputElement>("input") ?? []);
     for (const field of fields) {
-      const error = validateField(field.value, AUTH_RULES[field.name]);
+      // validateField returns "" when valid, so chain with || (not ??).
+      const error = validateField(field.value, AUTH_RULES[field.name])
+        || (field.name === "displayName" ? nameProblem(field.value) : null)
+        || (field.name === "password" && field.autocomplete === "new-password" ? passwordProblem(field.value) : null);
       if (error) {
         field.setAttribute("aria-invalid", "true");
         setStepError(error);
@@ -376,7 +381,9 @@ export function SignUpForm() {
   const [otpOpen, setOtpOpen] = useState(false);
   const [handleMessage, setHandleMessage] = useState("");
   const [checkingHandle, setCheckingHandle] = useState(false);
+  const liveHandle = useHandleAvailability(values.handle);
   const flow = useAuthSteps(4, async () => {
+    if (liveHandle.state === "available") { setHandleMessage(""); return true; }
     setCheckingHandle(true);
     setHandleMessage("");
     try {
@@ -419,7 +426,7 @@ export function SignUpForm() {
         <div className="auth-field">
           <label htmlFor="displayName">Your name</label>
           <input id="displayName" name="displayName" autoComplete="name" placeholder="Your name" maxLength={60} required={!flow.enhanced || flow.step === 1} aria-describedby="name-help" aria-invalid={Boolean(fieldError("displayName")) || undefined} value={values.displayName} onChange={set("displayName")} />
-          <small id="name-help">Shown on your member profile.</small>
+          <LiveHint id="name-help" hint={nameHint(values.displayName)} fallback="Your real name, shown on your member profile." />
         </div>
       </fieldset>
       <fieldset className="auth-step" data-step="2" hidden={flow.enhanced && flow.step !== 2}>
@@ -427,15 +434,15 @@ export function SignUpForm() {
         <div className="auth-field">
           <label htmlFor="handle">Choose a handle</label>
           <input id="handle" name="handle" autoComplete="username" placeholder="your_handle" minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]{3,24}" required={!flow.enhanced || flow.step === 2} aria-describedby="handle-help" aria-invalid={Boolean(fieldError("handle")) || undefined} value={values.handle} onChange={set("handle")} />
-          <small id="handle-help">3–24 letters, numbers or underscores.</small>
-          {handleMessage ? <small role={handleMessage.includes("available") ? "status" : "alert"}>{handleMessage}</small> : null}
+          <LiveHint id="handle-help" hint={liveHandle.hint ?? (handleMessage ? { tone: handleMessage.includes("available") ? "ok" : "error", message: handleMessage } : null)} fallback="3–24 letters, numbers or underscores." />
         </div>
       </fieldset>
       <fieldset className="auth-step" data-step="3" hidden={flow.enhanced && flow.step !== 3}>
         <legend className="auth-visually-hidden">Step 3 of 4: email address</legend>
         <div className="auth-field">
           <label htmlFor="signup-email">Email address</label>
-          <input id="signup-email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="name@example.com" maxLength={254} required={!flow.enhanced || flow.step === 3} aria-invalid={Boolean(fieldError("email")) || undefined} value={values.email} onChange={set("email")} />
+          <input id="signup-email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="name@example.com" maxLength={254} required={!flow.enhanced || flow.step === 3} aria-describedby="signup-email-help" aria-invalid={Boolean(fieldError("email")) || undefined} value={values.email} onChange={set("email")} />
+          <LiveHint id="signup-email-help" hint={values.email.includes("@") ? emailHint(values.email) : null} />
         </div>
       </fieldset>
       <fieldset className="auth-step" data-step="4" hidden={flow.enhanced && flow.step !== 4}>
@@ -443,7 +450,7 @@ export function SignUpForm() {
         <div className="auth-field">
           <label htmlFor="signup-password">Password</label>
           <PasswordField id="signup-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required={!flow.enhanced || flow.step === 4} describedBy="password-help" invalid={Boolean(fieldError("password"))} value={values.password} onChange={set("password")} />
-          <small id="password-help">{values.password ? passwordProblem(values.password, { email: values.email, handle: values.handle }) ?? "Looks good." : "At least 10 characters. Avoid common passwords and your email."}</small>
+          <PasswordStrengthMeter id="password-help" password={values.password} context={{ email: values.email, handle: values.handle }} />
         </div>
       </fieldset>
       <Feedback state={state} />
@@ -475,7 +482,7 @@ export function SignInForm({ nextPath = "/dashboard" }: { nextPath?: string }) {
         <PasswordField id="login-password" name="password" autoComplete="current-password" placeholder="Enter your password" maxLength={128} required invalid={Boolean(state.fieldErrors?.password)} describedBy="login-password-error" />
         <small id="login-password-error" className="auth-error" hidden={!state.fieldErrors?.password}>{state.fieldErrors?.password}</small>
       </div>
-      <HumanCheck compact purpose="signin" resetOn={state} />
+      <HumanCheck compact purpose="signin" action="member_signin" resetOn={state} />
       <Feedback state={state} />
       <button className="auth-submit" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </form>
@@ -511,7 +518,7 @@ function NewPasswordFields({ email = "" }: { email?: string }) {
       <div className="auth-field">
         <label htmlFor="new-password">New password</label>
         <PasswordField id="new-password" name="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={128} required describedBy="new-password-help" invalid={Boolean(problem)} value={password} onChange={(event) => setPassword(event.target.value)} />
-        <small id="new-password-help">{password ? problem ?? "Looks good." : "At least 10 characters. Avoid common passwords and your email."}</small>
+        <PasswordStrengthMeter id="new-password-help" password={password} context={{ email }} />
       </div>
       <div className="auth-field">
         <label htmlFor="confirm-password">Repeat new password</label>

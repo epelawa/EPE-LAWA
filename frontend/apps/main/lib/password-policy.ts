@@ -26,6 +26,10 @@ export function passwordProblem(password: string, context: { email?: string; han
     return "Avoid simple sequences like 1234567890.";
   }
   if (new Set(password).size < 4) return "Use a few different characters.";
+  // Turn 28: a letter, a number and a special character, shown live as a checklist.
+  if (!/\p{L}/u.test(password)) return "Add at least one letter.";
+  if (!/\d/.test(password)) return "Add at least one number.";
+  if (!/[^\p{L}\p{M}\d\s]/u.test(password)) return "Add at least one special character, like ! @ # or ?.";
   const local = (context.email ?? "").split("@")[0]?.toLowerCase() ?? "";
   for (const personal of [local, (context.handle ?? "").toLowerCase()]) {
     if (personal.length >= 4 && lower.includes(personal)) return "Don’t use your email or handle in your password.";

@@ -1,31 +1,38 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { TurnstileAction } from "../lib/turnstile-actions";
 
 declare global {
   interface Window {
     turnstile?: {
       render: (container: HTMLElement, options: Record<string, unknown>) => string | undefined;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
     };
   }
 }
 
 /**
- * Renders the Turnstile challenge inside a form and mirrors the token into a
- * hidden input named `cf-turnstile-response` for the server action. With no
- * configured site key it renders nothing, so forms keep working unverified.
+ * Renders the Turnstile widget (explicit rendering) inside a form and mirrors
+ * the token into a hidden `cf-turnstile-response` input for the server action.
+ *
+ * - `action` must equal what the server handler expects (lib/turnstile-actions.ts).
+ * - Tokens are single-use: pass the form's result as `resetOn` and the widget
+ *   resets after every submission, so a retry gets a fresh token.
+ * - With no configured site key it renders nothing.
  */
-export default function TurnstileField({ compact }: { compact?: boolean }) {
+export default function TurnstileField({ compact, action, resetOn }: { compact?: boolean; action: TurnstileAction; resetOn?: unknown }) {
   const container = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | undefined>(undefined);
   const [token, setToken] = useState("");
   const [state, setState] = useState<"pending" | "ready" | "expired" | "error">("pending");
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
   useEffect(() => {
     const target = container.current;
-    const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
     if (!target || !siteKey) return;
     let dismissed = false;
-    let widgetId: string | undefined;
     const started = Date.now();
     const poll = window.setInterval(() => {
       if (dismissed) return;
@@ -34,27 +41,44 @@ export default function TurnstileField({ compact }: { compact?: boolean }) {
         return;
       }
       window.clearInterval(poll);
-      widgetId = window.turnstile.render(target, {
+      widgetId.current = window.turnstile.render(target, {
         sitekey: siteKey,
+        action,
         theme: "light",
-        size: compact ? "compact" : "normal",
+        size: compact ? "compact" : "flexible",
+        "response-field": false,
         callback: (value: string) => { setToken(value); setState("ready"); },
         "expired-callback": () => { setToken(""); setState("expired"); },
+        "timeout-callback": () => { setToken(""); setState("expired"); },
         "error-callback": () => { setToken(""); setState("error"); },
       }) ?? undefined;
-    }, 400);
+    }, 300);
     return () => {
       dismissed = true;
       window.clearInterval(poll);
+      if (widgetId.current && window.turnstile) {
+        try { window.turnstile.remove(widgetId.current); } catch { /* already gone */ }
+      }
+      widgetId.current = undefined;
     };
-  }, [compact]);
+  }, [compact, action, siteKey]);
 
-  if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) return null;
+  // A new form result means the token was sent (and spent at siteverify).
+  const firstResult = useRef(true);
+  useEffect(() => {
+    if (firstResult.current) { firstResult.current = false; return; }
+    if (!widgetId.current || !window.turnstile) return;
+    setToken("");
+    setState("pending");
+    try { window.turnstile.reset(widgetId.current); } catch { /* widget re-renders on next mount */ }
+  }, [resetOn]);
+
+  if (!siteKey) return null;
   return (
-    <div className="ui-stack-sm">
+    <div className="ui-stack-sm turnstile-field">
       <div ref={container} />
       <input type="hidden" name="cf-turnstile-response" value={token} />
-      {state === "expired" ? <p role="status">The verification expired — complete it again before sending.</p> : null}
+      {state === "expired" ? <p role="status">The verification expired — it is refreshing; send again once it shows a tick.</p> : null}
       {state === "error" ? <p role="status">Verification could not load. Refresh the page to try again.</p> : null}
     </div>
   );

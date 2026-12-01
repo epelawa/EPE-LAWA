@@ -15,8 +15,6 @@ const DIRECTIVES = [
 
 /** Turnstile needs script, connect, frame and worker access to its origin; the map always needs OSM frames. */
 function turnstileDirective(name: "script-src" | "connect-src" | "frame-src" | "worker-src", value: string): string {
-  if (name === "script-src") value = `${value} https://a.plerdy.com`;
-  if (name === "connect-src") value = `${value} https://a.plerdy.com`;
   // The /map pages embed keyless Google Maps preview frames, so Google's map origins are
   // always framable; without an explicit frame-src the iframe falls back to default-src
   // 'self' and is blocked.

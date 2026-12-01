@@ -17,7 +17,7 @@ export async function submitTourismContribution(data: FormData) {
   if (typeof data.get("website") === "string" && String(data.get("website")).trim()) redirect("/tourism?submission=sent#contribute-title");
   const who = await resolvePublicSubmitter(data);
   if (!who.ok) redirect("/tourism?submission=contact#contribute-title");
-  if ((await verifyHumanCheck(data)) === "fail") redirect("/tourism?submission=verify#contribute-title");
+  if ((await verifyHumanCheck(data, "tourism")) === "fail") redirect("/tourism?submission=verify#contribute-title");
   // Counted only once the suggestion is complete and verified, so fixing a field never uses up the allowance.
   if (!(await formRateAllowance("tourism_submit"))) redirect(`/tourism?submission=limited#contribute-title`);
   const submitter = who.submitter;

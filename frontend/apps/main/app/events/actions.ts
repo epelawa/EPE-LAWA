@@ -56,7 +56,7 @@ export async function submitEvent(_prev: EventSubmitState, form: FormData): Prom
   if (!who.ok) return fail(who.message, "submitter_email");
   const submitter = who.submitter;
 
-  if ((await verifyHumanCheck(form)) === "fail") return fail(humanCheckFailedMessage);
+  if ((await verifyHumanCheck(form, "event_submit")) === "fail") return fail(humanCheckFailedMessage);
   if (!(await formRateAllowance("event_submit"))) return fail(await formRateMessage());
 
   let db;

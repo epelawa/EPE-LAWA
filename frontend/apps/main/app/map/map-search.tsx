@@ -200,7 +200,7 @@ export default function MapSearch({ businesses, businessError = false, reportAbo
         <div className="ui-field"><label className="label" htmlFor={`${correctionId}-source`}>How can a reviewer verify this? (optional)</label><textarea className="input" id={`${correctionId}-source`} name="source_note" maxLength={1000} rows={2} /></div>
         <div className="ui-field"><label className="label" htmlFor={`${correctionId}-url`}>Supporting source URL (HTTPS, optional)</label><input className="input" id={`${correctionId}-url`} name="source_url" type="url" maxLength={500} placeholder="https://…" /></div>
         <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
-        <HumanCheck resetOn={humanRound} />
+        <HumanCheck action="map_correction" resetOn={humanRound} />
         <button className="btn-primary" type="submit" disabled={correctionBusy}>{correctionBusy ? "Sending for review…" : "Submit private correction"}</button>
         {correctionMessage ? <p role={correctionError ? "alert" : "status"} className={correctionError ? "ui-form-error" : "ui-form-success"}>{correctionMessage}</p> : null}
       </form>

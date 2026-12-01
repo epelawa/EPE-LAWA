@@ -3,6 +3,7 @@ import { isGateExempt, maintenanceHtml, maintenanceState } from "./lib/maintenan
 import { contentSecurityPolicy, newCspNonce } from "./lib/csp";
 import { adminRequestEvent, requestMeta, staffIdentity, writeAdminLog } from "./lib/admin-activity";
 import { readAdminSessionFromCookies } from "../admin/lib/supabase-access";
+import { crossSiteApiWrite } from "./lib/api-origin";
 
 const LOGGED_FIELD = /(^|_)(reason|note|notes|decision|status|action|comment|resolution)$/i;
 
@@ -50,6 +51,10 @@ export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
     response.headers.set("Content-Security-Policy", policy);
     return response;
   };
+
+  if (crossSiteApiWrite(request.method, pathname, request.headers)) {
+    return NextResponse.json({ error: "cross_site_request" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     requestHeaders.set("x-epe-lawa-admin-route", pathname);

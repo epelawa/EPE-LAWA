@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { verifyTurnstile } from "./turnstile";
+import type { TurnstileAction } from "./turnstile-actions";
 import { formAdminClient } from "./form-server";
 
 /**
@@ -80,9 +81,9 @@ export function checkHumanSolution(token: string, solution: string, now = Date.n
 export type HumanVerdict = "off" | "pass" | "fail";
 
 /** Verifies whichever challenge this deployment uses. Never silently passes a configured check. */
-export async function verifyHumanCheck(form: FormData): Promise<HumanVerdict> {
+export async function verifyHumanCheck(form: FormData, action: TurnstileAction): Promise<HumanVerdict> {
   const mode = humanCheckMode();
-  if (mode === "turnstile") return verifyTurnstile(form);
+  if (mode === "turnstile") return verifyTurnstile(form, action);
   if (mode === "off") return "off";
   const token = form.get("hc-token");
   const solution = form.get("hc-solution");
@@ -101,9 +102,9 @@ export const signinHumanCheckFailedMessage = "The human check did not finish. Wa
  * anyway). Turnstile tokens are already single-use at Cloudflare. If the spend
  * cannot be recorded the check fails closed.
  */
-export async function verifySigninHumanCheck(form: FormData, now = Date.now()): Promise<HumanVerdict> {
+export async function verifySigninHumanCheck(form: FormData, action: "member_signin" | "staff_signin", now = Date.now()): Promise<HumanVerdict> {
   const mode = humanCheckMode();
-  if (mode === "turnstile") return verifyTurnstile(form);
+  if (mode === "turnstile") return verifyTurnstile(form, action);
   if (mode === "off") return "off";
   const token = form.get("hc-token");
   const solution = form.get("hc-solution");

@@ -76,9 +76,23 @@ function senderUsesEpeLawaDomain(from: string): boolean {
 /** The sender every EPE LAWA email uses unless AUTH_EMAIL_FROM overrides it (not a secret). */
 export const DEFAULT_SENDER = "EPE LAWA <hello@epelawa.com>";
 
+/**
+ * AUTH_EMAIL_FROM may be a full sender ("EPE LAWA <hello@epelawa.com>") or,
+ * as production had it, just a display name ("EPE LAWA"). A name alone gets
+ * the hello@epelawa.com mailbox; anything with an address is used as given
+ * (and must still be @epelawa.com).
+ */
+export function senderFrom(value: string | undefined): string {
+  const raw = value?.trim();
+  if (!raw) return DEFAULT_SENDER;
+  if (raw.includes("@")) return raw;
+  const name = raw.replace(/[<>",\r\n]/g, "").trim().slice(0, 60);
+  return `${name || "EPE LAWA"} <hello@epelawa.com>`;
+}
+
 export function outgoingMailConfig(env: NodeJS.ProcessEnv): ResendMailConfig {
   const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.AUTH_EMAIL_FROM?.trim() || DEFAULT_SENDER;
+  const from = senderFrom(env.AUTH_EMAIL_FROM);
   if (!apiKey || /[\r\n]/.test(apiKey)) throw new MailDeliveryError("config", 0, "missing_api_key", "RESEND_API_KEY is not set");
   if (/[\r\n]/.test(from) || !senderUsesEpeLawaDomain(from)) throw new MailDeliveryError("config", 0, "invalid_sender", "sender must use @epelawa.com");
   return { apiKey, from };

@@ -1,5 +1,5 @@
 import { timingSafeEqual, createHash } from "node:crypto";
-import { DEFAULT_SENDER, deliverResendMessage, MailDeliveryError, outgoingMailConfig } from "../../../../lib/auth-mail-hook";
+import { senderFrom, deliverResendMessage, MailDeliveryError, outgoingMailConfig } from "../../../../lib/auth-mail-hook";
 import { formAdminClient } from "../../../../lib/form-server";
 
 /**
@@ -40,7 +40,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!authorised(url.searchParams.get("token"))) return new Response("Not found", { status: 404, headers: HEADERS });
 
   const fromEnv = process.env.AUTH_EMAIL_FROM?.trim();
-  const config = { resendKeyPresent: Boolean(process.env.RESEND_API_KEY?.trim()), sender: fromEnv || DEFAULT_SENDER, senderSource: fromEnv ? "AUTH_EMAIL_FROM" : "default" };
+  const config = { resendKeyPresent: Boolean(process.env.RESEND_API_KEY?.trim()), sender: senderFrom(fromEnv), senderSource: !fromEnv ? "default" : fromEnv.includes("@") ? "AUTH_EMAIL_FROM" : "AUTH_EMAIL_FROM name + hello@epelawa.com" };
 
   let mail: ReturnType<typeof outgoingMailConfig> | null = null;
   let configError: ReturnType<typeof failure> | null = null;

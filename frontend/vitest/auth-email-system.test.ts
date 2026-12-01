@@ -96,8 +96,12 @@ describe("password policy", () => {
     expect(passwordProblem("aaaaaaaaaaaa")).toMatch(/repeat/);
     expect(passwordProblem("1234567890")).not.toBeNull();
     expect(passwordProblem("adebello-2026!", { email: "adebello@example.com" })).toMatch(/email or handle/);
-    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7")).toBeNull();
-    expect(passwordProblem("lagoon-market-sunrise")).toBeNull();
+    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7!")).toBeNull();
+    expect(passwordProblem("lagoon-market-sunrise-7")).toBeNull();
+    // Turn 28: letter + number + special character.
+    expect(passwordProblem("lagoon-market-sunrise")).toMatch(/number/);
+    expect(passwordProblem("lagoonmarket7")).toMatch(/special character/);
+    expect(passwordProblem("Ọkọ̀ ojú omi Epe 7")).toMatch(/special character/);
   });
 });
 
@@ -129,5 +133,15 @@ describe("delivery failures are explained and do not fake a sent email", () => {
     expect(route).toMatch(/timingSafeEqual/);
     expect(route).not.toMatch(/apiKey: mail\.apiKey|resendKey: process/);
     expect(route).toMatch(/to: "delivered@resend\.dev"/);
+  });
+});
+
+describe("sender value from Vercel", () => {
+  it("turns a name-only AUTH_EMAIL_FROM (production had 'EPE LAWA') into a full sender", async () => {
+    const { outgoingMailConfig, senderFrom } = await import("../apps/main/lib/auth-mail-hook");
+    expect(senderFrom("EPE LAWA")).toBe("EPE LAWA <hello@epelawa.com>");
+    expect(outgoingMailConfig({ RESEND_API_KEY: "k", AUTH_EMAIL_FROM: "EPE LAWA" } as NodeJS.ProcessEnv).from).toBe("EPE LAWA <hello@epelawa.com>");
+    expect(senderFrom("EPE LAWA <news@epelawa.com>")).toBe("EPE LAWA <news@epelawa.com>");
+    expect(() => outgoingMailConfig({ RESEND_API_KEY: "k", AUTH_EMAIL_FROM: "x@gmail.com" } as NodeJS.ProcessEnv)).toThrow();
   });
 });

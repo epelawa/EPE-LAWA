@@ -94,7 +94,9 @@ test("member auth routes use a centered branded shell without appearance control
   assert.match(staffForm, /name="next" value=\{nextPath\}/);
   assert.match(staffForm, /id="admin-login-email"/);
   assert.match(staffForm, /id="admin-login-password"/);
-  assert.match(staffForm, /disabled aria-disabled="true" aria-label="Google sign-in, Coming Soon"/);
+  // Turn 28: real staff Google sign-in replaces "Coming Soon".
+  assert.match(staffForm, /formAction=\{startAdminGoogleSignIn\} formNoValidate/);
+  assert.doesNotMatch(staffForm, /Coming Soon/);
   assert.match(staffForm, /aria-pressed=\{visible\}/);
   assert.match(adminStyles, /body:has\(\.admin-shell \.auth-page\) \.admin-masthead/);
   assert.match(adminStyles, /@media \(max-width: 480px\) and \(max-height: 680px\)/);
@@ -159,19 +161,13 @@ test("storage notice is homepage-only and leaves auth screens unobstructed", asy
   assert.doesNotMatch(banner, /role="dialog"/);
 });
 
-test("Plerdy verification bootstrap is installed in the shared head, not the cookie notice", async () => {
-  const [layout, banner, privacy] = await Promise.all([
+test("Plerdy is removed: no head script, no CSP origin, no privacy claim (Turn 28)", async () => {
+  const [layout, banner, privacy, csp] = await Promise.all([
     read(app, "layout.tsx"),
     read(components, "cookie-banner.tsx"),
     read(app, "privacy/page.tsx"),
+    readFile(new URL("../apps/main/lib/csp.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(layout, /<head>\s*\{process\.env\.BROWSER_SMOKE_TEST !== "true" && \(\s*<script nonce=\{nonce\} data-plerdy_code="1"/);
-  assert.match(layout, /_site_hash_code="ae78ac2f6688b1ba8f347e3350b8a6a1"/);
-  assert.match(layout, /_suid=83869/);
-  assert.match(layout, /s\.async=true/);
-  assert.match(layout, /s\.referrerPolicy="strict-origin-when-cross-origin"/);
-  assert.match(layout, /https:\/\/a\.plerdy\.com\/public\/js\/click\/main\.js\?v="\+Math\.random\(\)/);
-  assert.doesNotMatch(layout, /PlerdyAnalytics/);
-  assert.doesNotMatch(banner, /Plerdy|Allow analytics|Keep analytics off/);
-  assert.match(privacy, /Plerdy site verification/);
+  for (const source of [layout, banner, privacy, csp]) assert.doesNotMatch(source, /plerdy/i);
+  assert.match(privacy, /No analytics or tracking scripts/);
 });

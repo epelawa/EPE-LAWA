@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import TurnstileField from "./turnstile-field";
+import type { TurnstileAction } from "../lib/turnstile-actions";
 import styles from "./human-check.module.css";
 
 /**
@@ -46,7 +47,7 @@ const CHALLENGE_URL = `${process.env.NEXT_PUBLIC_STANDALONE_ADMIN === "true" ? "
  * single-use, so pass the form's action state as `resetOn`: every new result
  * (a wrong password, a busy reply) starts a fresh solve for the next attempt.
  */
-export default function HumanCheck({ compact, purpose, resetOn }: { compact?: boolean; purpose?: "signin"; resetOn?: unknown }) {
+export default function HumanCheck({ compact, purpose, action, resetOn }: { compact?: boolean; purpose?: "signin"; action: TurnstileAction; resetOn?: unknown }) {
   const [mode, setMode] = useState<Mode>("loading");
   const [status, setStatus] = useState<Status>("working");
   const [token, setToken] = useState("");
@@ -91,7 +92,7 @@ export default function HumanCheck({ compact, purpose, resetOn }: { compact?: bo
     void start();
   }, [resetOn, start]);
 
-  if (mode === "turnstile") return <TurnstileField key={round} compact={compact} />;
+  if (mode === "turnstile") return <TurnstileField key={round} compact={compact} action={action} />;
   if (mode === "off" || mode === "loading") return null;
 
   return <div className={styles.box} data-status={status} aria-live="polite">

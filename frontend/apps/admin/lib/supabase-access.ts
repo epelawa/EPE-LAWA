@@ -198,6 +198,106 @@ export async function getAdminAccessForToken(
 }
 
 /**
+ * Shared by password and Google sign-in: given a fresh Supabase session, confirm
+ * the user (verified email), an active staff profile and the admin.access
+ * capability, then stage the host-only admin cookies. Revokes the session and
+ * returns false when any check fails; network errors throw (callers revoke).
+ */
+async function stageVerifiedAdminSession(
+  session: AdminSessionValue,
+  url: string,
+  key: string,
+  cookieStore: CookieStoreLike,
+): Promise<boolean> {
+  const sessionUserId = session.user?.id;
+  const accessToken = session.access_token;
+  if (typeof accessToken !== "string" || !accessToken || typeof sessionUserId !== "string" || !sessionUserId) return false;
+
+  const userResp = await fetch(`${url}/auth/v1/user`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+  });
+  if (!userResp.ok) {
+    await fetch(`${url}/auth/v1/logout`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+    });
+    return false;
+  }
+  const user = (await userResp.json()) as { id?: string; email_confirmed_at?: string | null };
+  if (user.id !== sessionUserId || typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at) {
+    await fetch(`${url}/auth/v1/logout`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+    });
+    return false;
+  }
+
+  const profileResp = await fetch(`${url}/rest/v1/staff_profiles`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+  });
+  if (!profileResp.ok) {
+    await fetch(`${url}/auth/v1/logout`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+    });
+    return false;
+  }
+  const profiles = (await profileResp.json()) as Array<{
+    user_id: string;
+    is_active: boolean;
+  }>;
+  const profile = profiles.find((p) => p.user_id === sessionUserId);
+  if (!profile || !profile.is_active) {
+    await fetch(`${url}/auth/v1/logout`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+    });
+    return false;
+  }
+
+  const capabilityResp = await fetch(`${url}/rest/v1/rpc/has_capability`, {
+    cache: "no-store",
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, apikey: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_capability: "admin.access" }),
+  });
+  if (!capabilityResp.ok) {
+    await fetch(`${url}/auth/v1/logout`, { cache: "no-store", method: "POST", headers: { Authorization: `Bearer ${accessToken}`, apikey: key } });
+    return false;
+  }
+  const hasAccess = (await capabilityResp.json()) === true;
+  if (!hasAccess) {
+    await fetch(`${url}/auth/v1/logout`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
+    });
+    return false;
+  }
+
+  // All checks passed — stage cookies.
+  const secure = isSecureUrl(url);
+  const expiresAt =
+    session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600);
+  const value = serializeSession({
+    ...session,
+    expires_at: expiresAt,
+  });
+
+  const maxAge = Math.max(expiresAt - Math.floor(Date.now() / 1000), 0);
+  const cookieEntries = sessionCookieEntries(value, maxAge, secure, cookieStore.getAll());
+  if (!cookieEntries) throw new Error("Admin session cookie payload is too large");
+  cookieStore.setAll(cookieEntries, { "Cache-Control": "no-store" });
+  return true;
+}
+
+/**
  * `password` says what the provider decided about the password itself, for the
  * per-account sign-in throttle: "rejected" (wrong email/password), "verified"
  * (a session was issued, whatever the later staff checks decide) or "unknown"
@@ -248,91 +348,7 @@ export async function signInAdminWithPassword(
     }
     session = (await tokenResp.json()) as AdminSessionValue;
     verified = true;
-    const sessionUserId = session.user?.id;
-    const accessToken = session.access_token;
-    if (typeof accessToken !== "string" || !accessToken || typeof sessionUserId !== "string" || !sessionUserId) return denied();
-
-    const userResp = await fetch(`${url}/auth/v1/user`, {
-      cache: "no-store",
-      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-    });
-    if (!userResp.ok) {
-      await fetch(`${url}/auth/v1/logout`, {
-        cache: "no-store",
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-      });
-      return denied();
-    }
-    const user = (await userResp.json()) as { id?: string; email_confirmed_at?: string | null };
-    if (user.id !== sessionUserId || typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at) {
-      await fetch(`${url}/auth/v1/logout`, {
-        cache: "no-store",
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-      });
-      return denied();
-    }
-
-    const profileResp = await fetch(`${url}/rest/v1/staff_profiles`, {
-      cache: "no-store",
-      headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-    });
-    if (!profileResp.ok) {
-      await fetch(`${url}/auth/v1/logout`, {
-        cache: "no-store",
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-      });
-      return denied();
-    }
-    const profiles = (await profileResp.json()) as Array<{
-      user_id: string;
-      is_active: boolean;
-    }>;
-    const profile = profiles.find((p) => p.user_id === sessionUserId);
-    if (!profile || !profile.is_active) {
-      await fetch(`${url}/auth/v1/logout`, {
-        cache: "no-store",
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-      });
-      return denied();
-    }
-
-    const capabilityResp = await fetch(`${url}/rest/v1/rpc/has_capability`, {
-      cache: "no-store",
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_capability: "admin.access" }),
-    });
-    if (!capabilityResp.ok) {
-      await fetch(`${url}/auth/v1/logout`, { cache: "no-store", method: "POST", headers: { Authorization: `Bearer ${accessToken}`, apikey: key } });
-      return denied();
-    }
-    const hasAccess = (await capabilityResp.json()) === true;
-    if (!hasAccess) {
-      await fetch(`${url}/auth/v1/logout`, {
-        cache: "no-store",
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, apikey: key },
-      });
-      return denied();
-    }
-
-    // All checks passed — stage cookies.
-    const secure = isSecureUrl(url);
-    const expiresAt =
-      session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600);
-    const value = serializeSession({
-      ...session,
-      expires_at: expiresAt,
-    });
-
-    const maxAge = Math.max(expiresAt - Math.floor(Date.now() / 1000), 0);
-    const cookieEntries = sessionCookieEntries(value, maxAge, secure, cookieStore.getAll());
-    if (!cookieEntries) throw new Error("Admin session cookie payload is too large");
-    cookieStore.setAll(cookieEntries, { "Cache-Control": "no-store" });
+    if (!(await stageVerifiedAdminSession(session, url, key, cookieStore))) return denied();
     return { allowed: true, password: "verified" };
   } catch {
     // On any failure, attempt logout to clear partial state.
@@ -348,6 +364,45 @@ export async function signInAdminWithPassword(
       }
     }
     return denied();
+  }
+}
+
+/**
+ * Google sign-in for staff: exchange the PKCE code from Supabase's Google
+ * redirect, then apply exactly the same staff checks as password sign-in.
+ * A Google account that is not active staff with admin.access gets no cookie
+ * and its fresh session is revoked.
+ */
+export async function signInAdminWithGoogleCode(
+  code: string,
+  codeVerifier: string,
+  cookieStore: CookieStoreLike,
+): Promise<{ allowed: boolean; userId: string | null; email: string | null }> {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const none = { allowed: false, userId: null, email: null };
+  if (!code || code.length > 512 || !codeVerifier || !isPublishableKey(key) || !isSecureUrl(url) || !url || !key) return none;
+  let session: (AdminSessionValue & { user?: { id: string; email?: string } }) | null = null;
+  try {
+    const tokenResp = await fetch(`${url}/auth/v1/token?grant_type=pkce`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ auth_code: code, code_verifier: codeVerifier }),
+    });
+    if (!tokenResp.ok) return none;
+    session = (await tokenResp.json()) as AdminSessionValue & { user?: { id: string; email?: string } };
+    const userId = session.user?.id ?? null;
+    const email = typeof session.user?.email === "string" ? session.user.email : null;
+    const allowed = await stageVerifiedAdminSession(session, url, key, cookieStore);
+    return { allowed, userId, email };
+  } catch {
+    if (session?.access_token) {
+      try {
+        await fetch(`${url}/auth/v1/logout`, { cache: "no-store", method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, apikey: key } });
+      } catch { /* ignore */ }
+    }
+    return none;
   }
 }
 

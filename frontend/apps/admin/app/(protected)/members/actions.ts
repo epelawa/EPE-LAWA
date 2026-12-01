@@ -25,7 +25,9 @@ export async function deleteMember(form: FormData) {
   if (error) {
     const reason = error.message === "forbidden" ? "delete-denied"
       : error.message === "member_delete_forbidden" || error.message === "member_not_found" ? "delete-mismatch"
+      : error.message === "member_has_orders" ? "delete-orders"
       : "delete-failed";
+    if (reason === "delete-failed") console.error("admin_member_delete failed", { code: error.code, message: error.message?.slice(0, 80) });
     return await redirect(adminHref(`/members?status=${reason}`));
   }
   revalidatePath("/admin/members"); revalidatePath("/members");
