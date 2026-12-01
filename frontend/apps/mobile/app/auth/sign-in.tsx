@@ -154,6 +154,12 @@ export default function SignInScreen() {
                 </AppText>
               </Pressable>
 
+              <Pressable onPress={() => router.push("/auth/sign-up")} hitSlop={8} accessibilityRole="link">
+                <AppText variant="caption" style={styles.link}>
+                  New to EPE LAWA? Create an account
+                </AppText>
+              </Pressable>
+
               <AppText variant="caption" style={styles.legal}>
                 By continuing you agree to our{" "}
                 <Link href={`${SITE_ORIGIN}/terms`} style={styles.link}>
