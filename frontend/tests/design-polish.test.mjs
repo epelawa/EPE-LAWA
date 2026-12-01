@@ -294,3 +294,12 @@ test("the notification onboarding card is compact", () => {
   const mobile = onboarding.match(/@media \(max-width: 600px\) \{[\s\S]*?\n\}\n/)?.[0] ?? "";
   assert.match(mobile, /padding: 18px 20px max\(18px, env\(safe-area-inset-bottom\)\);/, "the mobile card is shorter too");
 });
+
+test("homepage shortcut tiles keep their colour gradients (client request)", () => {
+  const homeCss = read("frontend/apps/main/app/home-client-refresh.css");
+  for (const gradient of ["#2458b1, #071d49", "#258052, #075235", "#7956ad, #493274", "#b9582b, #82371e", "#167c93, #085469", "#415cab, #24396e"]) {
+    assert.ok(homeCss.includes(`linear-gradient(145deg, ${gradient})`), `shortcut gradient ${gradient} is present`);
+  }
+  assert.doesNotMatch(homeCss, /\.home-shortcuts a:nth-child\(6\) \{ background: #fff/, "tiles are not flattened back to white");
+  assert.ok(homeCss.lastIndexOf(".home-shortcuts a:hover { color: white;") > homeCss.lastIndexOf(".home-shortcuts a:hover { color: #294b91"), "the white-on-colour hover wins");
+});
