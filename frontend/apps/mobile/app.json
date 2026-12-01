@@ -6,6 +6,18 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF9F5"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FAF9F5"
+      }
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
