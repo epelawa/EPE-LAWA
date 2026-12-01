@@ -5,8 +5,9 @@ import "@epelawa/ui/forms.css";
 import "./globals.css";
 import "./native-controls.css";
 
-export const dynamic = "force-dynamic";
-
+// Pages still render per request today because the layout reads the
+// per-request CSP nonce (headers) and the language cookie, but the explicit
+// whole-app dynamic opt-out is gone so per-page ISR can be adopted later.
 export const viewport: Viewport = { themeColor: "#F1F4FA" };
 
 import type { Metadata, Viewport } from "next";

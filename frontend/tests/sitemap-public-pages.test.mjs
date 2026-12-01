@@ -14,7 +14,7 @@ test("public sitemap includes the intended public collection indexes and exclude
 test("robots policy is crawler-neutral, excludes private admin paths, and advertises the sitemap", () => {
   assert.match(robotsSource, /userAgent:\s*"\*"/);
   assert.match(robotsSource, /allow:\s*"\/"/);
-  assert.match(robotsSource, /disallow:\s*\["\/admin"\]/);
+  assert.match(robotsSource, /disallow:\s*\["\/admin", "\/api\/", "\/login", "\/auth", "\/dashboard"\]/);
   assert.match(robotsSource, /sitemap:\s*absoluteUrl\("\/sitemap\.xml"\)/);
 });
 
