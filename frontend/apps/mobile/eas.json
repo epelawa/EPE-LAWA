@@ -13,7 +13,8 @@
       "env": {
         "EXPO_NO_TELEMETRY": "1",
         "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "PNPM_VERSION": "10.34.9",
+        "npm_config_minimum_release_age": "0"
       }
     },
     "preview": {
@@ -25,7 +26,8 @@
       "env": {
         "EXPO_NO_TELEMETRY": "1",
         "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "PNPM_VERSION": "10.34.9",
+        "npm_config_minimum_release_age": "0"
       }
     },
     "production": {
@@ -37,7 +39,8 @@
       "env": {
         "EXPO_NO_TELEMETRY": "1",
         "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "PNPM_VERSION": "10.34.9",
+        "npm_config_minimum_release_age": "0"
       }
     }
   },
