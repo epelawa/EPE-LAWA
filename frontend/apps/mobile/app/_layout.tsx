@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { colors } from "../src/theme";
 import { ErrorBoundary } from "../src/components/ui/error-boundary";
 import { OfflineBanner } from "../src/components/ui/offline-banner";
+import { MiniPlayer } from "../src/components/ui/mini-player";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 
 const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ export default function RootLayout() {
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             </Stack>
+            <MiniPlayer />
           </Gate>
         </QueryClientProvider>
         <StatusBar style="light" />
