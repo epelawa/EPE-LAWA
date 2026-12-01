@@ -2,10 +2,10 @@ packages:
   - 'frontend/apps/*'
   - 'frontend/packages/*'
   - 'backend/packages/*'
+minimumReleaseAge: 1440
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
 # postinstall binary download approved. Everything else is explicitly denied.
-# allowBuilds is the pnpm 11 setting (backported to pnpm 10.34+) — the EAS
-# build worker runs pnpm 11, so the legacy onlyBuiltDependencies key is gone.
+# allowBuilds is supported by pnpm 10.34+ and pnpm 11.
 allowBuilds:
   esbuild: true
   '@firebase/util': false
