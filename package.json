@@ -40,10 +40,5 @@
   },
   "dependencies": {
     "@swc/helpers": "^0.5.23"
-  },
-  "pnpm": {
-    "overrides": {
-      "react-native-worklets": "0.13.1"
-    }
   }
 }

@@ -10,3 +10,6 @@ onlyBuiltDependencies:
 # @grpc/grpc-js ~1.9, which has GHSA-m9gg-hp2v-232j. 1.13.6+ is the fix.
 overrides:
   '@grpc/grpc-js': '^1.13.6'
+  # reanimated 4.7.1 peers react-native-worklets 0.13.x; pin the release that
+  # is older than EAS's pnpm minimumReleaseAge supply-chain cutoff.
+  'react-native-worklets': '0.13.1'
