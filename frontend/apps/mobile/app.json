@@ -24,7 +24,14 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-image",
-      "expo-audio"
+      "expo-audio",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow EPE LAWA to use your location to find nearby places and routes. Your location is rounded to about 100 m and never saved."
+        }
+      ]
     ],
     "extra": {
       "router": {

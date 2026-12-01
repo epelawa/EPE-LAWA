@@ -38,8 +38,16 @@ function parseLocation(location: unknown, legacyOrigin: unknown): LocationContex
     ?? (legacyOrigin && typeof legacyOrigin === "object" ? parseLocationContext({ ...(legacyOrigin as Record<string, unknown>), source: "gps" }) : null);
 }
 
-/** Browsers always send Origin (or Sec-Fetch-Site) on a same-site fetch POST; anything else is a script elsewhere. */
+/** Browsers always send Origin (or Sec-Fetch-Site) on a same-site fetch POST; anything else is a script elsewhere.
+ *  The Android app is the one sanctioned non-browser client: its fetches carry the
+ *  `x-epelawa-app` marker, no cookies and no Sec-Fetch-Site header. A browser cannot
+ *  forge this combination — a cross-site fetch with a custom header would trigger a CORS
+ *  preflight this endpoint never answers — and this route uses no ambient credentials
+ *  (service-role internally, sessions never), so CSRF is not applicable to it. */
 function sameSite(request: Request): boolean {
+  if (request.headers.get("x-epelawa-app") === "mobile"
+    && request.headers.get("cookie") === null
+    && request.headers.get("sec-fetch-site") === null) return true;
   const origin = request.headers.get("origin");
   if (origin) return origin === new URL(request.url).origin;
   const site = request.headers.get("sec-fetch-site");
