@@ -12,14 +12,31 @@ import "server-only";
 export type DispatchResult =
   | { ok: true }
   | { ok: false; reason: "unconfigured"; missing: string[] }
+  | { ok: false; reason: "approval-required" | "approval-unavailable" }
   | { ok: false; reason: "rejected" | "unavailable" };
 
 const API_ROOT = "https://api.github.com";
+const WORKFLOW_REPO = "epelawa/EPE-LAWA";
+
+function isCanonicalRepo(repo: string): boolean {
+  return repo.toLowerCase() === WORKFLOW_REPO.toLowerCase();
+}
+
+function hasRequiredReviewer(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const rules = (payload as { protection_rules?: unknown }).protection_rules;
+  if (!Array.isArray(rules)) return false;
+  return rules.some((rule) => {
+    if (!rule || typeof rule !== "object" || Array.isArray(rule)) return false;
+    const candidate = rule as { type?: unknown; reviewers?: unknown };
+    return candidate.type === "required_reviewers" && Array.isArray(candidate.reviewers) && candidate.reviewers.length > 0;
+  });
+}
 
 export function backupDispatchConfigured(): boolean {
   const token = process.env.BACKUP_DISPATCH_TOKEN?.trim();
   const repo = process.env.BACKUP_WORKFLOW_REPO?.trim();
-  return Boolean(token && repo && /^[\w.-]+\/[\w.-]+$/.test(repo));
+  return Boolean(token && repo && isCanonicalRepo(repo));
 }
 
 export async function dispatchBackupWorkflow(
@@ -30,11 +47,10 @@ export async function dispatchBackupWorkflow(
   const repo = process.env.BACKUP_WORKFLOW_REPO?.trim();
   const ref = process.env.BACKUP_WORKFLOW_REF?.trim() || "main";
 
-  if (!token || !repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    const missing = [
-      "BACKUP_DISPATCH_TOKEN",
-      "BACKUP_WORKFLOW_REPO",
-    ].filter(name => !({ BACKUP_DISPATCH_TOKEN: token, BACKUP_WORKFLOW_REPO: repo }[name]));
+  if (!token || !repo || !isCanonicalRepo(repo)) {
+    const missing: string[] = [];
+    if (!token) missing.push("BACKUP_DISPATCH_TOKEN");
+    if (!repo || !isCanonicalRepo(repo)) missing.push("BACKUP_WORKFLOW_REPO");
     return { ok: false, reason: "unconfigured", missing };
   }
   if (workflowFile !== "db-backup.yml" && workflowFile !== "db-restore.yml") {
@@ -42,6 +58,26 @@ export async function dispatchBackupWorkflow(
   }
 
   try {
+    if (workflowFile === "db-restore.yml") {
+      const environment = await fetch(
+        `${API_ROOT}/repos/${repo}/environments/production-restore`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          signal: AbortSignal.timeout(8_000),
+          cache: "no-store",
+        },
+      );
+      if (environment.status === 404) return { ok: false, reason: "approval-required" };
+      if (!environment.ok) return { ok: false, reason: "approval-unavailable" };
+      if (!hasRequiredReviewer(await environment.json())) {
+        return { ok: false, reason: "approval-required" };
+      }
+    }
+
     const response = await fetch(
       `${API_ROOT}/repos/${repo}/actions/workflows/${workflowFile}/dispatches`,
       {

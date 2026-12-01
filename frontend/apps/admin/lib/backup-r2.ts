@@ -13,6 +13,7 @@ export type BackupObject = {
   key: string;
   size: number;
   uploaded: string | null;
+  restorable: boolean;
 };
 
 export type BackupListResult =
@@ -30,7 +31,7 @@ const MAX_LIST_PAGES = 5;
 const OBJECTS_ENDPOINT =
   "https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/{bucket}/objects";
 
-/** Keys we generate: db-backups/< UTC-stamp >/< base >.sql.gz[.sha256] */
+/** Safe database dump objects in the private backup prefix, including legacy SQL dumps. */
 export function isBackupKey(key: string): boolean {
   return (
     key.startsWith(BACKUP_PREFIX) &&
@@ -39,8 +40,13 @@ export function isBackupKey(key: string): boolean {
     !key.includes("..") &&
     !key.includes("\\") &&
     !/[\u0000-\u001f\u007f]/.test(key) &&
-    /\.(sql\.gz|sql\.gz\.sha256)$/.test(key)
+    /\.(dump|sql\.gz)$/.test(key)
   );
+}
+
+/** Current workflow archives use custom-format pg_dump and this exact object-key convention. */
+export function isRestorableBackupKey(key: string): boolean {
+  return /^db-backups\/\d{8}T\d{6}Z-run\d+\/epelawa-\d{8}T\d{6}Z-run\d+\.dump$/.test(key);
 }
 
 /** Parse one Cloudflare R2 List Objects v4 page without trusting its shape. */
@@ -70,7 +76,12 @@ export function parseBackupListPayload(body: unknown): BackupPageResult {
     const size = typeof object.size === "number" && Number.isSafeInteger(object.size) && object.size >= 0 ? object.size : 0;
     const rawDate = typeof object.last_modified === "string" ? object.last_modified : object.uploaded;
     const uploaded = typeof rawDate === "string" && Number.isFinite(Date.parse(rawDate)) ? rawDate : null;
-    byKey.set(object.key, { key: object.key, size, uploaded });
+    byKey.set(object.key, {
+      key: object.key,
+      size,
+      uploaded,
+      restorable: isRestorableBackupKey(object.key),
+    });
   }
 
   const backups = [...byKey.values()].sort((a, b) => {
