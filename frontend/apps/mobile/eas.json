@@ -9,6 +9,11 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_NO_TELEMETRY": "1",
+        "NODE_VERSION": "22",
+        "PNPM_VERSION": "10.34.9"
       }
     },
     "preview": {
@@ -16,14 +21,24 @@
       "android": {
         "buildType": "apk"
       },
-      "channel": "preview"
+      "channel": "preview",
+      "env": {
+        "EXPO_NO_TELEMETRY": "1",
+        "NODE_VERSION": "22",
+        "PNPM_VERSION": "10.34.9"
+      }
     },
     "production": {
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
       },
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "EXPO_NO_TELEMETRY": "1",
+        "NODE_VERSION": "22",
+        "PNPM_VERSION": "10.34.9"
+      }
     }
   },
   "submit": {
