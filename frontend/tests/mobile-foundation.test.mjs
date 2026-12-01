@@ -1,8 +1,10 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const mobile = (p) => readFileSync(new URL(`../apps/mobile/${p}`, import.meta.url), "utf8");
+const mobileUrl = (p) => new URL(`../apps/mobile/${p}`, import.meta.url);
+const mobile = (p) => readFileSync(mobileUrl(p), "utf8");
 const pkg = JSON.parse(mobile("package.json"));
 const appJson = JSON.parse(mobile("app.json"));
 
@@ -52,5 +54,28 @@ test("no fabricated radio streams or secrets in the mobile source", () => {
   assert.ok(!/zeno\.fm|voltsradio|elektranbroadcast/.test(supabase), "streams live in Stage 5 from verified sources only");
   for (const file of ["app/_layout.tsx", "src/stores/auth.ts", "src/lib/supabase.ts"]) {
     assert.ok(!/(API_KEY|SECRET|TOKEN)\s*=\s*["'][A-Za-z0-9]/.test(mobile(file)), `secret-looking literal in ${file}`);
+  }
+});
+
+test("the app root route forwards cold starts to Home (no unmatched-route screen)", () => {
+  const root = mobile("app/index.tsx");
+  assert.match(root, /Redirect href="\/\(tabs\)\/home"/);
+});
+
+test("unknown deep links land on a branded not-found screen", () => {
+  const nf = mobile("app/+not-found.tsx");
+  assert.ok(nf.includes("Page not found"));
+  assert.ok(nf.includes('router.replace("/(tabs)/home")'));
+});
+
+test("brand assets exist and app.json wires icon, splash and adaptive icon", () => {
+  const appJson = JSON.parse(mobile("app.json"));
+  assert.equal(appJson.expo.icon, "./assets/icon.png");
+  assert.equal(appJson.expo.splash.image, "./assets/splash-icon.png");
+  assert.equal(appJson.expo.splash.backgroundColor, "#FAF9F5");
+  assert.equal(appJson.expo.android.adaptiveIcon.foregroundImage, "./assets/adaptive-icon.png");
+  for (const file of ["assets/icon.png", "assets/adaptive-icon.png", "assets/splash-icon.png"]) {
+    const stat = statSync(fileURLToPath(mobileUrl(file)));
+    assert.ok(stat.size > 10_000, `${file} looks empty`);
   }
 });
