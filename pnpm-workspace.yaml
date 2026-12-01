@@ -3,10 +3,17 @@ packages:
   - 'frontend/packages/*'
   - 'backend/packages/*'
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
-# postinstall binary download approved. Everything else stays blocked.
-onlyBuiltDependencies:
-  - esbuild
+# postinstall binary download approved. Everything else is explicitly denied.
+# allowBuilds is the pnpm 11 setting (backported to pnpm 10.34+) — the EAS
+# build worker runs pnpm 11, so the legacy onlyBuiltDependencies key is gone.
+allowBuilds:
+  esbuild: true
+  '@firebase/util': false
+  protobufjs: false
 # firebase (browser messaging only; Firestore is unused) still pins
 # @grpc/grpc-js ~1.9, which has GHSA-m9gg-hp2v-232j. 1.13.6+ is the fix.
 overrides:
   '@grpc/grpc-js': '^1.13.6'
+  # reanimated 4.7.1 peers react-native-worklets 0.13.x; pin the release that
+  # is older than EAS's pnpm minimumReleaseAge supply-chain cutoff.
+  'react-native-worklets': '0.13.1'
