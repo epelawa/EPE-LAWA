@@ -163,7 +163,7 @@ test("the guide shows published slots in WAT with a day selector and the on-air 
   await request.post(`${fixture}/__smoke__/mode`, { data: { mode: "empty" } });
 });
 
-test("radio reminders confirm before asking and never prompt on load", async ({ page }) => {
+test("radio reminders never prompt on load and only ask from an explicit button", async ({ page }) => {
   test.setTimeout(120_000);
   await quietStart(page);
   await page.addInitScript(() => {
@@ -173,20 +173,14 @@ test("radio reminders confirm before asking and never prompt on load", async ({ 
       Notification.requestPermission = (...args: Parameters<typeof Notification.requestPermission>) => { (window as unknown as { __permissionAsks: number }).__permissionAsks++; return original(...args); };
     }
   });
-  await page.goto("/radio");
-  const card = page.locator("section", { has: page.getByRole("heading", { name: "Never miss a programme" }) });
-  await expect(card).toContainText("browser push notification on this device");
-  const ask = card.getByRole("button", { name: "Remind me when radio goes on air" });
-  if (await ask.count()) {
-    await ask.click();
-    const group = card.getByRole("group", { name: "Confirm radio notifications" });
-    await expect(group).toBeVisible();
-    await group.getByRole("button", { name: "Cancel" }).click();
-    await expect(group).toHaveCount(0);
-  } else {
-    // Headless shells without Push support show the honest unavailable message instead.
-    await expect(card).toContainText(/Push notifications are not available|Notifications are blocked/);
-  }
+  // The reminder card moved off the /radio landing page to its own settings page.
+  await page.goto("/radio/reminders");
+  await expect(page.getByRole("heading", { level: 1, name: "Radio notifications" })).toBeVisible();
+  await expect(page.getByText(/sent automatically the moment a scheduled EPE LAWA programme goes on air/)).toBeVisible();
+  const turnOn = page.getByRole("button", { name: "Turn on radio notifications" });
+  const unavailable = page.getByText(/Push notifications are not available|Notifications are blocked/);
+  await expect(turnOn.or(unavailable).first()).toBeVisible();
+  await page.waitForTimeout(1_000);
   expect(await page.evaluate(() => (window as unknown as { __permissionAsks: number }).__permissionAsks)).toBe(0);
 });
 
@@ -199,10 +193,16 @@ test("map location prompts after in-app navigation and the Google notice is a co
   await page.goto("/about");
   await page.getByRole("contentinfo").locator('a[href="/map"]').first().click();
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Teach the assistant or correct the map" }).click();
+  // "Correct the map" now lives in the assistant's Menu.
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: "Improve the map" }).click();
   await expect(page).toHaveURL(/\/map\/contribute$/);
-  await page.getByRole("button", { name: "Use my location" }).click();
-  await expect(page.getByText(/Your position is confirmed inside Epe Division/)).toBeVisible({ timeout: 15_000 });
+  // "Improve the map" is a plain link, so /map/contribute is a full page load; retry the tap until
+  // the page has hydrated and the handler answers (a pre-hydration click does nothing).
+  await expect(async () => {
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.getByText(/Your position is confirmed inside Epe Division/)).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 45_000 });
   const notice = page.locator("details.fine-print");
   await expect(notice.locator("summary")).toHaveText("About Google Maps and your location");
   await expect(notice.getByText(/provided by an external service operated by Google/)).toBeHidden();

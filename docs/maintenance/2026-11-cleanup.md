@@ -215,3 +215,34 @@ account, and the staff login had no limit at all. Both sign-in forms now share a
   - The unused Supabase preconnect is now a dns-prefetch.
   - The support bubble animates only opacity and transform.
   - Each "Read story" link has a distinct accessible name.
+
+## Turns 33–34 (December 2026): staff Google start, font path fix, browser smoke realigned
+
+- **Staff "Continue with Google"** (turn 33) is a plain link to the GET route
+  `/admin/auth/google/start?next=<path>`. The route checks the sign-in rate budget and the trusted
+  origin, sets the state and PKCE cookie, and redirects (303) to Google. The old server action is gone.
+  The link is a plain `<a>`, not `next/link`, so prefetching never starts a sign-in flow.
+- **Font regression from `experimental.inlineCss` (fixed in turn 34):**
+  - **Cause:** with `inlineCss`, Next 16's webpack CSS loader uses `publicPath: "/"`. Every bundled
+    CSS `url()` asset was emitted as `/static/media/…` instead of `/_next/static/media/…`, which
+    returns 404. The four Plus Jakarta Sans files failed after #350, and the site fell back to
+    system fonts.
+  - **Fix:** the main app imports its own `app/fonts.css`, which points at `public/fonts/`. The loader
+    never rewrites root-relative URLs. The file names carry a content hash, and `next.config.ts`
+    serves `/fonts/*` as `immutable` for one year. The proxy matcher skips `/fonts/`.
+  - **If the font files change:** copy them again and rename them with the new hash. The admin app
+    does not inline CSS and still imports `@epelawa/ui/fonts.css`.
+  - **Guard:** `frontend/tests/typography-font.test.mjs` fails if main imports the package font CSS
+    again, or if any main stylesheet gains a relative `url()`.
+- **Browser smoke had been red since PR #329 (29 November).** The specs had not followed copy and UX
+  changes made since then. They now match:
+  - the homepage h1 "The Voice of Epe Division";
+  - the drawer dialog name and its accordion groups (only "Read" starts open);
+  - the community panel heading;
+  - the "Sponsored placement" card;
+  - the streaming (NDJSON) map assistant and its labels; "Improve the map" now lives in the menu;
+  - the radio reminders, which moved to `/radio/reminders`;
+  - the radio Yorùbá headings.
+  Rotation tests dispatch a scroll first, because hero motion waits for the first interaction.
+- **Push schedule origin:** `push_schedule_settings.site_origin` is `https://epelawa.com`. It was
+  previously the `vercel.app` alias. The pg_net calls still return 202.

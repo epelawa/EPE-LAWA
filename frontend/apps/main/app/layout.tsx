@@ -1,4 +1,4 @@
-import "@epelawa/ui/fonts.css";
+import "./fonts.css";
 import "@epelawa/ui/tokens.css";
 import "@epelawa/ui/ui.css";
 import "@epelawa/ui/forms.css";
