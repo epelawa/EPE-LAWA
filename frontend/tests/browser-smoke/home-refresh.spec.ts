@@ -18,11 +18,17 @@ async function activePhotoKey(page: Page) {
   return page.locator(".home-hero__photo").evaluate((image) => (image as HTMLImageElement).currentSrc || (image as HTMLImageElement).src);
 }
 
+// Decorative motion waits for the visitor's first scroll, tap or key press (lib/first-interaction.ts),
+// so tests that check rotation dispatch a scroll first without moving the pointer or focus.
+async function armHeroMotion(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new Event("scroll")));
+}
+
 async function openHome(page: Page, request: APIRequestContext) {
   await setFixtureMode(request, "empty");
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "Stay Connected, Stay Informed" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" })).toBeVisible();
   await waitForHeroImage(page);
   await expect(page.locator(".site-preloader")).toHaveCount(0);
 }
@@ -46,14 +52,14 @@ test("homepage offers compact news, radio and community navigation", async ({ pa
 test("home advertising invitation sits before Latest News and opens advertising information", async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page, request);
-  const invite = page.getByRole("complementary", { name: "Advertising opportunities" });
+  const invite = page.getByRole("complementary", { name: "Sponsored placement" });
   const latestNews = page.getByRole("heading", { name: "Latest News" });
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(invite).toBeVisible();
     await expect(invite.getByText("Advertise here", { exact: true })).toBeVisible();
     await expect(invite.getByText("Put your business in the spotlight.")).toBeVisible();
-    await expect(invite.getByText("Connect with people discovering Epe LAWA.")).toBeVisible();
+    await expect(invite.getByText("Connect with people discovering EPE LAWA.")).toBeVisible();
     const card = await invite.boundingBox();
     const news = await latestNews.boundingBox();
     expect(card!.y + card!.height).toBeLessThanOrEqual(news!.y);
@@ -68,6 +74,7 @@ test("hero pauses while keyboard focus is inside and resumes after focus leaves"
   test.setTimeout(40_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await openHome(page, request);
+  await armHeroMotion(page);
   const link = page.getByRole("link", { name: "Read latest news", exact: true });
   await link.focus();
   const photo = await activePhotoKey(page);
@@ -90,6 +97,7 @@ test("reduced motion disables hero autoplay while retaining the accessible slide
   const carousel = page.locator('[aria-roledescription="carousel"]');
   const slide = carousel.locator('[aria-roledescription="slide"]');
   await expect(slide).toHaveAttribute("role", "group");
+  await armHeroMotion(page);
   const initialPhoto = await activePhotoKey(page);
   await page.waitForTimeout(rotationWindowMs);
   expect(await activePhotoKey(page)).toBe(initialPhoto);
@@ -101,6 +109,7 @@ test("hero photos rotate without a visible pause button", async ({ page, request
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await openHome(page, request);
   await expect(page.getByRole("button", { name: /pause photos|play photos/i })).toHaveCount(0);
+  await armHeroMotion(page);
   const initialPhoto = await activePhotoKey(page);
   await page.waitForTimeout(rotationWindowMs + 500);
   expect(await activePhotoKey(page)).not.toBe(initialPhoto);
@@ -122,7 +131,7 @@ test("hero streams before slow news and only news displays a skeleton", async ({
   expect(response.ok()).toBeTruthy();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/", { waitUntil: "commit" });
-  await expect(page.getByRole("heading", { level: 1, name: "Stay Connected, Stay Informed" })).toBeVisible({ timeout: 4000 });
+  await expect(page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" })).toBeVisible({ timeout: 4000 });
   await expect(page.getByRole("status", { name: "Latest news" })).toBeVisible();
   await expect(page.locator(".home-news-skeleton__card")).toHaveCount(3);
   await expect(page.locator(".home-hero__brand")).toHaveCount(0);

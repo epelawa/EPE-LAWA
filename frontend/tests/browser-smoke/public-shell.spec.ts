@@ -55,9 +55,9 @@ for (const width of viewportWidths) {
     await page.goto("/");
 
     await expect(page.locator("main#main")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "Stay Connected, Stay Informed" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" })).toBeVisible();
     await expect(page.locator(".home-hero__client-art")).toHaveCount(0);
-    await expect(page.locator(".site-head--home").getByText("The Voice of Epe Division")).toBeVisible();
+    await expect(page.locator(".site-head--home .home-brand-tagline")).toBeVisible();
     await expect(page.locator(".site-head__menu .menu-lines span")).toHaveCount(2);
     const background = await page.locator("body").evaluate((body) => ({ image: getComputedStyle(body).backgroundImage, size: getComputedStyle(body).backgroundSize }));
     expect(background.image).not.toContain("linear-gradient(90deg");
@@ -183,11 +183,12 @@ for (const width of [320, 375, 768, 1024] as const) {
       await tabUntilFocused(page, menuButton);
       await page.keyboard.press("Enter");
 
-      const drawer = page.getByRole("dialog", { name: "Find your place in Epe." });
+      const drawer = page.getByRole("dialog", { name: "The Voice of Epe Division" });
       await expect(drawer).toBeVisible();
       const closeButton = drawer.getByRole("button", { name: "Close navigation menu" });
       await expect(closeButton).toBeFocused();
-      await expect(drawer.getByRole("link", { name: /Forum/i })).toHaveAttribute("href", "/forum");
+      // Collapsed accordion panels are inert, so check the Forum link by its href rather than its role.
+      await expect(drawer.locator('a[href="/forum"]')).toHaveCount(1);
       await page.keyboard.press("Shift+Tab");
       await expect(drawer.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
@@ -197,6 +198,8 @@ for (const width of [320, 375, 768, 1024] as const) {
       await page.keyboard.press("Enter");
       await expect(drawer).toBeVisible();
       await expect(closeButton).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(drawer.getByRole("button", { name: "Read", exact: true })).toBeFocused();
       await page.keyboard.press("Tab");
       const drawerNewsLink = drawer.getByRole("link", { name: newsLinkName });
       await expect(drawerNewsLink).toBeFocused();

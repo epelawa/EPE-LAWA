@@ -81,14 +81,18 @@ test("radio keeps listening separate from listings and reminder settings", async
 
 test("Yorùbá preference survives a reload and translates radio guidance", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("epelawa_cookie_consent", "true"));
+  // The inline reminder card left /radio (it now lives on /radio/reminders), so check the page's own headings.
   await page.goto("/radio");
-  await expect(page.getByRole("heading", { name: "Never miss a programme" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "The sound of Epe." })).toBeVisible();
   const language = page.getByRole("group", { name: "Language / Èdè" }).filter({ visible: true });
   await language.getByRole("button", { name: "YO Yorùbá" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "yo");
-  await expect(page.getByRole("heading", { name: "Má ṣe pàdánù ètò kankan" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ohùn Ẹ̀pẹ́." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Máa ṣàwárí lọ" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "yo");
   await expect(page.getByRole("heading", { name: "Máa ṣàwárí lọ" })).toBeVisible();
   await language.getByRole("button", { name: "EN English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { name: "Never miss a programme" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Keep exploring" })).toBeVisible();
 });

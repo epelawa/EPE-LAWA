@@ -58,6 +58,9 @@ test("search, category, verified filter, sorting and pagination keep each other'
   await expect(page).toHaveURL(/category=trades/);
   // Filters sheet: verified only.
   await page.getByRole("navigation", { name: "Business categories" }).getByRole("link", { name: "All" }).click();
+  // Let the "All" navigation land before opening the sheet, or the re-render drops the open state.
+  await expect(page).not.toHaveURL(/category=/);
+  await expect(page.getByRole("navigation", { name: "Business categories" }).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: /^Filters/ }).click();
   const dialog = page.getByRole("dialog", { name: "Filter businesses" });
   await expect(dialog).toBeVisible();

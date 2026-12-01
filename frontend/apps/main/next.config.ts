@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
     // PageSpeed: the homepage waited on six render-blocking stylesheets (about 820 ms on a
     // throttled phone). Inlining them as <style> in the server HTML removes that round trip.
-    // Production builds only. To undo, delete this line; nothing else depends on it.
+    // Production builds only. To undo, delete this line. Side effect: bundled CSS url() assets
+    // get a "/static/media" path that 404s, so fonts live in public/fonts (see app/fonts.css).
     inlineCss: true,
   },
   async headers() {
@@ -43,6 +44,10 @@ const nextConfig: NextConfig = {
         // NEXT_PUBLIC_SITE_URL so the Cloud Run domain is never hardcoded.
         { key: "Access-Control-Allow-Origin", value: siteUrl },
       ],
+    }, {
+      // Self-hosted fonts (app/fonts.css). Names carry a content hash, so they never change in place.
+      source: "/fonts/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     }, {
       source: "/admin/:path*",
       headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" }],

@@ -78,5 +78,6 @@ export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Self-hosted fonts (public/fonts) skip the proxy too: static, immutable, and needed early in the render.
+  matcher: ["/((?!_next/static|_next/image|fonts/|favicon.ico).*)"],
 };

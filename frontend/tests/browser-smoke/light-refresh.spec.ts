@@ -20,7 +20,7 @@ test("light mode ignores old dark preferences and the public drawer keeps only a
   await expect(page.getByRole("button", { name: /appearance|dark mode|light mode|theme/i })).toHaveCount(0);
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await page.getByRole("button", { name: "Open navigation menu" }).click();
-  const drawer = page.getByRole("dialog", { name: "Find your place in Epe." });
+  const drawer = page.getByRole("dialog", { name: "The Voice of Epe Division" });
   await expect(drawer).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("navigation-drawer.png"), fullPage: false });
   await expect(drawer.locator(".drawer-group")).toHaveCount(4);
@@ -39,11 +39,14 @@ test("light mode ignores old dark preferences and the public drawer keeps only a
   await expect(drawer).toBeHidden();
   await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeFocused();
   await page.getByRole("button", { name: "Open navigation menu" }).click();
-  await page.getByRole("dialog", { name: "Find your place in Epe." }).locator('a[href="/news"]').click();
+  await page.getByRole("dialog", { name: "The Voice of Epe Division" }).locator('a[href="/news"]').click();
   await expect(page).toHaveURL(/\/news$/);
   await expect(page.getByRole("heading", { level: 1, name: "News" })).toBeVisible();
   await page.getByRole("button", { name: "Open navigation menu" }).click();
-  await page.getByRole("dialog", { name: "Find your place in Epe." }).getByRole("link", { name: "Photo credits", exact: true }).click();
+  // Drawer groups are an accordion: only "Read" starts open, so expand "EPE LAWA" first.
+  const reopened = page.getByRole("dialog", { name: "The Voice of Epe Division" });
+  await reopened.getByRole("button", { name: "EPE LAWA", exact: true }).click();
+  await reopened.getByRole("link", { name: "Photo credits", exact: true }).click();
   await expect(page).toHaveURL(/\/photo-credits$/);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.goto("/login");
@@ -71,7 +74,7 @@ test("phone hero copy and CTA remain visible above the cookie notice", async ({ 
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto("/");
   const hero = page.locator(".home-hero__visual");
-  const title = page.getByRole("heading", { level: 1, name: "Stay Connected, Stay Informed" });
+  const title = page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" });
   const actions = page.locator(".home-hero__actions");
   const notice = page.getByRole("region", { name: "Storage notice" });
   await expect(notice).toBeVisible();
@@ -91,7 +94,7 @@ test("connection panel precedes the footer and hero images have no overlay contr
     await page.goto("/");
     const panel = page.locator(".connection-panel");
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "Good things begin with connection." })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Add your town's history" })).toBeVisible();
     await expect(panel.locator(".connection-panel__icon svg")).toBeVisible();
     await expect(page.getByText("Explore Sections", { exact: true })).toHaveCount(0);
     await expect(page.locator(".home-hero__quicknav")).toHaveCount(0);
