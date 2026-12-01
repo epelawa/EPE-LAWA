@@ -1,0 +1,36 @@
+import { create } from "zustand";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase";
+
+/**
+ * Guest-first auth (master prompt Part 3.3 / Part 12): the app opens without
+ * an account; `session` is null for guests and protected actions hand off to
+ * auth preserving intent. Sessions rest in SecureStore (see lib/supabase.ts).
+ */
+type AuthStore = {
+  ready: boolean;
+  session: Session | null;
+  init: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+export const useAuth = create<AuthStore>((set) => ({
+  ready: false,
+  session: null,
+  init: async () => {
+    const db = supabase();
+    const { data } = await db.auth.getSession();
+    set({ session: data.session ?? null, ready: true });
+    db.auth.onAuthStateChange((_event, session) => {
+      set({ session, ready: true });
+    });
+  },
+  signOut: async () => {
+    await supabase().auth.signOut();
+    set({ session: null });
+  },
+}));
+
+export function memberEmail(session: Session | null): string | null {
+  return session?.user?.email ?? null;
+}
