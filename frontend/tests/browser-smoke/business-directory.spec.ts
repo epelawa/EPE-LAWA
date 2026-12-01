@@ -61,6 +61,9 @@ test("search, category, verified filter, sorting and pagination keep each other'
   // Let the "All" navigation land before opening the sheet, or the re-render drops the open state.
   await expect(page).not.toHaveURL(/category=/);
   await expect(page.getByRole("navigation", { name: "Business categories" }).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+  // The Filters sheet is the first JS-driven control after the plain form submit; wait for hydration,
+  // or the click lands before React attaches handlers and the dialog never opens.
+  await expect(page.locator("form[data-ready]").filter({ has: page.getByLabel("Sort by") })).toBeAttached();
   await page.getByRole("button", { name: /^Filters/ }).click();
   const dialog = page.getByRole("dialog", { name: "Filter businesses" });
   await expect(dialog).toBeVisible();
