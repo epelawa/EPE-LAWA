@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./sponsor-slot.module.css";
 import SponsorLogo from "./sponsor-logo";
+import { afterFirstInteraction } from "../lib/first-interaction";
 
 export type SponsorCard = {
   name: string;
@@ -28,6 +29,8 @@ export default function SponsorCarousel({
 }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Rotation starts after the first scroll, tap or key press (see lib/first-interaction).
+  const [armed, setArmed] = useState(false);
   const touchStart = useRef<number | null>(null);
   const count = sponsors.length;
 
@@ -38,12 +41,14 @@ export default function SponsorCarousel({
     [count],
   );
 
+  useEffect(() => afterFirstInteraction(() => setArmed(true)), []);
+
   useEffect(() => {
-    if (count < 2 || paused) return;
+    if (!armed || count < 2 || paused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setActive((previous) => (previous + 1) % count), INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [count, paused]);
+  }, [armed, count, paused]);
 
   return (
     <div

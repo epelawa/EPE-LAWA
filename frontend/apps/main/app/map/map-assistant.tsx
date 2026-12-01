@@ -320,7 +320,7 @@ function WhatsAppIcon() {
 function AssistantMark() {
   return <span className={styles.mark} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element -- the decorative brand artwork, tiny and cached */}
-    <img src="/brand-logo.webp" alt="" width={52} height={45} decoding="async" />
+    <img src="/brand-mark-128.webp" alt="" width={52} height={45} decoding="async" />
     <span className={styles.markPin}><Svg size={14}><PinPath /></Svg></span>
   </span>;
 }

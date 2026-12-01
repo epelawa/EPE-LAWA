@@ -7,7 +7,6 @@ import { ACTIVITY_COOKIE, ACTIVITY_COOKIE_MAX_AGE_SECONDS } from "../../lib/sess
 import { mapAuthProviderError } from "./auth-error";
 import { formRateAllowance, formRateMessage, formRateUnavailableMessage } from "../../lib/form-server";
 import { admitSigninAttempt, normaliseSigninEmail, recordSigninOutcome, signinBusyMessage, signinLockExitAllowed, signinLockedMessage, type SigninOutcome } from "../../../admin/lib/signin-throttle";
-import { signinHumanCheckFailedMessage, verifySigninHumanCheck } from "../../lib/human-check";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../lib/member-handle";
 import { handleResendSignupVerification, handleVerifyEmailOtp, OTP_TTL_SECONDS, RESEND_SECONDS, type AuthState, type ResendResult } from "../../lib/auth-otp";
 import { passwordProblem } from "../../lib/password-policy";
@@ -199,7 +198,6 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
   if (!(await formRateAllowance("auth_signin", 15))) return { status: "error", message: await formRateMessage() };
   // One solved, single-use challenge per password check, so arming a lock
   // costs more than a plain request (Strix review on PR #280).
-  if ((await verifySigninHumanCheck(data, "member_signin")) === "fail") return { status: "error", message: signinHumanCheckFailedMessage, values: { email } };
   // Reserve one of this email's password checks (atomic, so parallel requests
   // cannot all slip past the lock). Every path below closes the attempt.
   const gate = await admitSigninAttempt(email);

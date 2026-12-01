@@ -1,4 +1,4 @@
-// Yorùbá interface strings, batch 8 (turn-4 additions: human check, guest push, radio notifications, nav). Keys are the exact English UI text.
+// Yorùbá interface strings, batch 8 (turn-4 additions: guest push, radio notifications, nav). Keys are the exact English UI text.
 export const PART_8: Record<string, string> = {
   "Could not remove the subscription": "A kò lè yọ ìforúkọsílẹ̀ náà kúrò",
   "Could not save the subscription": "A kò lè fi ìforúkọsílẹ̀ náà pamọ́",
@@ -15,11 +15,6 @@ export const PART_8: Record<string, string> = {
   "Get a push notification when EPE LAWA Radio goes on air.": "Gba ìkìlọ̀ nígbà tí Rédíò EPE LAWA bá bẹ̀rẹ̀ lórí afẹ́fẹ́.",
   "Get told the moment EPE LAWA Radio goes on air.": "Gbọ́ ní kété tí Rédíò EPE LAWA bá bẹ̀rẹ̀ lórí afẹ́fẹ́.",
   "Radio notifications": "Ìkìlọ̀ rédíò",
-  "The human check did not finish. Wait for “Verified” under the form, then send again — nothing was saved.": "Àyẹ̀wò ènìyàn kò parí. Dúró de “A ti fìdí rẹ̀ múlẹ̀” lábẹ́ fọ́ọ̀mù, lẹ́yìn náà tún fi ránṣẹ́ — a kò fi ohunkóhun pamọ́.",
-  "Check did not finish": "Àyẹ̀wò kò parí",
-  "Checking you are human…": "À ń ṣàyẹ̀wò pé ènìyàn ni ọ́…",
-  "Spam protection by EPE LAWA · no tracking": "Ààbò lọ́wọ́ àwúrúju láti ọ̀dọ̀ EPE LAWA · kò sí títọpinpin",
-  "This browser could not complete the check.": "Aṣàwákiri yìí kò lè parí àyẹ̀wò náà.",
   "Checking…": "À ń ṣàyẹ̀wò…",
   "No account needed. Your browser will ask for permission when you turn this on.": "Kò nílò àkáǹtì. Aṣàwákiri rẹ yóò bèèrè ìyọ̀ǹda nígbà tí o bá tan èyí.",
   "Radio notifications arrive automatically when a programme goes on air.": "Ìkìlọ̀ rédíò ń dé fúnra rẹ̀ nígbà tí ètò kan bá bẹ̀rẹ̀ lórí afẹ́fẹ́.",

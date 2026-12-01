@@ -11,7 +11,7 @@ const reviewAction = await readFile(new URL('../apps/main/app/business-directory
 // member (verified session) or guest contact server-side and always inserts status "submitted".
 test('public submissions resolve member or guest server-side and are always forced unpublished', () => {
  assert.match(memberAction, /resolvePublicSubmitter\(f\)/); assert.match(memberAction, /status:"submitted"/);
- assert.match(memberAction, /owner_user_id:submitter\.memberId/); assert.match(memberAction, /verifyHumanCheck\(f, "business_submit"\)/);
+ assert.match(memberAction, /owner_user_id:submitter\.memberId/); assert.doesNotMatch(memberAction, /verifyHumanCheck/);
  assert.match(memberAction, /return fail\(/);
  assert.match(migration, /if not public\.is_member_active\(\) then[\s\S]*?member_profile_required/); assert.match(migration, /'submitted'\s*\n\s*\);/);
  assert.doesNotMatch(memberAction, /service_role|SUPABASE_SERVICE/);

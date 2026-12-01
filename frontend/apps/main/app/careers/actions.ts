@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
-import { humanCheckFailedMessage, verifyHumanCheck } from "../../lib/human-check";
 import { resolvePublicSubmitter } from "../../lib/public-submitter";
 
 export type ApplicationState = { status: "idle" | "success" | "error"; message: string };
@@ -25,7 +24,6 @@ export async function submitJobApplication(_previous: ApplicationState, f: FormD
   if (phone && !/^\+?[0-9][0-9 ()-]{6,19}$/.test(phone)) return fail("Enter a valid phone number.");
   if (note.length > 3000) return fail("Keep the cover note under 3000 characters.");
 
-  if ((await verifyHumanCheck(f, "careers")) === "fail") return fail(humanCheckFailedMessage);
   if (!(await formRateAllowance("job_application"))) return await fail(await formRateMessage());
 
   let db: ReturnType<typeof formAdminClient>;

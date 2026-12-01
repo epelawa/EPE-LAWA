@@ -100,11 +100,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <head>
       </head>
       <body>
+        {/* Supabase is only called from the browser after the first view (sign-in state, live counts),
+            so a DNS lookup is enough; a full preconnect sat unused (PageSpeed "unused preconnect"). */}
         {publicOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL) ? (
-          <link rel="preconnect" href={publicOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL) as string} crossOrigin="anonymous" />
+          <link rel="dns-prefetch" href={publicOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL) as string} />
         ) : null}
+        {/* R2 serves plain <img> files (no CORS), so the preconnect must not be crossOrigin or it is never reused. */}
         {publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) ? (
-          <link rel="preconnect" href={publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) as string} crossOrigin="anonymous" />
+          <link rel="preconnect" href={publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) as string} />
         ) : null}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
         <NotificationSoundListener />

@@ -1,15 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import HumanCheck from "./human-check";
 import { postGuestComment, type GuestCommentState } from "../app/news/engagement-actions";
 import styles from "../app/news/news.module.css";
 
 const initialState: GuestCommentState = { status: "idle", message: "" };
 
 /**
- * Comment or reply without an account. Collapsed until opened, so the human
- * check (proof-of-work or Turnstile) only runs for readers who actually write.
+ * Comment or reply without an account. Collapsed until opened, so the form
+ * stays out of the way for readers who only read.
  */
 export default function GuestCommentForm({ articleId, slug, parentId, signInHref, label = "Write a comment", id = "guest-comment" }: { articleId: string; slug: string; parentId?: string; signInHref: string; label?: string; id?: string }) {
   const [open, setOpen] = useState(false);
@@ -48,7 +47,6 @@ export default function GuestCommentForm({ articleId, slug, parentId, signInHref
       <span className="label">Name to show (optional)</span>
       <input className="input" name="guest_name" minLength={2} maxLength={60} autoComplete="nickname" placeholder="Shown as “Guest reader” if empty" />
     </label>
-    <HumanCheck compact action="comment" resetOn={state} />
     {state.status === "error" ? <p role="alert" className="ui-form-error">{state.message}</p> : null}
     {state.status === "success" ? <p role="status" className={styles.guestNotice}>{state.message}</p> : null}
     <p className={styles.commentGuidance}>No account needed. Keep it respectful: no links, insults or personal details. Moderators may hide comments that break the <a className="ui-text-link" href="/guidelines">community guidelines</a>. Prefer an account? <a className="ui-text-link" href={signInHref}>Sign in</a>.</p>

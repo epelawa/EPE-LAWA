@@ -122,16 +122,10 @@ test("the reserved lock exit sends only the HMAC key and the kind, and is closed
   await withEnv({}, null, async () => assert.equal(await throttle.signinLockExitAllowed("a@example.com", "reset"), false, "no throttle configured: no lane"));
 });
 
-test("both sign-in forms render the single-use sign-in challenge and renew it after every result", async () => {
-  for (const path of ["frontend/apps/main/app/auth/auth-forms.tsx", "frontend/apps/main/components/admin-login-form.tsx", "frontend/apps/admin/app/login/login-form.tsx"]) {
-    assert.match(await read(path), /<HumanCheck compact purpose="signin" action="(member|staff)_signin" resetOn=\{state\} \/>/, path);
+test("no sign-in form renders a human check any more (owner removed Turnstile)", async () => {
+  for (const path of ["frontend/apps/main/app/auth/auth-forms.tsx", "frontend/apps/main/components/admin-login-form.tsx", "frontend/apps/admin/app/login/login-form.tsx", "frontend/apps/main/app/auth/actions.ts", "frontend/apps/admin/lib/login-actions.ts"]) {
+    assert.doesNotMatch(await read(path), /HumanCheck|human-check|turnstile/i, path);
   }
-  const component = await read("frontend/apps/main/components/human-check.tsx");
-  assert.match(component, /\?for=signin/);
-  assert.match(component, /\}, \[resetOn, start\]\);/);
-  assert.match(component, /Spam protection by EPE LAWA/);
-  assert.doesNotMatch(component, /no tracking/i);
-  assert.match(await read("frontend/apps/admin/app/api/human-check/route.ts"), /export \{ GET \} from/, "the standalone admin app serves the challenge too");
 });
 
 test("lock message gives minutes, not seconds, and the reset route", () => {
@@ -150,8 +144,6 @@ test("member sign-in: one normalised email, a slot reserved first, and every pat
   assert.match(signIn, /const email = normaliseSigninEmail\(field\(data, "email"\)\)/);
   assert.ok(signIn.indexOf('formRateAllowance("auth_signin"') > 0);
   assert.ok(signIn.indexOf('formRateAllowance("auth_signin"') < signIn.indexOf("admitSigninAttempt(email)"), "a network-refused caller writes nothing to the per-account table");
-  assert.ok(signIn.indexOf('formRateAllowance("auth_signin"') < signIn.indexOf('verifySigninHumanCheck(data, "member_signin")'), "the network budget runs before the challenge is spent");
-  assert.ok(signIn.indexOf('verifySigninHumanCheck(data, "member_signin")') < signIn.indexOf("admitSigninAttempt(email)"), "every counted check costs one solved, single-use challenge (Strix on PR #280)");
   const reset = src.slice(src.indexOf("export async function requestPasswordReset("), src.indexOf("export async function resendSignupVerification("));
   assert.match(reset, /const email = normaliseSigninEmail\(field\(data, "email"\)\)/, "the reset lane uses the same key as the lock");
   assert.match(reset, /!\(await formRateAllowance\("auth_reset"\)\) && !\(await signinLockExitAllowed\(email, "reset"\)\)/, "a locked address keeps a reset lane the shared budget cannot close");
@@ -177,8 +169,6 @@ test("staff sign-in normalises once, reserves before the password grant, and alw
   assert.ok(src.indexOf("await cookies()") < src.indexOf("admitSigninAttempt(email)"), "nothing that can throw sits between admission and recording");
   assert.ok(src.indexOf('formRateAllowance("auth_signin", 15)') > 0, "staff sign-in shares the member per-network budget");
   assert.ok(src.indexOf('formRateAllowance("auth_signin", 15)') < src.indexOf("admitSigninAttempt(email)"), "the network budget is spent before any row is written");
-  assert.ok(src.indexOf('formRateAllowance("auth_signin", 15)') < src.indexOf('verifySigninHumanCheck(formData, "staff_signin")'));
-  assert.ok(src.indexOf('verifySigninHumanCheck(formData, "staff_signin")') < src.indexOf("admitSigninAttempt(email)"), "staff checks need a solved challenge too");
   assert.ok(src.indexOf("admitSigninAttempt(email)") < src.indexOf("signInAdminWithPassword(email, password"));
   assert.match(src, /recordSigninOutcome\(email, result\.password, gate\.reservation\)/);
   assert.ok(src.indexOf("recordSigninOutcome") < src.indexOf("redirect(safeAdminNextPath"));

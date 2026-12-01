@@ -85,13 +85,13 @@ test('the public careers page lists open jobs and applications submit through th
 
   assert.match(form, /useActionState\(submitJobApplication/);
   assert.match(form, /<input type="hidden" name="job_id" value=\{jobId\} \/>/);
-  assert.match(form, /<HumanCheck action="careers" \/>/);
+  assert.doesNotMatch(form, /HumanCheck/);
   assert.match(form, /<GuestContactFields signedIn=\{signedIn\} accountEmail=\{accountEmail\} \/>/);
   assert.match(form, /<SubmitButton pendingLabel="Sending\u2026"/);
 
   assert.match(actions, /"use server";/);
   assert.match(actions, /resolvePublicSubmitter\(f\)/);
-  assert.match(actions, /verifyHumanCheck\(f, "careers"\)/);
+  assert.doesNotMatch(actions, /verifyHumanCheck|turnstile/i);
   assert.match(actions, /formRateAllowance\("job_application"\)/);
   assert.match(actions, /formAdminClient\(\)/);
   assert.match(actions, /\.eq\("status", "open"\)/, 'applications are only accepted while the job is open');

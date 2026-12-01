@@ -2,7 +2,6 @@
 
 import { createClient } from "../../../lib/supabase";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../lib/form-server";
-import { humanCheckFailedMessage, verifyHumanCheck } from "../../../lib/human-check";
 import { validateGuestContact } from "../../../lib/public-submitter";
 
 export type CorrectionState = { status: "idle" | "success" | "error"; message: string };
@@ -29,7 +28,6 @@ export async function reportCorrection(_previous: CorrectionState, data: FormDat
       if (problem) return { status: "error", message: problem };
     }
     // Spam checks run only once the report is complete, so fixing a field never uses up the allowance.
-    if ((await verifyHumanCheck(data, "news_correction")) === "fail") return { status: "error", message: humanCheckFailedMessage };
     if (!(await formRateAllowance("article_correction"))) {
       return { status: "error", message: await formRateMessage() };
     }

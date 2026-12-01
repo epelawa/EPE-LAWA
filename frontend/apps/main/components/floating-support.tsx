@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import styles from "./floating-support.module.css";
 import EnquiryForm from "./enquiry-form";
+import { afterFirstInteraction } from "../lib/first-interaction";
 type Position = {x:number;y:number};
 const key = "epelawa-support-position";
 /* Short prompts that pop out of the support button a few times per browsing session. */
@@ -58,8 +59,9 @@ function PublicFloatingSupport({ href = "/support", privacyHref = "/privacy", en
    timers.push(window.setTimeout(()=>setBubble(null),BUBBLE_SHOW_MS));
    if (shown<BUBBLE_MAX) schedule(BUBBLE_SHOW_MS+BUBBLE_GAP_MS); else { try { sessionStorage.setItem(BUBBLE_KEY,"1"); } catch { /* optional */ } }
   },delay));};
-  schedule(BUBBLE_FIRST_MS);
-  return ()=>timers.forEach((id)=>window.clearTimeout(id));
+  // The first prompt waits for the first scroll, tap or key press, then BUBBLE_FIRST_MS more.
+  const stop=afterFirstInteraction(()=>schedule(BUBBLE_FIRST_MS));
+  return ()=>{stop();timers.forEach((id)=>window.clearTimeout(id));};
  },[]);
  function quiet(){ if (quietRef.current) return; quietRef.current=true; setBubble(null); try { sessionStorage.setItem(BUBBLE_KEY,"1"); } catch { /* optional */ } }
  function clamp(p:Position):Position {const r=box.current?.getBoundingClientRect();return {x:Math.max(0,Math.min(p.x,window.innerWidth-(r?.width ?? 130))),y:Math.max(0,Math.min(p.y,window.innerHeight-(r?.height ?? 48)))};}

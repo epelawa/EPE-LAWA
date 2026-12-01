@@ -6,7 +6,8 @@ import { useState } from "react";
  * The EPE LAWA lockup.
  *
  * The only brand mark in this project is the supplied artwork at
- * `public/brand-logo.webp`. An earlier version drew a fallback mark inline (a
+ * `public/brand-logo.webp`; the header uses `public/brand-mark-128.webp`, the same
+ * artwork resized to about twice its 37×32 display size. An earlier version drew a fallback mark inline (a
  * teal circle with a wave) which was invented branding — it has been removed.
  *
  * The PNG is dark artwork on a transparent background, so it sits on an ivory
@@ -30,7 +31,7 @@ export function BrandLockup({ size = 32 }: { size?: number }) {
       {imageFailed ? null : (
         <span className="brand__mark">
           <img
-            src="/brand-logo.webp"
+            src="/brand-mark-128.webp"
             alt=""
             width={markWidth}
             height={size}

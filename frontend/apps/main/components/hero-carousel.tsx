@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { preload } from "react-dom";
 import heroImages from "../lib/hero-images.json";
+import { afterFirstInteraction } from "../lib/first-interaction";
 
 type ImageVariant = { src: string; width: number };
-type ImageFormat = { small: ImageVariant; large: ImageVariant };
+/** `medium` is optional: it lets a phone (about 412px at 1.75x) take a 960px file instead of 1280px. */
+type ImageFormat = { small: ImageVariant; medium?: ImageVariant; large: ImageVariant };
 export type HeroSlide = {
   slug: string;
   alt: string;
@@ -39,7 +42,7 @@ function isConstrainedConnection() {
 }
 function uniqueVariants(format: ImageFormat): ImageVariant[] {
   const bySource = new Map<string, ImageVariant>();
-  for (const variant of [format.small, format.large]) bySource.set(variant.src, variant);
+  for (const variant of [format.small, format.medium, format.large]) if (variant) bySource.set(variant.src, variant);
   return [...bySource.values()].sort((a, b) => a.width - b.width);
 }
 function responsiveSrcSet(format: ImageFormat) {
@@ -61,6 +64,11 @@ export default function HeroCarousel({ children }: { children: ReactNode }) {
   const [hovered, setHovered] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  // The photo only starts rotating (and the next photos are only fetched) once the visitor
+  // scrolls, taps or types, so the first view is complete and still as soon as it paints.
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => afterFirstInteraction(() => setArmed(true)), []);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -85,17 +93,17 @@ export default function HeroCarousel({ children }: { children: ReactNode }) {
   }, [index]);
 
   useEffect(() => {
-    if (loadedIndex !== index || !activeCurrentSrc || slides.length < 2 || focused || hovered || !pageVisible || reducedMotion || isConstrainedConnection()) return;
+    if (!armed || loadedIndex !== index || !activeCurrentSrc || slides.length < 2 || focused || hovered || !pageVisible || reducedMotion || isConstrainedConnection()) return;
     const timeout = window.setTimeout(() => {
       setActiveCurrentSrc("");
       setLoadedIndex(-1);
       setIndex((current) => (current + 1) % slides.length);
     }, ROTATION_DELAY_MS);
     return () => window.clearTimeout(timeout);
-  }, [loadedIndex, index, activeCurrentSrc, focused, hovered, pageVisible, reducedMotion]);
+  }, [armed, loadedIndex, index, activeCurrentSrc, focused, hovered, pageVisible, reducedMotion]);
 
   useEffect(() => {
-    if (loadedIndex !== index || !activeCurrentSrc || slides.length < 2 || focused || hovered || !pageVisible || reducedMotion || isConstrainedConnection()) return;
+    if (!armed || loadedIndex !== index || !activeCurrentSrc || slides.length < 2 || focused || hovered || !pageVisible || reducedMotion || isConstrainedConnection()) return;
     const connection = getNetworkConnection();
     const count = Math.min(slides.length - 1, connection?.effectiveType === "3g" ? 1 : 2);
     // Only the format is taken from the current slide; the width follows the viewport, because some
@@ -108,10 +116,15 @@ export default function HeroCarousel({ children }: { children: ReactNode }) {
       image.fetchPriority = "low";
       image.src = variantForViewport(nextSlide[formatName]).src;
     }
-  }, [loadedIndex, index, activeCurrentSrc, focused, hovered, pageVisible, reducedMotion]);
+  }, [armed, loadedIndex, index, activeCurrentSrc, focused, hovered, pageVisible, reducedMotion]);
 
   if (!slides.length) return null;
   const slide = slides[index] ?? slides[0];
+  // The first photo is the page's Largest Contentful Paint. A <head> preload with the same
+  // srcset/sizes lets the browser start it with the document instead of after the header markup
+  // and stylesheets (PageSpeed "LCP request discovery"). Browsers without AVIF skip it by type.
+  const first = slides[INITIAL_SLIDE];
+  if (first) preload(first.avif.large.src, { as: "image", type: "image/avif", imageSrcSet: responsiveSrcSet(first.avif), imageSizes: IMAGE_SIZES, fetchPriority: "high" });
   return (
     <>
       <div className="home-hero__visual" onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>

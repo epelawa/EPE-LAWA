@@ -14,6 +14,7 @@ for (const migration of [
   "20261129050000_signin_throttle_slots.sql",
   "20261129060000_signin_lock_exit_lane.sql",
   "20261129070000_human_check_single_use.sql",
+  "20261209100000_remove_human_check.sql",
 ]) {
   await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
 }
@@ -31,7 +32,6 @@ const age = (k, slot, ago) => db.query(
   "update public.auth_signin_throttle set held = jsonb_set(held, array[$2], to_jsonb(extract(epoch from now() - $3::interval))) where account_key=$1",
   [k, slot, ago]);
 const exit = async (k, kind) => (await db.query("select public.signin_throttle_exit_allowance($1,$2) s", [k, kind])).rows[0].s;
-const spend = async (hash, expires) => (await db.query("select public.human_check_spend($1,$2::timestamptz) s", [hash, expires])).rows[0].s;
 
 test("only service_role can use the throttle; earlier function versions are gone", async () => {
   const { rows: [r] } = await db.query(`select
@@ -224,23 +224,11 @@ test("a locked address keeps a small reserved lane for reset and emailed codes (
   assert.deepEqual(r, { anon: false, auth: false, svc: true, svc_internal: false });
 });
 
-test("sign-in challenge tokens are spent on first use (Strix 4718774891 on PR #280)", async () => {
-  const hash = "c".repeat(64);
-  const later = "now() + interval '2 hours'";
-  const inTwoHours = (await db.query(`select (${later})::text t`)).rows[0].t;
-  assert.equal(await spend(hash, inTwoHours), true, "first use passes");
-  assert.equal(await spend(hash, inTwoHours), false, "a replay is refused");
-  assert.equal(await spend("d".repeat(64), (await db.query("select (now() - interval '1 second')::text t")).rows[0].t), false, "already expired");
-  assert.equal(await spend("e".repeat(64), (await db.query("select (now() + interval '4 hours')::text t")).rows[0].t), false, "expiry too far out");
-  assert.equal(await spend("not-a-hash", inTwoHours), false);
-  await db.query("update public.human_check_spent set expires_at = now() - interval '1 minute' where token_hash=$1", [hash]);
-  assert.equal(await spend("f".repeat(64), inTwoHours), true);
-  assert.equal((await db.query("select count(*)::int n from public.human_check_spent where token_hash=$1", [hash])).rows[0].n, 0, "expired rows are pruned");
+test("the removed human check leaves no function or table behind", async () => {
   const { rows: [r] } = await db.query(`select
-    has_function_privilege('anon','public.human_check_spend(text,timestamptz)','execute') anon,
-    has_table_privilege('anon','public.human_check_spent','select') anon_read,
-    has_function_privilege('service_role','public.human_check_spend(text,timestamptz)','execute') svc`);
-  assert.deepEqual(r, { anon: false, anon_read: false, svc: true });
+    to_regprocedure('public.human_check_spend(text,timestamptz)') is null fn_gone,
+    to_regclass('public.human_check_spent') is null table_gone`);
+  assert.deepEqual(r, { fn_gone: true, table_gone: true });
 });
 
 test("verified clears a lock without a reservation (reset or emailed code)", async () => {
