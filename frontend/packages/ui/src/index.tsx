@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, SVGProps } from "react";
 
 export { LiveField, SaveState, SubmitButton, controlError, validateField, type FieldRules } from "./forms";
+export { AutoPager, pageWindow, type AutoPagerProps } from "./pager";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export function buttonClassName(variant: ButtonVariant = "primary"): string { return `ep-button ep-button--${variant}`; }

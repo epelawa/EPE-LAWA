@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        // Browsers only ever use HTTPS for this host (two years). No includeSubDomains: other
+        // epelawa.com subdomains (radio streams, mail) are not all known to serve HTTPS.
+        { key: "Strict-Transport-Security", value: "max-age=63072000" },
+        // Own browsing-context group: another site that opens EPE LAWA cannot script it
+        // (popups the site opens, e.g. share dialogs, still work).
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+        { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
         // geolocation=(self): the map asks for location only after an explicit tap. It must be
         // allowed site-wide because the policy is fixed per document, so a visitor who reaches
         // /map through in-app navigation keeps the policy of the page they first loaded; a

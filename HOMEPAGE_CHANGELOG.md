@@ -29,7 +29,7 @@ All but one were tests left behind by intentional changes already on `main`. Whe
   - Cover credit, source and licence fields were removed (`1a1b7c9`).
   - The Privacy date is now 26 November.
   - The admin app runs under the `/admin` basePath.
-  - The cookie notice no longer claims "optional tracking is off", because Plerdy loads. The test now forbids that claim.
+  - The cookie notice no longer claims "optional tracking is off", because Plerdy loads. The test now forbids that claim. _(Plerdy was later removed entirely in PR #348.)_
   - The map iframe uses multi-line JSX.
 - `backend/tests/schema.test.mjs` gains a `supabase_realtime` publication shim, which Supabase provides and PGlite does not.
 

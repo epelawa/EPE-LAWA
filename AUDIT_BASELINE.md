@@ -22,7 +22,7 @@ The text from the live page matches the repository's hero, radio, news-heading, 
 - Next.js 16.4.5 (App Router, webpack build), React 19.3, TypeScript 5.9, Tailwind 3 (barely used: utilities plus hand-written CSS), pnpm 10 + Turborepo monorepo.
 - Public app is `frontend/apps/main`. `frontend/packages/ui` provides the design tokens (`tokens.css`), the self-hosted Plus Jakarta Sans variable font (`fonts.css`), `ui.css`/`forms.css` and form primitives.
 - Data comes from Supabase (`@supabase/ssr`), read on the server. `layout.tsx` sets `force-dynamic`, so every request is rendered fresh.
-- Analytics: the Plerdy click-tracking bootstrap is injected in `<head>` unless `BROWSER_SMOKE_TEST=true`. Cloudflare Turnstile loads only when a site key is set.
+- Analytics: the Plerdy click-tracking bootstrap is injected in `<head>` unless `BROWSER_SMOKE_TEST=true`. Cloudflare Turnstile loads only when a site key is set. _(Superseded: Plerdy was removed in PR #348; Turnstile now loads only on pages that show a widget.)_
 - No animation library. Motion is CSS, plus an IntersectionObserver `Reveal` component.
 - Icons are hand-written inline SVG in `components/icons.tsx`.
 

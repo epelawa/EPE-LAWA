@@ -591,3 +591,15 @@
 html {
   color-scheme: light;
 }
+
+/* AutoPager (pager.tsx): long lists show a page at a time. */
+.ui-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: var(--ep-type-sm); }
+.ui-pager__button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--ep-border-subtle); border-radius: 999px; background: var(--ep-surface); color: var(--ep-link); font: inherit; font-weight: 600; cursor: pointer; }
+.ui-pager__button:hover:not(:disabled) { border-color: var(--ep-primary); }
+.ui-pager__button:disabled { opacity: .45; cursor: default; }
+.ui-pager__button:focus-visible { outline: var(--ep-focus-width) solid var(--ep-focus-ring); outline-offset: var(--ep-focus-offset); }
+.ui-pager__button[hidden] { display: none; }
+.ui-pager__status { color: var(--ep-text-muted); font-variant-numeric: tabular-nums; }
+.ui-pager__toggle { margin-left: auto; border-color: transparent; background: transparent; }
+:root[data-theme="dark"] .ui-pager__button { background: transparent; border-color: var(--ep-color-border); color: var(--ep-color-ice-blue); }
+:root[data-theme="dark"] .ui-pager__status { color: var(--ep-color-silver); }
