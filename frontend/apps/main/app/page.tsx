@@ -152,7 +152,7 @@ async function HomeNews({ storiesPromise, renderedAt, lang }: { storiesPromise: 
                       {story.summary ? <p className="home-story-summary">{story.summary}</p> : null}
                       {story.engagement ? <StoryStats className="home-story-engagement" stats={story.engagement} labels={{ read: t(lang, "home.engagement.read"), views: t(lang, "home.engagement.views"), comments: t(lang, "home.engagement.comments") }} /> : null}
                       <p className="home-story-byline">{story.authorName ? <ArticleByline name={story.authorName} /> : t(lang, "home.byline.unavailable")}</p>
-                      <Link className="home-story-read" href={storyHref}>{t(lang, "home.story.read")} <ArrowUpRightIcon size={16} aria-hidden="true" /></Link>
+                      <Link className="home-story-read" href={storyHref} aria-label={`${t(lang, "home.story.read")}: ${story.title}`}>{t(lang, "home.story.read")} <ArrowUpRightIcon size={16} aria-hidden="true" /></Link>
                     </div>
                   </article>
                 </li>

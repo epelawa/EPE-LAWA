@@ -13,7 +13,13 @@ const nextConfig: NextConfig = {
   // Public forms send one browser-compressed photo (≤ ~700 KB as base64) with the
   // text fields. Next's 1 MB default leaves too little headroom, so allow 4 MB;
   // the server still rejects decoded images over 5 MB.
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+    // PageSpeed: the homepage waited on six render-blocking stylesheets (about 820 ms on a
+    // throttled phone). Inlining them as <style> in the server HTML removes that round trip.
+    // Production builds only. To undo, delete this line; nothing else depends on it.
+    inlineCss: true,
+  },
   async headers() {
     return [{
       source: "/:path*",

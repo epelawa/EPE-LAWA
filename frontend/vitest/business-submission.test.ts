@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-// Turn 4 owner brief: business submissions accept guests as well as members, pass the human
-// check and the per-network limiter, and are inserted server-side with status "submitted".
+// Turn 4 owner brief: business submissions accept guests as well as members, pass the
+// per-network limiter, and are inserted server-side with status "submitted".
 // The mail behaviour asserted here (staff first, then the submitter, never the listing details,
 // success kept after a mail failure) is unchanged from the member-only version of this test.
 const m = vi.hoisted(() => ({ insert: vi.fn(), category: vi.fn(), audit: vi.fn(), who: vi.fn(), config: vi.fn(), mail: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("../apps/main/node_modules/next/cache.js", () => ({ revalidatePath: m.revalidate }));
 vi.mock("../apps/main/lib/auth-mail-hook", () => ({ outgoingMailConfig: m.config, deliverResendMessage: m.mail }));
-vi.mock("../apps/main/lib/human-check", () => ({ verifyHumanCheck: async () => "pass", humanCheckFailedMessage: "human check failed" }));
 vi.mock("../apps/main/lib/public-submitter", () => ({ resolvePublicSubmitter: m.who, slugifyTitle: () => "example-business-abc123" }));
 vi.mock("../apps/main/lib/media-r2", () => ({ storeLogoDataUrl: vi.fn() }));
 vi.mock("../apps/main/lib/form-server", () => ({

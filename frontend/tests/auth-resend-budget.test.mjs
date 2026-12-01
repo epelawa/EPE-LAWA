@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const actions = readFileSync(new URL('../apps/main/app/auth/actions.ts', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('../apps/admin/app/layout.tsx', import.meta.url), 'utf8');
@@ -13,9 +13,7 @@ test('a resend posted to the code form is charged to auth_resend before any code
   assert.match(actions, /export async function resendSignupVerification[\s\S]{0,200}formRateAllowance\("auth_resend"\)/);
 });
 
-test('the Turnstile script loads lazily from the widget, not on every admin page (PageSpeed pass)', () => {
-  const field = readFileSync(new URL('../apps/main/components/turnstile-field.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(layout, /turnstile\/v0\/api\.js/);
-  assert.match(field, /export function loadTurnstileScript[\s\S]{0,600}https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit|https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit[\s\S]{0,900}export function loadTurnstileScript/);
-  assert.match(field, /loadTurnstileScript\(\);/);
+test('no Cloudflare Turnstile script is loaded anywhere (owner removed it; PageSpeed pass)', () => {
+  assert.doesNotMatch(layout, /challenges\.cloudflare\.com|turnstile/i);
+  assert.equal(existsSync(new URL('../apps/main/components/turnstile-field.tsx', import.meta.url)), false);
 });

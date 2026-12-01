@@ -95,6 +95,6 @@ test("admin sign-in preserves the compact navy shell and a working Google row wi
   assert.doesNotMatch(brand, /animation|keyframes|translateY/);
   assert.match(authStyles, /prefers-reduced-motion:\s*reduce/);
   assert.match(adminLogin, /<AccountShell/);
-  assert.match(adminForm, /formAction=\{startAdminGoogleSignIn\}/);
+  assert.match(adminForm, /<AdminGoogleButton /);
   assert.match(authStyles, /\.auth-page[\s\S]*?var\(--palette-(?:navy|midnight)\)|\.auth-page/);
 });

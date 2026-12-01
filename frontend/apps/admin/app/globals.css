@@ -134,6 +134,8 @@ button:not([class]) { display:inline-flex; align-items:center; justify-content:c
 .admin-login { width:min(560px,calc(100% - 48px)); margin:auto; }
 .admin-login__panel,.admin-login__form { display:grid; gap:24px; }
 .admin-login__google { display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:48px; }
+a.admin-login__google { text-decoration:none; }
+a.admin-login__google[aria-busy="true"], a.admin-login__google[aria-disabled="true"] { opacity:.75; cursor:progress; }
 .admin-login__divider { display:flex; align-items:center; gap:12px; margin:0; color:hsl(var(--muted-foreground)); font-size:13px; }
 .admin-login__divider::before,.admin-login__divider::after { content:""; flex:1; height:1px; background:hsl(var(--border)); }
 .admin-dashboard-note { color:hsl(var(--muted-foreground)); font-size:14px; }

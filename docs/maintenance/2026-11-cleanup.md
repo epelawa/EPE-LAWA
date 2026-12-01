@@ -191,3 +191,27 @@ account, and the staff login had no limit at all. Both sign-in forms now share a
    Then delete only that row: `delete from public.auth_signin_throttle where account_key = '<the 64-hex key>';`
 3. **Bulk reset (emergency only, clears every account's lock):**
    `delete from public.auth_signin_throttle where locked_until > now();`
+
+## Turn 32 (December 2026): human check removed, PageSpeed pass
+
+- **Cloudflare Turnstile and the built-in human check are removed** at the owner's request, from every
+  public, member and staff form. The deleted files are `lib/turnstile.ts`, `lib/turnstile-actions.ts`,
+  `lib/human-check.ts`, `components/human-check.tsx`, `components/turnstile-field.tsx`, the
+  `/api/human-check` routes (main and admin) and `/api/health/turnstile`. `challenges.cloudflare.com`
+  is gone from both CSPs, and the three Turnstile variables are deleted from Vercel. The sections above
+  that describe the human check are historical.
+  - Sign-in is still protected by the per-network budget (`form_rate_buckets`) and the per-account lock
+    (`auth_signin_throttle`). Public forms keep their honeypots and per-network rate limits.
+  - `20261209100000_remove_human_check.sql` drops `public.human_check_spend` and `public.human_check_spent`.
+    Apply it only after this release is live, because the previous release can still call the function.
+- **PageSpeed changes:**
+  - Decorative motion waits for the first scroll, tap or key press (`lib/first-interaction.ts`). This
+    covers the hero photo rotation and its next-photo prefetch, the sponsor rotation and the support
+    prompt bubble. The report's 12.8 s / 7.4 s Speed Index came from the page still changing seconds
+    after load.
+  - The LCP hero photo is preloaded with its srcset and gains a 960px variant.
+  - CSS is inlined (`experimental.inlineCss`); to undo, delete that one line.
+  - The header logo uses `brand-mark-128.webp` (6 KB instead of 33 KB).
+  - The unused Supabase preconnect is now a dns-prefetch.
+  - The support bubble animates only opacity and transform.
+  - Each "Read story" link has a distinct accessible name.

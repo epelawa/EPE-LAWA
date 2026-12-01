@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
-import { verifyTurnstile } from "../../lib/turnstile";
 import { deliverResendMessage, emailShell, outgoingMailConfig } from "../../lib/auth-mail-hook";
 import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { accessToken, addTicketMessage, newReference, sendTicketEmail, ticketForLink, ticketUrl, tokenHash, TICKET_COLUMNS, type TicketRow } from "../../lib/support/tickets";
@@ -23,7 +22,6 @@ export async function openSupportTicket(_previous: TicketFormState, form: FormDa
   if (field(form, "website")) return { status: "success", message: "Thank you. Your request has been received." };
   const checked = validateNewTicket({ name: field(form, "name"), email: field(form, "email"), category: field(form, "category"), subject: field(form, "subject"), message: field(form, "message") });
   if (!checked.ok) return { status: "error", message: checked.problem };
-  if ((await verifyTurnstile(form, "support")) === "fail") return { status: "error", message: "Verification failed. Complete the human-verification box and send again." };
   if (!(await formRateAllowance("enquiry", 5))) return { status: "error", message: await formRateMessage() };
   const input = checked.value;
   const db = formAdminClient();

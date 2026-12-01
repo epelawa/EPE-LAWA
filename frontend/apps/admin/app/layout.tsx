@@ -91,7 +91,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <link rel="preconnect" href={publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) as string} crossOrigin="anonymous" />
         ) : null}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
-        {/* The admin sign-in renders a Turnstile field when a site key is set; this standalone document must load the widget itself (CodeRabbit review on PR #282). */}
         <ToastRegion />
         <Suspense fallback={null}>
           <FeedbackToasts />

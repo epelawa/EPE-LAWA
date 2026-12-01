@@ -2,7 +2,6 @@
 
 import { useActionState } from "react";
 import { SubmitButton } from "@epelawa/ui";
-import HumanCheck from "../../components/human-check";
 import GuestContactFields from "../../components/guest-contact-fields";
 import { submitJobApplication, type ApplicationState } from "./actions";
 
@@ -24,7 +23,6 @@ export default function ApplicationForm({ jobId, jobTitle, signedIn, accountEmai
       <label className="ui-field">Why are you a good fit? (optional)
         <textarea className="input" name="note" rows={5} maxLength={3000} />
       </label>
-      <HumanCheck action="careers" />
       {state.status === "success" ? <p role="status" className="ui-form-success">{state.message}</p> : null}
       {state.status === "error" ? <p role="alert" className="ui-form-error">{state.message}</p> : null}
       <SubmitButton pendingLabel="Sending…" className="btn-primary">Submit application</SubmitButton>

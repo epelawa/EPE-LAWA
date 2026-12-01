@@ -5,7 +5,6 @@ import { CONTACT_EMAIL } from "../../../lib/site-identity";
 import { storeLogoDataUrl } from "../../../lib/media-r2";
 import { parseBusinessHours } from "../../../lib/business-hours";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../lib/form-server";
-import { humanCheckFailedMessage, verifyHumanCheck } from "../../../lib/human-check";
 import { resolvePublicSubmitter, slugifyTitle } from "../../../lib/public-submitter";
 
 async function rateGate(): Promise<string | null> { return (await formRateAllowance("business_submit")) ? null : await formRateMessage(); }
@@ -25,7 +24,6 @@ export async function submitBusiness(_previous:BusinessSubmitState, f:FormData):
  const logoUrl=field(f,"logo_url");
  if(logoUrl){try{if(new URL(logoUrl).protocol!=="https:")return fail("The logo link must use a valid HTTPS address.")}catch{return fail("The logo link must use a valid HTTPS address.")}}
  // Count only well-formed submissions, so correcting a typo never uses up this network's allowance.
- if((await verifyHumanCheck(f, "business_submit"))==="fail")return fail(humanCheckFailedMessage);
  const limiter=await rateGate();if(limiter)return fail(limiter);
  let logoKey:string|null=logoUrl||null;
  const logoData=field(f,"logo_data");

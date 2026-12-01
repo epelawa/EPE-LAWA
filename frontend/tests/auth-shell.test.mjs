@@ -95,7 +95,7 @@ test("member auth routes use a centered branded shell without appearance control
   assert.match(staffForm, /id="admin-login-email"/);
   assert.match(staffForm, /id="admin-login-password"/);
   // Turn 28: real staff Google sign-in replaces "Coming Soon".
-  assert.match(staffForm, /formAction=\{startAdminGoogleSignIn\} formNoValidate/);
+  assert.match(staffForm, /<AdminGoogleButton nextPath=\{nextPath\} className="auth-provider__button" disabled=\{pending\} \/>/);
   assert.doesNotMatch(staffForm, /Coming Soon/);
   assert.match(staffForm, /aria-pressed=\{visible\}/);
   assert.match(adminStyles, /body:has\(\.admin-shell \.auth-page\) \.admin-masthead/);

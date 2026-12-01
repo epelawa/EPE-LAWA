@@ -14,6 +14,10 @@
         "src": "/home-hero/optimized/avif/new-epe-road-640.avif",
         "width": 640
       },
+      "medium": {
+        "src": "/home-hero/optimized/avif/new-epe-road-960.avif",
+        "width": 960
+      },
       "large": {
         "src": "/home-hero/optimized/avif/new-epe-road-1280.avif",
         "width": 1280
@@ -23,6 +27,10 @@
       "small": {
         "src": "/home-hero/optimized/webp/new-epe-road-640.webp",
         "width": 640
+      },
+      "medium": {
+        "src": "/home-hero/optimized/webp/new-epe-road-960.webp",
+        "width": 960
       },
       "large": {
         "src": "/home-hero/optimized/webp/new-epe-road-1280.webp",
