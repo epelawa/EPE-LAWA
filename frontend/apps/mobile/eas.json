@@ -5,39 +5,39 @@
   },
   "build": {
     "development": {
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
       "developmentClient": true,
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "EXPO_NO_TELEMETRY": "1",
-        "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "EXPO_NO_TELEMETRY": "1"
       }
     },
     "preview": {
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
       "channel": "preview",
       "env": {
-        "EXPO_NO_TELEMETRY": "1",
-        "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "EXPO_NO_TELEMETRY": "1"
       }
     },
     "production": {
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
       },
       "channel": "production",
       "env": {
-        "EXPO_NO_TELEMETRY": "1",
-        "NODE_VERSION": "22",
-        "PNPM_VERSION": "10.34.9"
+        "EXPO_NO_TELEMETRY": "1"
       }
     }
   },
