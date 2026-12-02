@@ -35,6 +35,7 @@ export default function RootLayout() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="map-ai/index" options={{ title: "Find Your Way" }} />
             </Stack>
             <MiniPlayer />
           </Gate>

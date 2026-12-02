@@ -28,6 +28,23 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
+function MapAiEntry() {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push("/map-ai")}
+      accessibilityRole="button"
+      accessibilityLabel="Open the Map AI assistant"
+      style={({ pressed }) => [styles.mapAiEntry, pressed && styles.pressed]}
+    >
+      <AppText variant="title" style={styles.mapAiTitle}>
+        Find your way with Map AI
+      </AppText>
+      <AppText variant="caption">Places, routes and fares in plain language</AppText>
+    </Pressable>
+  );
+}
+
 function BusinessRow({ business }: { business: BusinessListItem }) {
   const router = useRouter();
   const logo = publicMediaUrl(business.logo_key);
@@ -142,6 +159,7 @@ export default function DiscoverScreen() {
     <Screen>
       <View style={styles.header}>
         <AppText variant="headline">Discover</AppText>
+        <MapAiEntry />
         <AppText variant="caption" style={styles.headerNote}>
           Businesses and people across Epe Division
         </AppText>
@@ -267,6 +285,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     gap: spacing.md,
+  },
+  mapAiEntry: {
+    backgroundColor: colors.forest,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    gap: 2,
+  },
+  mapAiTitle: {
+    color: colors.ivory,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   headerNote: {
     color: colors.charcoalMuted,

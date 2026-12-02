@@ -245,14 +245,19 @@ function RadioCard({ onOpen }: { onOpen: () => void }) {
 }
 
 function MapAiCard() {
+  const router = useRouter();
   return (
-    <View style={styles.mapCard}>
+    <Pressable
+      onPress={() => router.push("/map-ai")}
+      accessibilityRole="button"
+      accessibilityLabel="Open the Map AI assistant"
+      style={({ pressed }) => [styles.mapCard, pressed && styles.pressable]}
+    >
       <AppText variant="headline">Find your way with Map AI</AppText>
       <AppText variant="body" style={styles.mapCopy}>
-        Ask for places, routes and fares around Epe Division in plain language. The full conversational
-        map assistant arrives with the next release.
+        Ask for places, routes and fares around Epe Division in plain language.
       </AppText>
-    </View>
+    </Pressable>
   );
 }
 
@@ -542,5 +547,8 @@ const styles = StyleSheet.create({
   },
   mapCopy: {
     color: colors.charcoalMuted,
+  },
+  pressable: {
+    opacity: 0.85,
   },
 });
