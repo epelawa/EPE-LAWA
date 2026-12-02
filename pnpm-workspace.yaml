@@ -3,6 +3,23 @@ packages:
   - 'frontend/packages/*'
   - 'backend/packages/*'
 minimumReleaseAge: 1440
+# Expo SDK 58 patch releases are trusted Expo-verified updates needed by
+# `expo install --check` in mobile CI; the supply-chain cutoff would otherwise
+# hold them back for a day and fail the check.
+minimumReleaseAgeExclude:
+  # The Expo SDK 58.1.1 patch batch (official Expo monorepo releases) is newer
+  # than the 24h cutoff; `expo install --check` in mobile CI requires it.
+  - expo
+  - expo-location
+  - expo-router
+  - expo-server
+  - expo-file-system
+  - babel-preset-expo
+  - '@expo/metro-config'
+  - '@expo/cli'
+  - expo-modules-core
+  - '@expo/router-server'
+  - '@expo/metro-file-map'
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
 # postinstall binary download approved. Everything else is explicitly denied.
 # allowBuilds is supported by pnpm 10.34+ and pnpm 11.
