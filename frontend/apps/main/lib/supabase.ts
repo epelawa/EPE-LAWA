@@ -8,7 +8,8 @@ export class SupabaseConfigurationError extends Error {
   }
 }
 
-function publicConfig(): { url: string; key: string } {
+/** Public URL + anon key of the project; safe for the browser and app bundles. */
+export function publicConfig(): { url: string; key: string } {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new SupabaseConfigurationError();
