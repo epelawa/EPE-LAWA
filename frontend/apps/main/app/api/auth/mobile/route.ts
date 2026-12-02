@@ -120,10 +120,11 @@ export async function POST(request: Request) {
     if (result.status === "expired") return reply(400, { error: "This code has expired. Ask for a new code and try again." });
     if (result.status === "locked") return reply(429, { error: "Too many wrong tries for this code. Ask for a new code and try again." });
     if (result.status === "unavailable") return reply(503, { error: "Verification is temporarily unavailable. Please try again in a minute." });
-    if (result.status !== "ok") {
+    if (result.status === "invalid") {
       const left = typeof result.remaining === "number" && result.remaining > 0 ? ` ${result.remaining} ${result.remaining === 1 ? "try" : "tries"} left.` : "";
       return reply(400, { error: `That code isn't right. Check the latest email and try again.${left}` });
     }
+    if (result.status !== "ok") return reply(503, { error: "Verification is temporarily unavailable. Please try again in a minute." });
     if (!(await markConfirmed(db, result.userId))) return reply(503, { error: "Your code was accepted, but we couldn't activate the account. Please try again shortly." });
     return reply(200, { status: "verified", message: "Your account is verified. Sign in to continue." });
   } catch {
