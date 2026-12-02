@@ -1,0 +1,66 @@
+/**
+ * Programme schedule queries — reads the same public data as the website's
+ * radio pages: `radio_schedule` joined to `programmes`, published rows only,
+ * active programmes only. `day_of_week` is 0=Sunday (matches JS getDay()).
+ * No schedule rows exist yet in production, so callers must handle empty.
+ */
+
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "../../lib/supabase";
+
+export type ScheduleSlot = {
+  id: string;
+  day_of_week: number;
+  /** "HH:MM:SS" on the schedule's local (Lagos) reading. */
+  starts_at: string;
+  ends_at: string;
+  note: string | null;
+  programme: string;
+};
+
+type ScheduleRow = Omit<ScheduleSlot, "programme"> & {
+  programmes: { name: string } | { name: string }[] | null;
+};
+
+export async function fetchWeekSchedule(): Promise<ScheduleSlot[]> {
+  const { data, error } = await supabase()
+    .from("radio_schedule")
+    .select("id,day_of_week,starts_at,ends_at,note,programmes!inner(name)")
+    .eq("publication_status", "published")
+    .eq("programmes.publication_status", "published")
+    .eq("programmes.is_active", true)
+    .order("day_of_week")
+    .order("starts_at")
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []).map(({ programmes, ...slot }: ScheduleRow): ScheduleSlot => {
+    const programme = Array.isArray(programmes) ? programmes[0] : programmes;
+    return { ...slot, programme: programme?.name ?? "" };
+  });
+}
+
+export function useRadioSchedule() {
+  return useQuery({
+    queryKey: ["radio", "schedule"],
+    queryFn: fetchWeekSchedule,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/** Slots for a given day index (0 = Sunday, matching day_of_week). */
+export function slotsForDay(slots: ScheduleSlot[], day: number): ScheduleSlot[] {
+  return slots.filter((slot) => slot.day_of_week === day);
+}
+
+/** "06:30:00" → "6:30 AM" for reading aloud. */
+export function formatTime(value: string): string {
+  const [hours, minutes] = value.split(":");
+  const h = Number(hours);
+  if (!Number.isFinite(h)) return value;
+  const suffix = h < 12 ? "AM" : "PM";
+  const display = h % 12 === 0 ? 12 : h % 12;
+  return `${display}:${minutes ?? "00"} ${suffix}`;
+}
