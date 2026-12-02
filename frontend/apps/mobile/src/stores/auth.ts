@@ -10,13 +10,18 @@ import { supabase } from "../lib/supabase";
 type AuthStore = {
   ready: boolean;
   session: Session | null;
+  /** Route a guest was trying to reach; restored after sign-in. */
+  pendingIntent: string | null;
   init: () => Promise<void>;
   signOut: () => Promise<void>;
+  setPendingIntent: (intent: string) => void;
+  consumePendingIntent: () => string | null;
 };
 
-export const useAuth = create<AuthStore>((set) => ({
+export const useAuth = create<AuthStore>((set, get) => ({
   ready: false,
   session: null,
+  pendingIntent: null,
   init: async () => {
     const db = supabase();
     const { data } = await db.auth.getSession();
@@ -28,6 +33,12 @@ export const useAuth = create<AuthStore>((set) => ({
   signOut: async () => {
     await supabase().auth.signOut();
     set({ session: null });
+  },
+  setPendingIntent: (intent) => set({ pendingIntent: intent }),
+  consumePendingIntent: () => {
+    const intent = get().pendingIntent;
+    if (intent) set({ pendingIntent: null });
+    return intent;
   },
 }));
 
