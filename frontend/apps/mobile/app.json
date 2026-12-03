@@ -7,32 +7,46 @@
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FAF9F5"
-    },
     "android": {
       "package": "com.epelawa.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FAF9F5"
+        "backgroundColor": "#F1F4FA"
       }
     },
     "plugins": [
+      "./plugins/with-android-size",
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
       "expo-image",
       "expo-audio",
       "expo-sharing",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#294B91",
+          "defaultChannel": "news"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#F1F4FA"
+        }
+      ],
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow EPE LAWA to use your location to find nearby places and routes. Your location is rounded to about 100 m and never saved."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-asset"
     ],
     "extra": {
       "router": {
@@ -42,8 +56,14 @@
       },
       "eas": {
         "projectId": "c9c0775b-2162-4173-9437-6d061199bcc0"
+      },
+      "publicConfig": {
+        "supabaseUrl": "https://igqmybuiovaxqmrteebd.supabase.co",
+        "supabaseKey": "sb_publishable_8kZqp_Q4lUCXiSb5XTX3fg_sUsRdMnM",
+        "siteUrl": "https://epelawa.com"
       }
     },
-    "owner": "epelawacom"
+    "owner": "epelawacom",
+    "description": "News, radio, community and local discovery for Epe Division, Lagos."
   }
 }

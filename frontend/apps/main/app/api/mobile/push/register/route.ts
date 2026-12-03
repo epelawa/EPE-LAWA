@@ -79,7 +79,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const db = memberClient(jwt);
     // Delete first so a device changing hands (or a re-install) is a clean
-    // insert; RLS only removes rows the current member owns.
+    // insert; RLS only removes rows the current member owns. A guest row for
+    // this install (registered before sign-in) is released through the guest
+    // RPC so the member insert never collides with it.
+    await db.rpc("mobile_device_unregister_guest", { p_token: token });
     await db.from("mobile_devices").delete().eq("expo_push_token", token);
     const { error: writeError } = await db
       .from("mobile_devices")

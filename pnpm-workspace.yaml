@@ -3,6 +3,28 @@ packages:
   - 'frontend/packages/*'
   - 'backend/packages/*'
 minimumReleaseAge: 1440
+# Expo SDK 58 patch releases are trusted Expo-verified updates needed by
+# `expo install --check` in mobile CI; the supply-chain cutoff would otherwise
+# hold them back for a day and fail the check.
+minimumReleaseAgeExclude:
+  # The Expo SDK 58.1.1 patch batch (official Expo monorepo releases) is newer
+  # than the 24h cutoff; `expo install --check` in mobile CI requires it.
+  - expo
+  - expo-location
+  - expo-router
+  - expo-server
+  - expo-file-system
+  - babel-preset-expo
+  - '@expo/metro-config'
+  - '@expo/cli'
+  - expo-modules-core
+  - '@expo/router-server'
+  - '@expo/metro-file-map'
+  - '@expo/metro-runtime'
+  - react-native-worklets
+  - expo-splash-screen
+  - expo-asset
+  - expo-font
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
 # postinstall binary download approved. Everything else is explicitly denied.
 # allowBuilds is supported by pnpm 10.34+ and pnpm 11.
@@ -14,6 +36,9 @@ allowBuilds:
 # @grpc/grpc-js ~1.9, which has GHSA-m9gg-hp2v-232j. 1.13.6+ is the fix.
 overrides:
   '@grpc/grpc-js': '^1.13.6'
+  # GHSA-j7r2-xppq-m353 (high): websocket-driver <0.8.2 memory exhaustion.
+  # Reached only through firebase > @firebase/database > faye-websocket.
+  'websocket-driver': '>=0.8.2'
   # reanimated 4.7.1 peers react-native-worklets 0.13.x; pin the release that
   # is older than EAS's pnpm minimumReleaseAge supply-chain cutoff.
   'react-native-worklets': '0.13.1'

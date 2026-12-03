@@ -40,16 +40,16 @@ test("the sign-in screen follows the reference design in brand colours", () => {
   const screen = mobile("app/auth/sign-in.tsx");
   // Floating card on a soft gradient
   assert.match(screen, /LinearGradient/);
-  assert.match(screen, /colors\.ivory/);
-  assert.match(screen, /colors\.sand/);
-  // Forest header band with welcome copy
-  assert.match(screen, /colors\.forest/);
+  assert.match(screen, /colors\.cloud/);
+  assert.match(screen, /colors\.mist/);
+  // Navy header band with welcome copy
+  assert.match(screen, /colors\.navy/);
   assert.match(screen, /Welcome back/);
   // Rounded inputs with a password visibility toggle
   assert.match(screen, /secureTextEntry/);
   assert.match(screen, /Show password/);
   // Dark rounded submit button
-  assert.match(screen, /colors\.charcoal/);
+  assert.match(screen, /colors\.ink/);
   assert.match(screen, /Sign in/);
   // Legal fine print with real website links + account-sharing note
   assert.match(screen, /\/terms/);

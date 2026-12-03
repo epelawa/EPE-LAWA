@@ -3,11 +3,15 @@
  * Mirrors the website's lib/media rules: https-only base, path segments encoded,
  * and a missing/invalid base means "no image" — never a guessed URL.
  */
-const MEDIA_BASE = process.env.EXPO_PUBLIC_R2_PUBLIC_BASE_URL;
+import { MEDIA_BASE_URL } from "./config";
 
-export function publicMediaUrl(key: string | null | undefined): string | null {
+export function publicMediaUrl(key: string | null | undefined, base: string | null = MEDIA_BASE_URL): string | null {
   const trimmed = (key ?? "").trim();
-  if (!trimmed) return null;
-  if (!MEDIA_BASE || !/^https:\/\//i.test(MEDIA_BASE)) return null;
-  return `${MEDIA_BASE.replace(/\/+$/, "")}/${trimmed.split("/").map(encodeURIComponent).join("/")}`;
+  if (!trimmed || trimmed.startsWith("/") || trimmed.includes("\\")) return null;
+  // Already an absolute https URL (some rows store full URLs).
+  if (/^https:\/\//i.test(trimmed)) return trimmed;
+  const segments = trimmed.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
+  if (!base || !/^https:\/\//i.test(base)) return null;
+  return `${base.replace(/\/+$/, "")}/${segments.map(encodeURIComponent).join("/")}`;
 }

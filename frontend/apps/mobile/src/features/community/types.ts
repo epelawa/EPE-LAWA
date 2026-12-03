@@ -5,6 +5,7 @@ export type SquareCategory = {
   id: string;
   slug: string;
   name: string;
+  description: string | null;
 };
 
 export type SquareThread = {
@@ -15,15 +16,24 @@ export type SquareThread = {
   last_activity_at: string | null;
   state: "open" | "locked";
   is_pinned: boolean | null;
+  category_id: string | null;
   category_label: string | null;
+};
+
+export type SquareAuthor = {
+  name: string;
+  handle: string | null;
+  verified: boolean;
+  avatar_key: string | null;
 };
 
 export type SquarePost = {
   id: string;
-  author_id: string;
+  author_id: string | null;
   body: string;
   created_at: string;
-  author_name: string | null;
+  removed: boolean;
+  author: SquareAuthor;
   reactions: number;
 };
 
@@ -36,3 +46,14 @@ export type SquareThreadDetail = {
   created_at: string | null;
   posts: SquarePost[];
 };
+
+export const REPORT_REASONS = [
+  { value: "spam", label: "Spam" },
+  { value: "harassment", label: "Harassment" },
+  { value: "hate", label: "Hate" },
+  { value: "misinformation", label: "Misinformation" },
+  { value: "privacy", label: "Privacy concern" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];

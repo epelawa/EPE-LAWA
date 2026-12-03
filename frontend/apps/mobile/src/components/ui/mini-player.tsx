@@ -1,38 +1,71 @@
 /**
- * Persistent mini-player bar — keeps the current radio stream visible across
- * every tab, exactly like the website's mini-player. Hidden until the listener
- * presses Play, and stays hidden if they close it until the next Play.
+ * Persistent mini-player — keeps the current radio stream in reach on every
+ * screen. Hidden until the listener presses Play; stays hidden after they
+ * close it until the next Play. Docks above the floating tab bar on tab
+ * screens, and at the bottom edge elsewhere. Tapping it opens the Radio tab.
  */
-
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { router, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "./text";
-import { colors, spacing, radius, zIndex } from "../../theme";
+import { TAB_BAR_HEIGHT } from "./tab-bar";
+import { colors, radius, shadow, spacing, zIndex } from "../../theme";
 import { currentStation, isActive, statusMessage, useRadioStore } from "../../features/radio/store";
 import { stationLabel } from "../../features/radio/stations";
+
+function Equalizer({ active }: { active: boolean }) {
+  const bars = useRef([0, 1, 2].map(() => new Animated.Value(0.4))).current;
+  useEffect(() => {
+    if (!active) {
+      bars.forEach((bar) => bar.setValue(0.4));
+      return;
+    }
+    const loops = bars.map((bar, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(bar, { toValue: 1, duration: 320 + index * 90, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(bar, { toValue: 0.3, duration: 300 + index * 70, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        ]),
+      ),
+    );
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [active, bars]);
+  return (
+    <View style={styles.eq}>
+      {bars.map((bar, index) => (
+        <Animated.View key={index} style={[styles.eqBar, { transform: [{ scaleY: bar }] }]} />
+      ))}
+    </View>
+  );
+}
 
 export function MiniPlayer() {
   const snapshot = useRadioStore();
   const insets = useSafeAreaInsets();
+  const segments = useSegments() as string[];
   const visible = snapshot.started && !snapshot.miniHidden;
-  if (!visible) return null;
+  const onTabs = segments[0] === "(tabs)";
+  const onRadio = onTabs && segments[1] === "radio";
+  if (!visible || onRadio) return null;
 
   const station = currentStation(snapshot);
   const active = isActive(snapshot.status);
+  const bottom = onTabs ? Math.max(insets.bottom, spacing.sm) + TAB_BAR_HEIGHT + spacing.sm : insets.bottom + spacing.sm;
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.bar, { bottom: insets.bottom + spacing.sm }]}
-      accessibilityLiveRegion="polite"
-    >
-      <View style={styles.inner}>
+    <View pointerEvents="box-none" style={[styles.bar, { bottom }]} accessibilityLiveRegion="polite">
+      <Pressable style={styles.inner} onPress={() => router.navigate("/(tabs)/radio")} accessibilityRole="button" accessibilityLabel={`Open radio. ${statusMessage(snapshot)}`}>
+        <View style={styles.art}>
+          <Equalizer active={snapshot.status === "playing"} />
+        </View>
         <View style={styles.info}>
-          <AppText variant="title" numberOfLines={1} style={styles.station}>
+          <AppText variant="subtitle" tone="inverse" numberOfLines={1}>
             {stationLabel(station)}
           </AppText>
-          <AppText variant="caption" numberOfLines={1}>
+          <AppText variant="caption" tone="inverseMuted" numberOfLines={1}>
             {statusMessage(snapshot)}
           </AppText>
         </View>
@@ -40,58 +73,42 @@ export function MiniPlayer() {
           onPress={() => (active ? snapshot.pause() : void snapshot.play())}
           accessibilityRole="button"
           accessibilityLabel={active ? "Pause radio" : "Play radio"}
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
-          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.ivory} style={active ? undefined : styles.playIcon} />
+          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.navy} style={active ? undefined : styles.playIcon} />
         </Pressable>
         <Pressable
           onPress={snapshot.hideMiniPlayer}
           accessibilityRole="button"
           accessibilityLabel="Hide mini-player"
           hitSlop={8}
-          style={({ pressed }) => [styles.close, pressed && styles.buttonPressed]}
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >
-          <Ionicons name="close" size={18} color={colors.charcoalMuted} />
+          <Ionicons name="close" size={18} color={colors.silver} />
         </Pressable>
-      </View>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    position: "absolute",
-    left: spacing.lg,
-    right: spacing.lg,
-    zIndex: zIndex.miniPlayer,
-  },
+  bar: { position: "absolute", left: spacing.md, right: spacing.md, zIndex: zIndex.miniPlayer },
   inner: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    backgroundColor: colors.white,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.navy,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    shadowColor: colors.charcoal,
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    ...shadow.raised,
   },
+  art: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  eq: { flexDirection: "row", alignItems: "center", gap: 3, height: 18 },
+  eqBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: colors.white },
   info: { flex: 1, minWidth: 0 },
-  station: { color: colors.forest },
-  button: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.forest,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  close: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
-  buttonPressed: { opacity: 0.8 },
-  playIcon: { marginLeft: 1 },
+  button: { width: 38, height: 38, borderRadius: radius.pill, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  close: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: 0.8 },
+  playIcon: { marginLeft: 2 },
 });

@@ -21,8 +21,13 @@ test("deep links stay on the reserved epelawa scheme", () => {
 
 test("the design tokens carry the approved brand palette", () => {
   const tokens = mobile("src/theme/tokens.ts");
-  for (const hex of ["#123B2B", "#E8E3D7", "#FAF9F5", "#262B28"]) {
+  // The locked website palette (midnight/navy/cobalt/ice-blue/cloud) — the
+  // same hexes as frontend/apps/main/app/globals.css. No forest green.
+  for (const hex of ["#0A1023", "#17264A", "#477FE0", "#A7C5F5", "#F1F4FA"]) {
     assert.ok(tokens.includes(hex), `missing ${hex}`);
+  }
+  for (const retired of ["#123B2B", "#E8E3D7", "#FAF9F5", "#262B28"]) {
+    assert.ok(!tokens.includes(retired), `retired brand hex ${retired} is back`);
   }
 });
 
@@ -71,8 +76,14 @@ test("unknown deep links land on a branded not-found screen", () => {
 test("brand assets exist and app.json wires icon, splash and adaptive icon", () => {
   const appJson = JSON.parse(mobile("app.json"));
   assert.equal(appJson.expo.icon, "./assets/icon.png");
-  assert.equal(appJson.expo.splash.image, "./assets/splash-icon.png");
-  assert.equal(appJson.expo.splash.backgroundColor, "#FAF9F5");
+  assert.ok(!("splash" in appJson.expo), "expo.splash is not valid in SDK 58; use the expo-splash-screen plugin");
+  const splashPlugin = appJson.expo.plugins.find(
+    (plugin) => plugin === "expo-splash-screen" || plugin[0] === "expo-splash-screen"
+  );
+  assert.ok(splashPlugin, "expo-splash-screen plugin must be configured");
+  const splashConfig = Array.isArray(splashPlugin) ? splashPlugin[1] : {};
+  assert.equal(splashConfig.image, "./assets/splash-icon.png");
+  assert.equal(splashConfig.backgroundColor, "#F1F4FA");
   assert.equal(appJson.expo.android.adaptiveIcon.foregroundImage, "./assets/adaptive-icon.png");
   for (const file of ["assets/icon.png", "assets/adaptive-icon.png", "assets/splash-icon.png"]) {
     const stat = statSync(fileURLToPath(mobileUrl(file)));

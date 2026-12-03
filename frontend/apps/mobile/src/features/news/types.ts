@@ -25,5 +25,7 @@ export type ArticleDetail = NewsListItem & {
 
 export type RelatedArticle = Pick<
   NewsListItem,
-  "slug" | "title" | "summary" | "published_at" | "cover_url" | "cover_alt" | "category_label"
+  "id" | "slug" | "title" | "summary" | "published_at" | "cover_url" | "cover_alt" | "category_label"
 >;
+
+export type ArticleCategory = { slug: string; label: string };

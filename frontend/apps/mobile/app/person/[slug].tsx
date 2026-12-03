@@ -1,251 +1,165 @@
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Image } from "expo-image";
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Screen } from "../../src/components/ui/screen";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, gradients, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
-import { Card } from "../../src/components/ui/card";
-import { ErrorState, SkeletonRow } from "../../src/components/ui/state-views";
-import { colors, spacing } from "../../src/theme";
-import { publicMediaUrl } from "../../src/lib/media";
+import { Avatar } from "../../src/components/ui/avatar";
+import { Badge } from "../../src/components/ui/badge";
+import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
+import { EmptyState, ErrorState, SkeletonRow } from "../../src/components/ui/state-views";
+import { safeImageUrl } from "../../src/components/ui/cover-image";
 import { fetchPersonBySlug } from "../../src/features/discover/queries";
+import { publicMediaUrl } from "../../src/lib/media";
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return words
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
+function years(start: string | null, end: string | null, current: boolean | null): string {
+  const s = start ? start.slice(0, 4) : null;
+  const e = current ? "present" : end ? end.slice(0, 4) : null;
+  return s && e ? `${s} – ${e}` : s ? `From ${s}` : e ? `Until ${e}` : "";
 }
 
-function termText(office: { term_start: string | null; term_end: string | null; is_current: boolean | null }): string {
-  const start = office.term_start ? office.term_start.slice(0, 4) : null;
-  const end = office.is_current ? "present" : office.term_end ? office.term_end.slice(0, 4) : null;
-  return [start, end].filter(Boolean).join("–");
-}
+export default function PersonScreen() {
+  const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
+  const slug = typeof rawSlug === "string" ? rawSlug : "";
+  const insets = useSafeAreaInsets();
+  const person = useQuery({ queryKey: ["person", slug], queryFn: () => fetchPersonBySlug(slug), enabled: Boolean(slug) });
+  const topPad = insets.top + DETAIL_BAR_HEIGHT;
 
-export default function PersonDetailScreen() {
-  const router = useRouter();
-  const { slug } = useLocalSearchParams<{ slug: string }>();
-  const query = useQuery({
-    queryKey: ["discover", "person", slug],
-    queryFn: () => fetchPersonBySlug(slug),
-  });
-
-  if (query.isPending) {
+  if (person.data === null) {
     return (
-      <Screen>
-        <View style={styles.pad}>
-          <SkeletonRow height={120} />
-          <SkeletonRow height={96} />
-        </View>
-      </Screen>
+      <View style={[styles.screen, { paddingTop: topPad }]}>
+        <DetailHeader title="Who is who" />
+        <EmptyState icon="person-outline" title="Profile not found" note="This profile may have been withdrawn for review." actionLabel="Go back" onAction={goBack} />
+      </View>
+    );
+  }
+  if (!person.data) {
+    return (
+      <View style={[styles.screen, styles.pad, { paddingTop: topPad }]}>
+        <DetailHeader title="Who is who" />
+        {person.isError ? <ErrorState error={person.error} onRetry={() => void person.refetch()} /> : [0, 1, 2].map((i) => <SkeletonRow key={i} />)}
+      </View>
     );
   }
 
-  if (query.isError) {
-    return (
-      <Screen>
-        <View style={styles.pad}>
-          <ErrorState title="This profile could not be loaded" onRetry={() => query.refetch()} />
-        </View>
-      </Screen>
-    );
-  }
-
-  const person = query.data;
-  if (!person) {
-    return (
-      <Screen>
-        <View style={styles.pad}>
-          <ErrorState
-            title="Profile not found"
-            note="This record may have been removed from the directory."
-            onRetry={() => router.back()}
-          />
-        </View>
-      </Screen>
-    );
-  }
-
-  const portrait = publicMediaUrl(person.portrait_key);
-  const name = person.preferred_name || person.full_name;
-  const paragraphs = (person.biography ?? "")
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-
+  const p = person.data;
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.pad}>
-        <Card>
-          <View style={styles.headRow}>
-            {portrait ? (
-              <Image
-                source={{ uri: portrait }}
-                style={styles.portrait}
-                contentFit="cover"
-                accessibilityLabel={person.portrait_alt ?? name}
-              />
-            ) : (
-              <View style={[styles.portrait, styles.portraitFallback]}>
-                <AppText variant="headline" style={styles.fallbackInitials}>
-                  {initials(person.full_name)}
-                </AppText>
-              </View>
-            )}
-            <View style={styles.headCopy}>
-              <AppText variant="headline">{name}</AppText>
-              {person.community ? (
-                <AppText variant="caption" style={styles.meta}>
-                  {person.community}
-                  {person.is_verified ? "  ·  Verified" : ""}
+    <View style={styles.screen}>
+      <DetailHeader title={p.full_name} />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}>
+        <LinearGradient colors={[...gradients.hero]} style={[styles.hero, { paddingTop: topPad + spacing.lg }]}>
+          <View style={styles.portraitRing}>
+            <Avatar name={p.full_name} uri={publicMediaUrl(p.portrait_key)} size={112} />
+          </View>
+          <AppText variant="headline" tone="inverse" style={styles.centerText} accessibilityRole="header">
+            {p.full_name}
+          </AppText>
+          {p.preferred_name ? (
+            <AppText variant="body" tone="inverseMuted" style={styles.centerText}>
+              Popularly known as {p.preferred_name}
+            </AppText>
+          ) : null}
+          <View style={styles.badges}>
+            {p.community ? <Badge label={p.community} tone="inverse" icon="location" /> : null}
+            {p.is_verified ? <Badge label="Verified profile" tone="success" icon="checkmark-circle" /> : null}
+            {p.is_deceased ? <Badge label="Late" tone="neutral" /> : null}
+          </View>
+          {p.portrait_credit ? (
+            <AppText variant="caption" tone="inverseMuted">
+              Portrait: {p.portrait_credit}
+            </AppText>
+          ) : null}
+        </LinearGradient>
+
+        <View style={styles.body}>
+          {p.biography ? (
+            <View style={styles.card}>
+              <AppText variant="overline" tone="accent">
+                Biography
+              </AppText>
+              <AppText variant="body" tone="soft" selectable>
+                {p.biography}
+              </AppText>
+              {p.community_note ? (
+                <AppText variant="small" tone="muted">
+                  {p.community_note}
                 </AppText>
               ) : null}
             </View>
-          </View>
-          {person.community_note ? (
-            <View style={styles.noteBox}>
-              <AppText variant="caption" style={styles.noteText}>
-                {person.community_note}
-              </AppText>
-            </View>
           ) : null}
-        </Card>
 
-        {paragraphs.length > 0 ? (
-          <Card>
-            <View style={styles.section}>
-              <AppText variant="title" style={styles.sectionTitle}>
-                Biography
-              </AppText>
-              {paragraphs.map((paragraph, index) => (
-                <AppText key={index} variant="body" style={styles.paragraph}>
-                  {paragraph}
-                </AppText>
-              ))}
-            </View>
-          </Card>
-        ) : null}
-
-        {person.offices.length > 0 ? (
-          <Card>
-            <View style={styles.section}>
-              <AppText variant="title" style={styles.sectionTitle}>
+          {p.offices.length > 0 ? (
+            <View style={styles.card}>
+              <AppText variant="overline" tone="accent">
                 Public offices
               </AppText>
-              {person.offices.map((office) => (
-                <View key={office.id} style={styles.officeRow}>
-                  <AppText variant="body" style={styles.officeTitle}>
-                    {office.title}
-                    {office.institution ? `, ${office.institution}` : ""}
-                  </AppText>
-                  <AppText variant="caption" style={styles.meta}>
-                    {termText(office)}
-                  </AppText>
+              {p.offices.map((office, index) => (
+                <View key={office.id} style={styles.timelineRow}>
+                  <View style={styles.timelineRail}>
+                    <View style={[styles.timelineDot, office.is_current && styles.timelineDotOn]} />
+                    {index < p.offices.length - 1 ? <View style={styles.timelineLine} /> : null}
+                  </View>
+                  <View style={styles.timelineCopy}>
+                    <AppText variant="subtitle">{office.title}</AppText>
+                    {office.institution ? <AppText variant="small" tone="soft">{office.institution}</AppText> : null}
+                    <AppText variant="caption">{years(office.term_start, office.term_end, office.is_current)}</AppText>
+                  </View>
                 </View>
               ))}
             </View>
-          </Card>
-        ) : null}
+          ) : null}
 
-        {person.sources.length > 0 ? (
-          <Card>
-            <View style={styles.section}>
-              <AppText variant="title" style={styles.sectionTitle}>
+          {p.sources.length > 0 ? (
+            <View style={styles.card}>
+              <AppText variant="overline" tone="accent">
                 Sources
               </AppText>
-              {person.sources.map((source) =>
-                source.url ? (
+              {p.sources.map((source) => {
+                const url = safeImageUrl(source.url);
+                return (
                   <Pressable
                     key={source.id}
-                    accessibilityRole="link"
-                    onPress={() => {
-                      const url = source.url;
-                      if (url) void Linking.openURL(url);
-                    }}
+                    disabled={!url}
+                    onPress={() => url && void Linking.openURL(url).catch(() => undefined)}
+                    accessibilityRole={url ? "link" : "text"}
+                    style={styles.source}
                   >
-                    <AppText variant="caption" style={styles.sourceLink} numberOfLines={2}>
+                    <Ionicons name={url ? "link-outline" : "document-text-outline"} size={16} color={colors.royalSteel} />
+                    <AppText variant="small" tone={url ? "accent" : "soft"} style={styles.flex}>
                       {source.citation}
                     </AppText>
                   </Pressable>
-                ) : (
-                  <AppText key={source.id} variant="caption" style={styles.meta}>
-                    {source.citation}
-                  </AppText>
-                ),
-              )}
+                );
+              })}
             </View>
-          </Card>
-        ) : null}
+          ) : null}
+
+          <AppText variant="caption" style={styles.centerText}>
+            Profiles are researched and verified by the EPE LAWA editorial team. Spotted an error? Contact us on epelawa.com.
+          </AppText>
+        </View>
       </ScrollView>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  headRow: {
-    flexDirection: "row",
-    gap: spacing.lg,
-    alignItems: "center",
-    padding: spacing.lg,
-  },
-  portrait: {
-    width: 84,
-    height: 84,
-    borderRadius: 999,
-    backgroundColor: colors.sand,
-  },
-  portraitFallback: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fallbackInitials: {
-    color: colors.forest,
-  },
-  headCopy: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  meta: {
-    color: colors.charcoalMuted,
-  },
-  noteBox: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    backgroundColor: colors.sand,
-    borderRadius: 10,
-    padding: spacing.md,
-  },
-  noteText: {
-    color: colors.charcoal,
-  },
-  section: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    color: colors.forest,
-  },
-  paragraph: {
-    color: colors.charcoal,
-  },
-  officeRow: {
-    gap: 2,
-  },
-  officeTitle: {
-    color: colors.charcoal,
-    fontWeight: "600",
-  },
-  sourceLink: {
-    color: colors.forest,
-    fontWeight: "600",
-    textDecorationLine: "underline",
-  },
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  pad: { paddingHorizontal: spacing.lg },
+  flex: { flex: 1 },
+  centerText: { textAlign: "center" },
+  hero: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  portraitRing: { padding: 4, borderRadius: 64, borderWidth: 2, borderColor: colors.iceBlue, marginBottom: spacing.sm },
+  badges: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", justifyContent: "center" },
+  body: { padding: spacing.lg, gap: spacing.md },
+  card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  timelineRow: { flexDirection: "row", gap: spacing.md },
+  timelineRail: { width: 14, alignItems: "center" },
+  timelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.silver, backgroundColor: colors.white, marginTop: 4 },
+  timelineDotOn: { borderColor: colors.cobalt, backgroundColor: colors.cobalt },
+  timelineLine: { flex: 1, width: 2, backgroundColor: colors.hairline, marginTop: 2 },
+  timelineCopy: { flex: 1, gap: 2, paddingBottom: spacing.md },
+  source: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
 });

@@ -1,31 +1,63 @@
-import { Pressable, StyleSheet, type ViewProps } from "react-native";
-import { colors, radius, spacing } from "../../theme";
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, radius, spacing, touch } from "../../theme";
 import { AppText } from "./text";
 
-type Props = ViewProps & {
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "inverse";
+
+type Props = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: "primary" | "secondary";
+  loading?: boolean;
+  variant?: Variant;
+  size?: "sm" | "md";
+  icon?: keyof typeof Ionicons.glyphMap;
+  fullWidth?: boolean;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, disabled, variant = "primary" }: Props) {
+const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
+  primary: { bg: colors.navy, fg: colors.white, border: colors.navy },
+  secondary: { bg: colors.white, fg: colors.navy, border: colors.hairline },
+  ghost: { bg: "transparent", fg: colors.royalSteel, border: "transparent" },
+  danger: { bg: colors.danger, fg: colors.white, border: colors.danger },
+  inverse: { bg: colors.white, fg: colors.navy, border: colors.white },
+};
+
+/** Brand button: 44 dp minimum target, optional icon, honest loading state. */
+export function Button({ label, onPress, disabled, loading, variant = "primary", size = "md", icon, fullWidth, accessibilityLabel, style }: Props) {
+  const tone = palette[variant];
+  const inactive = Boolean(disabled || loading);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
       onPress={onPress}
-      disabled={disabled}
+      disabled={inactive}
+      hitSlop={size === "sm" ? 6 : 0}
       style={({ pressed }) => [
         styles.base,
-        variant === "primary" ? styles.primary : styles.secondary,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
+        size === "sm" ? styles.sm : styles.md,
+        { backgroundColor: tone.bg, borderColor: tone.border },
+        fullWidth && styles.full,
+        inactive && styles.disabled,
+        pressed && !inactive && styles.pressed,
+        style,
       ]}
     >
-      <AppText variant="title" style={variant === "primary" ? styles.primaryLabel : styles.secondaryLabel}>
-        {label}
-      </AppText>
+      <View style={styles.row}>
+        {loading ? (
+          <ActivityIndicator size="small" color={tone.fg} />
+        ) : icon ? (
+          <Ionicons name={icon} size={size === "sm" ? 16 : 18} color={tone.fg} />
+        ) : null}
+        <AppText variant={size === "sm" ? "small" : "subtitle"} style={[styles.label, { color: tone.fg }]} numberOfLines={1}>
+          {label}
+        </AppText>
+      </View>
     </Pressable>
   );
 }
@@ -35,13 +67,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
+    borderWidth: 1,
   },
-  primary: { backgroundColor: colors.forest },
-  secondary: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.forest },
+  md: { minHeight: touch.min + 4, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
+  sm: { minHeight: 36, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  full: { alignSelf: "stretch" },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  label: { fontWeight: "700" },
   disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.85 },
-  primaryLabel: { color: colors.ivory },
-  secondaryLabel: { color: colors.forest },
+  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
 });

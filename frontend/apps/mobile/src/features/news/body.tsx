@@ -47,8 +47,8 @@ const INLINE_STYLES = StyleSheet.create({
   bold: { fontWeight: "700" },
   italic: { fontStyle: "italic" },
   strike: { textDecorationLine: "line-through" },
-  code: { fontFamily: "monospace", color: colors.forest },
-  link: { color: colors.forest, textDecorationLine: "underline" },
+  code: { fontFamily: "monospace", color: colors.navy },
+  link: { color: colors.navy, textDecorationLine: "underline" },
 });
 
 function renderInline(value: unknown, key: string): ReactNode {
@@ -88,19 +88,19 @@ function renderInline(value: unknown, key: string): ReactNode {
 }
 
 const BODY_STYLES = StyleSheet.create({
-  paragraph: { ...type.body, color: colors.charcoal, marginBottom: spacing.md },
-  heading: { ...type.headline, color: colors.forest, marginTop: spacing.lg, marginBottom: spacing.sm },
+  paragraph: { ...type.body, color: colors.ink, marginBottom: spacing.md },
+  heading: { ...type.headline, color: colors.navy, marginTop: spacing.lg, marginBottom: spacing.sm },
   quote: {
     borderLeftWidth: 3,
-    borderLeftColor: colors.sand,
+    borderLeftColor: colors.mist,
     paddingLeft: spacing.md,
     marginBottom: spacing.md,
   },
-  quoteText: { ...type.body, fontStyle: "italic", color: colors.charcoal },
-  listItem: { ...type.body, color: colors.charcoal, marginBottom: spacing.xs, paddingLeft: spacing.md },
+  quoteText: { ...type.body, fontStyle: "italic", color: colors.ink },
+  listItem: { ...type.body, color: colors.ink, marginBottom: spacing.xs, paddingLeft: spacing.md },
   rule: { height: 1, backgroundColor: colors.hairline, marginVertical: spacing.lg },
-  image: { width: "100%", aspectRatio: 16 / 9, borderRadius: 10, marginBottom: spacing.sm, backgroundColor: colors.sand },
-  caption: { ...type.caption, color: colors.charcoalMuted, marginBottom: spacing.lg },
+  image: { width: "100%", aspectRatio: 16 / 9, borderRadius: 10, marginBottom: spacing.sm, backgroundColor: colors.mist },
+  caption: { ...type.caption, color: colors.inkMuted, marginBottom: spacing.lg },
 });
 
 function renderBlock(value: unknown, key: string): ReactNode {

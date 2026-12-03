@@ -1,26 +1,84 @@
 /**
- * Push device registration (docs/mobile/STAGE-2-IMPLEMENTATION-PLAN.md §5/§6).
+ * Push notifications for the EPE LAWA app.
  *
- * Permission-first: nothing is requested from this module alone — a call only
- * reads the current permission state. A prompt is always the result of a
- * person pressing a button (the settings screen). Registration itself posts the
- * Expo push token to the website's authenticated route; the row is stored
- * through the member's own session, so RLS keeps every device owner-only.
+ * Android channels: alerts are filed under named channels the app creates at
+ * startup — "News alerts", "Radio reminders" and "Village Square" — and the
+ * website's sender sets `channelId` on every message, so the phone shows
+ * "EPE LAWA · News alerts", never a generic fallback channel. (Running inside
+ * the Expo Go client always labels alerts "Expo Go"; a real EAS build carries
+ * the EPE LAWA name and icon.)
  *
- * Delivery is dormant until the owner provisions FCM credentials for the EAS
- * project; registering a token never sends anything by itself.
+ * Permission-first: this module never prompts by itself — the opt-in modal
+ * calls `requestPushRegistration` only after a person presses "Turn on".
+ *
+ * Registration:
+ *  - members: the Expo token goes to the website route with the member's own
+ *    bearer JWT (RLS-owned row, Bearer ${session.access_token}), and the
+ *    member's notification_preferences push_news / push_radio switches are
+ *    saved so the fan-out actually targets them;
+ *  - guests: the token is stored through the narrow guest RPC with its own
+ *    topic switches — no account needed for news alerts.
  */
-
 import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
 import type { Session } from "@supabase/supabase-js";
-import { siteUrl } from "../map-ai/client";
+import { APP_VERSION, EAS_PROJECT_ID, siteUrl } from "../../lib/config";
+import { colors } from "../../theme";
+import { siteRequest } from "../../lib/http";
+import { run, supabase } from "../../lib/supabase";
+import { toAppError } from "../../lib/errors";
 
-export type PushRegistration =
-  | { status: "registered"; token: string }
-  | { status: "denied" }
-  | { status: "unavailable" };
+export type PushTopics = { news: boolean; radio: boolean };
+export type PushRegistration = { status: "registered"; token: string } | { status: "denied" } | { status: "unavailable"; reason?: string };
 
 const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
+
+/** Foreground presentation: pushes stay visible while the app is open. */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+let channelsReady: Promise<void> | null = null;
+
+/** Create the named Android channels once (creating a channel never prompts). */
+export function ensureChannels(): Promise<void> {
+  if (Platform.OS !== "android") return Promise.resolve();
+  if (!channelsReady) {
+    channelsReady = Promise.all([
+      Notifications.setNotificationChannelAsync("news", {
+        name: "News alerts",
+        description: "Breaking and important stories from EPE LAWA",
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 200, 120, 200],
+        lightColor: colors.cobalt,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("radio", {
+        name: "Radio reminders",
+        description: "When your programmes go on air",
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lightColor: colors.cobalt,
+      }),
+      Notifications.setNotificationChannelAsync("community", {
+        name: "Village Square",
+        description: "Replies and activity in community discussions",
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lightColor: colors.cobalt,
+      }),
+    ])
+      .then(() => undefined)
+      .catch(() => {
+        channelsReady = null;
+      });
+  }
+  return channelsReady ?? Promise.resolve();
+}
 
 /** Current permission state without prompting. */
 export async function pushPermission(): Promise<Notifications.NotificationPermissionsStatus> {
@@ -29,71 +87,104 @@ export async function pushPermission(): Promise<Notifications.NotificationPermis
 
 /** Read the Expo push token, or null when this install cannot have one. */
 export async function expoPushToken(): Promise<string | null> {
-  const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
-  const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+  const token = await Notifications.getExpoPushTokenAsync(EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined);
   return EXPO_TOKEN.test(token.data) ? token.data : null;
 }
 
-async function postDevice(session: Session, token: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${siteUrl()}/api/mobile/push/register`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ token, platform: "android", appVersion: "0.1.0" }),
-    });
-    return response.ok;
-  } catch {
-    return false;
+const bearer = (session: Session) => `Bearer ${session.access_token}`;
+
+/** Member device row through the website route (owner-only under RLS). */
+async function registerMemberDevice(session: Session, token: string): Promise<void> {
+  const { ok, data } = await siteRequest<{ saved?: boolean; error?: string }>("/api/mobile/push/register", {
+    method: "POST",
+    authorization: bearer(session),
+    body: { token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION },
+    retries: 2,
+    source: "push_register",
+  });
+  if (!ok || data?.saved !== true) throw toAppError(new Error(data?.error ?? "push_register_failed"), "push_register");
+}
+
+/** The fan-out targets members through notification_preferences, so save the topics there too. */
+async function saveMemberTopics(session: Session, topics: PushTopics): Promise<void> {
+  await run(
+    "push_preferences",
+    supabase()
+      .from("notification_preferences")
+      .upsert({ user_id: session.user.id, push_news: topics.news, push_radio: topics.radio }, { onConflict: "user_id" }),
+  );
+}
+
+async function registerGuestDevice(token: string, topics: PushTopics): Promise<void> {
+  const saved = await run<boolean>(
+    "push_register_guest",
+    supabase().rpc("mobile_device_register_guest", {
+      p_token: token,
+      p_platform: Platform.OS === "ios" ? "ios" : "android",
+      p_app_version: APP_VERSION,
+      p_news: topics.news,
+      p_radio: topics.radio,
+    }),
+  );
+  if (saved !== true) throw toAppError(new Error("guest_register_rejected"), "push_register_guest");
+}
+
+/** Register this install for the chosen topics as a member or as a guest. */
+export async function registerDevice(session: Session | null, topics: PushTopics): Promise<string | null> {
+  await ensureChannels();
+  const token = await expoPushToken();
+  if (!token) return null;
+  if (session) {
+    await registerMemberDevice(session, token);
+    await saveMemberTopics(session, topics).catch(() => undefined);
+  } else {
+    await registerGuestDevice(token, topics);
   }
+  return token;
 }
 
 /**
- * Ask the person to allow notifications, then register this device against the
- * signed-in account. Only ever called from an explicit control (settings).
+ * Ask Android for permission, then register this device. Only ever called
+ * from an explicit control (the opt-in modal or Account settings).
  */
-export async function requestPushRegistration(session: Session): Promise<PushRegistration> {
+export async function requestPushRegistration(session: Session | null, topics: PushTopics = { news: true, radio: false }): Promise<PushRegistration> {
+  await ensureChannels();
   const settings = await Notifications.requestPermissionsAsync();
   if (!settings.granted) return { status: "denied" };
   try {
-    const token = await expoPushToken();
-    if (!token) return { status: "unavailable" };
-    const saved = await postDevice(session, token);
-    return saved ? { status: "registered", token } : { status: "unavailable" };
-  } catch {
-    return { status: "unavailable" };
+    const token = await registerDevice(session, topics);
+    return token ? { status: "registered", token } : { status: "unavailable" };
+  } catch (error) {
+    return { status: "unavailable", reason: toAppError(error).kind };
   }
 }
 
 /** Register without prompting — used when notifications were already granted. */
-export async function registerIfPermitted(session: Session): Promise<boolean> {
+export async function registerIfPermitted(session: Session | null, topics: PushTopics): Promise<boolean> {
   try {
     const permission = await pushPermission();
     if (!permission.granted) return false;
-    const token = await expoPushToken();
-    if (!token) return false;
-    return postDevice(session, token);
+    return Boolean(await registerDevice(session, topics));
   } catch {
     return false;
   }
 }
 
-/** Remove this device from the account (sign-out, or the settings toggle). */
-export async function disablePushDevice(session: Session | null, token: string | null): Promise<void> {
-  if (!session || !token) return;
+/** Remove this device (settings toggle). Never blocks on a failed call. */
+export async function disablePushDevice(session: Session | null): Promise<void> {
   try {
-    await fetch(`${siteUrl()}/api/mobile/push/register`, {
-      method: "DELETE",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ token }),
-    });
+    const token = await expoPushToken();
+    if (!token) return;
+    if (session) {
+      await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_unregister" });
+      await saveMemberTopics(session, { news: false, radio: false }).catch(() => undefined);
+    } else {
+      await run("push_unregister_guest", supabase().rpc("mobile_device_unregister_guest", { p_token: token }));
+    }
   } catch {
-    // The device row remains, but the token dies with the session on the next
-    // sign-out sweep; never block sign-out on a failed call.
+    // The token dies with the install; never block the person on this.
   }
 }
+
+/** For diagnostics in Account: where registrations are sent. */
+export const PUSH_ENDPOINT = `${siteUrl()}/api/mobile/push/register`;
