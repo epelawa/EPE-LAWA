@@ -5,13 +5,14 @@ const { withGradleProperties } = require("expo/config-plugins");
  *
  * The stock debug/preview APK is a universal build: four CPU ABIs and no
  * code shrinking — about 97 MB. This plugin narrows the native libraries to
- * arm64-v8a (every physical Android device EPE LAWA targets; x86 abis are
- * emulator-only) and turns on R8 code and resource shrinking for release
- * builds, which the React Native Gradle plugin reads from gradle.properties.
+ * the two ARM ABIs — every physical Android phone and tablet is ARM; x86
+ * exists only in emulators — and turns on R8 code and resource shrinking for
+ * release builds, which the React Native Gradle plugin reads from
+ * gradle.properties.
  */
 
 const TARGET_PROPERTIES = {
-  "reactNativeArchitectures": "arm64-v8a",
+  "reactNativeArchitectures": "armeabi-v7a,arm64-v8a",
   "android.enableProguardInReleaseBuilds": "true",
   "android.enableShrinkResourcesInReleaseBuilds": "true",
 };
