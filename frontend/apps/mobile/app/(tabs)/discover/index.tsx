@@ -109,7 +109,7 @@ export default function DiscoverScreen() {
   ) : segment === "businesses" ? (
     <EmptyState icon="storefront-outline" title="No businesses listed here yet" note={category ? "Nothing in this category yet — try another." : "Local businesses appear here once they’re verified on EPE LAWA."} />
   ) : (
-    <EmptyState icon="people-outline" title="Who is who is coming soon" note="Profiles of notable people from Epe are being researched and verified before they’re published." />
+    <EmptyState icon="people-outline" title="No profiles published yet" note="Profiles of notable people from Epe are being researched and verified before they’re published." />
   );
 
   return (
