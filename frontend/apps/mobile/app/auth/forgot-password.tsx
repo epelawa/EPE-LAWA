@@ -1,86 +1,43 @@
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, shadow, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
-import { colors, radius, spacing } from "../../src/theme";
-import { SITE_ORIGIN } from "../../src/features/news/queries";
+import { Button } from "../../src/components/ui/button";
+import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
+import { siteLink } from "../../src/lib/config";
 
 /**
- * Password reset reuses the website's verified email flow (custom token links,
- * branded messages). The app never builds a parallel reset path — it hands off
- * to the same flow every existing account already trusts.
+ * forgot-password: the reset hands off to the website's verified flow (/forgot-password)
+ * so there is exactly one reset pipeline, with its own rate limits and emails.
  */
 export default function ForgotPasswordScreen() {
-  const openReset = () => {
-    void Linking.openURL(`${SITE_ORIGIN}/forgot-password`);
-  };
-
+  const insets = useSafeAreaInsets();
+  const open = () => void Linking.openURL(siteLink("/forgot-password")).catch(() => undefined);
   return (
-    <LinearGradient colors={[colors.cloud, colors.mist]} style={styles.backdrop}>
+    <LinearGradient colors={[colors.cloud, colors.mist]} style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.lg }]}>
+      <DetailHeader title="Reset password" />
       <View style={styles.card}>
-        <View style={styles.band}>
-          <AppText variant="headline" style={styles.bandTitle}>
-            Reset your password
-          </AppText>
+        <View style={styles.icon}>
+          <Ionicons name="key-outline" size={30} color={colors.royalSteel} />
         </View>
-        <View style={styles.body}>
-          <AppText variant="body">
-            Password resets happen on the EPE LAWA website so the same verified email checks protect your
-            account everywhere.
-          </AppText>
-          <Pressable onPress={openReset} accessibilityRole="button" style={styles.submit}>
-            <AppText variant="title" style={styles.submitText}>
-              Continue on epelawa.com
-            </AppText>
-          </Pressable>
-          <Pressable onPress={() => router.back()} accessibilityRole="button">
-            <AppText variant="caption" style={styles.link}>
-              Back to sign in
-            </AppText>
-          </Pressable>
-        </View>
+        <AppText variant="headline" style={styles.center}>
+          Reset your password
+        </AppText>
+        <AppText variant="body" tone="muted" style={styles.center}>
+          For your security, password resets happen on epelawa.com. We’ll email you a link, then you can sign in here with your new password.
+        </AppText>
+        <Button label="Reset on epelawa.com" icon="open-outline" onPress={open} fullWidth />
+        <Button label="Back to sign in" variant="ghost" onPress={goBack} fullWidth />
       </View>
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing.lg,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    overflow: "hidden",
-  },
-  band: {
-    backgroundColor: colors.navy,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
-  },
-  bandTitle: {
-    color: colors.white,
-  },
-  body: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  submit: {
-    backgroundColor: colors.ink,
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.md,
-  },
-  submitText: {
-    color: colors.white,
-  },
-  link: {
-    color: colors.navy,
-    fontWeight: "700",
-    textAlign: "center",
-  },
+  screen: { flex: 1, paddingHorizontal: spacing.lg },
+  card: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.md, alignItems: "center", ...shadow.raised },
+  icon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
+  center: { textAlign: "center" },
 });

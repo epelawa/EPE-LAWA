@@ -1,208 +1,105 @@
-import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Screen } from "../src/components/ui/screen";
-import { AppText } from "../src/components/ui/text";
-import { Card } from "../src/components/ui/card";
-import { ErrorState, SkeletonRow } from "../src/components/ui/state-views";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../src/theme";
+import { AppText } from "../src/components/ui/text";
+import { Button } from "../src/components/ui/button";
+import { Chip } from "../src/components/ui/chip";
+import { TextField } from "../src/components/ui/text-field";
+import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
+import { EmptyState, ErrorState, SkeletonRow } from "../src/components/ui/state-views";
+import { BODY_MAX, TITLE_MAX, TITLE_MIN, createThread, fetchSquareCategories } from "../src/features/community/queries";
+import { errorMessage } from "../src/lib/errors";
 import { useAuth } from "../src/stores/auth";
 import { useAuthGate } from "../src/lib/auth-intent";
-import { createThread, fetchSquareCategories } from "../src/features/community/queries";
 
+/** Compose a new Village Square discussion through the website's forum_create_thread RPC. */
 export default function NewThreadScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const client = useQueryClient();
+  const session = useAuth((s) => s.session);
   const gate = useAuthGate();
-  const session = useAuth((state) => state.session);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  const categories = useQuery({
-    queryKey: ["square", "categories"],
-    queryFn: () => fetchSquareCategories(),
+  const categories = useQuery({ queryKey: ["square", "categories"], queryFn: fetchSquareCategories, staleTime: 30 * 60 * 1000 });
+  useEffect(() => {
+    if (!categoryId && categories.data?.length) setCategoryId(categories.data[0]!.id);
+  }, [categories.data, categoryId]);
+
+  const create = useMutation({
+    mutationFn: () => createThread(categoryId!, title, body),
+    onSuccess: (slug) => {
+      void client.invalidateQueries({ queryKey: ["square"] });
+      void client.invalidateQueries({ queryKey: ["home", "square"] });
+      if (slug) router.replace({ pathname: "/thread/[slug]", params: { slug } });
+      else router.back();
+    },
   });
 
-  const submit = async () => {
-    if (!session) {
-      gate("/(tabs)/square");
-      return;
-    }
-    if (!categoryId) {
-      Alert.alert("Pick a category", "Choose where this conversation belongs.");
-      return;
-    }
-    if (!title.trim() || !body.trim()) {
-      Alert.alert("Almost there", "Add a title and a first post to start the conversation.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await createThread(categoryId, title, body);
-      router.replace("/(tabs)/square");
-    } catch {
-      Alert.alert(
-        "Could not post",
-        "Your conversation could not be started just now. If it keeps happening, try again in a minute.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  const titleLength = title.trim().length;
+  const valid = Boolean(categoryId) && titleLength >= TITLE_MIN && titleLength <= TITLE_MAX && body.trim().length > 0;
+
+  if (!session) {
+    return (
+      <View style={[styles.screen, styles.center, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
+        <DetailHeader title="New discussion" />
+        <EmptyState icon="lock-closed-outline" title="Sign in to post" note="Members can start discussions in the Village Square. Reading is open to everyone." actionLabel="Sign in" onAction={() => gate("/new-thread")} />
+      </View>
+    );
+  }
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <Card>
-          <View style={styles.section}>
-            <AppText variant="headline">Start a conversation</AppText>
-            <AppText variant="caption" style={styles.note}>
-              Posted to the Village Square for everyone in Epe Division. Our moderators keep this space respectful.
-            </AppText>
-          </View>
-        </Card>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <DetailHeader title="New discussion" />
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled">
+        <AppText variant="headline">Start a discussion</AppText>
+        <AppText variant="small" tone="muted">
+          Be clear and kind. Posts follow the Village Square community rules.
+        </AppText>
 
-        <Card>
-          <View style={styles.section}>
-            <AppText variant="caption" style={styles.label}>
-              Category
-            </AppText>
-            {categories.isPending ? (
-              <SkeletonRow height={48} />
-            ) : categories.isError ? (
-              <ErrorState title="Categories could not be loaded" onRetry={() => categories.refetch()} />
-            ) : (
-              <View style={styles.chips}>
-                {(categories.data ?? []).map((category) => (
-                  <Pressable
-                    key={category.id}
-                    onPress={() => setCategoryId(category.id)}
-                    accessibilityRole="button"
-                    style={[styles.chip, categoryId === category.id ? styles.chipActive : null]}
-                  >
-                    <AppText
-                      variant="caption"
-                      style={categoryId === category.id ? styles.chipTextActive : styles.chipText}
-                    >
-                      {category.name}
-                    </AppText>
-                  </Pressable>
-                ))}
-              </View>
-            )}
+        <AppText variant="overline" tone="accent" style={styles.label}>
+          Topic
+        </AppText>
+        {categories.isPending ? (
+          <SkeletonRow height={48} />
+        ) : categories.isError ? (
+          <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />
+        ) : (
+          <View style={styles.chips}>
+            {(categories.data ?? []).map((category) => (
+              <Chip key={category.id} label={category.name} selected={category.id === categoryId} onPress={() => setCategoryId(category.id)} />
+            ))}
           </View>
-        </Card>
+        )}
 
-        <Card>
-          <View style={styles.section}>
-            <AppText variant="caption" style={styles.label}>
-              Title
+        <TextField label="Title" value={title} onChangeText={setTitle} maxLength={TITLE_MAX} placeholder="What do you want to talk about?" hint={`${titleLength}/${TITLE_MAX}`} />
+        <TextField label="Your post" value={body} onChangeText={setBody} maxLength={BODY_MAX} multiline placeholder="Share the details…" style={styles.body} />
+
+        {create.isError ? (
+          <View style={styles.error}>
+            <AppText variant="small" tone="danger">
+              {errorMessage(create.error)}
             </AppText>
-            <TextInput
-              style={styles.input}
-              value={title}
-              onChangeText={setTitle}
-              placeholder="What is it about?"
-              placeholderTextColor={colors.inkMuted}
-              maxLength={140}
-            />
-            <AppText variant="caption" style={styles.label}>
-              First post
-            </AppText>
-            <TextInput
-              style={[styles.input, styles.bodyInput]}
-              value={body}
-              onChangeText={setBody}
-              placeholder="Share the details…"
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              maxLength={8000}
-            />
-            <Pressable
-              onPress={submit}
-              disabled={busy}
-              accessibilityRole="button"
-              style={[styles.submit, busy ? styles.submitDisabled : null]}
-            >
-              <AppText variant="title" style={styles.submitText}>
-                {busy ? "Posting…" : session ? "Post to the Square" : "Sign in to post"}
-              </AppText>
-            </Pressable>
           </View>
-        </Card>
+        ) : null}
+
+        <Button label="Post to the Square" icon="send-outline" onPress={() => create.mutate()} disabled={!valid} loading={create.isPending} fullWidth />
       </ScrollView>
-    </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  section: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  note: {
-    color: colors.inkMuted,
-  },
-  label: {
-    color: colors.inkMuted,
-    fontWeight: "700",
-    textTransform: "uppercase",
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  chip: {
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  chipActive: {
-    backgroundColor: colors.navy,
-    borderColor: colors.navy,
-  },
-  chipText: {
-    color: colors.inkMuted,
-  },
-  chipTextActive: {
-    color: colors.white,
-    fontWeight: "700",
-  },
-  input: {
-    backgroundColor: colors.cloud,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  bodyInput: {
-    minHeight: 120,
-    textAlignVertical: "top",
-  },
-  submit: {
-    backgroundColor: colors.ink,
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    marginTop: spacing.xs,
-  },
-  submitDisabled: {
-    opacity: 0.6,
-  },
-  submitText: {
-    color: colors.white,
-  },
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  center: { justifyContent: "center" },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  label: { marginTop: spacing.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  body: { minHeight: 160, textAlignVertical: "top" },
+  error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
 });

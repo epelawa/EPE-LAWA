@@ -18,7 +18,12 @@ const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 const TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
 const MAX_BATCH = 100;
 
-export type ExpoPushPayload = { title: string; body: string; url?: string };
+/**
+ * `channelId` must match a channel the Android app creates at startup
+ * ("news", "radio", "community"); without it Android files the alert under a
+ * generic fallback channel instead of "News alerts".
+ */
+export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: "news" | "radio" | "community" };
 
 export type ExpoDeliveryState = "sent" | "failed" | "gone";
 
@@ -50,6 +55,8 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
             title: payload.title,
             body: payload.body,
             sound: "default",
+            priority: "high",
+            channelId: payload.channelId ?? "news",
             ...(payload.url ? { data: { url: payload.url } } : {}),
           })),
         ),

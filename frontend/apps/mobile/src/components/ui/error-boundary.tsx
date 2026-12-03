@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { View } from "react-native";
-import { Screen } from "./screen";
+import { StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
 
@@ -22,13 +23,24 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <Screen>
-        <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
-          <AppText variant="headline">EPE LAWA hit a problem</AppText>
-          <AppText variant="body">The app recovered as much as it could. Restart this screen to continue.</AppText>
-          <Button label="Try again" onPress={() => this.setState({ error: null })} />
+      <View style={styles.wrap}>
+        <View style={styles.icon}>
+          <Ionicons name="refresh-circle-outline" size={40} color={colors.royalSteel} />
         </View>
-      </Screen>
+        <AppText variant="headline" style={styles.center}>
+          EPE LAWA hit a problem
+        </AppText>
+        <AppText variant="body" tone="muted" style={styles.center}>
+          The app recovered as much as it could. Restart this screen to continue.
+        </AppText>
+        <Button label="Try again" icon="refresh" onPress={() => this.setState({ error: null })} />
+      </View>
     );
   }
 }
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, justifyContent: "center", alignItems: "center", gap: spacing.lg, padding: spacing.xl, backgroundColor: colors.cloud },
+  icon: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
+  center: { textAlign: "center" },
+});

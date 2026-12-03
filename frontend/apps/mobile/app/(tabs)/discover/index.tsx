@@ -1,422 +1,171 @@
-import { useCallback, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { Image } from "expo-image";
-import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { Screen } from "../../../src/components/ui/screen";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, radius, spacing, tileGradients } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
+import { Chip } from "../../../src/components/ui/chip";
+import { PageHeader } from "../../../src/components/ui/page-header";
+import { SearchBar } from "../../../src/components/ui/search-bar";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
-import { colors, radius, spacing } from "../../../src/theme";
-import { publicMediaUrl } from "../../../src/lib/media";
-import {
-  DISCOVER_PAGE_SIZE,
-  fetchBusinessCategories,
-  fetchPeopleDirectory,
-  searchBusinesses,
-  searchPeople,
-} from "../../../src/features/discover/queries";
-import type { BusinessListItem, PersonListItem } from "../../../src/features/discover/types";
+import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
+import { BusinessRow, PersonRow } from "../../../src/components/content/directory-cards";
+import { DISCOVER_PAGE_SIZE, fetchBusinessCategories, fetchPeopleDirectory, searchBusinesses, searchPeople } from "../../../src/features/discover/queries";
 
-const DISCOVER_STALE_MS = 5 * 60 * 1000;
+type Segment = "businesses" | "people";
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return words
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
 }
-
-function MapAiEntry() {
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push("/map-ai")}
-      accessibilityRole="button"
-      accessibilityLabel="Open the Map AI assistant"
-      style={({ pressed }) => [styles.mapAiEntry, pressed && styles.pressed]}
-    >
-      <AppText variant="title" style={styles.mapAiTitle}>
-        Find your way with Map AI
-      </AppText>
-      <AppText variant="caption">Places, routes and fares in plain language</AppText>
-    </Pressable>
-  );
-}
-
-function BusinessRow({ business }: { business: BusinessListItem }) {
-  const router = useRouter();
-  const logo = publicMediaUrl(business.logo_key);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push(`/business/${encodeURIComponent(business.slug)}`)}
-      style={styles.row}
-    >
-      {logo ? (
-        <Image source={{ uri: logo }} style={styles.logo} contentFit="cover" accessibilityLabel={business.name} />
-      ) : (
-        <View style={[styles.logo, styles.logoFallback]}>
-          <AppText variant="title" style={styles.logoInitials}>
-            {initials(business.name)}
-          </AppText>
-        </View>
-      )}
-      <View style={styles.rowBody}>
-        <AppText variant="title" numberOfLines={2}>
-          {business.name}
-        </AppText>
-        <AppText variant="caption" style={styles.meta} numberOfLines={1}>
-          {[business.category_label, business.area].filter(Boolean).join(" · ")}
-        </AppText>
-        {business.is_verified ? (
-          <AppText variant="caption" style={styles.verified}>
-            Verified
-          </AppText>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
-function PersonRow({ person }: { person: PersonListItem }) {
-  const router = useRouter();
-  const portrait = publicMediaUrl(person.portrait_key);
-  const name = person.preferred_name || person.full_name;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push(`/person/${encodeURIComponent(person.slug)}`)}
-      style={styles.row}
-    >
-      {portrait ? (
-        <Image
-          source={{ uri: portrait }}
-          style={styles.portrait}
-          contentFit="cover"
-          accessibilityLabel={person.portrait_alt ?? name}
-        />
-      ) : (
-        <View style={[styles.portrait, styles.logoFallback]}>
-          <AppText variant="caption" style={styles.logoInitials}>
-            {initials(person.full_name)}
-          </AppText>
-        </View>
-      )}
-      <View style={styles.rowBody}>
-        <AppText variant="title" numberOfLines={2}>
-          {name}
-        </AppText>
-        {person.community ? (
-          <AppText variant="caption" style={styles.meta} numberOfLines={1}>
-            {person.community}
-          </AppText>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
-type Tab = "businesses" | "people";
 
 export default function DiscoverScreen() {
-  const [tab, setTab] = useState<Tab>("businesses");
-  const [term, setTerm] = useState("");
-  const [submitted, setSubmitted] = useState("");
+  const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const bottomPadding = useTabContentPadding();
+  const [segment, setSegment] = useState<Segment>(params.tab === "people" ? "people" : "businesses");
+  const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const [pages, setPages] = useState(1);
+  const q = useDebounced(query.trim(), 350);
 
-  const categories = useQuery({
-    queryKey: ["discover", "categories"],
-    queryFn: () => fetchBusinessCategories(),
-    staleTime: DISCOVER_STALE_MS,
+  useEffect(() => {
+    if (params.tab === "people" || params.tab === "businesses") setSegment(params.tab);
+  }, [params.tab]);
+
+  const categories = useQuery({ queryKey: ["discover", "categories"], queryFn: fetchBusinessCategories, staleTime: 30 * 60 * 1000 });
+
+  const businesses = useInfiniteQuery({
+    queryKey: ["discover", "businesses", q, category],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => searchBusinesses(q, category, pageParam),
+    getNextPageParam: (last, pages) => (last.length < DISCOVER_PAGE_SIZE ? undefined : pages.length),
+    enabled: segment === "businesses",
   });
 
-  const resetPaging = useCallback(() => setPages(1), []);
-
-  const list = useQuery<BusinessListItem[] | PersonListItem[]>({
-    queryKey: ["discover", "list", tab, submitted, category, pages],
-    queryFn: async () => {
-      if (tab === "businesses") return searchBusinesses(submitted, category, pages - 1);
-      // People: a search term narrows to matches; without one we page the A→Z directory
-      if (submitted) return searchPeople(submitted);
-      return fetchPeopleDirectory(pages - 1);
-    },
-    staleTime: DISCOVER_STALE_MS,
+  const people = useInfiniteQuery({
+    queryKey: ["discover", "people", q],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => (q.length >= 2 ? (pageParam === 0 ? searchPeople(q) : Promise.resolve([])) : fetchPeopleDirectory(pageParam)),
+    getNextPageParam: (last, pages) => (q.length >= 2 || last.length < DISCOVER_PAGE_SIZE ? undefined : pages.length),
+    enabled: segment === "people",
   });
 
-  const items = list.data ?? [];
-  const canLoadMore = items.length >= DISCOVER_PAGE_SIZE;
+  const active = segment === "businesses" ? businesses : people;
+  const items = useMemo(() => (active.data?.pages.flat() ?? []) as Array<{ id: string }>, [active.data]);
 
-  const switchTab = (next: Tab) => {
-    setTab(next);
-    setCategory("");
-    resetPaging();
-  };
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await active.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [active]);
+
+  const header = (
+    <View style={styles.listHeader}>
+      <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Map AI for directions" style={({ pressed }) => pressed && styles.pressed}>
+        <LinearGradient colors={[...tileGradients.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mapBanner}>
+          <Ionicons name="navigate-circle" size={34} color={colors.white} />
+          <View style={styles.flex}>
+            <AppText variant="subtitle" tone="inverse">
+              Not sure where something is?
+            </AppText>
+            <AppText variant="caption" tone="inverse" style={styles.dim}>
+              Ask Map AI for routes, fares and nearby places.
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.white} />
+        </LinearGradient>
+      </Pressable>
+      {segment === "businesses" ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
+          <Chip label="All" selected={!category} onPress={() => setCategory("")} />
+          {(categories.data ?? []).map((item) => (
+            <Chip key={item.slug} label={item.label} selected={category === item.slug} onPress={() => setCategory(item.slug)} />
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+
+  const empty = active.isPending ? (
+    <View>
+      <SkeletonRow height={80} />
+      <SkeletonRow height={80} />
+      <SkeletonRow height={80} />
+    </View>
+  ) : active.isError ? (
+    <ErrorState error={active.error} onRetry={() => void active.refetch()} />
+  ) : q ? (
+    <EmptyState icon="search-outline" title="No matches" note="Try another name, area or category." actionLabel="Clear search" onAction={() => setQuery("")} />
+  ) : segment === "businesses" ? (
+    <EmptyState icon="storefront-outline" title="No businesses listed here yet" note={category ? "Nothing in this category yet — try another." : "Local businesses appear here once they’re verified on EPE LAWA."} />
+  ) : (
+    <EmptyState icon="people-outline" title="Who is who is coming soon" note="Profiles of notable people from Epe are being researched and verified before they’re published." />
+  );
 
   return (
-    <Screen>
-      <View style={styles.header}>
-        <AppText variant="headline">Discover</AppText>
-        <MapAiEntry />
-        <AppText variant="caption" style={styles.headerNote}>
-          Businesses and people across Epe Division
-        </AppText>
-        <View style={styles.tabs}>
-          {(["businesses", "people"] as Tab[]).map((value) => (
+    <View style={styles.screen}>
+      <PageHeader title="Discover" subtitle="Businesses and people of Epe">
+        <View style={styles.segments} accessibilityRole="tablist">
+          {(["businesses", "people"] as const).map((key) => (
             <Pressable
-              key={value}
-              onPress={() => switchTab(value)}
+              key={key}
+              onPress={() => setSegment(key)}
               accessibilityRole="tab"
-              style={[styles.tab, tab === value ? styles.tabActive : null]}
+              accessibilityState={{ selected: segment === key }}
+              style={[styles.segment, segment === key && styles.segmentOn]}
             >
-              <AppText variant="caption" style={tab === value ? styles.tabTextActive : styles.tabText}>
-                {value === "businesses" ? "Businesses" : "Who is who"}
+              <Ionicons name={key === "businesses" ? "storefront" : "people"} size={16} color={segment === key ? colors.white : colors.inkMuted} />
+              <AppText variant="small" style={[styles.segmentLabel, { color: segment === key ? colors.white : colors.inkSoft }]}>
+                {key === "businesses" ? "Businesses" : "Who is who"}
               </AppText>
             </Pressable>
           ))}
         </View>
-        <View style={styles.search}>
-          <TextInput
-            style={styles.searchInput}
-            value={term}
-            onChangeText={setTerm}
-            onSubmitEditing={() => {
-              setSubmitted(term.trim());
-              resetPaging();
-            }}
-            returnKeyType="search"
-            placeholder={tab === "businesses" ? "Search businesses…" : "Search people…"}
-            placeholderTextColor={colors.inkMuted}
-            accessibilityLabel={`Search ${tab}`}
-          />
-          {term || submitted || category ? (
-            <Pressable
-              onPress={() => {
-                setTerm("");
-                setSubmitted("");
-                setCategory("");
-                resetPaging();
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-            >
-              <AppText variant="caption" style={styles.clear}>
-                Clear
-              </AppText>
-            </Pressable>
-          ) : null}
-        </View>
-        {tab === "businesses" && (categories.data ?? []).length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Pressable
-              onPress={() => {
-                setCategory("");
-                resetPaging();
-              }}
-              style={[styles.chip, category === "" ? styles.chipActive : null]}
-            >
-              <AppText variant="caption" style={category === "" ? styles.chipTextActive : styles.chipText}>
-                All
-              </AppText>
-            </Pressable>
-            {(categories.data ?? []).map((item) => (
-              <Pressable
-                key={item.slug}
-                onPress={() => {
-                  setCategory(item.slug);
-                  resetPaging();
-                }}
-                style={[styles.chip, category === item.slug ? styles.chipActive : null]}
-              >
-                <AppText variant="caption" style={category === item.slug ? styles.chipTextActive : styles.chipText}>
-                  {item.label}
-                </AppText>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : null}
-      </View>
-
-      {list.isPending ? (
-        <View style={styles.listPadding}>
-          <SkeletonRow height={72} />
-          <SkeletonRow height={72} />
-          <SkeletonRow height={72} />
-        </View>
-      ) : list.isError ? (
-        <View style={styles.listPadding}>
-          <ErrorState title="Could not load this list" onRetry={() => list.refetch()} />
-        </View>
-      ) : items.length === 0 ? (
-        <View style={styles.listPadding}>
-          <EmptyState title="No matches yet" note="Try a different search or category." />
-        </View>
-      ) : (
-        <FlatList<BusinessListItem | PersonListItem>
-          data={items}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listPadding}
-          renderItem={({ item }) =>
-            "category_label" in item ? (
-              <BusinessRow business={item} />
-            ) : (
-              <PersonRow person={item} />
-            )
-          }
-          onEndReachedThreshold={0.4}
-          onEndReached={() => {
-            if (canLoadMore && !list.isFetching) setPages((current) => current + 1);
-          }}
-        />
-      )}
-
-      <AppText variant="caption" style={styles.footerNote}>
-        Who Is Who is an editorially managed directory — profiles are added by the EPE LAWA team, never
-        self-published.
-      </AppText>
-    </Screen>
+        <SearchBar value={query} onChangeText={setQuery} placeholder={segment === "businesses" ? "Search name, service or area" : "Search people"} />
+      </PageHeader>
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (segment === "businesses" ? <BusinessRow business={item as never} /> : <PersonRow person={item as never} />)}
+        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={active.isFetchingNextPage ? <SkeletonRow height={80} /> : undefined}
+        onEndReached={() => {
+          if (active.hasNextPage && !active.isFetchingNextPage && !active.isError) void active.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.4}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.royalSteel]} tintColor={colors.royalSteel} />}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    gap: spacing.md,
-  },
-  mapAiEntry: {
-    backgroundColor: colors.navy,
-    borderRadius: radius.card,
-    padding: spacing.md,
-    gap: 2,
-  },
-  mapAiTitle: {
-    color: colors.cloud,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  headerNote: {
-    color: colors.inkMuted,
-  },
-  tabs: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  tab: {
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  tabActive: {
-    backgroundColor: colors.navy,
-    borderColor: colors.navy,
-  },
-  tabText: {
-    color: colors.inkMuted,
-    fontWeight: "700",
-  },
-  tabTextActive: {
-    color: colors.white,
-    fontWeight: "700",
-  },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.white,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    gap: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  clear: {
-    color: colors.navy,
-    fontWeight: "700",
-  },
-  chips: {
-    gap: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  chip: {
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-    backgroundColor: colors.white,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  chipActive: {
-    backgroundColor: colors.mist,
-    borderColor: colors.navy,
-  },
-  chipText: {
-    color: colors.inkMuted,
-  },
-  chipTextActive: {
-    color: colors.navy,
-    fontWeight: "700",
-  },
-  listPadding: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  row: {
-    flexDirection: "row",
-    gap: spacing.md,
-    alignItems: "center",
-    backgroundColor: colors.white,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    padding: spacing.md,
-  },
-  logo: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.sm,
-    backgroundColor: colors.mist,
-  },
-  portrait: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: colors.mist,
-  },
-  logoFallback: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoInitials: {
-    color: colors.navy,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  meta: {
-    color: colors.inkMuted,
-  },
-  verified: {
-    color: colors.success,
-    fontWeight: "700",
-  },
-  footerNote: {
-    color: colors.inkMuted,
-    textAlign: "center",
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-  },
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  flex: { flex: 1 },
+  dim: { opacity: 0.85 },
+  pressed: { opacity: 0.9 },
+  segments: { flexDirection: "row", backgroundColor: colors.white, borderRadius: radius.pill, padding: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  segment: { flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", minHeight: 40, borderRadius: radius.pill },
+  segmentOn: { backgroundColor: colors.navy },
+  segmentLabel: { fontWeight: "700" },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  listHeader: { gap: spacing.md, marginBottom: spacing.md },
+  bleed: { marginHorizontal: -spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
+  mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, padding: spacing.md },
 });

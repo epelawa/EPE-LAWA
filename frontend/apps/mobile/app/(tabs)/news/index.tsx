@@ -1,273 +1,153 @@
-import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import { Screen } from "../../../src/components/ui/screen";
-import { AppText } from "../../../src/components/ui/text";
-import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { colors, radius, spacing } from "../../../src/theme";
-import { fetchBreakingNews, fetchNewsFeed, NEWS_PAGE_SIZE } from "../../../src/features/news/queries";
+import { AppText } from "../../../src/components/ui/text";
+import { Chip } from "../../../src/components/ui/chip";
+import { PageHeader } from "../../../src/components/ui/page-header";
+import { SearchBar } from "../../../src/components/ui/search-bar";
+import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
+import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
+import { StoryHero, StoryRow } from "../../../src/components/content/story-cards";
+import { NEWS_PAGE_SIZE, fetchArticleCategories, fetchBreakingNews, fetchNewsFeed, searchNews } from "../../../src/features/news/queries";
 import type { NewsListItem } from "../../../src/features/news/types";
-import { relativeTime } from "../../../src/lib/dates";
 
-/**
- * The mobile newsroom: a lead story told as one full-bleed hero with the
- * headline carried on a midnight gradient, then a fast thumb-and-headline
- * stream. Deliberately not the website's grid of panels — this is a
- * phone-first reading stack built for one hand and weak networks.
- */
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
 
-function BreakingTicker({ items }: { items: NewsListItem[] }) {
-  if (items.length === 0) return null;
-  const item = items[0];
-  return (
-    <View style={styles.ticker} accessibilityLabel="Breaking news">
-      <View style={styles.tickerTag}>
-        <View style={styles.tickerDot} />
-        <AppText variant="caption" style={styles.tickerTagText}>
-          LIVE
+export default function NewsScreen() {
+  const bottomPadding = useTabContentPadding();
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim(), 350);
+  const searching = search.length >= 2;
+
+  const categories = useQuery({ queryKey: ["news", "categories"], queryFn: fetchArticleCategories, staleTime: 30 * 60 * 1000 });
+  const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: 5 * 60 * 1000 });
+
+  const feed = useInfiniteQuery({
+    queryKey: ["news", "feed", category, searching ? search : ""],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => (searching ? searchNews(search, pageParam, category) : fetchNewsFeed(pageParam, category)),
+    getNextPageParam: (last, pages) => (last.length < NEWS_PAGE_SIZE ? undefined : pages.length * NEWS_PAGE_SIZE),
+  });
+
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return (feed.data?.pages.flat() ?? []).filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
+  }, [feed.data]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([feed.refetch(), breaking.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [feed, breaking]);
+
+  const breakingStory = !searching && !category ? breaking.data?.[0] : undefined;
+  const lead = !searching && items.length > 0 ? items[0] : undefined;
+  const rest = lead ? items.slice(1) : items;
+
+  const header = (
+    <View style={styles.listHeader}>
+      {breakingStory ? (
+        <View style={styles.breaking} accessibilityRole="alert">
+          <View style={styles.livePill}>
+            <View style={styles.liveDot} />
+            <AppText variant="overline" tone="inverse">
+              Breaking
+            </AppText>
+          </View>
+          <AppText variant="small" tone="inverse" numberOfLines={2} style={styles.flex}>
+            {breakingStory.title}
+          </AppText>
+        </View>
+      ) : null}
+      {lead ? <StoryHero story={lead} height={320} /> : null}
+      {searching && items.length > 0 ? (
+        <AppText variant="small" tone="muted">
+          Results for “{search}”
         </AppText>
-      </View>
-      <AppText variant="caption" style={styles.tickerText} numberOfLines={1}>
-        {item.title}
-      </AppText>
+      ) : null}
+    </View>
+  );
+
+  const renderEmpty = () => {
+    if (feed.isPending) {
+      return (
+        <View>
+          <SkeletonRow height={260} />
+          <SkeletonRow />
+          <SkeletonRow />
+        </View>
+      );
+    }
+    if (feed.isError) return <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />;
+    return searching ? (
+      <EmptyState icon="search-outline" title="No matching stories" note="Try a different word, or clear the search to see the latest news." actionLabel="Clear search" onAction={() => setQuery("")} />
+    ) : (
+      <EmptyState icon="newspaper-outline" title="No stories yet" note={category ? "Nothing has been published in this section yet." : "The newsroom hasn’t published any stories yet. Pull down to check again."} />
+    );
+  };
+
+  return (
+    <View style={styles.screen}>
+      <PageHeader title="News" subtitle="Verified reporting from across Epe Division">
+        <SearchBar value={query} onChangeText={setQuery} placeholder="Search stories" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <Chip label="All" selected={!category} onPress={() => setCategory("")} role="tab" />
+          {(categories.data ?? []).map((item) => (
+            <Chip key={item.slug} label={item.label} selected={category === item.slug} onPress={() => setCategory(item.slug)} role="tab" />
+          ))}
+        </ScrollView>
+      </PageHeader>
+      <FlatList<NewsListItem>
+        data={rest}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <StoryRow story={item} />}
+        ListHeaderComponent={header}
+        ListEmptyComponent={lead ? undefined : renderEmpty()}
+        ListFooterComponent={
+          feed.isFetchingNextPage ? (
+            <SkeletonRow />
+          ) : feed.isError && items.length > 0 ? (
+            <ErrorState error={feed.error} onRetry={() => void feed.fetchNextPage()} />
+          ) : !feed.hasNextPage && items.length > NEWS_PAGE_SIZE ? (
+            <AppText variant="caption" style={styles.end}>
+              You’re all caught up.
+            </AppText>
+          ) : undefined
+        }
+        onEndReached={() => {
+          if (feed.hasNextPage && !feed.isFetchingNextPage && !feed.isError) void feed.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.4}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.royalSteel]} tintColor={colors.royalSteel} />}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      />
     </View>
   );
 }
 
-function openArticle(router: ReturnType<typeof useRouter>, slug: string) {
-  router.push({ pathname: "/article/[slug]", params: { slug } });
-}
-
-function HeroStory({ item }: { item: NewsListItem }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => openArticle(router, item.slug)}
-      accessibilityRole="button"
-      accessibilityLabel={`Top story: ${item.title}`}
-      style={styles.hero}
-    >
-      {item.cover_url ? (
-        <Image
-          source={{ uri: item.cover_url }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          accessibilityLabel={item.cover_alt ?? item.title}
-        />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, styles.heroBackdrop]} />
-      )}
-      <LinearGradient
-        colors={["transparent", "rgba(10, 16, 35, 0.92)"]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.heroBody}>
-        {item.category_label ? (
-          <View style={styles.heroCategory}>
-            <AppText variant="caption" style={styles.heroCategoryText}>
-              {item.category_label.toUpperCase()}
-            </AppText>
-          </View>
-        ) : null}
-        <AppText variant="headline" style={styles.heroTitle} numberOfLines={3}>
-          {item.title}
-        </AppText>
-        <View style={styles.heroMeta}>
-          <Ionicons name="time-outline" size={12} color={colors.iceBlue} />
-          <AppText variant="caption" style={styles.heroMetaText}>
-            {relativeTime(item.published_at)}
-          </AppText>
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function StoryRow({ item }: { item: NewsListItem }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => openArticle(router, item.slug)}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={styles.rowBody}>
-        {item.category_label ? (
-          <AppText variant="caption" style={styles.rowCategory}>
-            {item.category_label.toUpperCase()}
-          </AppText>
-        ) : null}
-        <AppText variant="title" style={styles.rowTitle} numberOfLines={2}>
-          {item.title}
-        </AppText>
-        <AppText variant="caption" style={styles.rowMeta}>
-          {[item.author_name, relativeTime(item.published_at)].filter(Boolean).join(" · ")}
-        </AppText>
-      </View>
-      {item.cover_url ? (
-        <Image
-          source={{ uri: item.cover_url }}
-          style={styles.rowThumb}
-          contentFit="cover"
-          recyclingKey={item.slug}
-          accessibilityLabel={item.cover_alt ?? item.title}
-        />
-      ) : null}
-    </Pressable>
-  );
-}
-
-export default function NewsScreen() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [pages, setPages] = useState(1);
-
-  const feed = useQuery({
-    queryKey: ["news", "feed", pages],
-    queryFn: () => fetchNewsFeed((pages - 1) * NEWS_PAGE_SIZE),
-  });
-
-  const breaking = useQuery({
-    queryKey: ["news", "breaking"],
-    queryFn: () => fetchBreakingNews(),
-    staleTime: 60_000,
-  });
-
-  const rows = useMemo(() => {
-    const seen = new Set<string>();
-    const list: NewsListItem[] = [];
-    for (const page of feed.data ?? []) {
-      if (seen.has(page.slug)) continue;
-      seen.add(page.slug);
-      list.push(page);
-    }
-    return list;
-  }, [feed.data]);
-
-  const [lead, ...rest] = rows;
-  const isExhausted = (feed.data?.length ?? 0) < NEWS_PAGE_SIZE;
-
-  const refresh = useCallback(async () => {
-    setPages(1);
-    await Promise.all([
-      queryClient.refetchQueries({ queryKey: ["news", "feed"] }),
-      queryClient.refetchQueries({ queryKey: ["news", "breaking"] }),
-    ]);
-  }, [queryClient]);
-
-  const renderRow = useCallback(
-    ({ item }: { item: NewsListItem }) => <StoryRow item={item} />,
-    [],
-  );
-
-  return (
-    <Screen>
-      <FlatList
-        data={rest}
-        keyExtractor={(item) => item.slug}
-        renderItem={renderRow}
-        ListHeaderComponent={
-          <>
-            <BreakingTicker items={breaking.data ?? []} />
-            {lead ? <HeroStory item={lead} /> : null}
-          </>
-        }
-        ListEmptyComponent={
-          feed.isError ? (
-            <ErrorState
-              title="News could not be loaded"
-              note="Check your connection and try again."
-              onRetry={() => void refresh()}
-            />
-          ) : feed.isLoading ? (
-            <View style={styles.skeletons}>
-              {[0, 1, 2].map((i) => (
-                <SkeletonRow key={i} />
-              ))}
-            </View>
-          ) : (
-            <EmptyState
-              title="No published stories yet"
-              note="Published news from the EPE LAWA newsroom appears here."
-            />
-          )
-        }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (!feed.isFetching && !isExhausted) setPages((p) => p + 1);
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={feed.isRefetching}
-            onRefresh={() => void refresh()}
-            tintColor={colors.cobalt}
-          />
-        }
-        contentContainerStyle={styles.list}
-      />
-    </Screen>
-  );
-}
-
 const styles = StyleSheet.create({
-  list: { gap: spacing.md, paddingBottom: spacing.xl },
-  skeletons: { gap: spacing.md },
-  pressed: { opacity: 0.85 },
-  ticker: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.white,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  tickerTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.danger,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  tickerDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.white },
-  tickerTagText: { color: colors.white, fontWeight: "700" },
-  tickerText: { flex: 1, color: colors.ink, fontWeight: "600" },
-  hero: {
-    height: 300,
-    borderRadius: radius.card,
-    overflow: "hidden",
-    justifyContent: "flex-end",
-  },
-  heroBackdrop: { backgroundColor: colors.navy },
-  heroBody: { padding: spacing.lg, gap: spacing.xs },
-  heroCategory: { alignSelf: "flex-start", backgroundColor: colors.cobalt, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  heroCategoryText: { color: colors.white, fontWeight: "700" },
-  heroTitle: { color: colors.white },
-  heroMeta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  heroMetaText: { color: colors.iceBlue },
-  row: {
-    flexDirection: "row",
-    gap: spacing.md,
-    backgroundColor: colors.white,
-    borderColor: colors.hairline,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    padding: spacing.md,
-  },
-  rowBody: { flex: 1, gap: spacing.xs },
-  rowCategory: { color: colors.royalSteel, fontWeight: "700" },
-  rowTitle: { color: colors.ink },
-  rowMeta: { color: colors.inkMuted, marginTop: 2 },
-  rowThumb: { width: 84, height: 84, borderRadius: radius.md, backgroundColor: colors.mist },
-  separator: { height: spacing.sm },
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  flex: { flex: 1 },
+  chips: { gap: spacing.sm, paddingRight: spacing.lg },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  listHeader: { gap: spacing.md, marginBottom: spacing.sm },
+  breaking: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.midnight, borderRadius: radius.lg, padding: spacing.md },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.live, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  end: { textAlign: "center", paddingVertical: spacing.xl },
 });

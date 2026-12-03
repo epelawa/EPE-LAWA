@@ -22,12 +22,19 @@
       "expo-image",
       "expo-audio",
       "expo-sharing",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#294B91",
+          "defaultChannel": "news"
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 260,
           "resizeMode": "contain",
           "backgroundColor": "#F1F4FA"
         }
@@ -49,8 +56,14 @@
       },
       "eas": {
         "projectId": "c9c0775b-2162-4173-9437-6d061199bcc0"
+      },
+      "publicConfig": {
+        "supabaseUrl": "https://igqmybuiovaxqmrteebd.supabase.co",
+        "supabaseKey": "sb_publishable_8kZqp_Q4lUCXiSb5XTX3fg_sUsRdMnM",
+        "siteUrl": "https://epelawa.com"
       }
     },
-    "owner": "epelawacom"
+    "owner": "epelawacom",
+    "description": "News, radio, community and local discovery for Epe Division, Lagos."
   }
 }

@@ -1,179 +1,245 @@
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen } from "../../../src/components/ui/screen";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
-import { Card } from "../../../src/components/ui/card";
-import { ErrorState, EmptyState, SkeletonRow } from "../../../src/components/ui/state-views";
-import { colors, spacing, radius } from "../../../src/theme";
-import { STATIONS, stationLabel, type RadioStation } from "../../../src/features/radio/stations";
-import { isActive, statusMessage, useRadioStore } from "../../../src/features/radio/store";
-import { DAY_NAMES, formatTime, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
+import { Chip } from "../../../src/components/ui/chip";
+import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
+import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
+import { STATIONS, stationLabel } from "../../../src/features/radio/stations";
+import { currentStation, isActive, statusMessage, useRadioStore } from "../../../src/features/radio/store";
+import { DAY_NAMES, formatTime, slotOnAir, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
+import { lagosDay } from "../../../src/lib/dates";
 
-export default function RadioScreen() {
-  const snapshot = useRadioStore();
-  const schedule = useRadioSchedule();
-  const today = new Date().getDay();
-  const todaysSlots = schedule.data ? slotsForDay(schedule.data, today) : [];
-  const active = isActive(snapshot.status);
+function lagosMinute(now = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return h * 60 + m;
+}
 
+/** Concentric rings that breathe while audio plays. */
+function Pulse({ active }: { active: boolean }) {
+  const rings = useRef([0, 1].map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    if (!active) {
+      rings.forEach((ring) => ring.setValue(0));
+      return;
+    }
+    const loops = rings.map((ring, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(index * 900),
+          Animated.timing(ring, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: true }),
+        ]),
+      ),
+    );
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [active, rings]);
   return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={schedule.isRefetching} onRefresh={() => void schedule.refetch()} tintColor={colors.navy} />
-        }
-      >
-        <AppText variant="headline">Radio</AppText>
-        <AppText variant="caption" style={styles.tagline}>
-          The Voice of Epe Division, live.
-        </AppText>
-
-        {/* Polite live region so TalkBack announces playback changes. */}
-        <AppText style={styles.srOnly} accessibilityLiveRegion="polite">
-          {statusMessage(snapshot)}
-        </AppText>
-        <AppText variant="body" style={styles.status}>
-          {statusMessage(snapshot)}
-        </AppText>
-
-        <View style={styles.stationList}>
-          {STATIONS.map((station) => (
-            <StationCard
-              key={station.id}
-              station={station}
-              selected={snapshot.stationId === station.id}
-              stationActive={active && snapshot.stationId === station.id}
-              playing={snapshot.status === "playing" && snapshot.stationId === station.id}
-              connecting={snapshot.status !== "playing" && active && snapshot.stationId === station.id}
-              onPlay={() => void snapshot.play()}
-              onPause={snapshot.pause}
-              onSelect={() => snapshot.selectStation(station.id)}
-            />
-          ))}
-        </View>
-
-        <AppText variant="title" style={styles.sectionTitle}>
-          On air today — {DAY_NAMES[today]}
-        </AppText>
-        {schedule.isLoading ? (
-          <View style={styles.scheduleList}>
-            <SkeletonRow height={64} />
-            <SkeletonRow height={64} />
-          </View>
-        ) : schedule.isError ? (
-          <ErrorState note="The programme guide could not be loaded." onRetry={() => void schedule.refetch()} />
-        ) : todaysSlots.length === 0 ? (
-          <EmptyState
-            title="No programmes listed for today"
-            note="The programme guide is updated as schedules are published."
-          />
-        ) : (
-          <View style={styles.scheduleList}>
-            {todaysSlots.map((slot) => (
-              <Card key={slot.id} style={styles.slotCard}>
-                <View style={styles.slotRow}>
-                  <AppText variant="title" style={styles.slotName}>
-                    {slot.programme}
-                  </AppText>
-                  <AppText variant="caption">
-                    {formatTime(slot.starts_at)} – {formatTime(slot.ends_at)}
-                  </AppText>
-                </View>
-                {slot.note ? <AppText variant="caption">{slot.note}</AppText> : null}
-              </Card>
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </Screen>
+    <>
+      {rings.map((ring, index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.ring,
+            {
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+              transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] }) }],
+            },
+          ]}
+        />
+      ))}
+    </>
   );
 }
 
-function StationCard({
-  station,
-  selected,
-  stationActive,
-  playing,
-  connecting,
-  onPlay,
-  onPause,
-  onSelect,
-}: {
-  station: RadioStation;
-  selected: boolean;
-  stationActive: boolean;
-  playing: boolean;
-  connecting: boolean;
-  onPlay: () => void;
-  onPause: () => void;
-  onSelect: () => void;
-}) {
+export default function RadioScreen() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = useTabContentPadding();
+  const snapshot = useRadioStore();
+  const schedule = useRadioSchedule();
+  const today = lagosDay();
+  const [day, setDay] = useState(today);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const station = currentStation(snapshot);
+  const active = isActive(snapshot.status);
+  const busy = snapshot.status === "connecting" || snapshot.status === "slow";
+  const slots = schedule.data ? slotsForDay(schedule.data, day) : [];
+  const onAir = schedule.data ? slotOnAir(schedule.data, today, lagosMinute()) : null;
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await schedule.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [schedule]);
+
   return (
-    <Card style={[styles.stationCard, selected && styles.stationCardSelected]}>
-      <Pressable
-        onPress={onSelect}
-        accessibilityRole="button"
-        accessibilityLabel={`Select ${stationLabel(station)}`}
-        hitSlop={8}
-      >
-        <View style={styles.stationHeader}>
-          <AppText variant="title">{stationLabel(station)}</AppText>
-          {stationActive ? (
-            <View style={styles.liveBadge}>
-              <View style={[styles.liveDot, connecting && styles.liveDotConnecting]} />
-              <AppText variant="caption" style={styles.liveText}>
-                {playing ? "LIVE" : "CONNECTING"}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-        {station.note ? (
-          <AppText variant="caption" style={styles.stationNote}>
-            {station.note}
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ paddingBottom: bottomPadding }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.royalSteel]} tintColor={colors.white} progressViewOffset={insets.top} />}
+      showsVerticalScrollIndicator={false}
+    >
+      <LinearGradient colors={[colors.midnight, colors.navy, colors.royalSteel]} style={[styles.player, { paddingTop: insets.top + spacing.lg }]}>
+        <View style={styles.liveRow}>
+          <View style={[styles.liveBadge, snapshot.status === "playing" && styles.liveBadgeOn]}>
+            <View style={styles.liveDot} />
+            <AppText variant="overline" tone="inverse">
+              {snapshot.status === "playing" ? "Live" : "Radio"}
+            </AppText>
+          </View>
+          <AppText variant="overline" tone="inverseMuted">
+            EPE LAWA Radio
           </AppText>
-        ) : null}
-      </Pressable>
-      <Pressable
-        onPress={stationActive ? onPause : onPlay}
-        accessibilityRole="button"
-        accessibilityLabel={stationActive ? `Pause ${stationLabel(station)}` : `Play ${stationLabel(station)}`}
-        style={({ pressed }) => [styles.playButton, playing && styles.playButtonPlaying, pressed && styles.playButtonPressed]}
-      >
-        <Ionicons name={stationActive ? "pause" : "play"} size={20} color={colors.cloud} style={playing ? undefined : styles.playIcon} />
-      </Pressable>
-    </Card>
+        </View>
+
+        <View style={styles.dialWrap}>
+          <Pulse active={snapshot.status === "playing"} />
+          <Pressable
+            onPress={() => (active ? snapshot.pause() : void snapshot.play())}
+            accessibilityRole="button"
+            accessibilityLabel={active ? `Pause ${stationLabel(station)}` : `Play ${stationLabel(station)}`}
+            style={({ pressed }) => [styles.dial, pressed && styles.pressed]}
+          >
+            <Ionicons name={busy ? "radio" : active ? "pause" : "play"} size={44} color={colors.navy} style={!active && !busy ? { marginLeft: 6 } : undefined} />
+          </Pressable>
+        </View>
+
+        <AppText variant="display" tone="inverse" style={styles.center}>
+          {station.name}
+        </AppText>
+        <AppText variant="subtitle" tone="inverseMuted" style={styles.center}>
+          {station.frequency}
+          {onAir ? `  ·  ${onAir.programme}` : ""}
+        </AppText>
+        <AppText variant="small" tone="inverse" style={[styles.center, styles.status]} accessibilityLiveRegion="polite">
+          {statusMessage(snapshot)}
+        </AppText>
+      </LinearGradient>
+
+      <View style={styles.body}>
+        <AppText variant="overline" tone="accent">
+          Stations
+        </AppText>
+        <View style={styles.stations}>
+          {STATIONS.map((item) => {
+            const selected = item.id === snapshot.stationId;
+            const playingThis = selected && active;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => {
+                  if (!selected) {
+                    snapshot.selectStation(item.id);
+                    if (!active) void useRadioStore.getState().play();
+                  } else if (!active) void snapshot.play();
+                  else snapshot.pause();
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${stationLabel(item)}${playingThis ? ", playing" : ""}`}
+                style={({ pressed }) => [styles.station, selected && styles.stationOn, pressed && styles.pressed]}
+              >
+                <View style={[styles.stationIcon, selected && styles.stationIconOn]}>
+                  <Ionicons name={playingThis ? "volume-high" : "radio-outline"} size={20} color={selected ? colors.white : colors.royalSteel} />
+                </View>
+                <View style={styles.flex}>
+                  <AppText variant="subtitle">{item.name}</AppText>
+                  <AppText variant="caption">{item.note ?? item.frequency}</AppText>
+                </View>
+                <Ionicons name={playingThis ? "pause-circle" : "play-circle"} size={30} color={selected ? colors.royalSteel : colors.silver} />
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.scheduleHead}>
+          <AppText variant="title">{day === today ? "On air today" : `${DAY_NAMES[day]}’s schedule`}</AppText>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days} style={styles.bleed}>
+          {DAY_NAMES.map((name, index) => (
+            <Chip key={name} label={index === today ? "Today" : name.slice(0, 3)} selected={day === index} onPress={() => setDay(index)} role="tab" />
+          ))}
+        </ScrollView>
+
+        {schedule.isPending ? (
+          <>
+            <SkeletonRow height={64} />
+            <SkeletonRow height={64} />
+          </>
+        ) : schedule.isError ? (
+          <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
+        ) : slots.length === 0 ? (
+          <EmptyState icon="calendar-outline" title="No programmes listed" note="The EPE LAWA programme schedule for this day hasn’t been published yet. The stations above stream live around the clock." />
+        ) : (
+          <View style={styles.slots}>
+            {slots.map((slot) => {
+              const live = onAir?.id === slot.id;
+              return (
+                <View key={slot.id} style={[styles.slot, live && styles.slotLive]}>
+                  <View style={styles.slotTime}>
+                    <AppText variant="small" style={styles.bold}>
+                      {formatTime(slot.starts_at)}
+                    </AppText>
+                    <AppText variant="caption">{formatTime(slot.ends_at)}</AppText>
+                  </View>
+                  <View style={styles.flex}>
+                    <AppText variant="subtitle">{slot.programme || "Programme"}</AppText>
+                    {slot.note ? <AppText variant="caption">{slot.note}</AppText> : null}
+                  </View>
+                  {live ? (
+                    <View style={styles.onAirTag}>
+                      <AppText variant="overline" tone="inverse">
+                        On air
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: spacing.xxl, gap: spacing.md },
-  tagline: { marginTop: -spacing.sm },
-  status: { color: colors.navy, fontWeight: "600" },
-  srOnly: { position: "absolute", width: 1, height: 1, opacity: 0 },
-  stationList: { gap: spacing.md },
-  stationCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  stationCardSelected: { borderColor: colors.navy, borderWidth: 1 },
-  stationHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
-  stationNote: { marginTop: spacing.xs, flexShrink: 1 },
-  liveBadge: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
-  liveDotConnecting: { backgroundColor: colors.warning },
-  liveText: { color: colors.danger, fontWeight: "700" },
-  playButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.navy,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  playButtonPlaying: { backgroundColor: colors.danger },
-  playButtonPressed: { opacity: 0.85 },
-  playIcon: { marginLeft: 2 },
-  sectionTitle: { marginTop: spacing.md },
-  scheduleList: { gap: spacing.sm },
-  slotCard: { paddingVertical: spacing.md },
-  slotRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md },
-  slotName: { flexShrink: 1 },
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  flex: { flex: 1 },
+  bold: { fontWeight: "700" },
+  center: { textAlign: "center" },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
+  player: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm, borderBottomLeftRadius: radius.xl + 6, borderBottomRightRadius: radius.xl + 6 },
+  liveRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  liveBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)" },
+  liveBadgeOn: { backgroundColor: colors.live },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  dialWrap: { alignSelf: "center", width: 180, height: 180, alignItems: "center", justifyContent: "center", marginVertical: spacing.lg },
+  ring: { position: "absolute", width: 130, height: 130, borderRadius: 65, backgroundColor: colors.iceBlue },
+  dial: { width: 130, height: 130, borderRadius: 65, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", borderWidth: 6, borderColor: "rgba(167,197,245,0.6)" },
+  status: { opacity: 0.9, marginTop: spacing.xs },
+  body: { padding: spacing.lg, gap: spacing.md },
+  stations: { gap: spacing.sm },
+  station: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
+  stationOn: { borderColor: colors.cobalt, backgroundColor: colors.mist },
+  stationIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
+  stationIconOn: { backgroundColor: colors.royalSteel },
+  scheduleHead: { marginTop: spacing.md },
+  bleed: { marginHorizontal: -spacing.lg },
+  days: { gap: spacing.sm, paddingHorizontal: spacing.lg },
+  slots: { gap: spacing.sm },
+  slot: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  slotLive: { borderColor: colors.live, borderWidth: 1 },
+  slotTime: { width: 72 },
+  onAirTag: { backgroundColor: colors.live, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
 });

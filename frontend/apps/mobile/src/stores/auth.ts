@@ -1,38 +1,72 @@
 import { create } from "zustand";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase";
+import type { Session, Subscription } from "@supabase/supabase-js";
+import { rows, supabase } from "../lib/supabase";
 
 /**
- * Guest-first auth (master prompt Part 3.3 / Part 12): the app opens without
- * an account; `session` is null for guests and protected actions hand off to
- * auth preserving intent. Sessions rest in SecureStore (see lib/supabase.ts).
+ * Guest-first auth: the app opens without an account; `session` is null for
+ * guests and protected actions hand off to sign-in preserving intent.
+ * Sessions rest in SecureStore (see lib/supabase.ts).
  */
+export type MemberProfile = {
+  user_id: string;
+  handle: string | null;
+  display_name: string | null;
+  avatar_key: string | null;
+  is_verified: boolean | null;
+};
+
 type AuthStore = {
   ready: boolean;
   session: Session | null;
+  profile: MemberProfile | null;
   /** Route a guest was trying to reach; restored after sign-in. */
   pendingIntent: string | null;
   init: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   setPendingIntent: (intent: string) => void;
   consumePendingIntent: () => string | null;
 };
 
+let subscription: Subscription | null = null;
+
 export const useAuth = create<AuthStore>((set, get) => ({
   ready: false,
   session: null,
+  profile: null,
   pendingIntent: null,
   init: async () => {
     const db = supabase();
+    if (!subscription) {
+      subscription = db.auth.onAuthStateChange((_event, session) => {
+        const changed = session?.user.id !== get().session?.user.id;
+        set({ session, ready: true, ...(changed ? { profile: null } : {}) });
+        if (session && changed) void get().refreshProfile();
+      }).data.subscription;
+    }
     const { data } = await db.auth.getSession();
     set({ session: data.session ?? null, ready: true });
-    db.auth.onAuthStateChange((_event, session) => {
-      set({ session, ready: true });
-    });
+    if (data.session) void get().refreshProfile();
+  },
+  refreshProfile: async () => {
+    const userId = get().session?.user.id;
+    if (!userId) return;
+    try {
+      const [profile] = await rows<MemberProfile>(
+        "member_profile",
+        supabase().from("profiles").select("user_id,handle,display_name,avatar_key,is_verified").eq("user_id", userId).limit(1),
+      );
+      if (get().session?.user.id === userId) set({ profile: profile ?? null });
+    } catch {
+      /* the profile header falls back to the email */
+    }
   },
   signOut: async () => {
-    await supabase().auth.signOut();
-    set({ session: null });
+    try {
+      await supabase().auth.signOut({ scope: "local" });
+    } finally {
+      set({ session: null, profile: null });
+    }
   },
   setPendingIntent: (intent) => set({ pendingIntent: intent }),
   consumePendingIntent: () => {
@@ -44,4 +78,8 @@ export const useAuth = create<AuthStore>((set, get) => ({
 
 export function memberEmail(session: Session | null): string | null {
   return session?.user?.email ?? null;
+}
+
+export function memberName(session: Session | null, profile: MemberProfile | null): string {
+  return profile?.display_name || profile?.handle || session?.user?.email?.split("@")[0] || "Member";
 }

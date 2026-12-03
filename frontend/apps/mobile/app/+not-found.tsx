@@ -1,38 +1,32 @@
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Screen } from "../src/components/ui/screen";
 import { Button } from "../src/components/ui/button";
 import { AppText } from "../src/components/ui/text";
 import { colors, spacing } from "../src/theme";
 
-/**
- * Fallback for any deep link or route that does not match the app's
- * allowlisted screens. Never renders internal details beyond the safe
- * pathname so unexpected `epelawa://` links degrade gracefully.
- */
-export default function NotFoundScreen() {
+/** Any unknown link or route lands here — branded, with a way home. Never shows internals. */
+export default function NotFound() {
   const router = useRouter();
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <View style={styles.body}>
-        <AppText variant="display">Page not found</AppText>
-        <AppText variant="body">
-          That link does not point to a screen in EPE LAWA. Everything else is a
-          tap away on Home.
-        </AppText>
-        <Button label="Go to Home" onPress={() => router.replace("/(tabs)/home")} />
+    <Screen topInset bottomInset style={styles.center}>
+      <View style={styles.icon}>
+        <Ionicons name="compass-outline" size={40} color={colors.royalSteel} />
       </View>
-    </SafeAreaView>
+      <AppText variant="headline" style={styles.text}>
+        Page not found
+      </AppText>
+      <AppText variant="body" tone="muted" style={styles.text}>
+        This link doesn’t lead anywhere in the app. It may have moved or been removed.
+      </AppText>
+      <Button label="Go to Home" icon="home-outline" onPress={() => router.replace("/(tabs)/home")} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.cloud },
-  body: {
-    flex: 1,
-    alignItems: "flex-start",
-    justifyContent: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
+  icon: { width: 88, height: 88, borderRadius: 44, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
+  text: { textAlign: "center", maxWidth: 320 },
 });

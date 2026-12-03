@@ -6,7 +6,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "../../lib/supabase";
+import { rows, supabase } from "../../lib/supabase";
 
 export type ScheduleSlot = {
   id: string;
@@ -23,17 +23,19 @@ type ScheduleRow = Omit<ScheduleSlot, "programme"> & {
 };
 
 export async function fetchWeekSchedule(): Promise<ScheduleSlot[]> {
-  const { data, error } = await supabase()
-    .from("radio_schedule")
-    .select("id,day_of_week,starts_at,ends_at,note,programmes!inner(name)")
-    .eq("publication_status", "published")
-    .eq("programmes.publication_status", "published")
-    .eq("programmes.is_active", true)
-    .order("day_of_week")
-    .order("starts_at")
-    .limit(200);
-  if (error) throw error;
-  return (data ?? []).map(({ programmes, ...slot }: ScheduleRow): ScheduleSlot => {
+  const data = await rows<ScheduleRow>(
+    "radio_schedule",
+    supabase()
+      .from("radio_schedule")
+      .select("id,day_of_week,starts_at,ends_at,note,programmes!inner(name)")
+      .eq("publication_status", "published")
+      .eq("programmes.publication_status", "published")
+      .eq("programmes.is_active", true)
+      .order("day_of_week")
+      .order("starts_at")
+      .limit(200),
+  );
+  return data.map(({ programmes, ...slot }): ScheduleSlot => {
     const programme = Array.isArray(programmes) ? programmes[0] : programmes;
     return { ...slot, programme: programme?.name ?? "" };
   });
@@ -44,7 +46,6 @@ export function useRadioSchedule() {
     queryKey: ["radio", "schedule"],
     queryFn: fetchWeekSchedule,
     staleTime: 5 * 60 * 1000,
-    retry: 1,
   });
 }
 
@@ -63,4 +64,15 @@ export function formatTime(value: string): string {
   const suffix = h < 12 ? "AM" : "PM";
   const display = h % 12 === 0 ? 12 : h % 12;
   return `${display}:${minutes ?? "00"} ${suffix}`;
+}
+
+/** "HH:MM:SS" → minutes after midnight. */
+function minutes(value: string): number {
+  const [h, m] = value.split(":").map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+/** The slot on air at the given Lagos day/minute, if any. */
+export function slotOnAir(slots: ScheduleSlot[], day: number, minuteOfDay: number): ScheduleSlot | null {
+  return slots.find((slot) => slot.day_of_week === day && minutes(slot.starts_at) <= minuteOfDay && minuteOfDay < minutes(slot.ends_at)) ?? null;
 }

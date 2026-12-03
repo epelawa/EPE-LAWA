@@ -6,7 +6,7 @@
  * ported from the website's lib/business-directory so a dead number or a
  * non-https website never becomes a button.
  */
-import { supabase } from "../../lib/supabase";
+import { rows, run, supabase } from "../../lib/supabase";
 import type {
   BusinessCategory,
   BusinessDetail,
@@ -40,15 +40,10 @@ function orIlikeContains(fields: string[], value: string): string {
 }
 
 export async function fetchBusinessCategories(): Promise<BusinessCategory[]> {
-  const { data, error } = await supabase()
-    .from("business_categories")
-    .select("slug,label")
-    .eq("is_active", true)
-    .order("sort_order")
-    .order("label")
-    .limit(100);
-  if (error) throw new Error(`business_categories_failed:${error.code ?? "unknown"}`);
-  return (data ?? []) as BusinessCategory[];
+  return rows<BusinessCategory>(
+    "business_categories",
+    supabase().from("business_categories").select("slug,label").eq("is_active", true).order("sort_order").order("label").limit(100),
+  );
 }
 
 export async function searchBusinesses(
@@ -66,81 +61,80 @@ export async function searchBusinesses(
     .order("name", { ascending: true })
     .order("id", { ascending: true })
     .range(from, from + DISCOVER_PAGE_SIZE - 1);
-  const { data, error } = await list;
-  if (error) throw new Error(`business_search_failed:${error.code ?? "unknown"}`);
-  return (data ?? []) as BusinessListItem[];
+  return rows<BusinessListItem>("business_search", list);
 }
 
 export async function fetchBusinessBySlug(slug: string): Promise<BusinessDetail | null> {
   const clean = slug.trim().slice(0, 120);
   if (!clean) return null;
-  const { data, error } = await supabase()
-    .from("published_businesses")
-    .select(PROFILE_COLUMNS)
-    .eq("slug", clean)
-    .maybeSingle();
-  if (error) throw new Error(`business_detail_failed:${error.code ?? "unknown"}`);
-  return (data as BusinessDetail) ?? null;
+  return run<BusinessDetail>("business_detail", supabase().from("published_businesses").select(PROFILE_COLUMNS).eq("slug", clean).maybeSingle());
 }
 
 export async function fetchPeopleDirectory(page: number): Promise<PersonListItem[]> {
   const from = Math.max(0, page) * DISCOVER_PAGE_SIZE;
-  const { data, error } = await supabase()
-    .from("published_people")
-    .select(PERSON_COLUMNS)
-    .order("full_name", { ascending: true })
-    .order("id", { ascending: true })
-    .range(from, from + DISCOVER_PAGE_SIZE - 1);
-  if (error) throw new Error(`people_directory_failed:${error.code ?? "unknown"}`);
-  return (data ?? []) as PersonListItem[];
+  return rows<PersonListItem>(
+    "people_directory",
+    supabase()
+      .from("published_people")
+      .select(PERSON_COLUMNS)
+      .order("full_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + DISCOVER_PAGE_SIZE - 1),
+  );
 }
 
 export async function searchPeople(q: string): Promise<PersonListItem[]> {
   const term = searchTerm(q);
   if (!term) return [];
-  const { data, error } = await supabase()
-    .from("published_people")
-    .select(PERSON_COLUMNS)
-    .or(orIlikeContains(["full_name", "preferred_name"], term))
-    .order("full_name", { ascending: true })
-    .order("id", { ascending: true })
-    .limit(25);
-  if (error) throw new Error(`people_search_failed:${error.code ?? "unknown"}`);
-  return (data ?? []) as PersonListItem[];
+  return rows<PersonListItem>(
+    "people_search",
+    supabase()
+      .from("published_people")
+      .select(PERSON_COLUMNS)
+      .or(orIlikeContains(["full_name", "preferred_name", "community"], term))
+      .order("full_name", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(25),
+  );
 }
 
 export async function fetchPersonBySlug(slug: string): Promise<PersonDetail | null> {
   const clean = slug.trim().slice(0, 120);
   if (!clean) return null;
-  const { data, error } = await supabase()
-    .from("published_people")
-    .select(
-      "id,slug,full_name,preferred_name,community,community_note,biography,is_deceased,is_verified,portrait_key,portrait_alt,portrait_credit",
-    )
-    .eq("slug", clean)
-    .maybeSingle();
-  if (error) throw new Error(`person_detail_failed:${error.code ?? "unknown"}`);
-  if (!data) return null;
-  const person = data as Omit<PersonDetail, "offices" | "sources">;
+  const person = await run<Omit<PersonDetail, "offices" | "sources">>(
+    "person_detail",
+    supabase()
+      .from("published_people")
+      .select(
+        "id,slug,full_name,preferred_name,community,community_note,biography,is_deceased,is_verified,portrait_key,portrait_alt,portrait_credit",
+      )
+      .eq("slug", clean)
+      .maybeSingle(),
+  );
+  if (!person) return null;
+  // Offices and sources fail loudly (typed errors) instead of silently
+  // rendering an empty record that looks complete.
   const [offices, sources] = await Promise.all([
-    supabase()
-      .from("people_offices")
-      .select("id,title,institution,term_start,term_end,is_current")
-      .eq("person_id", person.id)
-      .order("is_current", { ascending: false })
-      .order("term_start", { ascending: false, nullsFirst: false }),
-    supabase()
-      .from("people_sources")
-      .select("id,kind,citation,url")
-      .eq("person_id", person.id)
-      .eq("visibility", "public")
-      .order("recorded_at", { ascending: false }),
+    rows<PersonDetail["offices"][number]>(
+      "person_offices",
+      supabase()
+        .from("people_offices")
+        .select("id,title,institution,term_start,term_end,is_current")
+        .eq("person_id", person.id)
+        .order("is_current", { ascending: false })
+        .order("term_start", { ascending: false, nullsFirst: false }),
+    ),
+    rows<PersonDetail["sources"][number]>(
+      "person_sources",
+      supabase()
+        .from("people_sources")
+        .select("id,kind,citation,url")
+        .eq("person_id", person.id)
+        .eq("visibility", "public")
+        .order("recorded_at", { ascending: false }),
+    ),
   ]);
-  return {
-    ...person,
-    offices: (offices.data ?? []) as PersonDetail["offices"],
-    sources: (sources.data ?? []) as PersonDetail["sources"],
-  };
+  return { ...person, offices, sources };
 }
 
 /* ---- Contact link helpers (ported from the website's lib/business-directory) ---- */

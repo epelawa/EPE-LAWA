@@ -90,9 +90,18 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
         .limit(MAX_DEVICES)
     : { data: [], error: null };
   if (mobile.error) return null;
+  // Guest installs (user_id null) opt in per topic on the device row itself.
+  const guests = await db
+    .from("mobile_devices")
+    .select("id,expo_push_token")
+    .eq("enabled", true)
+    .is("user_id", null)
+    .eq(column, true)
+    .limit(MAX_DEVICES);
+  if (guests.error) return null;
   const expoTokens: string[] = [];
   const retireExpo = new Map<string, () => PromiseLike<unknown>>();
-  for (const row of (mobile.data ?? []) as unknown as Record<string, unknown>[]) {
+  for (const row of [...(mobile.data ?? []), ...(guests.data ?? [])] as unknown as Record<string, unknown>[]) {
     const id = String(row.id);
     const token = row.expo_push_token;
     if (!isExpoPushToken(token)) {
@@ -104,7 +113,7 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
     retireExpo.set(token, () => db.from("mobile_devices").delete().eq("id", id));
   }
   if (expoTokens.length) {
-    const outcomes = await expoPushDeliver(expoTokens, payload).catch(() => null);
+    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: topic }).catch(() => null);
     if (!outcomes) return null;
     for (const [token, state] of outcomes) {
       if (state === "sent") sent += 1;

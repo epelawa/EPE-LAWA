@@ -1,35 +1,52 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useAuth } from "../stores/auth";
 import { resolveDeepLink } from "../lib/deep-links";
-import { registerIfPermitted } from "../features/notifications/service";
+import { ensureChannels, registerIfPermitted } from "../features/notifications/service";
+import { useNotificationStore } from "../features/notifications/store";
 
 /**
- * Keeps the signed-in account's device list honest without ever prompting:
- * a token is registered only when notifications were already granted (the
- * settings screen is the only place a prompt is raised), and a device that
- * changes hands is refreshed by the route's delete-then-insert on the next
- * registration. Notification taps route through the deep-link allowlist — a
- * push can open news, a thread, a business, the radio or Map AI, never an
- * arbitrary in-app route.
+ * Keeps this install's push registration honest without ever prompting:
+ * channels are created at startup; a token is (re)registered only when
+ * notifications were already granted — as a guest, or against the account
+ * after sign-in. The opt-in modal is the only place a prompt is raised.
+ * Notification taps route through the deep-link allowlist (resolveDeepLink),
+ * never an arbitrary in-app route.
  */
 export function usePushRegistration(): void {
   const session = useAuth((s) => s.session);
+  const loaded = useNotificationStore((s) => s.loaded);
+  const enabled = useNotificationStore((s) => s.enabled);
+  const topics = useNotificationStore((s) => s.topics);
+  const handledInitial = useRef(false);
 
   useEffect(() => {
-    if (!session) return;
-    registerIfPermitted(session).catch(() => undefined);
-  }, [session]);
+    void ensureChannels();
+    void useNotificationStore.getState().load();
+  }, []);
 
   useEffect(() => {
-    const open = (raw: string | null | undefined) => {
-      const route = resolveDeepLink(raw);
-      if (route) router.navigate(route as never);
+    if (!loaded || !enabled) return;
+    registerIfPermitted(session, topics).catch(() => undefined);
+  }, [loaded, enabled, session?.user.id, topics.news, topics.radio]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const open = (raw: unknown) => {
+      const route = resolveDeepLink(typeof raw === "string" ? raw : null);
+      if (route) router.push(route as never);
     };
+    // Cold start from a tapped notification.
+    if (!handledInitial.current) {
+      handledInitial.current = true;
+      Notifications.getLastNotificationResponseAsync()
+        .then((response) => {
+          if (response) open(response.notification.request.content.data?.url);
+        })
+        .catch(() => undefined);
+    }
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const url = response.notification.request.content.data?.url;
-      open(typeof url === "string" ? url : null);
+      open(response.notification.request.content.data?.url);
     });
     return () => subscription.remove();
   }, []);
