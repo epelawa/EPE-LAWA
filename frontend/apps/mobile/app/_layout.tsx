@@ -7,6 +7,7 @@ import { ErrorBoundary } from "../src/components/ui/error-boundary";
 import { OfflineBanner } from "../src/components/ui/offline-banner";
 import { MiniPlayer } from "../src/components/ui/mini-player";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
+import { usePushRegistration } from "../src/hooks/use-push-registration";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,6 +17,7 @@ const queryClient = new QueryClient({
 
 function Gate({ children }: { children: React.ReactNode }) {
   const ready = useSessionBootstrap();
+  usePushRegistration();
   if (!ready) return null;
   return <>{children}</>;
 }

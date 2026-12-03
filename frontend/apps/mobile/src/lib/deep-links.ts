@@ -1,7 +1,8 @@
 /**
  * Deep-link allowlist (master prompt Part 16: safe deep-link handling).
  * Push and external links may only navigate to these in-app routes;
- * anything else falls back to Home.
+ * anything else falls back to Home. Every entry must match a real route
+ * file (asserted by frontend/tests/mobile-push.test.mjs).
  */
 export const DEEP_LINK_ROUTES = {
   home: "/(tabs)/home",
@@ -10,14 +11,10 @@ export const DEEP_LINK_ROUTES = {
   discover: "/(tabs)/discover",
   radio: "/(tabs)/radio",
   article: "/article",
-  thread: "/square/thread",
-  business: "/businesses",
-  person: "/people",
+  thread: "/thread",
+  business: "/business",
+  person: "/person",
   "map-ai": "/map-ai",
-  player: "/player",
-  notifications: "/notifications",
-  profile: "/profile",
-  settings: "/settings",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
