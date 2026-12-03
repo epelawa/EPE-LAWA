@@ -9,6 +9,7 @@ import {
   View,
   type ScrollViewInstance,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../src/components/ui/screen";
@@ -20,7 +21,7 @@ import { askMapAssistant } from "../../src/features/map-ai/client";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { searchAreas, type Area } from "../../src/features/map-ai/areas";
 import type { AssistantEvent, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
-import { colors, spacing } from "../../src/theme";
+import { colors, radius, spacing } from "../../src/theme";
 
 /**
  * Map AI — the full conversational map assistant (flagship module, master
@@ -149,11 +150,32 @@ export default function MapAiScreen() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={styles.flex} keyboardVerticalOffset={90}>
+        {/* Mobile-only assistant identity: a distinct branded guide, not the
+            website's inline panel. */}
+        <LinearGradient
+          colors={[colors.midnight, colors.royalSteel]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
+        >
+          <View style={styles.heroIcon}>
+            <Ionicons name="navigate" size={18} color={colors.cloud} />
+          </View>
+          <View style={styles.heroCopy}>
+            <AppText variant="title" style={styles.heroTitle}>
+              EPE LAWA Guide
+            </AppText>
+            <AppText variant="caption" style={styles.heroCaption}>
+              Places · routes · fares — Epe Division
+            </AppText>
+          </View>
+        </LinearGradient>
+
         {/* Location banner / first-run explanation */}
         <View style={styles.locationBar}>
           {location ? (
             <>
-              <Ionicons name={location.source === "gps" ? "location" : "business"} size={14} color={colors.forest} />
+              <Ionicons name={location.source === "gps" ? "location" : "business"} size={14} color={colors.navy} />
               <AppText variant="caption" style={styles.locationLabel} numberOfLines={1}>
                 {location.label} · approximate
               </AppText>
@@ -165,7 +187,7 @@ export default function MapAiScreen() {
             </>
           ) : (
             <>
-              <Ionicons name="location-outline" size={14} color={colors.charcoalMuted} />
+              <Ionicons name="location-outline" size={14} color={colors.inkMuted} />
               <AppText variant="caption" style={styles.locationLabel}>
                 Sharing your area helps the assistant find places and routes near you. It is rounded to about 100 m and never saved.
               </AppText>
@@ -184,7 +206,7 @@ export default function MapAiScreen() {
               value={areaQuery}
               onChangeText={setAreaQuery}
               placeholder="Type an area — e.g. Epe, Ajah, Ikorodu…"
-              placeholderTextColor={colors.charcoalMuted}
+              placeholderTextColor={colors.inkMuted}
               style={styles.areaInput}
               accessibilityLabel="Search for your area"
             />
@@ -251,7 +273,7 @@ export default function MapAiScreen() {
                 <AppText variant="body">{streamText}</AppText>
               ) : (
                 <View style={styles.thinking}>
-                  <ActivityIndicator size="small" color={colors.forest} />
+                  <ActivityIndicator size="small" color={colors.navy} />
                   <AppText variant="caption">{statusLine || "Thinking…"}</AppText>
                 </View>
               )}
@@ -271,7 +293,7 @@ export default function MapAiScreen() {
             onChangeText={setDraft}
             onSubmitEditing={() => void send(draft)}
             placeholder="Ask about a place or route…"
-            placeholderTextColor={colors.charcoalMuted}
+            placeholderTextColor={colors.inkMuted}
             editable={!streaming}
             multiline
             style={styles.input}
@@ -284,7 +306,7 @@ export default function MapAiScreen() {
             accessibilityLabel="Send question"
             style={({ pressed }) => [styles.send, (pressed || streaming || !draft.trim()) && styles.sendDisabled]}
           >
-            <Ionicons name="arrow-up" size={18} color={colors.ivory} />
+            <Ionicons name="arrow-up" size={18} color={colors.cloud} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -294,18 +316,38 @@ export default function MapAiScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  hero: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  heroIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(167, 197, 245, 0.22)",
+  },
+  heroCopy: { flex: 1, gap: 2 },
+  heroTitle: { color: colors.cloud },
+  heroCaption: { color: colors.iceBlue },
   locationBar: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     borderRadius: 8,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     marginBottom: spacing.sm,
   },
   locationLabel: { flex: 1 },
-  locationChange: { color: colors.forest, fontWeight: "700" },
+  locationChange: { color: colors.navy, fontWeight: "700" },
   picker: { padding: spacing.md, marginBottom: spacing.sm },
   pickerRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   areaInput: {
@@ -315,20 +357,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     marginTop: spacing.sm,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   areaList: { gap: spacing.xs, marginTop: spacing.sm },
   areaRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 },
   messages: { gap: spacing.md, paddingBottom: spacing.xl },
   intro: { gap: spacing.sm, paddingVertical: spacing.md },
-  introCopy: { color: colors.charcoalMuted },
+  introCopy: { color: colors.inkMuted },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.xs },
   bubble: { borderRadius: 12, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, maxWidth: "100%" },
-  userBubble: { backgroundColor: colors.forest, alignSelf: "flex-end", maxWidth: "85%" },
-  userText: { color: colors.ivory },
-  assistantBubble: { backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, alignSelf: "stretch" },
+  userBubble: { backgroundColor: colors.cobalt, alignSelf: "flex-end", maxWidth: "85%", borderBottomRightRadius: 4 },
+  userText: { color: colors.cloud },
+  assistantBubble: { backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, alignSelf: "stretch", borderBottomLeftRadius: 4 },
   thinking: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  errorCard: { padding: spacing.md, backgroundColor: colors.sand },
+  errorCard: { padding: spacing.md, backgroundColor: colors.mist },
   errorText: { color: colors.danger },
   composer: {
     flexDirection: "row",
@@ -348,11 +390,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    color: colors.charcoal,
+    color: colors.ink,
   },
-  send: { width: 40, height: 40, borderRadius: 999, backgroundColor: colors.forest, alignItems: "center", justifyContent: "center" },
+  send: { width: 40, height: 40, borderRadius: 999, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center" },
   sendDisabled: { opacity: 0.4 },
-  chip: { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6, backgroundColor: colors.white },
-  chipText: { color: colors.forest, fontWeight: "600" },
+  chip: { borderColor: colors.iceBlue, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6, backgroundColor: colors.mist },
+  chipText: { color: colors.royalSteel, fontWeight: "600" },
   pressed: { opacity: 0.8 },
 });

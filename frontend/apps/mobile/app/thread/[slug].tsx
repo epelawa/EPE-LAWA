@@ -203,7 +203,7 @@ export default function ThreadScreen() {
               value={reply}
               onChangeText={setReply}
               placeholder={session ? "Add to the conversation…" : "Sign in to join the conversation"}
-              placeholderTextColor={colors.charcoalMuted}
+              placeholderTextColor={colors.inkMuted}
               editable={canReply}
               multiline
               maxLength={4000}
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   category: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
     textTransform: "uppercase",
   },
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: radius.pill,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -265,16 +265,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   author: {
-    color: colors.charcoal,
+    color: colors.ink,
     fontWeight: "700",
     flex: 1,
   },
   when: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   postBody: {
     paddingHorizontal: spacing.lg,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   postActions: {
     flexDirection: "row",
@@ -283,14 +283,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   action: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   actionMuted: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   empty: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     textAlign: "center",
   },
   composer: {
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairline,
-    backgroundColor: colors.ivory,
+    backgroundColor: colors.cloud,
   },
   input: {
     flex: 1,
@@ -314,10 +314,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: 15,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   send: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,

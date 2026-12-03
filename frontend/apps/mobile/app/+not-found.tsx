@@ -27,7 +27,7 @@ export default function NotFoundScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.ivory },
+  safe: { flex: 1, backgroundColor: colors.cloud },
   body: {
     flex: 1,
     alignItems: "flex-start",

@@ -144,14 +144,14 @@ export default function ArticleScreen() {
 
 const styles = StyleSheet.create({
   scroll: { gap: spacing.md, paddingBottom: spacing.xl },
-  cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: radius.card, backgroundColor: colors.sand },
-  credit: { color: colors.charcoalMuted },
-  category: { color: colors.forest },
-  meta: { color: colors.charcoalMuted },
-  summary: { color: colors.charcoal },
+  cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: radius.card, backgroundColor: colors.mist },
+  credit: { color: colors.inkMuted },
+  category: { color: colors.navy },
+  meta: { color: colors.inkMuted },
+  summary: { color: colors.ink },
   bodyWrap: { gap: spacing.md },
   relatedWrap: { gap: spacing.sm, marginTop: spacing.md },
   relatedCard: { flexDirection: "row", gap: spacing.md, padding: spacing.md },
-  relatedCover: { width: 96, height: 72, borderRadius: radius.sm, backgroundColor: colors.sand },
+  relatedCover: { width: 96, height: 72, borderRadius: radius.sm, backgroundColor: colors.mist },
   relatedBody: { flex: 1, gap: 2 },
 });

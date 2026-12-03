@@ -100,8 +100,8 @@ export default function SquareScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.forest}
-            colors={[colors.forest]}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
         contentContainerStyle={styles.list}
@@ -132,11 +132,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   headerNote: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   composer: {
     alignSelf: "flex-start",
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
@@ -164,16 +164,16 @@ const styles = StyleSheet.create({
   },
   tag: {
     alignSelf: "flex-start",
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
   tagText: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   meta: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
 });

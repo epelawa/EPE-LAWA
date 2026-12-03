@@ -29,7 +29,7 @@ export function ErrorState({ title = "Something went wrong", note, onRetry }: { 
 
 const styles = StyleSheet.create({
   skeleton: {
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     borderRadius: radius.card,
     marginBottom: spacing.md,
     opacity: 0.6,
@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
   },
   title: { textAlign: "center" },
   note: { textAlign: "center", paddingHorizontal: spacing.xl },
-  retry: { color: colors.forest, textDecorationLine: "underline", padding: spacing.sm },
+  retry: { color: colors.navy, textDecorationLine: "underline", padding: spacing.sm },
 });

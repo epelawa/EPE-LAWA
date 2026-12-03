@@ -21,7 +21,7 @@ export default function RadioScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={schedule.isRefetching} onRefresh={() => void schedule.refetch()} tintColor={colors.forest} />
+          <RefreshControl refreshing={schedule.isRefetching} onRefresh={() => void schedule.refetch()} tintColor={colors.navy} />
         }
       >
         <AppText variant="headline">Radio</AppText>
@@ -140,7 +140,7 @@ function StationCard({
         accessibilityLabel={stationActive ? `Pause ${stationLabel(station)}` : `Play ${stationLabel(station)}`}
         style={({ pressed }) => [styles.playButton, playing && styles.playButtonPlaying, pressed && styles.playButtonPressed]}
       >
-        <Ionicons name={stationActive ? "pause" : "play"} size={20} color={colors.ivory} style={playing ? undefined : styles.playIcon} />
+        <Ionicons name={stationActive ? "pause" : "play"} size={20} color={colors.cloud} style={playing ? undefined : styles.playIcon} />
       </Pressable>
     </Card>
   );
@@ -149,11 +149,11 @@ function StationCard({
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xxl, gap: spacing.md },
   tagline: { marginTop: -spacing.sm },
-  status: { color: colors.forest, fontWeight: "600" },
+  status: { color: colors.navy, fontWeight: "600" },
   srOnly: { position: "absolute", width: 1, height: 1, opacity: 0 },
   stationList: { gap: spacing.md },
   stationCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  stationCardSelected: { borderColor: colors.forest, borderWidth: 1 },
+  stationCardSelected: { borderColor: colors.navy, borderWidth: 1 },
   stationHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
   stationNote: { marginTop: spacing.xs, flexShrink: 1 },
   liveBadge: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
   },

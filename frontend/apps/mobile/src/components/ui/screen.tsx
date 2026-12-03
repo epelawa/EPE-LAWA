@@ -15,7 +15,7 @@ export function Screen({ children, style, ...rest }: ViewProps) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.ivory,
+    backgroundColor: colors.cloud,
     paddingHorizontal: spacing.lg,
   },
 });

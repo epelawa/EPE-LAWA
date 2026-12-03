@@ -22,6 +22,16 @@ export type PushRegistration =
 
 const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
 
+/** Foreground presentation: pushes stay visible while the app is open. */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
 /** Current permission state without prompting. */
 export async function pushPermission(): Promise<Notifications.NotificationPermissionsStatus> {
   return Notifications.getPermissionsAsync();

@@ -303,8 +303,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.forest}
-            colors={[colors.forest]}
+            tintColor={colors.navy}
+            colors={[colors.navy]}
           />
         }
       >
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   masthead: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xl,
     marginBottom: spacing.lg,
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   mastheadTagline: {
-    color: colors.sand,
+    color: colors.mist,
     marginTop: spacing.xs,
   },
   section: {
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionAction: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   grid: {
@@ -417,19 +417,19 @@ const styles = StyleSheet.create({
   cover: {
     width: "100%",
     aspectRatio: 16 / 9,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   cardBody: {
     padding: spacing.md,
     gap: spacing.xs,
   },
   category: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
     textTransform: "uppercase",
   },
   meta: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   stack: {
     gap: spacing.md,
@@ -448,12 +448,12 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: radius.pill,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     alignItems: "center",
     justifyContent: "center",
   },
   rankText: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   trendingCopy: {
@@ -478,14 +478,14 @@ const styles = StyleSheet.create({
   badgeImage: {
     width: "100%",
     aspectRatio: 2 / 1,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   badgeFallback: {
     alignItems: "center",
     justifyContent: "center",
   },
   badgeInitials: {
-    color: colors.forest,
+    color: colors.navy,
   },
   verified: {
     color: colors.success,
@@ -500,20 +500,20 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.pill,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   personName: {
-    color: colors.charcoal,
+    color: colors.ink,
     textAlign: "center",
   },
   personMeta: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     textAlign: "center",
   },
   radioCard: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.sm,
@@ -522,31 +522,31 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   radioCopy: {
-    color: colors.sand,
+    color: colors.mist,
   },
   radioButton: {
     alignSelf: "flex-start",
-    backgroundColor: colors.ivory,
+    backgroundColor: colors.cloud,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     marginTop: spacing.xs,
   },
   radioButtonText: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   mapCard: {
     marginHorizontal: spacing.lg,
     backgroundColor: colors.white,
-    borderColor: colors.forest,
+    borderColor: colors.navy,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.sm,
   },
   mapCopy: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   pressable: {
     opacity: 0.85,

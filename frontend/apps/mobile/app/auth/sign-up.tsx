@@ -46,7 +46,7 @@ function Field({
           autoCapitalize="none"
           autoCorrect={false}
           textContentType={textContentType}
-          placeholderTextColor={colors.charcoalMuted}
+          placeholderTextColor={colors.inkMuted}
         />
         {trailing}
       </View>
@@ -126,7 +126,7 @@ export default function SignUpScreen() {
   };
 
   return (
-    <LinearGradient colors={[colors.ivory, colors.sand]} style={styles.backdrop}>
+    <LinearGradient colors={[colors.cloud, colors.mist]} style={styles.backdrop}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
@@ -181,7 +181,7 @@ export default function SignUpScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={showPassword ? "Hide password" : "Show password"}
                     >
-                      <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.charcoalMuted} />
+                      <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.inkMuted} />
                     </Pressable>
                   }
                 />
@@ -257,9 +257,9 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
     overflow: "hidden",
   },
-  band: { backgroundColor: colors.forest, padding: spacing.lg, gap: spacing.xs },
-  bandTitle: { color: colors.ivory },
-  bandSubtitle: { color: colors.sand },
+  band: { backgroundColor: colors.navy, padding: spacing.lg, gap: spacing.xs },
+  bandTitle: { color: colors.cloud },
+  bandSubtitle: { color: colors.mist },
   form: { padding: spacing.lg, gap: spacing.md },
   fieldWrap: { gap: 4 },
   fieldLabel: { fontWeight: "600" },
@@ -272,11 +272,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   fieldInvalid: { borderColor: colors.danger },
-  input: { flex: 1, height: 44, color: colors.charcoal },
-  hint: { color: colors.charcoalMuted },
+  input: { flex: 1, height: 44, color: colors.ink },
+  hint: { color: colors.inkMuted },
   error: { color: colors.danger },
-  primary: { backgroundColor: colors.forest, borderRadius: radius.sm, alignItems: "center", paddingVertical: spacing.md },
-  primaryText: { color: colors.ivory },
+  primary: { backgroundColor: colors.navy, borderRadius: radius.sm, alignItems: "center", paddingVertical: spacing.md },
+  primaryText: { color: colors.cloud },
   pressed: { opacity: 0.85 },
-  link: { color: colors.forest, fontWeight: "600", textAlign: "center" },
+  link: { color: colors.navy, fontWeight: "600", textAlign: "center" },
 });

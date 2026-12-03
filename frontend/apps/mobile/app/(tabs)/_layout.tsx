@@ -14,10 +14,10 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.forest },
-        headerTintColor: colors.ivory,
-        tabBarActiveTintColor: colors.forest,
-        tabBarInactiveTintColor: colors.charcoalMuted,
+        headerStyle: { backgroundColor: colors.navy },
+        headerTintColor: colors.cloud,
+        tabBarActiveTintColor: colors.navy,
+        tabBarInactiveTintColor: colors.inkMuted,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.hairline },
       }}
     >
@@ -35,7 +35,7 @@ function tabIcon(key: keyof typeof TAB_ICONS) {
     <Ionicons
       name={(focused ? TAB_ICONS[key].focused : TAB_ICONS[key].outline) as never}
       size={22}
-      color={focused ? colors.forest : colors.charcoalMuted}
+      color={focused ? colors.navy : colors.inkMuted}
     />
   );
 }

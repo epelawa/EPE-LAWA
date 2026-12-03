@@ -42,7 +42,7 @@ export function MiniPlayer() {
           accessibilityLabel={active ? "Pause radio" : "Play radio"}
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         >
-          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.ivory} style={active ? undefined : styles.playIcon} />
+          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.cloud} style={active ? undefined : styles.playIcon} />
         </Pressable>
         <Pressable
           onPress={snapshot.hideMiniPlayer}
@@ -51,7 +51,7 @@ export function MiniPlayer() {
           hitSlop={8}
           style={({ pressed }) => [styles.close, pressed && styles.buttonPressed]}
         >
-          <Ionicons name="close" size={18} color={colors.charcoalMuted} />
+          <Ionicons name="close" size={18} color={colors.inkMuted} />
         </Pressable>
       </View>
     </View>
@@ -75,19 +75,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    shadowColor: colors.charcoal,
+    shadowColor: colors.ink,
     shadowOpacity: 0.08,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
   info: { flex: 1, minWidth: 0 },
-  station: { color: colors.forest },
+  station: { color: colors.navy },
   button: {
     width: 36,
     height: 36,
     borderRadius: radius.pill,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
   },

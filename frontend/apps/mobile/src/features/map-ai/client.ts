@@ -26,15 +26,25 @@ export type AskOptions = {
 };
 
 export async function askMapAssistant({ turns, location, onEvent, signal }: AskOptions): Promise<void> {
-  const response = await fetch(`${siteUrl()}/api/map/assistant`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-epelawa-app": "mobile",
-    },
-    body: JSON.stringify({ turns, location }),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${siteUrl()}/api/map/assistant`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-epelawa-app": "mobile",
+      },
+      body: JSON.stringify({ turns, location }),
+      signal: signal ?? AbortSignal.timeout(20_000),
+    });
+  } catch {
+    if (signal?.aborted) return;
+    onEvent({
+      type: "error",
+      error: "You appear to be offline, or the EPE LAWA site cannot be reached from this device. Check your connection and try again.",
+    });
+    return;
+  }
   if (!response.ok || !response.body) {
     const message =
       response.status === 429

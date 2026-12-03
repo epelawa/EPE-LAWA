@@ -188,7 +188,7 @@ export default function DiscoverScreen() {
             }}
             returnKeyType="search"
             placeholder={tab === "businesses" ? "Search businesses…" : "Search people…"}
-            placeholderTextColor={colors.charcoalMuted}
+            placeholderTextColor={colors.inkMuted}
             accessibilityLabel={`Search ${tab}`}
           />
           {term || submitted || category ? (
@@ -287,19 +287,19 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   mapAiEntry: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     borderRadius: radius.card,
     padding: spacing.md,
     gap: 2,
   },
   mapAiTitle: {
-    color: colors.ivory,
+    color: colors.cloud,
   },
   pressed: {
     opacity: 0.85,
   },
   headerNote: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   tabs: {
     flexDirection: "row",
@@ -313,11 +313,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   tabActive: {
-    backgroundColor: colors.forest,
-    borderColor: colors.forest,
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
   },
   tabText: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     fontWeight: "700",
   },
   tabTextActive: {
@@ -338,10 +338,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: spacing.md,
     fontSize: 15,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   clear: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   chips: {
@@ -357,14 +357,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   chipActive: {
-    backgroundColor: colors.sand,
-    borderColor: colors.forest,
+    backgroundColor: colors.mist,
+    borderColor: colors.navy,
   },
   chipText: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   chipTextActive: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   listPadding: {
@@ -387,34 +387,34 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: radius.sm,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   portrait: {
     width: 56,
     height: 56,
     borderRadius: radius.pill,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   logoFallback: {
     alignItems: "center",
     justifyContent: "center",
   },
   logoInitials: {
-    color: colors.forest,
+    color: colors.navy,
   },
   rowBody: {
     flex: 1,
     gap: 2,
   },
   meta: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   verified: {
     color: colors.success,
     fontWeight: "700",
   },
   footerNote: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     textAlign: "center",
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,

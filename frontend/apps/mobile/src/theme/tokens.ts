@@ -1,19 +1,26 @@
 /**
- * EPE LAWA mobile design tokens (master prompt Part 17).
+ * EPE LAWA mobile design tokens.
  * Single source of truth; UI kit and screens read only these values.
+ * The palette mirrors the website's locked brand hexes (@epelawa/ui tokens,
+ * frontend/apps/main/app/globals.css): midnight/navy/royal-steel/cobalt with
+ * ice-blue, cloud and silver. No second brand palette is maintained here.
  */
 export const colors = {
-  forest: "#123B2B",
-  forestDeep: "#0C2A1F",
-  sand: "#E8E3D7",
-  ivory: "#FAF9F5",
+  midnight: "#0A1023",
+  navy: "#17264A",
+  royalSteel: "#294B91",
+  cobalt: "#477FE0",
+  iceBlue: "#A7C5F5",
+  cloud: "#F1F4FA",
+  mist: "#E7EDF8",
+  silver: "#A6B2C5",
   white: "#FFFFFF",
-  charcoal: "#262B28",
-  charcoalMuted: "#5A615C",
-  hairline: "#D9D3C6",
-  danger: "#8C2F22",
-  success: "#1E5C3F",
-  warning: "#8A5B16",
+  ink: "#0A1023",
+  inkMuted: "#40516F",
+  hairline: "#D8E0EC",
+  danger: "#A73545",
+  success: "#26614A",
+  warning: "#805D18",
 } as const;
 
 export const spacing = {

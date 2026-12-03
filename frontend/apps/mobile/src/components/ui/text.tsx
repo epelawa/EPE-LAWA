@@ -8,9 +8,9 @@ export function AppText({ variant = "body", style, ...rest }: TextProps & { vari
 }
 
 const styles = StyleSheet.create({
-  display: { color: colors.charcoal, ...typeScale.display },
-  headline: { color: colors.charcoal, ...typeScale.headline },
-  title: { color: colors.charcoal, ...typeScale.title },
-  body: { color: colors.charcoal, ...typeScale.body },
-  caption: { color: colors.charcoalMuted, ...typeScale.caption },
+  display: { color: colors.ink, ...typeScale.display },
+  headline: { color: colors.ink, ...typeScale.headline },
+  title: { color: colors.ink, ...typeScale.title },
+  body: { color: colors.ink, ...typeScale.body },
+  caption: { color: colors.inkMuted, ...typeScale.caption },
 });

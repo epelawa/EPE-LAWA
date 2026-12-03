@@ -16,10 +16,10 @@ export function OfflineBanner() {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     zIndex: zIndex.banner,
   },
-  label: { color: colors.charcoal },
+  label: { color: colors.ink },
 });

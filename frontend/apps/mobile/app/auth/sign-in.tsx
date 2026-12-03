@@ -45,7 +45,7 @@ function Field({
           autoCapitalize="none"
           autoCorrect={false}
           textContentType={textContentType}
-          placeholderTextColor={colors.charcoalMuted}
+          placeholderTextColor={colors.inkMuted}
         />
         {trailing}
       </View>
@@ -91,7 +91,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <LinearGradient colors={[colors.ivory, colors.sand]} style={styles.backdrop}>
+    <LinearGradient colors={[colors.cloud, colors.mist]} style={styles.backdrop}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
@@ -126,7 +126,7 @@ export default function SignInScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={showPassword ? "Hide password" : "Show password"}
                   >
-                    <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.charcoalMuted} />
+                    <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.inkMuted} />
                   </Pressable>
                 }
               />
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   band: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xl,
     gap: spacing.xs,
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   bandSubtitle: {
-    color: colors.sand,
+    color: colors.mist,
   },
   form: {
     padding: spacing.lg,
@@ -232,12 +232,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   fieldLabel: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   field: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.ivory,
+    backgroundColor: colors.cloud,
     borderColor: colors.hairline,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.md,
@@ -250,17 +250,17 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: spacing.md,
     fontSize: 15,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   error: {
     color: colors.danger,
   },
   link: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   submit: {
-    backgroundColor: colors.charcoal,
+    backgroundColor: colors.ink,
     borderRadius: radius.md,
     alignItems: "center",
     paddingVertical: spacing.md,
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   legal: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     textAlign: "center",
     lineHeight: 18,
   },
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   switchNote: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     textAlign: "center",
   },
   guest: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   guestText: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     fontWeight: "600",
   },
 });

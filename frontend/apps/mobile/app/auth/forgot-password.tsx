@@ -16,7 +16,7 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <LinearGradient colors={[colors.ivory, colors.sand]} style={styles.backdrop}>
+    <LinearGradient colors={[colors.cloud, colors.mist]} style={styles.backdrop}>
       <View style={styles.card}>
         <View style={styles.band}>
           <AppText variant="headline" style={styles.bandTitle}>
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   band: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xl,
   },
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   submit: {
-    backgroundColor: colors.charcoal,
+    backgroundColor: colors.ink,
     borderRadius: radius.md,
     alignItems: "center",
     paddingVertical: spacing.md,
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   link: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
     textAlign: "center",
   },

@@ -200,51 +200,51 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 999,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   portraitFallback: {
     alignItems: "center",
     justifyContent: "center",
   },
   fallbackInitials: {
-    color: colors.forest,
+    color: colors.navy,
   },
   headCopy: {
     flex: 1,
     gap: spacing.xs,
   },
   meta: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   noteBox: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
     borderRadius: 10,
     padding: spacing.md,
   },
   noteText: {
-    color: colors.charcoal,
+    color: colors.ink,
   },
   section: {
     padding: spacing.lg,
     gap: spacing.md,
   },
   sectionTitle: {
-    color: colors.forest,
+    color: colors.navy,
   },
   paragraph: {
-    color: colors.charcoal,
+    color: colors.ink,
   },
   officeRow: {
     gap: 2,
   },
   officeTitle: {
-    color: colors.charcoal,
+    color: colors.ink,
     fontWeight: "600",
   },
   sourceLink: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "600",
     textDecorationLine: "underline",
   },

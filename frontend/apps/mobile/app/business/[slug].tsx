@@ -149,32 +149,32 @@ const styles = StyleSheet.create({
   hero: {
     width: "100%",
     aspectRatio: 2 / 1,
-    backgroundColor: colors.sand,
+    backgroundColor: colors.mist,
   },
   heroFallback: {
     alignItems: "center",
     justifyContent: "center",
   },
   fallbackInitials: {
-    color: colors.forest,
+    color: colors.navy,
   },
   body: {
     padding: spacing.lg,
     gap: spacing.md,
   },
   category: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
     textTransform: "uppercase",
   },
   description: {
-    color: colors.charcoal,
+    color: colors.ink,
   },
   block: {
     gap: spacing.xs,
   },
   label: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     fontWeight: "700",
     textTransform: "uppercase",
   },
@@ -187,15 +187,15 @@ const styles = StyleSheet.create({
   action: {
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.forest,
+    borderColor: colors.navy,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   actionPrimary: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.navy,
   },
   actionText: {
-    color: colors.forest,
+    color: colors.navy,
     fontWeight: "700",
   },
   actionTextPrimary: {

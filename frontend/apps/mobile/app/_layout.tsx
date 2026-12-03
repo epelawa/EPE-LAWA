@@ -6,6 +6,7 @@ import { colors } from "../src/theme";
 import { ErrorBoundary } from "../src/components/ui/error-boundary";
 import { OfflineBanner } from "../src/components/ui/offline-banner";
 import { MiniPlayer } from "../src/components/ui/mini-player";
+import { NotificationPermissionOverlay } from "../src/components/ui/notification-permission-overlay";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
 
@@ -31,8 +32,8 @@ export default function RootLayout() {
             <OfflineBanner />
             <Stack
               screenOptions={{
-                headerStyle: { backgroundColor: colors.forest },
-                headerTintColor: colors.ivory,
+                headerStyle: { backgroundColor: colors.navy },
+                headerTintColor: colors.cloud,
                 headerTitleStyle: { fontWeight: "700" },
               }}
             >
@@ -40,6 +41,7 @@ export default function RootLayout() {
               <Stack.Screen name="map-ai/index" options={{ title: "Find Your Way" }} />
             </Stack>
             <MiniPlayer />
+            <NotificationPermissionOverlay />
           </Gate>
         </QueryClientProvider>
         <StatusBar style="light" />

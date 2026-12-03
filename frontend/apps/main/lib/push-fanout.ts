@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { openPushValue } from "./push-crypto";
 import { webPushDeliver, type WebPushPayload } from "./web-push-send";
 import { fcmDeliver, fcmSenderReady } from "./fcm-send";
+import { expoPushDeliver, isExpoPushToken } from "./expo-push-send";
 import { siteUrl } from "./site";
 
 /**
@@ -71,8 +72,49 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
     }
   }
 
+  // Mobile app devices: Expo push tokens registered through
+  // /api/mobile/push/register, topic-gated by the same notification_preferences
+  // rows as the web, and only while the device row is enabled.
   const queue = [...targets.values()].slice(0, MAX_DEVICES);
   let sent = 0;
+
+  // Mobile app devices: Expo push tokens registered through
+  // /api/mobile/push/register, topic-gated by the same notification_preferences
+  // rows as the web, and only while the device row is enabled.
+  const mobile = userIds.length
+    ? await db
+        .from("mobile_devices")
+        .select("id,expo_push_token")
+        .eq("enabled", true)
+        .in("user_id", userIds)
+        .limit(MAX_DEVICES)
+    : { data: [], error: null };
+  if (mobile.error) return null;
+  const expoTokens: string[] = [];
+  const retireExpo = new Map<string, () => PromiseLike<unknown>>();
+  for (const row of (mobile.data ?? []) as unknown as Record<string, unknown>[]) {
+    const id = String(row.id);
+    const token = row.expo_push_token;
+    if (!isExpoPushToken(token)) {
+      gone += 1;
+      await db.from("mobile_devices").delete().eq("id", id);
+      continue;
+    }
+    expoTokens.push(token);
+    retireExpo.set(token, () => db.from("mobile_devices").delete().eq("id", id));
+  }
+  if (expoTokens.length) {
+    const outcomes = await expoPushDeliver(expoTokens, payload).catch(() => null);
+    if (!outcomes) return null;
+    for (const [token, state] of outcomes) {
+      if (state === "sent") sent += 1;
+      else if (state === "gone") {
+        gone += 1;
+        await retireExpo.get(token)?.();
+      } else failed += 1;
+    }
+  }
+
   async function worker() {
     for (let next = queue.shift(); next; next = queue.shift()) {
       try {

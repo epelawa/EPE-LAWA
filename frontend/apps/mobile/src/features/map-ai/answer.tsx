@@ -84,11 +84,11 @@ export function AnswerBody({
               </View>
               <View style={styles.placeActions}>
                 <Pressable onPress={() => openPlace(place)} accessibilityRole="button" accessibilityLabel={`Open ${place.name} in Google Maps`} style={({ pressed }) => [styles.placeButton, pressed && styles.pressed]}>
-                  <Ionicons name="navigate" size={14} color={colors.ivory} />
+                  <Ionicons name="navigate" size={14} color={colors.cloud} />
                   <AppText variant="caption" style={styles.placeButtonText}>Directions</AppText>
                 </Pressable>
                 <Pressable onPress={() => sharePlace(place)} accessibilityRole="button" accessibilityLabel={`Share ${place.name}`} style={({ pressed }) => [styles.placeGhost, pressed && styles.pressed]}>
-                  <Ionicons name="share-outline" size={14} color={colors.forest} />
+                  <Ionicons name="share-outline" size={14} color={colors.navy} />
                   <AppText variant="caption" style={styles.placeGhostText}>Share</AppText>
                 </Pressable>
               </View>
@@ -138,25 +138,25 @@ const styles = StyleSheet.create({
   body: { gap: spacing.md, marginTop: spacing.sm },
   table: { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, overflow: "hidden" },
   row: { flexDirection: "row", paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-  headRow: { backgroundColor: colors.sand, borderTopWidth: 0 },
+  headRow: { backgroundColor: colors.mist, borderTopWidth: 0 },
   cellMode: { flex: 1.2, fontWeight: "600" },
   cell: { flex: 1 },
-  park: { color: colors.charcoal },
+  park: { color: colors.ink },
   places: { gap: spacing.sm },
   placeCard: { padding: spacing.md },
   placeHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   placeName: { flexShrink: 1 },
   pinSource: { color: colors.success, fontWeight: "600" },
   placeActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  placeButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.forest, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  placeButtonText: { color: colors.ivory, fontWeight: "600" },
-  placeGhost: { flexDirection: "row", alignItems: "center", gap: 4, borderColor: colors.forest, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  placeGhostText: { color: colors.forest, fontWeight: "600" },
-  nearestCard: { padding: spacing.md, backgroundColor: colors.sand },
-  nearestName: { color: colors.forest, fontWeight: "700", marginTop: spacing.xs },
+  placeButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  placeButtonText: { color: colors.cloud, fontWeight: "600" },
+  placeGhost: { flexDirection: "row", alignItems: "center", gap: 4, borderColor: colors.navy, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  placeGhostText: { color: colors.navy, fontWeight: "600" },
+  nearestCard: { padding: spacing.md, backgroundColor: colors.mist },
+  nearestName: { color: colors.navy, fontWeight: "700", marginTop: spacing.xs },
   verified: { fontStyle: "italic" },
   followUps: { gap: spacing.sm, paddingVertical: 2 },
   chip: { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6, backgroundColor: colors.white },
-  chipText: { color: colors.forest, fontWeight: "600" },
+  chipText: { color: colors.navy, fontWeight: "600" },
   pressed: { opacity: 0.8 },
 });

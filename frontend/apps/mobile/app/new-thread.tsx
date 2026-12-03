@@ -105,7 +105,7 @@ export default function NewThreadScreen() {
               value={title}
               onChangeText={setTitle}
               placeholder="What is it about?"
-              placeholderTextColor={colors.charcoalMuted}
+              placeholderTextColor={colors.inkMuted}
               maxLength={140}
             />
             <AppText variant="caption" style={styles.label}>
@@ -116,7 +116,7 @@ export default function NewThreadScreen() {
               value={body}
               onChangeText={setBody}
               placeholder="Share the details…"
-              placeholderTextColor={colors.charcoalMuted}
+              placeholderTextColor={colors.inkMuted}
               multiline
               maxLength={8000}
             />
@@ -148,10 +148,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   note: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   label: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
     fontWeight: "700",
     textTransform: "uppercase",
   },
@@ -168,32 +168,32 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   chipActive: {
-    backgroundColor: colors.forest,
-    borderColor: colors.forest,
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
   },
   chipText: {
-    color: colors.charcoalMuted,
+    color: colors.inkMuted,
   },
   chipTextActive: {
     color: colors.white,
     fontWeight: "700",
   },
   input: {
-    backgroundColor: colors.ivory,
+    backgroundColor: colors.cloud,
     borderColor: colors.hairline,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontSize: 15,
-    color: colors.charcoal,
+    color: colors.ink,
   },
   bodyInput: {
     minHeight: 120,
     textAlignVertical: "top",
   },
   submit: {
-    backgroundColor: colors.charcoal,
+    backgroundColor: colors.ink,
     borderRadius: radius.md,
     alignItems: "center",
     paddingVertical: spacing.md,
