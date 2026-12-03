@@ -71,8 +71,14 @@ test("unknown deep links land on a branded not-found screen", () => {
 test("brand assets exist and app.json wires icon, splash and adaptive icon", () => {
   const appJson = JSON.parse(mobile("app.json"));
   assert.equal(appJson.expo.icon, "./assets/icon.png");
-  assert.equal(appJson.expo.splash.image, "./assets/splash-icon.png");
-  assert.equal(appJson.expo.splash.backgroundColor, "#FAF9F5");
+  assert.ok(!("splash" in appJson.expo), "expo.splash is not valid in SDK 58; use the expo-splash-screen plugin");
+  const splashPlugin = appJson.expo.plugins.find(
+    (plugin) => plugin === "expo-splash-screen" || plugin[0] === "expo-splash-screen"
+  );
+  assert.ok(splashPlugin, "expo-splash-screen plugin must be configured");
+  const splashConfig = Array.isArray(splashPlugin) ? splashPlugin[1] : {};
+  assert.equal(splashConfig.image, "./assets/splash-icon.png");
+  assert.equal(splashConfig.backgroundColor, "#FAF9F5");
   assert.equal(appJson.expo.android.adaptiveIcon.foregroundImage, "./assets/adaptive-icon.png");
   for (const file of ["assets/icon.png", "assets/adaptive-icon.png", "assets/splash-icon.png"]) {
     const stat = statSync(fileURLToPath(mobileUrl(file)));

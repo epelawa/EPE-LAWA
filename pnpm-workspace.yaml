@@ -20,6 +20,11 @@ minimumReleaseAgeExclude:
   - expo-modules-core
   - '@expo/router-server'
   - '@expo/metro-file-map'
+  - '@expo/metro-runtime'
+  - react-native-worklets
+  - expo-splash-screen
+  - expo-asset
+  - expo-font
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
 # postinstall binary download approved. Everything else is explicitly denied.
 # allowBuilds is supported by pnpm 10.34+ and pnpm 11.

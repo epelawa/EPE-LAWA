@@ -7,11 +7,6 @@
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FAF9F5"
-    },
     "android": {
       "package": "com.epelawa.mobile",
       "adaptiveIcon": {
@@ -28,11 +23,22 @@
       "expo-sharing",
       "expo-notifications",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF9F5"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow EPE LAWA to use your location to find nearby places and routes. Your location is rounded to about 100 m and never saved."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-asset"
     ],
     "extra": {
       "router": {
