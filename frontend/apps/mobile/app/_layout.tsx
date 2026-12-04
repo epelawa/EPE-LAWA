@@ -19,6 +19,7 @@ import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
 import { MaintenanceGate } from "../src/features/maintenance/maintenance";
 import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
+import { usePrefs } from "../src/features/library/prefs";
 import { DialogHost } from "../src/components/ui/dialog";
 import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
@@ -112,6 +113,7 @@ function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     // On-phone library (saved stories, history, text size) and the last radio station.
     void useLibrary.getState().load();
+    void usePrefs.getState().load();
     void useRadioStore.getState().restore();
   }, []);
 
@@ -175,6 +177,8 @@ export default function RootLayout() {
               <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
               <Stack.Screen name="profile/edit" />
               <Stack.Screen name="weather" />
+              <Stack.Screen name="live" />
+              <Stack.Screen name="emergency" />
               <Stack.Screen name="+not-found" />
             </Stack>
             <MiniPlayer />

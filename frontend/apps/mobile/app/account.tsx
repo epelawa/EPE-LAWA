@@ -19,8 +19,12 @@ import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
 import { openInApp } from "../src/lib/browser";
 import { haptic } from "../src/lib/haptics";
-import { confirmDialog } from "../src/components/ui/dialog";
+import { confirmDialog, showToast } from "../src/components/ui/dialog";
 import { openShare } from "../src/components/ui/share-sheet";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePrefs } from "../src/features/library/prefs";
+import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
+import { clearOfflineData, offlineCacheBytes } from "../src/lib/offline-cache";
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
@@ -99,6 +103,24 @@ export default function AccountScreen() {
   const notifications = useNotificationStore();
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const dataSaver = usePrefs((s) => s.dataSaver);
+  const setDataSaver = usePrefs((s) => s.setDataSaver);
+  const [readingDays, setReadingDays] = useState<string[]>([]);
+  const [cacheBytes, setCacheBytes] = useState(0);
+  useEffect(() => {
+    void loadReadingDays().then(setReadingDays);
+    setCacheBytes(offlineCacheBytes());
+  }, []);
+  const readStreak = streak(readingDays);
+  const weekDays = daysThisWeek(readingDays);
+  const freeSpace = async () => {
+    const ok = await confirmDialog({ title: "Clear offline copies?", message: "Stories and pictures kept for offline reading are removed and download again when needed. Saved stories, history and settings stay.", confirmLabel: "Clear", icon: "trash-outline" });
+    if (!ok) return;
+    await clearOfflineData(queryClient);
+    setCacheBytes(0);
+    showToast("Offline copies cleared", { icon: "checkmark-circle-outline" });
+  };
 
   useEffect(() => {
     void library.load();
@@ -224,6 +246,11 @@ export default function AccountScreen() {
         </Group>
 
         <Group label="Reading">
+          <Row
+            icon="flame-outline"
+            label={readStreak > 1 ? `${readStreak}-day reading streak` : readStreak === 1 ? "You read today" : "Start a reading streak"}
+            note={weekDays ? `Read on ${weekDays} of the last 7 days · kept only on this phone` : "Open a story a day to build your streak"}
+          />
           <View style={styles.textSize}>
             <View style={styles.textSizeHead}>
               <View style={styles.rowIcon}>
@@ -258,6 +285,21 @@ export default function AccountScreen() {
               Preview: Epe’s fish market opens early on Saturdays, when the boats return from the lagoon.
             </AppText>
           </View>
+        </Group>
+
+        <Group label="Data and storage">
+          <Row
+            icon="cellular-outline"
+            label="Data saver"
+            note={dataSaver ? "Story pictures load only on Wi-Fi" : "Pictures load on Wi-Fi and mobile data"}
+            right={<Switch value={dataSaver} onValueChange={(v) => { haptic.select(); setDataSaver(v); }} {...toggleColors} accessibilityLabel="Data saver" />}
+          />
+          <Row
+            icon="folder-open-outline"
+            label="Offline copies"
+            note={cacheBytes ? `${(cacheBytes / 1_048_576).toFixed(1)} MB of stories for offline reading · tap to clear` : "Stories you open are kept for offline reading"}
+            onPress={() => void freeSpace()}
+          />
         </Group>
 
         <Group label="Notifications">
@@ -295,6 +337,8 @@ export default function AccountScreen() {
         ) : null}
 
         <Group label="EPE LAWA">
+          <Row icon="medkit-outline" label="Emergency help" note="Call 112 or 767, send your location, find the nearest hospital" onPress={() => router.push("/emergency")} />
+          <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
           <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />

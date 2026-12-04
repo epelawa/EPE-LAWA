@@ -22,6 +22,9 @@ import { formatDateTime } from "../../src/lib/dates";
 import { textScaleLabel, useLibrary } from "../../src/features/library/store";
 import { openInApp } from "../../src/lib/browser";
 import { haptic } from "../../src/lib/haptics";
+import { useReadAloud } from "../../src/features/news/read-aloud";
+import { bodyParagraphs, quoteText } from "../../src/features/news/plain-text";
+import { loadPositions, recordReadingDay, savePosition } from "../../src/features/library/habits";
 
 export default function ArticleScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
@@ -35,6 +38,9 @@ export default function ArticleScreen() {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const library = useLibrary();
+  const reader = useReadAloud();
+  const [resumeY, setResumeY] = useState<number | null>(null);
+  const lastY = useRef(0);
 
   const article = useQuery({ queryKey: ["article", slug], queryFn: () => fetchArticleBySlug(slug), enabled: Boolean(slug) });
   const id = article.data?.id;
@@ -51,10 +57,25 @@ export default function ArticleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Resume where you left off: offer to jump back to the saved position (kept on this phone).
+  useEffect(() => {
+    if (!slug) return;
+    let alive = true;
+    void loadPositions().then((positions) => {
+      const saved = positions[slug];
+      if (alive && saved && saved.y > 300) setResumeY(saved.y);
+    });
+    return () => {
+      alive = false;
+      if (lastY.current > 0) void savePosition(slug, lastY.current);
+    };
+  }, [slug]);
+
   // Reading history: remember the story once it has loaded.
   const loaded = article.data;
   useEffect(() => {
     if (!loaded) return;
+    void recordReadingDay();
     useLibrary.getState().markRead(loaded);
   }, [loaded]);
 
@@ -115,6 +136,23 @@ export default function ArticleScreen() {
     setToast(`Text size: ${textScaleLabel(useLibrary.getState().cycleTextScale())}`);
   };
   const openOnWebsite = () => void openInApp(articleShareUrl(story.slug));
+  const paragraphs = body.data ? [story.title, ...bodyParagraphs(body.data)] : story.summary ? [story.title, story.summary] : [story.title];
+  const toggleListen = () => {
+    haptic.select();
+    if (reader.state === "speaking") {
+      reader.stop();
+      return;
+    }
+    if (reader.start(paragraphs)) setToast("Reading aloud — tap the speaker again to stop");
+  };
+  const shareQuote = (quote: string) => {
+    haptic.tap();
+    openShare({ title: story.title, url: articleShareUrl(story.slug), text: quoteText(quote, story.title, articleShareUrl(story.slug)) });
+  };
+  const trackScroll = (y: number) => {
+    lastY.current = y;
+    if (resumeY !== null && y > 200) setResumeY(null);
+  };
   const scrollable = Math.max(1, contentHeight - viewportHeight);
   const progress = scrollY.interpolate({ inputRange: [0, scrollable], outputRange: [0, 1], extrapolate: "clamp" });
   const topButton = scrollY.interpolate({ inputRange: [heroHeight * 1.5, heroHeight * 2], outputRange: [0, 1], extrapolate: "clamp" });
@@ -131,6 +169,7 @@ export default function ArticleScreen() {
         fadeAt={heroHeight - 40}
         right={
           <>
+            <IconButton icon={reader.state === "speaking" ? "stop-circle-outline" : "volume-high-outline"} label={reader.state === "speaking" ? "Stop reading aloud" : "Listen to this story"} tone="scrim" size={20} onPress={toggleListen} />
             <IconButton icon="text-outline" label={`Text size: ${textScaleLabel(library.textScale)}. Tap to change`} tone="scrim" size={20} onPress={cycleText} />
             <IconButton icon={saved ? "bookmark" : "bookmark-outline"} label={saved ? "Remove from saved" : "Save story"} tone="scrim" size={20} onPress={toggleSave} />
             <IconButton icon="share-social-outline" label="Share story" tone="scrim" size={20} onPress={share} />
@@ -147,6 +186,8 @@ export default function ArticleScreen() {
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
+        onScrollEndDrag={(event) => trackScroll(event.nativeEvent.contentOffset.y)}
+        onMomentumScrollEnd={(event) => trackScroll(event.nativeEvent.contentOffset.y)}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
       >
         <Animated.View style={[styles.hero, { height: heroHeight, transform: [{ translateY: heroTranslate }, { scale: heroScale }] }]}>
@@ -198,7 +239,10 @@ export default function ArticleScreen() {
             ) : body.isError ? (
               <ErrorState error={body.error} title="The story text didn’t load" onRetry={() => void body.refetch()} />
             ) : body.data ? (
-              <ArticleBody body={body.data} scale={library.textScale} />
+              <>
+                <ArticleBody body={body.data} scale={library.textScale} onQuote={shareQuote} />
+                <AppText variant="caption" tone="muted" style={styles.quoteHint}>Tip: press and hold any paragraph to share it as a quote.</AppText>
+              </>
             ) : (
               <Pressable onPress={openOnWebsite} accessibilityRole="link" style={styles.webLink}>
                 <AppText variant="body" tone="muted" style={styles.flex}>
@@ -244,6 +288,27 @@ export default function ArticleScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+
+      {resumeY !== null ? (
+        <View pointerEvents="box-none" style={[styles.resumeWrap, { bottom: insets.bottom + spacing.lg }]}>
+          <Pressable
+            onPress={() => {
+              haptic.select();
+              scrollRef.current?.scrollTo({ y: resumeY, animated: true });
+              setResumeY(null);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Continue where you left off"
+            style={({ pressed }) => [styles.resume, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="bookmark" size={16} color={colors.white} />
+            <AppText variant="small" tone="inverse" style={styles.bold}>Continue where you left off</AppText>
+            <Pressable onPress={() => setResumeY(null)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12}>
+              <Ionicons name="close" size={16} color={colors.iceBlue} />
+            </Pressable>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Animated.View pointerEvents="box-none" style={[styles.topButton, { bottom: insets.bottom + spacing.lg, opacity: topButton }]}>
         <IconButton
@@ -293,6 +358,9 @@ const styles = StyleSheet.create({
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   shareCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.cloud, borderRadius: radius.lg, padding: spacing.lg, marginTop: spacing.md },
   related: { marginTop: spacing.lg, gap: spacing.xs },
+  quoteHint: { marginTop: spacing.md },
+  resumeWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 30 },
+  resume: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.midnight, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.pill, minHeight: 44 },
   progressTrack: { position: "absolute", left: 0, right: 0, height: 3, zIndex: 21, backgroundColor: "transparent" },
   progressFill: { height: 3, width: "100%", backgroundColor: colors.cobalt },
   webLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },

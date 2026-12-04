@@ -33,6 +33,7 @@ import SlashFocus from "../components/slash-focus";
 import PushOnboarding from "../components/push-onboarding";
 import VisitPing from "../components/visit-ping";
 import RadioMiniPlayer from "../components/radio-mini-player";
+import LiveNewsBar from "../components/live-news-bar";
 
 const description =
   "News, community history, local discussion, maps, local business, tourism, radio and Who is Who for Epe Division.";
@@ -122,6 +123,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           Skip to content
         </a>
         <SiteHeader items={navigation} lang={siteLanguage} />
+        <LiveNewsBar />
         <main id="main" className="site-main" tabIndex={-1}>
           {children}
         </main>

@@ -16,7 +16,8 @@ const DIRECTIVES = [
 // The /map pages embed keyless Google Maps preview frames, so Google's map origins are
 // always framable; without an explicit frame-src the iframe falls back to default-src
 // 'self' and is blocked.
-const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com";
+// Live News plays in Cloudflare Stream's own player frame (customer-*.cloudflarestream.com).
+const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com https://*.cloudflarestream.com";
 
 function connectOrigins(): string[] {
   const origins = ["'self'"];

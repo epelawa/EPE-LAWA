@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLocalSearchParams } from "expo-router";
 import { AppText } from "../../src/components/ui/text";
 import { SearchBar } from "../../src/components/ui/search-bar";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
@@ -72,6 +73,12 @@ export default function MapAiScreen() {
     (text) => setDraft(text),
     (text) => sendRef.current(text),
   );
+
+  // Other screens (Emergency help) can open Map AI with a question ready to send.
+  const { q: preset } = useLocalSearchParams<{ q?: string }>();
+  useEffect(() => {
+    if (typeof preset === "string" && preset.trim()) setDraft(preset.trim().slice(0, 500));
+  }, [preset]);
 
   useEffect(() => {
     void history.load();

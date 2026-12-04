@@ -10,7 +10,8 @@ describe("CSP after the owner removed Cloudflare Turnstile", () => {
   });
   it("keeps the map frames each app needs", () => {
     expect(directive(adminPolicy("abc"), "frame-src")).toBe("frame-src https://www.openstreetmap.org");
-    expect(directive(mainPolicy("abc"), "frame-src")).toBe("frame-src https://www.google.com https://maps.google.com");
+    // Google map previews plus the Cloudflare Stream player used by /live.
+    expect(directive(mainPolicy("abc"), "frame-src")).toBe("frame-src https://www.google.com https://maps.google.com https://*.cloudflarestream.com");
     expect(directive(adminPolicy("abc"), "worker-src")).toBe("worker-src 'self'");
   });
 });
