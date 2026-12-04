@@ -135,3 +135,43 @@ export function pollPercents(counts: number[]): number[] {
   }
   return floors;
 }
+
+/**
+ * The feed's pages as one clean list, whatever the cache holds: skips
+ * malformed rows, and drops repeats (offset pages shift while people reply,
+ * so the same discussion can arrive on two pages).
+ */
+export function feedThreads(pages: unknown): SquareThread[] {
+  if (!Array.isArray(pages)) return [];
+  const seen = new Set<string>();
+  const out: SquareThread[] = [];
+  for (const page of pages) {
+    if (!Array.isArray(page)) continue;
+    for (const row of page as Partial<SquareThread>[]) {
+      if (!row || typeof row !== "object") continue;
+      if (typeof row.id !== "string" || typeof row.slug !== "string" || !row.slug || typeof row.title !== "string") continue;
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      out.push(row as SquareThread);
+    }
+  }
+  return out;
+}
+
+/** Unread discussion ids as a Set, from whatever the query holds (array today; tolerant of anything else). */
+export function unreadSet(data: unknown): Set<string> {
+  return new Set(Array.isArray(data) ? data.filter((id): id is string => typeof id === "string") : []);
+}
+
+/** A thread's posts with malformed entries and repeats removed (never throws). */
+export function safePosts(posts: unknown): SquarePost[] {
+  if (!Array.isArray(posts)) return [];
+  const seen = new Set<string>();
+  return (posts as Partial<SquarePost>[]).filter((post): post is SquarePost => {
+    if (!post || typeof post !== "object" || typeof post.id !== "string" || seen.has(post.id)) return false;
+    if (typeof post.body !== "string" || typeof post.created_at !== "string") return false;
+    if (!post.author || typeof post.author !== "object" || typeof post.author.name !== "string") return false;
+    seen.add(post.id);
+    return true;
+  });
+}
