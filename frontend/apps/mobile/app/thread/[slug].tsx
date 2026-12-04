@@ -283,3 +283,5 @@ const styles = StyleSheet.create({
   reasonOn: { backgroundColor: colors.mist },
   noteInput: { minHeight: 72, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md, fontSize: 15, color: colors.ink, textAlignVertical: "top" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

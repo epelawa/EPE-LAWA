@@ -316,3 +316,5 @@ const styles = StyleSheet.create({
   slotTime: { width: 72 },
   onAirTag: { backgroundColor: colors.live, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

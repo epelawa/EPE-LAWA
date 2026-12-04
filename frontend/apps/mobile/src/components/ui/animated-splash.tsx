@@ -18,7 +18,9 @@ const LOGO_RATIO = 514 / 910;
  */
 export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boolean; reduceMotion: boolean; onFinish: () => void }) {
   const { width } = useWindowDimensions();
-  const logoWidth = Math.min(300, width * 0.72);
+  // Sized once: launching from a notification can resize the window mid-animation,
+  // which used to make the logo jump ("twitch").
+  const [logoWidth] = useState(() => Math.min(300, Math.max(160, width * 0.72)));
   const intro = useRef(new Animated.Value(0)).current;
   const tagline = useRef(new Animated.Value(0)).current;
   const halo = useRef(new Animated.Value(0)).current;

@@ -56,3 +56,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl, backgroundColor: colors.cloud },
   center: { textAlign: "center" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

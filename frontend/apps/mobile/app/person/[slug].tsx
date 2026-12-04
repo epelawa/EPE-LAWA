@@ -163,3 +163,5 @@ const styles = StyleSheet.create({
   timelineCopy: { flex: 1, gap: 2, paddingBottom: spacing.md },
   source: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

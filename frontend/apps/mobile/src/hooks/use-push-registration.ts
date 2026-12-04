@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
-import { router } from "expo-router";
+import { navigateWhenReady } from "../lib/pending-navigation";
 import { useAuth } from "../stores/auth";
 import { resolveDeepLink } from "../lib/deep-links";
 import { ensureChannels, registerIfPermitted } from "../features/notifications/service";
@@ -32,22 +32,23 @@ export function usePushRegistration(): void {
   }, [loaded, enabled, session?.user.id, topics.news, topics.radio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const open = (raw: unknown) => {
-      const route = resolveDeepLink(typeof raw === "string" ? raw : null);
-      if (route) router.push(route as never);
+    const open = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      try {
+        const raw = response.notification.request.content.data?.url;
+        const route = resolveDeepLink(typeof raw === "string" ? raw : null);
+        // Queued until the navigator is mounted; the same tap is handled once.
+        if (route) navigateWhenReady(route, `notification:${response.notification.request.identifier}:${response.actionIdentifier}`);
+      } catch {
+        // A malformed payload must never break the launch.
+      }
     };
     // Cold start from a tapped notification.
     if (!handledInitial.current) {
       handledInitial.current = true;
-      Notifications.getLastNotificationResponseAsync()
-        .then((response) => {
-          if (response) open(response.notification.request.content.data?.url);
-        })
-        .catch(() => undefined);
+      Notifications.getLastNotificationResponseAsync().then(open, () => undefined);
     }
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      open(response.notification.request.content.data?.url);
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => subscription.remove();
   }, []);
 }

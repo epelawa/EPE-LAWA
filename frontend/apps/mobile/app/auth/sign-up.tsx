@@ -241,3 +241,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "center", gap: spacing.xs },
   legal: { textAlign: "center", paddingHorizontal: spacing.lg },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

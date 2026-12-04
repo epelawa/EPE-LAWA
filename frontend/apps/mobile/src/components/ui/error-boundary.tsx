@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
+import { reportError } from "../../lib/crash-guard";
 
 type Props = { children: ReactNode };
 type State = { error: Error | null };
@@ -17,6 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    reportError(error, "app");
     if (__DEV__) console.warn("EPE LAWA crashed:", error.message, info.componentStack);
   }
 

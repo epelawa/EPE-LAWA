@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { colors } from "../src/theme";
@@ -21,6 +21,9 @@ import { MaintenanceGate } from "../src/features/maintenance/maintenance";
 import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
 import { DialogHost } from "../src/components/ui/dialog";
 import { ShareSheetHost } from "../src/components/ui/share-sheet";
+import { withTimeout } from "../src/lib/with-timeout";
+import { setNavigationReady } from "../src/lib/pending-navigation";
+import { installCrashGuard, markAppStarted } from "../src/lib/crash-guard";
 
 /**
  * Offline mode: restore the last snapshot before the first screen renders, so
@@ -32,8 +35,8 @@ function useOfflineCache(): boolean {
   useEffect(() => {
     let stop: (() => void) | null = null;
     let cancelled = false;
-    void restoreOfflineCache(queryClient)
-      .catch(() => false)
+    // A slow disk must never hold the launch: 2.5 s at most, then carry on.
+    void withTimeout(restoreOfflineCache(queryClient), 2500, false)
       .finally(() => {
         if (cancelled) return;
         setRestored(true);
@@ -46,6 +49,9 @@ function useOfflineCache(): boolean {
   }, []);
   return restored;
 }
+
+// Keep the app open on stray JS errors once it has started (see crash-guard).
+installCrashGuard();
 
 // Keep the native splash up until the animated one is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -73,11 +79,33 @@ function useFirstData(sessionReady: boolean): boolean {
   return ready;
 }
 
+/** Last line of defence: whatever happens, the app opens within this time. */
+const LAUNCH_WATCHDOG_MS = 7000;
+
+function useWatchdog(ms: number): boolean {
+  const [fired, setFired] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFired(true), ms);
+    return () => clearTimeout(timer);
+  }, [ms]);
+  return fired;
+}
+
 function AppShell({ children }: { children: ReactNode }) {
   const cacheRestored = useOfflineCache();
-  const sessionReady = useSessionBootstrap() && cacheRestored;
-  const dataReady = useFirstData(sessionReady);
+  const watchdog = useWatchdog(LAUNCH_WATCHDOG_MS);
+  const bootstrapped = useSessionBootstrap();
+  const sessionReady = (bootstrapped && cacheRestored) || watchdog;
+  const dataReady = useFirstData(sessionReady) || watchdog;
   const [splashDone, setSplashDone] = useState(false);
+  const navigationState = useRootNavigationState();
+  const navigatorMounted = sessionReady && Boolean(navigationState?.key);
+
+  // Replay a notification tap / deep link once the screens exist.
+  useEffect(() => {
+    setNavigationReady(navigatorMounted);
+    return () => setNavigationReady(false);
+  }, [navigatorMounted]);
   const [reduceMotion, setReduceMotion] = useState(false);
   usePushRegistration();
 
@@ -100,7 +128,10 @@ function AppShell({ children }: { children: ReactNode }) {
       {splashDone ? <NotificationPrompt /> : null}
       <DialogHost />
       <ShareSheetHost />
-      {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => setSplashDone(true)} />}
+      {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {
+            markAppStarted();
+            setSplashDone(true);
+          }} />}
       {/* Last child: the navy status-bar band sits above every screen and the splash. */}
       <StatusBarScrim />
     </View>

@@ -281,3 +281,5 @@ const styles = StyleSheet.create({
   tile: { width: "48.5%", flexGrow: 1, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   tileHead: { flexDirection: "row", alignItems: "center", gap: 6 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

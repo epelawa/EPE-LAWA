@@ -188,3 +188,5 @@ const styles = StyleSheet.create({
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, padding: spacing.md },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

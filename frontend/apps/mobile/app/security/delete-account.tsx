@@ -178,3 +178,5 @@ const styles = StyleSheet.create({
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
   doneIcon: { alignSelf: "center", width: 68, height: 68, borderRadius: 34, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

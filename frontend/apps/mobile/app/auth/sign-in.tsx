@@ -209,3 +209,5 @@ const styles = StyleSheet.create({
   guest: { alignSelf: "center", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.lg },
   legal: { textAlign: "center", paddingHorizontal: spacing.lg },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

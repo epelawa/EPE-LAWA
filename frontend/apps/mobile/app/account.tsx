@@ -334,3 +334,5 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: colors.navy },
   version: { textAlign: "center", marginTop: spacing.xl },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

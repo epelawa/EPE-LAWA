@@ -350,3 +350,5 @@ const styles = StyleSheet.create({
   mapCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
   mapIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

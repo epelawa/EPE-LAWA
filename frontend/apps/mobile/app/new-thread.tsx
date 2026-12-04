@@ -103,3 +103,5 @@ const styles = StyleSheet.create({
   body: { minHeight: 160, textAlignVertical: "top" },
   error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

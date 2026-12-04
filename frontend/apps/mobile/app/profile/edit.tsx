@@ -171,3 +171,5 @@ const styles = StyleSheet.create({
   error: { color: colors.danger },
   sheetActions: { gap: spacing.sm },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
 import { publicMediaUrl } from "../lib/media";
@@ -46,9 +47,16 @@ export const useAuth = create<AuthStore>((set, get) => ({
         if (session && changed) void get().refreshProfile();
       }).data.subscription;
     }
-    const { data } = await db.auth.getSession();
-    set({ session: data.session ?? null, ready: true });
-    if (data.session) void get().refreshProfile();
+    // getSession() refreshes an expired token over the network and can hang
+    // on a weak signal: never hold the launch screen for it. If it is slow the
+    // app opens as a guest and onAuthStateChange signs the member in moments later.
+    const result = await withTimeout(db.auth.getSession().then((r) => r.data.session ?? null), 4000, undefined);
+    if (result === undefined) {
+      set({ ready: true });
+      return;
+    }
+    set({ session: result, ready: true });
+    if (result) void get().refreshProfile();
   },
   refreshProfile: async () => {
     const userId = get().session?.user.id;

@@ -109,3 +109,5 @@ const styles = StyleSheet.create({
   when: {},
   remove: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

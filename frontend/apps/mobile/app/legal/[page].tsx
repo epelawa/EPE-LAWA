@@ -175,3 +175,5 @@ const styles = StyleSheet.create({
   sourceNote: { marginTop: spacing.sm },
   note: { borderLeftWidth: 3, borderLeftColor: colors.royalSteel },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";
