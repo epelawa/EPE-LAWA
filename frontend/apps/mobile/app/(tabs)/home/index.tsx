@@ -31,6 +31,7 @@ import { stationLabel, stationById } from "../../../src/features/radio/stations"
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
 import { haptic } from "../../../src/lib/haptics";
 import { LiveStrip } from "../../../src/features/live/live-strip";
+import { WhatsNew } from "../../../src/features/library/whats-new";
 
 const LOGO = require("../../../assets/brand-logo.png");
 
@@ -167,6 +168,7 @@ export default function HomeScreen() {
       <View style={styles.body}>
         {/* Live News: on-air card + breaking ticker (hidden when there is nothing to say) */}
         <LiveStrip />
+        <WhatsNew />
 
         {/* Weather in Epe (hides itself when unavailable) */}
         <WeatherCard />

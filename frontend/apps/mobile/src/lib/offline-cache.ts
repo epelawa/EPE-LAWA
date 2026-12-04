@@ -12,7 +12,8 @@
  */
 import { AppState } from "react-native";
 import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
-import { readJson, writeJson } from "./storage";
+import { Image } from "expo-image";
+import { fileSize, readJson, removeJson, writeJson } from "./storage";
 
 const SNAPSHOT = "offline-cache-v1";
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -73,4 +74,26 @@ export function persistOfflineCache(client: QueryClient): () => void {
     appState.remove();
     if (timer) clearTimeout(timer);
   };
+}
+
+/** Size of the offline snapshot on this phone, in bytes (0 when there is none). */
+export function offlineCacheBytes(): number {
+  return fileSize(SNAPSHOT);
+}
+
+/**
+ * Frees the offline snapshot and the picture cache. Saved stories, reading
+ * history and settings are untouched; everything else downloads again.
+ */
+export async function clearOfflineData(client: QueryClient): Promise<void> {
+  removeJson(SNAPSHOT);
+  try {
+    await Image.clearDiskCache();
+  } catch {
+    // the picture cache may already be empty
+  }
+  // Keep what's on screen, but stop it being written back until it refreshes.
+  client.getQueryCache().findAll().forEach((query) => {
+    if (shouldPersistQuery(query)) void client.invalidateQueries({ queryKey: query.queryKey });
+  });
 }

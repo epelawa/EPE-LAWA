@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { nodeText } from "./plain-text";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { colors, spacing, typeScale as type } from "../../theme";
@@ -128,7 +129,15 @@ function stylesFor(scale: number): BodyStyles {
   return cached;
 }
 
-function renderBlock(value: unknown, key: string, st: BodyStyles): ReactNode {
+/** Long-press a paragraph to share it as a quote. */
+function quoteHandler(node: unknown, onQuote?: (text: string) => void): (() => void) | undefined {
+  if (!onQuote) return undefined;
+  const value = nodeText(node).replace(/\s+/g, " ").trim();
+  if (value.length < 12) return undefined;
+  return () => onQuote(value);
+}
+
+function renderBlock(value: unknown, key: string, st: BodyStyles, onQuote?: (text: string) => void): ReactNode {
   const node = record(value);
   if (!node) return null;
   const type = text(node.type);
@@ -137,20 +146,20 @@ function renderBlock(value: unknown, key: string, st: BodyStyles): ReactNode {
   switch (type) {
     case "paragraph":
       return (
-        <Text key={key} style={st.paragraph}>
+        <Text key={key} style={st.paragraph} onLongPress={quoteHandler(node, onQuote)}>
           {children.map((child, i) => renderInline(child, `${key}-${i}`))}
         </Text>
       );
     case "heading":
       return (
-        <Text key={key} style={st.heading}>
+        <Text key={key} style={st.heading} onLongPress={quoteHandler(node, onQuote)}>
           {children.map((child, i) => renderInline(child, `${key}-${i}`))}
         </Text>
       );
     case "blockquote":
       return (
         <View key={key} style={st.quote}>
-          {children.map((child, i) => renderBlock(child, `${key}-${i}`, st))}
+          {children.map((child, i) => renderBlock(child, `${key}-${i}`, st, onQuote))}
         </View>
       );
     case "bulletList":
@@ -161,7 +170,7 @@ function renderBlock(value: unknown, key: string, st: BodyStyles): ReactNode {
             const item = record(child);
             const itemChildren = Array.isArray(item?.content) ? item.content : [];
             return (
-              <Text key={`${key}-${i}`} style={st.listItem}>
+              <Text key={`${key}-${i}`} style={st.listItem} onLongPress={quoteHandler(item, onQuote)}>
                 {type === "bulletList" ? "•  " : `${i + 1}.  `}
                 {itemChildren.map((c, j) => renderInline(c, `${key}-${i}-${j}`))}
               </Text>
@@ -195,13 +204,13 @@ function renderBlock(value: unknown, key: string, st: BodyStyles): ReactNode {
   }
 }
 
-function plainParagraphs(body: string, st: BodyStyles): ReactNode[] {
+function plainParagraphs(body: string, st: BodyStyles, onQuote?: (text: string) => void): ReactNode[] {
   return body
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
     .map((paragraph, index) => (
-      <Text key={`p-${index}`} style={st.paragraph}>
+      <Text key={`p-${index}`} style={st.paragraph} onLongPress={onQuote && paragraph.length >= 12 ? () => onQuote(paragraph.replace(/\s+/g, " ")) : undefined}>
         {paragraph}
       </Text>
     ));
@@ -212,10 +221,10 @@ function plainParagraphs(body: string, st: BodyStyles): ReactNode[] {
  * whitelist the website uses, or plain paragraphs for legacy string bodies.
  * Raw HTML is never rendered.
  */
-export function ArticleBody({ body, scale = 1 }: { body: unknown; scale?: number }) {
+export function ArticleBody({ body, scale = 1, onQuote }: { body: unknown; scale?: number; onQuote?: (text: string) => void }) {
   const st = stylesFor(scale);
-  if (typeof body === "string") return <>{plainParagraphs(body, st)}</>;
+  if (typeof body === "string") return <>{plainParagraphs(body, st, onQuote)}</>;
   const doc = record(body);
   if (!doc || text(doc.type) !== "doc" || !Array.isArray(doc.content)) return null;
-  return <>{doc.content.map((node, i) => renderBlock(node, `root-${i}`, st))}</>;
+  return <>{doc.content.map((node, i) => renderBlock(node, `root-${i}`, st, onQuote))}</>;
 }

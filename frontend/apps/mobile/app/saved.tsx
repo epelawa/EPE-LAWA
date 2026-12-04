@@ -13,6 +13,8 @@ import { useLibrary, type LibraryStory } from "../src/features/library/store";
 import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
 import { confirmDialog } from "../src/components/ui/dialog";
+import { SearchBar } from "../src/components/ui/search-bar";
+import { filterLibrary } from "../src/features/library/habits";
 
 type Tab = "saved" | "recent";
 
@@ -32,7 +34,10 @@ export default function SavedScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = tab === "saved" ? library.saved : library.recent;
+  const [find, setFind] = useState("");
+  const all = tab === "saved" ? library.saved : library.recent;
+  const items = filterLibrary(all, find);
+  const searchable = all.length >= 4;
 
   const remove = (story: LibraryStory) => {
     haptic.warning();
@@ -65,9 +70,12 @@ export default function SavedScreen() {
         keyExtractor={(item) => item.slug}
         contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xxl, paddingHorizontal: spacing.lg, gap: spacing.sm }}
         ListHeaderComponent={
-          <View style={styles.tabs} accessibilityRole="tablist">
-            <Chip label={`Saved${library.saved.length ? ` · ${library.saved.length}` : ""}`} icon="bookmark" selected={tab === "saved"} onPress={() => setTab("saved")} role="tab" />
-            <Chip label="History" icon="time" selected={tab === "recent"} onPress={() => setTab("recent")} role="tab" />
+          <View>
+            <View style={styles.tabs} accessibilityRole="tablist">
+              <Chip label={`Saved${library.saved.length ? ` · ${library.saved.length}` : ""}`} icon="bookmark" selected={tab === "saved"} onPress={() => setTab("saved")} role="tab" />
+              <Chip label="History" icon="time" selected={tab === "recent"} onPress={() => setTab("recent")} role="tab" />
+            </View>
+            {searchable ? <SearchBar value={find} onChangeText={setFind} placeholder={tab === "saved" ? "Search your saved stories" : "Search your reading history"} /> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -90,7 +98,7 @@ export default function SavedScreen() {
         )}
         ListFooterComponent={
           // Continue reading lives here, at the bottom of the library — never on the home page.
-          tab === "saved" && library.recent.length > 0 ? (
+          tab === "saved" && library.recent.length > 0 && !find.trim() ? (
             <View style={styles.continue}>
               <View style={styles.continueHead}>
                 <View>
@@ -114,7 +122,9 @@ export default function SavedScreen() {
           ) : undefined
         }
         ListEmptyComponent={
-          tab === "saved" ? (
+          find.trim() && all.length ? (
+            <EmptyState icon="search-outline" title={`Nothing matches “${find.trim()}”`} note={tab === "saved" ? "None of your saved stories mention that. Try another word." : "No story in your history mentions that. Try another word."} actionLabel="Clear search" onAction={() => setFind("")} />
+          ) : tab === "saved" ? (
             <EmptyState icon="bookmark-outline" title="No saved stories yet" note="Tap the bookmark at the top of any story to keep it here for later." actionLabel="Browse the news" onAction={() => router.navigate("/(tabs)/news")} />
           ) : (
             <EmptyState icon="time-outline" title="Nothing read yet" note="Stories you open will appear here so you can pick up where you left off." actionLabel="Browse the news" onAction={() => router.navigate("/(tabs)/news")} />

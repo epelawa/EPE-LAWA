@@ -12,6 +12,8 @@ import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { StoryHero, StoryRow } from "../../../src/components/content/story-cards";
 import { NEWS_PAGE_SIZE, NEWS_PERIODS, fetchArticleCategories, fetchBreakingNews, fetchNewsFeed, searchNews } from "../../../src/features/news/queries";
 import type { NewsListItem } from "../../../src/features/news/types";
+import { clearSearches, loadSearches, saveSearch } from "../../../src/features/library/habits";
+import { haptic } from "../../../src/lib/haptics";
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -42,6 +44,16 @@ export default function NewsScreen() {
     staleTime: 5 * 60 * 1000,
     getNextPageParam: (last, pages) => (last.length < NEWS_PAGE_SIZE ? undefined : pages.length * NEWS_PAGE_SIZE),
   });
+
+  // Recent searches (kept on this phone): remembered once a search finds stories.
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  useEffect(() => {
+    void loadSearches().then(setRecentSearches);
+  }, []);
+  const found = searching && (feed.data?.pages[0]?.length ?? 0) > 0;
+  useEffect(() => {
+    if (found) void saveSearch(search).then(setRecentSearches);
+  }, [found, search]);
 
   const items = useMemo(() => {
     const seen = new Set<string>();
@@ -118,6 +130,14 @@ export default function NewsScreen() {
             <Chip key={item.slug} label={item.label} selected={category === item.slug} onPress={() => setCategory(item.slug)} role="tab" />
           ))}
         </ScrollView>
+        {!query && recentSearches.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Recent searches">
+            {recentSearches.map((term) => (
+              <Chip key={term} label={term} icon="time-outline" onPress={() => { haptic.select(); setQuery(term); }} />
+            ))}
+            <Chip label="Clear" icon="close" onPress={() => { haptic.select(); setRecentSearches([]); void clearSearches(); }} />
+          </ScrollView>
+        ) : null}
       </PageHeader>
       <FilterSheet
         visible={filtersOpen}

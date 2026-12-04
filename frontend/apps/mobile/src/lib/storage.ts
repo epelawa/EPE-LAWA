@@ -39,3 +39,13 @@ export function removeJson(name: string): void {
     // Nothing to clean up.
   }
 }
+
+/** Bytes used by one stored document (0 when missing or unreadable). */
+export function fileSize(name: string): number {
+  try {
+    const file = fileFor(name);
+    return file.exists ? file.size ?? 0 : 0;
+  } catch {
+    return 0;
+  }
+}
