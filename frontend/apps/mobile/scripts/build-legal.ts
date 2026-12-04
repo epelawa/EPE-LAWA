@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * Builds the in-app copy of the legal pages from the website's own source
  * (frontend/apps/main/app/{terms,privacy,guidelines,about}/page.tsx), so the
