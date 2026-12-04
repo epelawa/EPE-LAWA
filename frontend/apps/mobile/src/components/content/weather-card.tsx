@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
@@ -19,7 +20,7 @@ export function WeatherCard() {
   const sky = describeWeather(data.code, data.isDay);
   const rainy = (data.rainChance ?? 0) >= 50;
   return (
-    <View style={styles.card} accessible accessibilityLabel={`Weather in Epe: ${Math.round(data.temperature)} degrees, ${sky.label}. Feels like ${Math.round(data.feelsLike)}.${data.rainChance !== null ? ` ${data.rainChance}% chance of rain today.` : ""}`}>
+    <Pressable onPress={() => router.push("/weather")} accessibilityRole="button" accessibilityHint="Opens the full forecast" style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} accessibilityLabel={`Weather in Epe: ${Math.round(data.temperature)} degrees, ${sky.label}. Feels like ${Math.round(data.feelsLike)}.${data.rainChance !== null ? ` ${data.rainChance}% chance of rain today.` : ""}`}>
       <View style={styles.icon}>
         <Ionicons name={sky.icon as keyof typeof Ionicons.glyphMap} size={28} color={data.isDay ? colors.warning : colors.royalSteel} />
       </View>
@@ -42,7 +43,8 @@ export function WeatherCard() {
           </AppText>
         </View>
       ) : null}
-    </View>
+      <Ionicons name="chevron-forward" size={16} color={colors.silver} />
+    </Pressable>
   );
 }
 
