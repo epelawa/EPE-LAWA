@@ -53,7 +53,10 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
   }, []);
 
   const refetch = useCallback(async () => {
-    const { data } = await db().from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await db().from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    // A failed read is not an ended broadcast: keep what we showed and say so.
+    if (error) { setNote("Connection trouble. We will update this page as soon as we reconnect."); return; }
+    setNote((current) => (current?.startsWith("Connection trouble") ? null : current));
     const next = data ? toBroadcast(data as Parameters<typeof toBroadcast>[0]) : null;
     setBroadcast((current) => {
       if (!next && current) return { ...current, status: "ended" };
@@ -62,7 +65,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
   }, [db]);
 
   const refetchTicker = useCallback(async () => {
-    const { data } = await db().from("news_ticker").select("id,text,url,tone").order("created_at", { ascending: false }).limit(8);
+    const { data } = await db().from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(8);
     if (data) setTicker(data as TickerLine[]);
   }, [db]);
 
@@ -76,7 +79,11 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
         if (typeof p.likes === "number") setBroadcast((current) => (current && current.id === p.id ? { ...current, likes: p.likes as number } : current));
       })
       .on("broadcast", { event: "ticker" }, () => { void refetchTicker(); })
-      .subscribe();
+      .subscribe((state) => {
+        // Public broadcast topics have no replay: reconcile on every (re)subscribe
+        // so a change made before the socket was ready is never missed.
+        if (state === "SUBSCRIBED") { void refetch(); void refetchTicker(); }
+      });
     return () => { void client.removeChannel(channel); };
   }, [db, refetch, refetchTicker]);
 

@@ -6,9 +6,9 @@
  * the background, and is dropped when the broadcast ends. Status and likes
  * arrive over Realtime (see features/live/live.ts) — no polling.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppState, RefreshControl, ScrollView, StyleSheet, View, Pressable } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
@@ -50,6 +50,9 @@ export default function LiveScreen() {
     });
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
+
+  // Opening a headline pushes a screen on top: release the stream while this one is hidden.
+  useFocusEffect(useCallback(() => () => setWatching(false), []));
 
   useEffect(() => {
     if (status !== "live") setWatching(false);

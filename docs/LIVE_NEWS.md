@@ -36,17 +36,21 @@ stream key is fetched from Cloudflare only when a staff member presses
 ## 2. Going live
 
 1. **Prepare a broadcast** — title, optional summary, automatic cut-off
-   (default 90 minutes), and "keep a recording" (off by default).
+   (default 90 minutes), and "keep a recording" (off by default). This
+   switches ingest on so your encoder can connect; viewers still see nothing.
 2. **Show encoder settings** and paste the RTMPS URL + stream key into OBS,
    Streamlabs, Larix Broadcaster (phone) or vMix. These never change — the same
    live input is reused for every broadcast.
-3. Start streaming in the encoder; the desk shows "Encoder connected".
+3. Start streaming in the encoder and reload the desk until it shows
+   "Encoder connected". (Discard switches ingest off again if you change your mind.)
 4. Press **Go live** (optionally tick "Send a push alert"). Viewers see the
    LIVE badge within a second — the change is pushed over Supabase Realtime.
 5. **Pause** shows viewers a "We'll be right back" card and unloads their
    players (no minutes delivered). **Resume** brings them back.
-6. **End broadcast** switches ingest off at Cloudflare and deletes the
-   recording unless you chose to keep it.
+6. **End broadcast** switches ingest off at Cloudflare and deletes this
+   broadcast's recording unless you chose to keep it (recordings kept from
+   earlier broadcasts are never touched). If Cloudflare does not confirm, the
+   desk says so; use **Switch off ingest** under Recent broadcasts to retry.
 
 ## 3. How it stays inside the free minutes
 

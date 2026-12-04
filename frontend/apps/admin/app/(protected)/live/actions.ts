@@ -33,6 +33,18 @@ async function lastInput(db: Db): Promise<string | null> {
   return (data as { cf_input_uid?: string | null } | null)?.cf_input_uid ?? null;
 }
 
+/** True when another prepared / live / paused broadcast uses this input, so it must stay on. */
+async function inputInUse(db: Db, uid: string, exceptId: string): Promise<boolean> {
+  const { data, error } = await db.from("live_broadcasts").select("id").eq("cf_input_uid", uid).in("status", ["ready", "live", "paused"]).neq("id", exceptId).limit(1);
+  return Boolean(error) || (data?.length ?? 0) > 0; // unsure → leave it on rather than cut someone off
+}
+
+/** Switches ingest off unless a newer broadcast now uses the input. */
+async function shutDownInput(db: Db, uid: string, id: string): Promise<boolean> {
+  if (await inputInUse(db, uid, id)) return true;
+  return await setInputEnabled(uid, false);
+}
+
 export async function createBroadcast(form: FormData): Promise<void> {
   const title = String(form.get("title") ?? "").trim();
   const summary = String(form.get("summary") ?? "").trim();
@@ -47,6 +59,9 @@ export async function createBroadcast(form: FormData): Promise<void> {
   const { data: user } = await db.auth.getUser();
   // Drop any earlier unused "ready" drafts so the desk never piles up idle rows.
   await db.from("live_broadcasts").delete().eq("status", "ready");
+  // Ingest on now, so the encoder can connect and staff can check it before going live.
+  // Viewers see nothing until Go live; End / Discard switch it off again.
+  if (!(await setInputEnabled(input.uid, true))) return await finish("cloudflare");
   const { error } = await db.from("live_broadcasts").insert({
     title,
     summary: summary || null,
@@ -60,9 +75,11 @@ export async function createBroadcast(form: FormData): Promise<void> {
   return await finish(error ? "failed" : "created");
 }
 
-async function load(db: Db, id: string) {
-  const { data } = await db.from("live_broadcasts").select("id,title,status,cf_input_uid,record,started_at").eq("id", id).maybeSingle();
-  return data as { id: string; title: string; status: string; cf_input_uid: string | null; record: boolean; started_at: string | null } | null;
+type LoadedRow = { id: string; title: string; status: string; cf_input_uid: string | null; record: boolean; started_at: string | null; ended_at: string | null; created_at: string };
+
+async function load(db: Db, id: string): Promise<LoadedRow | null> {
+  const { data } = await db.from("live_broadcasts").select("id,title,status,cf_input_uid,record,started_at,ended_at,created_at").eq("id", id).maybeSingle();
+  return data as LoadedRow | null;
 }
 
 export async function goLive(form: FormData): Promise<void> {
@@ -72,7 +89,8 @@ export async function goLive(form: FormData): Promise<void> {
   if (!(await allowed(db))) return await finish("denied");
   const row = await load(db, id);
   if (!row || (row.status !== "ready" && row.status !== "paused")) return await finish("stale");
-  if (row.cf_input_uid) await setInputEnabled(row.cf_input_uid, true);
+  // Never announce "live" unless Cloudflare confirms ingest is on.
+  if (!row.cf_input_uid || !(await setInputEnabled(row.cf_input_uid, true))) return await finish("cloudflare");
   const resuming = row.status === "paused";
   const patch = resuming ? { status: "live", paused_at: null } : { status: "live", started_at: new Date().toISOString(), paused_at: null };
   const { error } = await db.from("live_broadcasts").update(patch).eq("id", id).eq("status", row.status);
@@ -103,13 +121,24 @@ export async function endBroadcast(form: FormData): Promise<void> {
   if (!(await allowed(db))) return await finish("denied");
   const row = await load(db, id);
   if (!row || row.status === "ended") return await finish("stale");
-  const { error } = await db.from("live_broadcasts").update({ status: "ended", ended_at: new Date().toISOString(), paused_at: null }).eq("id", id).neq("status", "ended");
+  const endedAt = new Date().toISOString();
+  const { error } = await db.from("live_broadcasts").update({ status: "ended", ended_at: endedAt, paused_at: null }).eq("id", id).neq("status", "ended");
   if (error) return await finish("failed");
-  if (row.cf_input_uid) {
-    await setInputEnabled(row.cf_input_uid, false);
-    if (!row.record && row.started_at) await deleteRecordings(row.cf_input_uid, row.started_at);
-  }
-  return await finish("ended");
+  if (!row.cf_input_uid) return await finish("ended");
+  const off = await shutDownInput(db, row.cf_input_uid, id);
+  if (!row.record) await deleteRecordings(row.cf_input_uid, row.created_at, endedAt);
+  return await finish(off ? "ended" : "ingest-on");
+}
+
+/** Retry for a failed shutdown: switches ingest off for an ended broadcast's input. */
+export async function switchOffIngest(form: FormData): Promise<void> {
+  const id = String(form.get("id") ?? "");
+  if (!UUID_RE.test(id)) return await finish("invalid");
+  const db = await createStaffClient();
+  if (!(await allowed(db))) return await finish("denied");
+  const row = await load(db, id);
+  if (!row?.cf_input_uid || row.status !== "ended") return await finish("stale");
+  return await finish((await shutDownInput(db, row.cf_input_uid, id)) ? "ingest-off" : "ingest-on");
 }
 
 export async function deleteBroadcast(form: FormData): Promise<void> {
@@ -117,8 +146,16 @@ export async function deleteBroadcast(form: FormData): Promise<void> {
   if (!UUID_RE.test(id)) return await finish("invalid");
   const db = await createStaffClient();
   if (!(await allowed(db))) return await finish("denied");
+  const row = await load(db, id);
+  if (!row || (row.status !== "ready" && row.status !== "ended")) return await finish("stale");
   const { error } = await db.from("live_broadcasts").delete().eq("id", id).in("status", ["ready", "ended"]);
-  return await finish(error ? "failed" : "deleted");
+  if (error) return await finish("failed");
+  // A discarded draft had ingest on for the encoder check: switch it off and drop any test recording.
+  if (row.status === "ready" && row.cf_input_uid) {
+    await shutDownInput(db, row.cf_input_uid, id);
+    await deleteRecordings(row.cf_input_uid, row.created_at, new Date().toISOString());
+  }
+  return await finish("deleted");
 }
 
 export async function addTicker(form: FormData): Promise<void> {

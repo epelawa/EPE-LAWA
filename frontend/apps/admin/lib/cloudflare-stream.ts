@@ -68,6 +68,12 @@ type RawInput = {
   status?: { current?: { state?: string } } | null;
 };
 
+/** Recording on (needed for live playback), auto-deleted after 30 days as a storage backstop. */
+const INPUT_POLICY = {
+  recording: { mode: "automatic", timeoutSeconds: 60, requireSignedURLs: false },
+  deleteRecordingAfterDays: 30,
+} as const;
+
 /**
  * Returns the reusable live input, creating it only when none exists.
  * `knownUid` is the input remembered from the last broadcast in the database.
@@ -77,17 +83,14 @@ export async function ensureLiveInput(knownUid: string | null): Promise<LiveInpu
   if ("state" in config) return config;
   const reuse = config.pinnedInput ?? (knownUid && UID.test(knownUid) ? knownUid : null);
   if (reuse) {
-    const existing = await call<RawInput>(config, `/live_inputs/${reuse}`);
+    // Re-apply the frugal recording policy (older inputs may predate it).
+    const existing = await call<RawInput>(config, `/live_inputs/${reuse}`, { method: "PUT", body: JSON.stringify(INPUT_POLICY) });
     if (existing.ok && existing.result.uid) return { state: "ready", uid: reuse, ...playbackFor(config, reuse) };
     if (config.pinnedInput) return { state: "unavailable", detail: "The pinned live input was not found in Cloudflare." };
   }
   const created = await call<RawInput>(config, "/live_inputs", {
     method: "POST",
-    body: JSON.stringify({
-      meta: { name: "EPE LAWA Live News" },
-      enabled: false,
-      recording: { mode: "automatic", timeoutSeconds: 60, deleteRecordingAfterDays: 30, requireSignedURLs: false },
-    }),
+    body: JSON.stringify({ meta: { name: "EPE LAWA Live News" }, enabled: false, ...INPUT_POLICY }),
   });
   if (!created.ok || !created.result.uid || !UID.test(created.result.uid)) return { state: "unavailable", detail: `Cloudflare refused to create a live input (${created.ok ? "no id" : created.status}).` };
   return { state: "ready", uid: created.result.uid, ...playbackFor(config, created.result.uid) };
@@ -127,17 +130,24 @@ export async function inputConnected(uid: string): Promise<boolean | null> {
   return typeof state === "string" ? state === "connected" : null;
 }
 
-/** Deletes recordings the input made since `since` so they stop accruing storage minutes. */
-export async function deleteRecordings(uid: string, since: string | null): Promise<number> {
+/**
+ * Deletes recordings the input made inside one broadcast's window
+ * [since, until] so they stop accruing storage minutes. Recordings from earlier
+ * broadcasts (possibly kept on purpose) fall outside the window and are left alone.
+ */
+export async function deleteRecordings(uid: string, since: string | null, until: string | null = null): Promise<number> {
   const config = streamConfig();
   if ("state" in config || !UID.test(uid)) return 0;
   const list = await call<Array<{ uid?: string; created?: string }>>(config, `/live_inputs/${uid}/videos`);
   if (!list.ok || !Array.isArray(list.result)) return 0;
-  const after = since ? Date.parse(since) - 5 * 60_000 : 0;
+  const after = since ? Date.parse(since) : NaN;
+  if (!Number.isFinite(after)) return 0; // never delete without a known window
+  const before = until ? Date.parse(until) + 60_000 : Date.now() + 60_000;
   let removed = 0;
   for (const video of list.result.slice(0, 20)) {
-    if (!video.uid || !UID.test(video.uid)) continue;
-    if (after && video.created && Date.parse(video.created) < after) continue;
+    if (!video.uid || !UID.test(video.uid) || !video.created) continue;
+    const created = Date.parse(video.created);
+    if (!Number.isFinite(created) || created < after || created > before) continue;
     const gone = await call<unknown>(config, `/${video.uid}`, { method: "DELETE" });
     if (gone.ok) removed += 1;
   }

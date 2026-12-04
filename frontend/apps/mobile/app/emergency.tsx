@@ -30,6 +30,9 @@ const NEARBY: { label: string; question: string; icon: Icon }[] = [
   { label: "Nearest pharmacy", question: "Where is the nearest pharmacy open now near me?", icon: "bandage-outline" },
 ];
 
+/** How old a last-known fix may be before we refuse to share it as "my location". */
+const LAST_FIX_MAX_AGE_MS = 3 * 60_000;
+
 export default function EmergencyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -53,14 +56,21 @@ export default function EmergencyScreen() {
         Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.High }),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
       ]);
-      const position = fix ?? (await Location.getLastKnownPositionAsync().catch(() => null));
+      // Fallback only to a recent, reasonably accurate fix; an old one could send help to the wrong place.
+      const recent = fix ? null : await Location.getLastKnownPositionAsync({ maxAge: LAST_FIX_MAX_AGE_MS, requiredAccuracy: 200 }).catch(() => null);
+      const position = fix ?? recent;
       if (!position) {
         showToast("Couldn’t find your location. Try near a window or outside.", { icon: "location-outline" });
         return;
       }
       const { latitude, longitude } = position.coords;
       const url = `https://maps.google.com/?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
-      openShare({ title: "My location", url, text: "I need help. This is where I am right now:" });
+      if (fix) {
+        openShare({ title: "My location", url, text: "I need help. This is where I am right now:" });
+      } else {
+        const minutes = Math.max(1, Math.round((Date.now() - position.timestamp) / 60_000));
+        openShare({ title: "My last known location", url, text: `I need help. My phone last found my location about ${minutes} min ago, near here:` });
+      }
     } catch {
       showToast("Location isn’t available right now", { icon: "location-outline" });
     } finally {

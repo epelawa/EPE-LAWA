@@ -9,7 +9,7 @@
  */
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { rows, run, supabase } from "../../lib/supabase";
 import { readJson, writeJson } from "../../lib/storage";
 import { cleanTicker, LIVE_COLUMNS, LIVE_QUERY_KEY, LIVE_TOPIC, toBroadcast, type LiveRow, type LiveSnapshot } from "./core";
@@ -19,29 +19,40 @@ export * from "./core";
 const LIKER_FILE = "live-liker.v1";
 const LIKED_FILE = "live-liked.v1";
 
-export async function fetchLiveSnapshot(): Promise<LiveSnapshot> {
+/**
+ * Reads the broadcast and the ticker. A failed read is never turned into an
+ * empty "nothing on air": if one half fails we keep what we last showed for
+ * it, and if there is nothing to fall back on the query errors (retry UI).
+ */
+export async function fetchLiveSnapshot(previous?: LiveSnapshot): Promise<LiveSnapshot> {
   const db = supabase();
-  const [live, ticker] = await Promise.all([
-    run<LiveRow>("live_broadcasts", db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle() as unknown as PromiseLike<{ data: LiveRow | null; error: null }>).catch(() => null),
-    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone").order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>).catch(() => []),
+  const now = new Date().toISOString();
+  const [live, ticker] = await Promise.allSettled([
+    run<LiveRow>("live_broadcasts", db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle() as unknown as PromiseLike<{ data: LiveRow | null; error: null }>),
+    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>),
   ]);
-  const broadcast = toBroadcast(live);
-  return { broadcast: broadcast && broadcast.status !== "ended" ? broadcast : null, ticker: cleanTicker(ticker) };
+  if (live.status === "rejected" && (ticker.status === "rejected" || !previous)) throw live.reason;
+  if (ticker.status === "rejected" && !previous) throw ticker.reason;
+  let broadcast = previous?.broadcast ?? null;
+  if (live.status === "fulfilled") {
+    const next = toBroadcast(live.value);
+    broadcast = next && next.status !== "ended" ? next : null;
+  }
+  return { broadcast, ticker: ticker.status === "fulfilled" ? cleanTicker(ticker.value) : previous?.ticker ?? [] };
 }
 
-/** App-wide Live News state; mount once (home screen) — other screens read the cache. */
-export function useLiveNews() {
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: LIVE_QUERY_KEY,
-    queryFn: fetchLiveSnapshot,
-    staleTime: Infinity,
-    refetchInterval: false,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
+/**
+ * One shared subscription to the "live-news" topic for the whole app.
+ * supabase().channel(topic) hands every caller the same channel, so screens
+ * must not each tear it down: consumers are reference-counted and only the
+ * last one to unmount removes the channel.
+ */
+let subscribers = 0;
+let teardown: (() => void) | null = null;
 
-  useEffect(() => {
+function retainLiveChannel(client: QueryClient): () => void {
+  subscribers += 1;
+  if (subscribers === 1) {
     let channel: ReturnType<ReturnType<typeof supabase>["channel"]> | null = null;
     let connectedOnce = false;
     const refresh = () => void client.invalidateQueries({ queryKey: LIVE_QUERY_KEY });
@@ -70,11 +81,36 @@ export function useLiveNews() {
     const appState = AppState.addEventListener("change", (status) => {
       if (status === "active") refresh();
     });
-    return () => {
+    teardown = () => {
       appState.remove();
       if (channel) void supabase().removeChannel(channel);
     };
-  }, [client]);
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    subscribers = Math.max(0, subscribers - 1);
+    if (subscribers === 0) {
+      teardown?.();
+      teardown = null;
+    }
+  };
+}
+
+/** App-wide Live News state. Any number of screens may use it; they share one channel. */
+export function useLiveNews() {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: LIVE_QUERY_KEY,
+    queryFn: () => fetchLiveSnapshot(client.getQueryData<LiveSnapshot>(LIVE_QUERY_KEY)),
+    staleTime: Infinity,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
+  useEffect(() => retainLiveChannel(client), [client]);
 
   return query;
 }

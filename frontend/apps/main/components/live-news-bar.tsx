@@ -7,25 +7,32 @@ import type { LiveSnapshot } from "../lib/live-news-shared";
 import styles from "./live-news-bar.module.css";
 
 const REFRESH_GAP_MS = 60_000;
+/** Event-driven refreshes share a 10 s edge-cache bucket, so a crowd of open pages still costs ~one DB read. */
+const BUCKET_MS = 10_000;
 
 /**
  * Site-wide TV-style strip: a red LIVE badge when a broadcast is on air and the
  * staff breaking-ticker lines scrolling beside it. Hidden when there is nothing
  * to say. It reads the edge-cached /api/live/now once per page view and again
- * only when the tab comes back into view (at most once a minute) — no polling.
+ * when the tab comes back into view (at most once a minute) — no polling.
+ * While it is showing something it listens on the Realtime topic "live-news",
+ * so End / Pause / ticker edits reach open pages; idle pages open no socket.
+ * The LIVE badge also drops itself at the broadcast's automatic cut-off.
  */
 export default function LiveNewsBar() {
   const pathname = usePathname();
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
+  const [expired, setExpired] = useState<string | null>(null);
   const last = useRef(0);
+  const loadRef = useRef<(fresh: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      if (Date.now() - last.current < REFRESH_GAP_MS) return;
+    const load = async (fresh = false) => {
+      if (!fresh && Date.now() - last.current < REFRESH_GAP_MS) return;
       last.current = Date.now();
       try {
-        const response = await fetch("/api/live/now");
+        const response = await fetch(fresh ? `/api/live/now?b=${Math.floor(Date.now() / BUCKET_MS)}` : "/api/live/now");
         if (!response.ok) return;
         const data = (await response.json()) as LiveSnapshot;
         if (alive && data?.state === "ok") setSnapshot(data);
@@ -33,6 +40,7 @@ export default function LiveNewsBar() {
         // offline or blocked: keep whatever we showed last
       }
     };
+    loadRef.current = load;
     void load();
     const onVisible = () => {
       if (document.visibilityState === "visible") void load();
@@ -44,8 +52,43 @@ export default function LiveNewsBar() {
     };
   }, []);
 
+  const showing = Boolean(snapshot && (snapshot.broadcast || snapshot.ticker.length));
+
+  // Realtime only while something is on screen (status / ticker / end events).
+  useEffect(() => {
+    if (!showing) return;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+    void import("../lib/supabase.client").then(({ createClient }) => {
+      if (cancelled) return;
+      const client = createClient();
+      const refresh = () => { void loadRef.current(true); };
+      let first = true;
+      const channel = client.channel("live-news")
+        .on("broadcast", { event: "status" }, refresh)
+        .on("broadcast", { event: "ticker" }, refresh)
+        .subscribe((state) => {
+          // Reconnected after a gap: events may have been missed, reconcile once.
+          if (state === "SUBSCRIBED") { if (!first) refresh(); first = false; }
+        });
+      cleanup = () => { void client.removeChannel(channel); };
+    }).catch(() => undefined);
+    return () => { cancelled = true; cleanup?.(); };
+  }, [showing]);
+
+  // Drop the LIVE badge at the automatic cut-off (one timer, not a poll).
+  const cutoffAt = snapshot?.broadcast?.startedAt ? Date.parse(snapshot.broadcast.startedAt) + snapshot.broadcast.maxMinutes * 60_000 : NaN;
+  const broadcastId = snapshot?.broadcast?.id ?? null;
+  useEffect(() => {
+    if (!broadcastId || !Number.isFinite(cutoffAt)) return;
+    const wait = cutoffAt - Date.now();
+    if (wait <= 0) { setExpired(broadcastId); return; }
+    const timer = window.setTimeout(() => setExpired(broadcastId), Math.min(wait, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [broadcastId, cutoffAt]);
+
   if (!snapshot || pathname?.startsWith("/admin")) return null;
-  const live = snapshot.broadcast && pathname !== "/live" ? snapshot.broadcast : null;
+  const live = snapshot.broadcast && snapshot.broadcast.id !== expired && pathname !== "/live" ? snapshot.broadcast : null;
   const lines = snapshot.ticker;
   if (!live && !lines.length) return null;
   const label = lines[0]?.tone === "update" ? "Update" : lines[0]?.tone === "live" ? "Live" : "Breaking";

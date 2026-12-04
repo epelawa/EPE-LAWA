@@ -3,7 +3,7 @@ import { createStaffClient } from "../../../lib/supabase";
 import { inputConnected, streamConfig } from "../../../lib/cloudflare-stream";
 import ConfirmSubmit from "../../../components/confirm-submit";
 import IngestReveal from "./ingest-reveal";
-import { addTicker, clearTicker, createBroadcast, deleteBroadcast, endBroadcast, goLive, pauseBroadcast } from "./actions";
+import { addTicker, clearTicker, createBroadcast, deleteBroadcast, endBroadcast, goLive, pauseBroadcast, switchOffIngest } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -16,12 +16,14 @@ type Broadcast = {
 type Ticker = { id: string; text: string; url: string | null; tone: string; expires_at: string | null; created_at: string };
 
 const STATUS: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
-  created: { tone: "success", text: "Broadcast prepared. Start your encoder with the settings below, then press Go live." },
+  created: { tone: "success", text: "Broadcast prepared and ingest switched on. Start your encoder with the settings below, reload until it shows “Encoder connected”, then press Go live. Viewers see nothing until then." },
   live: { tone: "success", text: "You are live. Viewers on the website and the app see the player now." },
   resumed: { tone: "success", text: "Broadcast resumed." },
   paused: { tone: "warning", text: "Paused. Viewers see a “we'll be right back” card and their players stop downloading video." },
   ended: { tone: "success", text: "Broadcast ended. Ingest is switched off so no more minutes are used." },
   deleted: { tone: "success", text: "Broadcast removed." },
+  "ingest-on": { tone: "danger", text: "The broadcast ended for viewers, but Cloudflare did not confirm ingest is off. Stop your encoder and press “Switch off ingest” under Recent broadcasts." },
+  "ingest-off": { tone: "success", text: "Ingest is switched off at Cloudflare." },
   "ticker-added": { tone: "success", text: "Ticker line published. It scrolls on the website and in the app right away." },
   "ticker-cleared": { tone: "success", text: "Ticker updated." },
   busy: { tone: "danger", text: "Another broadcast is already on air. End it first." },
@@ -53,7 +55,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const past = list.filter((row) => row !== current && row.status === "ended");
   const activeTicker = ((tickers ?? []) as Ticker[]).filter((t) => !t.expires_at || Date.parse(t.expires_at) > Date.now());
   const configured = !("state" in streamConfig());
-  const connected = current?.cf_input_uid && current.status !== "ready" ? await inputConnected(current.cf_input_uid) : null;
+  const connected = current?.cf_input_uid ? await inputConnected(current.cf_input_uid) : null;
   const elapsed = current?.status === "live" || current?.status === "paused" ? minutesSince(current.started_at) : 0;
   const overdue = current && elapsed > current.max_minutes;
   const line = params.live ? STATUS[params.live] : undefined;
@@ -158,6 +160,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
               <li key={row.id} className="ui-actions">
                 <strong>{row.title}</strong>
                 <span className="ui-muted">{row.started_at && row.ended_at ? `${Math.round((Date.parse(row.ended_at) - Date.parse(row.started_at)) / 60_000)} min` : "never went live"} · {row.likes} likes</span>
+                {row.cf_input_uid && row === past[0] ? <form action={switchOffIngest}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Switching off…" className="btn-secondary" useLegacyClasses>Switch off ingest</SubmitButton></form> : null}
                 <form action={deleteBroadcast}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Removing…" className="btn-secondary" useLegacyClasses>Remove</SubmitButton></form>
               </li>
             ))}
