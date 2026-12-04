@@ -43,7 +43,8 @@ self.addEventListener("push", (event) => {
   }
   options.body = options.body || "There is an update on EPE LAWA.";
   options.icon = "/brand-logo.webp";
-  options.badge = "/brand-logo.webp";
+  // Android masks the badge to its alpha channel: use the one-colour logo cut-out.
+  options.badge = "/notification-badge.png";
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
