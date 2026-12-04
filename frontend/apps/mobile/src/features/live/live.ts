@@ -29,7 +29,7 @@ export async function fetchLiveSnapshot(previous?: LiveSnapshot): Promise<LiveSn
   const now = new Date().toISOString();
   const [live, ticker] = await Promise.allSettled([
     run<LiveRow>("live_broadcasts", db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle() as unknown as PromiseLike<{ data: LiveRow | null; error: null }>),
-    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>),
+    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt."${now}"`).order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>),
   ]);
   if (live.status === "rejected" && (ticker.status === "rejected" || !previous)) throw live.reason;
   if (ticker.status === "rejected" && !previous) throw ticker.reason;
@@ -48,6 +48,8 @@ export async function fetchLiveSnapshot(previous?: LiveSnapshot): Promise<LiveSn
  * last one to unmount removes the channel.
  */
 let subscribers = 0;
+/** A snapshot read this recently needs no extra read when the channel connects. */
+const FRESH_ON_CONNECT_MS = 15_000;
 let teardown: (() => void) | null = null;
 
 function retainLiveChannel(client: QueryClient): () => void {
@@ -70,10 +72,12 @@ function retainLiveChannel(client: QueryClient): () => void {
           );
         })
         .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            if (connectedOnce) refresh();
-            connectedOnce = true;
-          }
+          if (status !== "SUBSCRIBED") return;
+          // Reconnect: events may have been missed. First connect: the cached snapshot may be
+          // from an earlier visit (staleTime is Infinity), so reconcile unless it was just read.
+          const updatedAt = client.getQueryState(LIVE_QUERY_KEY)?.dataUpdatedAt ?? 0;
+          if (connectedOnce || Date.now() - updatedAt > FRESH_ON_CONNECT_MS) refresh();
+          connectedOnce = true;
         });
     } catch {
       channel = null;

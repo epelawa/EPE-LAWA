@@ -41,7 +41,7 @@ test("live news is realtime-driven and frugal with Cloudflare minutes", () => {
   assert.match(lib, /state: "unconfigured"/);
   assert.match(lib, /setInputEnabled/);
   const actions = read("frontend/apps/admin/app/(protected)/live/actions.ts");
-  assert.match(actions, /shutDownInput\(db, row\.cf_input_uid, id\)/, "End switches ingest off");
+  assert.match(actions, /shutDownInput\(db, row\.cf_input_uid, id, row\.created_at\)/, "End switches ingest off");
   assert.match(actions, /deleteRecordings/);
   const mobile = read("frontend/apps/mobile/src/features/live/live.ts");
   assert.match(mobile, /refetchInterval: false/);
@@ -61,13 +61,23 @@ test("live news hardening from review", () => {
   // Go live is never announced unless Cloudflare confirms ingest is on.
   assert.match(actions, /!\(await setInputEnabled\(row\.cf_input_uid, true\)\)\) return await finish\("cloudflare"\)/);
   // A late End cleanup never switches off an input a newer broadcast is using, and a failed shutdown is retryable.
-  assert.match(actions, /if \(await inputInUse\(db, uid, id\)\) return true;/);
+  assert.match(actions, /if \(await inputInUse\(db, uid, id, since\)\) return true;/);
+  assert.match(actions, /if \(off && \(await inputInUse\(db, uid, id, since\)\)\) await setInputEnabled\(uid, true\);/, "re-check after disable closes the race");
+  assert.match(actions, /status\.in\.\(live,paused\),and\(status\.eq\.ready,created_at\.gt\./, "stale drafts never pin ingest on");
+  // createBroadcast inserts before enabling, and drops old drafts only after Cloudflare said yes.
+  const create = actions.slice(actions.indexOf("export async function createBroadcast"), actions.indexOf("type LoadedRow"));
+  assert.ok(create.indexOf(".insert(") < create.indexOf("setInputEnabled(input.uid, true)"));
+  assert.ok(create.indexOf("setInputEnabled(input.uid, true)") < create.indexOf('.eq("status", "ready").neq("id", newId)'));
+  // Discard switches ingest off before removing the row, and keeps it on failure.
+  assert.match(actions, /return await finish\("discard-ingest-on"\)/);
   assert.match(actions, /export async function switchOffIngest/);
   assert.match(actions, /finish\(off \? "ended" : "ingest-on"\)/);
   const lib = read("frontend/apps/admin/lib/cloudflare-stream.ts");
   // deleteRecordingAfterDays sits beside recording (Cloudflare's shape), and only one broadcast's window is deleted.
   assert.match(lib, /\},\n  deleteRecordingAfterDays: 30,/);
   assert.match(lib, /created < after \|\| created > before/);
+  assert.match(lib, /if \(!Number\.isFinite\(before\) \|\| before < after\) return 0;/);
+  assert.match(actions, /recordingWindowStart\(db, row\)/);
   // The edge-cached snapshot is read anonymously and only shows active, unexpired ticker lines.
   const snapshot = read("frontend/apps/main/lib/live-news.ts");
   assert.doesNotMatch(snapshot, /import \{ createClient \} from "\.\/supabase"/, "never the cookie (session) client");
@@ -80,9 +90,13 @@ test("live news hardening from review", () => {
   const bar = read("frontend/apps/main/components/live-news-bar.tsx");
   assert.match(bar, /if \(!showing\) return;/, "idle pages open no realtime socket");
   assert.match(bar, /BUCKET_MS/);
+  assert.match(bar, /seq === issued\.current/, "out-of-order responses never restore a stale badge");
+  assert.match(bar, /if \(state === "SUBSCRIBED"\) refresh\(\);/);
+  assert.match(web, /if \(seq !== readSeq\.current\) return;/);
   const mobile = read("frontend/apps/mobile/src/features/live/live.ts");
   assert.match(mobile, /subscribers === 0/, "the shared channel is reference-counted");
   assert.match(mobile, /throw live\.reason/);
+  assert.match(mobile, /connectedOnce \|\| Date\.now\(\) - updatedAt > FRESH_ON_CONNECT_MS/);
   assert.match(read("frontend/apps/mobile/app/live.tsx"), /useFocusEffect\(useCallback\(\(\) => \(\) => setWatching\(false\), \[\]\)\)/);
   assert.match(read("frontend/apps/mobile/app/emergency.tsx"), /maxAge: LAST_FIX_MAX_AGE_MS/);
   const audit = read("backend/supabase/migrations/20261216092000_live_news_audit_strict.sql");

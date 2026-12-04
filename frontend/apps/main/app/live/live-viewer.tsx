@@ -52,8 +52,14 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
     return supabase.current;
   }, []);
 
+  // Reads can overlap (subscribe + status events); only the newest one may update the page.
+  const readSeq = useRef(0);
+  const tickerSeq = useRef(0);
+
   const refetch = useCallback(async () => {
+    const seq = ++readSeq.current;
     const { data, error } = await db().from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    if (seq !== readSeq.current) return;
     // A failed read is not an ended broadcast: keep what we showed and say so.
     if (error) { setNote("Connection trouble. We will update this page as soon as we reconnect."); return; }
     setNote((current) => (current?.startsWith("Connection trouble") ? null : current));
@@ -65,8 +71,9 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
   }, [db]);
 
   const refetchTicker = useCallback(async () => {
-    const { data } = await db().from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(8);
-    if (data) setTicker(data as TickerLine[]);
+    const seq = ++tickerSeq.current;
+    const { data } = await db().from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt."${new Date().toISOString()}"`).order("created_at", { ascending: false }).limit(8);
+    if (data && seq === tickerSeq.current) setTicker(data as TickerLine[]);
   }, [db]);
 
   // Realtime: one channel for the page.

@@ -33,16 +33,36 @@ async function lastInput(db: Db): Promise<string | null> {
   return (data as { cf_input_uid?: string | null } | null)?.cf_input_uid ?? null;
 }
 
-/** True when another prepared / live / paused broadcast uses this input, so it must stay on. */
-async function inputInUse(db: Db, uid: string, exceptId: string): Promise<boolean> {
-  const { data, error } = await db.from("live_broadcasts").select("id").eq("cf_input_uid", uid).in("status", ["ready", "live", "paused"]).neq("id", exceptId).limit(1);
+/**
+ * True when another broadcast needs this input on: one that is live / paused, or a draft prepared
+ * after `since` (the broadcast being closed). Older drafts are stale leftovers and never pin ingest on.
+ */
+async function inputInUse(db: Db, uid: string, exceptId: string, since: string): Promise<boolean> {
+  const { data, error } = await db.from("live_broadcasts").select("id").eq("cf_input_uid", uid).neq("id", exceptId)
+    .or(`status.in.(live,paused),and(status.eq.ready,created_at.gt."${since}")`).limit(1);
   return Boolean(error) || (data?.length ?? 0) > 0; // unsure → leave it on rather than cut someone off
 }
 
-/** Switches ingest off unless a newer broadcast now uses the input. */
-async function shutDownInput(db: Db, uid: string, id: string): Promise<boolean> {
-  if (await inputInUse(db, uid, id)) return true;
-  return await setInputEnabled(uid, false);
+/**
+ * Switches ingest off unless another broadcast now uses the input.
+ * Race-safe with createBroadcast, which inserts its row *before* enabling:
+ * if a new row appears between our check and the disable, the re-check sees it
+ * and switches ingest back on; if it appears later, its own enable runs after ours.
+ */
+async function shutDownInput(db: Db, uid: string, id: string, since: string): Promise<boolean> {
+  if (await inputInUse(db, uid, id, since)) return true;
+  const off = await setInputEnabled(uid, false);
+  if (off && (await inputInUse(db, uid, id, since))) await setInputEnabled(uid, true);
+  return off;
+}
+
+/** Start of this broadcast's recordings: its creation, or the previous broadcast's end on the input if later. */
+async function recordingWindowStart(db: Db, row: LoadedRow): Promise<string> {
+  if (!row.cf_input_uid) return row.created_at;
+  const { data } = await db.from("live_broadcasts").select("ended_at").eq("cf_input_uid", row.cf_input_uid).eq("status", "ended").neq("id", row.id)
+    .lte("ended_at", new Date().toISOString()).order("ended_at", { ascending: false }).limit(1).maybeSingle();
+  const previous = (data as { ended_at: string | null } | null)?.ended_at;
+  return previous && Date.parse(previous) > Date.parse(row.created_at) ? previous : row.created_at;
 }
 
 export async function createBroadcast(form: FormData): Promise<void> {
@@ -57,12 +77,7 @@ export async function createBroadcast(form: FormData): Promise<void> {
   if (input.state === "unconfigured") return await finish("unconfigured");
   if (input.state !== "ready") return await finish("cloudflare");
   const { data: user } = await db.auth.getUser();
-  // Drop any earlier unused "ready" drafts so the desk never piles up idle rows.
-  await db.from("live_broadcasts").delete().eq("status", "ready");
-  // Ingest on now, so the encoder can connect and staff can check it before going live.
-  // Viewers see nothing until Go live; End / Discard switch it off again.
-  if (!(await setInputEnabled(input.uid, true))) return await finish("cloudflare");
-  const { error } = await db.from("live_broadcasts").insert({
+  const { data: inserted, error } = await db.from("live_broadcasts").insert({
     title,
     summary: summary || null,
     max_minutes: minutes,
@@ -71,8 +86,18 @@ export async function createBroadcast(form: FormData): Promise<void> {
     playback_hls: input.hls,
     playback_iframe: input.iframe,
     created_by: user.user?.id ?? null,
-  });
-  return await finish(error ? "failed" : "created");
+  }).select("id").single();
+  if (error || !inserted) return await finish("failed");
+  const newId = (inserted as { id: string }).id;
+  // Ingest on only after the row exists (see shutDownInput), so the encoder can connect and
+  // staff can check it before going live. Viewers see nothing until Go live.
+  if (!(await setInputEnabled(input.uid, true))) {
+    await db.from("live_broadcasts").delete().eq("id", newId).eq("status", "ready");
+    return await finish("cloudflare");
+  }
+  // Only now drop earlier unused drafts, so a Cloudflare failure above never costs staff their old draft.
+  const { error: cleanup } = await db.from("live_broadcasts").delete().eq("status", "ready").neq("id", newId);
+  return await finish(cleanup ? "created-old-draft" : "created");
 }
 
 type LoadedRow = { id: string; title: string; status: string; cf_input_uid: string | null; record: boolean; started_at: string | null; ended_at: string | null; created_at: string };
@@ -125,8 +150,8 @@ export async function endBroadcast(form: FormData): Promise<void> {
   const { error } = await db.from("live_broadcasts").update({ status: "ended", ended_at: endedAt, paused_at: null }).eq("id", id).neq("status", "ended");
   if (error) return await finish("failed");
   if (!row.cf_input_uid) return await finish("ended");
-  const off = await shutDownInput(db, row.cf_input_uid, id);
-  if (!row.record) await deleteRecordings(row.cf_input_uid, row.created_at, endedAt);
+  const off = await shutDownInput(db, row.cf_input_uid, id, row.created_at);
+  if (!row.record) await deleteRecordings(row.cf_input_uid, await recordingWindowStart(db, row), endedAt);
   return await finish(off ? "ended" : "ingest-on");
 }
 
@@ -138,7 +163,7 @@ export async function switchOffIngest(form: FormData): Promise<void> {
   if (!(await allowed(db))) return await finish("denied");
   const row = await load(db, id);
   if (!row?.cf_input_uid || row.status !== "ended") return await finish("stale");
-  return await finish((await shutDownInput(db, row.cf_input_uid, id)) ? "ingest-off" : "ingest-on");
+  return await finish((await shutDownInput(db, row.cf_input_uid, id, row.created_at)) ? "ingest-off" : "ingest-on");
 }
 
 export async function deleteBroadcast(form: FormData): Promise<void> {
@@ -148,14 +173,14 @@ export async function deleteBroadcast(form: FormData): Promise<void> {
   if (!(await allowed(db))) return await finish("denied");
   const row = await load(db, id);
   if (!row || (row.status !== "ready" && row.status !== "ended")) return await finish("stale");
-  const { error } = await db.from("live_broadcasts").delete().eq("id", id).in("status", ["ready", "ended"]);
-  if (error) return await finish("failed");
-  // A discarded draft had ingest on for the encoder check: switch it off and drop any test recording.
+  // A discarded draft had ingest on for the encoder check: switch it off *before* removing the row,
+  // so a Cloudflare failure keeps the draft (and its Discard button) for a retry.
   if (row.status === "ready" && row.cf_input_uid) {
-    await shutDownInput(db, row.cf_input_uid, id);
-    await deleteRecordings(row.cf_input_uid, row.created_at, new Date().toISOString());
+    if (!(await shutDownInput(db, row.cf_input_uid, id, row.created_at))) return await finish("discard-ingest-on");
+    await deleteRecordings(row.cf_input_uid, await recordingWindowStart(db, row), new Date().toISOString());
   }
-  return await finish("deleted");
+  const { error } = await db.from("live_broadcasts").delete().eq("id", id).in("status", ["ready", "ended"]);
+  return await finish(error ? "failed" : "deleted");
 }
 
 export async function addTicker(form: FormData): Promise<void> {

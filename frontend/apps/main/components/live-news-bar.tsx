@@ -24,6 +24,7 @@ export default function LiveNewsBar() {
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [expired, setExpired] = useState<string | null>(null);
   const last = useRef(0);
+  const issued = useRef(0);
   const loadRef = useRef<(fresh: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -31,11 +32,13 @@ export default function LiveNewsBar() {
     const load = async (fresh = false) => {
       if (!fresh && Date.now() - last.current < REFRESH_GAP_MS) return;
       last.current = Date.now();
+      const seq = ++issued.current;
       try {
         const response = await fetch(fresh ? `/api/live/now?b=${Math.floor(Date.now() / BUCKET_MS)}` : "/api/live/now");
         if (!response.ok) return;
         const data = (await response.json()) as LiveSnapshot;
-        if (alive && data?.state === "ok") setSnapshot(data);
+        // Responses can arrive out of order; a newer request always wins.
+        if (alive && seq === issued.current && data?.state === "ok") setSnapshot(data);
       } catch {
         // offline or blocked: keep whatever we showed last
       }
@@ -63,13 +66,13 @@ export default function LiveNewsBar() {
       if (cancelled) return;
       const client = createClient();
       const refresh = () => { void loadRef.current(true); };
-      let first = true;
       const channel = client.channel("live-news")
         .on("broadcast", { event: "status" }, refresh)
         .on("broadcast", { event: "ticker" }, refresh)
         .subscribe((state) => {
-          // Reconnected after a gap: events may have been missed, reconcile once.
-          if (state === "SUBSCRIBED") { if (!first) refresh(); first = false; }
+          // Public topics have no replay: reconcile on every (re)subscribe so a change made
+          // while the socket was connecting is never missed (served from the 10 s edge bucket).
+          if (state === "SUBSCRIBED") refresh();
         });
       cleanup = () => { void client.removeChannel(channel); };
     }).catch(() => undefined);

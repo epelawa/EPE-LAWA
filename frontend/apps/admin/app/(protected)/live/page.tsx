@@ -22,6 +22,8 @@ const STATUS: Record<string, { tone: "success" | "danger" | "warning"; text: str
   paused: { tone: "warning", text: "Paused. Viewers see a “we'll be right back” card and their players stop downloading video." },
   ended: { tone: "success", text: "Broadcast ended. Ingest is switched off so no more minutes are used." },
   deleted: { tone: "success", text: "Broadcast removed." },
+  "created-old-draft": { tone: "warning", text: "Broadcast prepared and ingest switched on, but an older unused draft could not be removed. It is cleaned up the next time you prepare a broadcast and never keeps ingest on." },
+  "discard-ingest-on": { tone: "danger", text: "Cloudflare did not confirm ingest is off, so the draft was kept. Stop your encoder and press Discard again." },
   "ingest-on": { tone: "danger", text: "The broadcast ended for viewers, but Cloudflare did not confirm ingest is off. Stop your encoder and press “Switch off ingest” under Recent broadcasts." },
   "ingest-off": { tone: "success", text: "Ingest is switched off at Cloudflare." },
   "ticker-added": { tone: "success", text: "Ticker line published. It scrolls on the website and in the app right away." },

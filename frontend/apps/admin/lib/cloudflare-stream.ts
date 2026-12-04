@@ -43,13 +43,13 @@ export function playbackFor(config: Pick<StreamConfig, "subdomain">, uid: string
   };
 }
 
-async function call<T>(config: StreamConfig, path: string, init: RequestInit = {}): Promise<{ ok: true; result: T } | { ok: false; status: number }> {
+async function call<T>(config: StreamConfig, path: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<{ ok: true; result: T } | { ok: false; status: number }> {
   try {
     const response = await fetch(`${API}/accounts/${encodeURIComponent(config.account)}/stream${path}`, {
       ...init,
       headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json", ...(init.headers ?? {}) },
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) return { ok: false, status: response.status };
     const json = (await response.json()) as { success?: boolean; result?: T };
@@ -125,15 +125,19 @@ export async function ingestDetails(uid: string): Promise<Ingest | Unconfigured 
 export async function inputConnected(uid: string): Promise<boolean | null> {
   const config = streamConfig();
   if ("state" in config || !UID.test(uid)) return null;
-  const result = await call<RawInput>(config, `/live_inputs/${uid}`);
+  // Short timeout: the desk renders this on every reload and must not hang on a slow API.
+  const result = await call<RawInput>(config, `/live_inputs/${uid}`, {}, 2_500);
   const state = result.ok ? result.result.status?.current?.state : undefined;
   return typeof state === "string" ? state === "connected" : null;
 }
 
 /**
  * Deletes recordings the input made inside one broadcast's window
- * [since, until] so they stop accruing storage minutes. Recordings from earlier
- * broadcasts (possibly kept on purpose) fall outside the window and are left alone.
+ * [since, until] so they stop accruing storage minutes. The caller makes
+ * `since` the later of the broadcast's creation and the previous broadcast's
+ * end on this input, so recordings of earlier broadcasts (possibly kept on
+ * purpose) fall outside the window and are left alone. Both bounds must parse,
+ * or nothing is deleted.
  */
 export async function deleteRecordings(uid: string, since: string | null, until: string | null = null): Promise<number> {
   const config = streamConfig();
@@ -142,9 +146,12 @@ export async function deleteRecordings(uid: string, since: string | null, until:
   if (!list.ok || !Array.isArray(list.result)) return 0;
   const after = since ? Date.parse(since) : NaN;
   if (!Number.isFinite(after)) return 0; // never delete without a known window
-  const before = until ? Date.parse(until) + 60_000 : Date.now() + 60_000;
+  const before = until ? Date.parse(until) : NaN;
+  if (!Number.isFinite(before) || before < after) return 0;
   let removed = 0;
-  for (const video of list.result.slice(0, 20)) {
+  // The input's own list is newest first and holds every recording it made; a broadcast rarely has more
+  // than a handful (one per encoder reconnect), 100 is a safety cap on API calls.
+  for (const video of list.result.slice(0, 100)) {
     if (!video.uid || !UID.test(video.uid) || !video.created) continue;
     const created = Date.parse(video.created);
     if (!Number.isFinite(created) || created < after || created > before) continue;

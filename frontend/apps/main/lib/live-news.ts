@@ -20,7 +20,7 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
     const now = new Date().toISOString();
     const [live, ticker] = await Promise.all([
       db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }).limit(8),
+      db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt."${now}"`).order("created_at", { ascending: false }).limit(8),
     ]);
     if (live.error && ticker.error) return { state: "error", broadcast: null, ticker: [] };
     const broadcast = live.data ? toBroadcast(live.data as LiveRow) : null;
