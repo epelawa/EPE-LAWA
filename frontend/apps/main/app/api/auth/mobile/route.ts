@@ -267,14 +267,31 @@ async function changePassword(request: Request, parsed: Record<string, unknown>)
   }
 }
 
+/** Accounts created with Google (or any provider) have no password unless the member later set one. */
+function hasPassword(user: User): boolean {
+  const providers = Array.isArray(user.app_metadata?.providers) ? (user.app_metadata.providers as unknown[]) : [user.app_metadata?.provider];
+  return providers.includes("email");
+}
+
+/** Without a password, a fresh sign-in is the proof of identity for deletion. */
+const REAUTH_WINDOW_MS = 15 * 60_000;
+
 async function deleteAccount(request: Request, parsed: Record<string, unknown>) {
   const user = await memberFromJwt(request);
   if (!user?.email) return reply(401, { error: "Your session has ended. Sign in again to delete your account." });
   if (clean(parsed.confirm, 20) !== "DELETE") return reply(400, { error: "Type DELETE to confirm.", field: "confirm" });
-  const password = typeof parsed.password === "string" ? parsed.password : "";
-  if (!password) return reply(400, { error: "Enter your password to confirm.", field: "password" });
   if (!(await formRateAllowance("auth_password_change", 5))) return reply(429, { error: await formRateMessage() });
-  if (!(await passwordMatches(user.email, password))) return reply(400, { error: "That password is not correct. Nothing was deleted.", field: "password" });
+  if (hasPassword(user)) {
+    const password = typeof parsed.password === "string" ? parsed.password : "";
+    if (!password) return reply(400, { error: "Enter your password to confirm.", field: "password" });
+    if (!(await passwordMatches(user.email, password))) return reply(400, { error: "That password is not correct. Nothing was deleted.", field: "password" });
+  } else {
+    // Google sign-in members (Play requires in-app deletion for every account type).
+    const lastSignIn = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : NaN;
+    if (!Number.isFinite(lastSignIn) || Date.now() - lastSignIn > REAUTH_WINDOW_MS) {
+      return reply(401, { error: "For your safety, sign out and sign in with Google again, then delete your account within 15 minutes.", field: "reauth" });
+    }
+  }
   let db;
   try { db = authAdmin(); } catch { return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." }); }
   try {

@@ -8,7 +8,7 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { TextField } from "../../src/components/ui/text-field";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
-import { deleteAccount } from "../../src/features/auth/account";
+import { accountHasPassword, deleteAccount } from "../../src/features/auth/account";
 import { disablePushDevice } from "../../src/features/notifications/service";
 import { useNotificationStore } from "../../src/features/notifications/store";
 import { memberEmail, useAuth } from "../../src/stores/auth";
@@ -39,7 +39,9 @@ export default function DeleteAccountScreen() {
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [deleted, setDeleted] = useState(false);
 
-  const valid = password.length > 0 && confirm.trim() === "DELETE";
+  // Google sign-in accounts have no password: they confirm with DELETE after a recent sign-in (checked on the server).
+  const needsPassword = accountHasPassword(session);
+  const valid = (!needsPassword || password.length > 0) && confirm.trim() === "DELETE";
 
   const submit = async () => {
     if (!valid || busy) return;
@@ -125,7 +127,10 @@ export default function DeleteAccountScreen() {
           </View>
 
           <View style={styles.card}>
-            <TextField
+            {needsPassword ? null : (
+              <AppText variant="small" tone="soft">You signed in with Google, so there is no password to enter. If you signed in more than 15 minutes ago, sign out and sign in with Google again first.</AppText>
+            )}
+            {needsPassword ? <TextField
               label="Your password"
               value={password}
               onChangeText={(v) => {
@@ -141,7 +146,7 @@ export default function DeleteAccountScreen() {
                   <Ionicons name={shown ? "eye-off-outline" : "eye-outline"} size={20} color={colors.inkMuted} />
                 </Pressable>
               }
-            />
+            /> : null}
             <TextField
               label="Type DELETE to confirm"
               value={confirm}

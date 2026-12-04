@@ -64,6 +64,13 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return result;
 }
 
+/** True when the account can sign in with a password (email sign-up); Google-only accounts have none. */
+export function accountHasPassword(session: { user?: { app_metadata?: Record<string, unknown> } } | null): boolean {
+  const meta = session?.user?.app_metadata ?? {};
+  const providers = Array.isArray(meta.providers) ? meta.providers : [meta.provider];
+  return providers.includes("email");
+}
+
 export async function deleteAccount(password: string, confirm: string): Promise<AccountResult> {
   const session = await currentSession();
   if (!session) return { ok: false, message: "Your session has ended. Sign in again to delete your account." };

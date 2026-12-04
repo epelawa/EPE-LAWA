@@ -73,7 +73,7 @@ export default function SubmitBusiness() {
   const pickLogo = async (source: "camera" | "library") => {
     setPhotoSheet(false);
     try {
-      const permission = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true }; // library = system photo picker, no permission needed
       if (!permission.granted) {
         showToast(source === "camera" ? "Camera access is off for EPE LAWA." : "Photo access is off for EPE LAWA.", { icon: "lock-closed-outline" });
         return;
