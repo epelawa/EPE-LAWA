@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Linking, Modal, Pressable, StyleSheet, Switch, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -114,6 +115,8 @@ export function NotificationPrompt() {
 
   return (
     <Modal visible={modalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={notNow}>
+      {/* Android gives a Modal its own window: keep the status bar visible and light there too. */}
+      <StatusBar style="light" hidden={false} />
       <View style={styles.scrim}>
         <Animated.View style={[styles.sheet, { transform: [{ scale }] }]} accessibilityViewIsModal>
           <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>

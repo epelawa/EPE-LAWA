@@ -9,6 +9,7 @@
  * mounts are queued. Dialogs fade + scale in over a frosted backdrop with the
  * same rounded corners as the sheets, and buttons give haptic feedback.
  */
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
@@ -113,6 +114,8 @@ function DialogCard({ request }: { request: DialogRequest }) {
 
   return (
     <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => finish(cancelId)}>
+      {/* Android gives a Modal its own window: keep the status bar visible and light there too. */}
+      <StatusBar style="light" hidden={false} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <BlurView intensity={24} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={() => finish(cancelId)} accessibilityLabel="Close" />

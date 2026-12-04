@@ -6,6 +6,7 @@
  * uses it, so they all look and move the same way. The status bar stays
  * visible above it, and it lifts above the keyboard when a field is focused.
  */
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Keyboard, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
@@ -74,6 +75,8 @@ export function Sheet({
 
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
+      {/* Android gives a Modal its own window: keep the status bar visible and light there too. */}
+      <StatusBar style="light" hidden={false} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
         <BlurView intensity={28} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />

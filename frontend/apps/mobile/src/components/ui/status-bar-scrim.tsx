@@ -13,7 +13,7 @@ export function StatusBarScrim() {
   const insets = useSafeAreaInsets();
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="light" hidden={false} animated />
       {insets.top > 0 ? <View pointerEvents="none" style={[styles.band, { height: insets.top }]} /> : null}
     </>
   );
