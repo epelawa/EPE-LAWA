@@ -20,7 +20,7 @@ export const DISCOVER_PAGE_SIZE = 12;
 const SUMMARY_COLUMNS =
   "id,slug,name,category_slug,category_label,description,area,address,is_verified,logo_key,published_at";
 const PROFILE_COLUMNS =
-  "id,slug,name,category_slug,category_label,description,area,address,landmark,phone,whatsapp,email,website,is_verified,logo_key";
+  "id,slug,name,category_slug,category_label,description,area,address,landmark,phone,whatsapp,email,website,hours,is_verified,logo_key,published_at";
 const PERSON_COLUMNS =
   "id,slug,full_name,preferred_name,community,is_verified,portrait_key,portrait_alt";
 
@@ -68,6 +68,45 @@ export async function fetchBusinessBySlug(slug: string): Promise<BusinessDetail 
   const clean = slug.trim().slice(0, 120);
   if (!clean) return null;
   return run<BusinessDetail>("business_detail", supabase().from("published_businesses").select(PROFILE_COLUMNS).eq("slug", clean).maybeSingle());
+}
+
+export type BusinessExtras = { photos: Array<{ key: string; alt: string | null }>; featured: boolean; claimed: boolean };
+
+/** Gallery + featured + claimed in one public RPC (business_profile_extras). */
+export async function fetchBusinessExtras(slug: string): Promise<BusinessExtras> {
+  const data = await run<unknown>("business_extras", supabase().rpc("business_profile_extras", { p_slug: slug.trim().slice(0, 120) }));
+  const value = (data && typeof data === "object" ? data : {}) as Partial<BusinessExtras>;
+  return {
+    photos: Array.isArray(value.photos) ? value.photos.filter((p) => p && typeof p.key === "string") : [],
+    featured: value.featured === true,
+    claimed: value.claimed === true,
+  };
+}
+
+/** "More in <category>" — up to 3, verified first (same as the website). */
+export async function fetchRelatedBusinesses(categorySlug: string, excludeId: string): Promise<BusinessListItem[]> {
+  return rows<BusinessListItem>(
+    "business_related",
+    supabase()
+      .from("published_businesses")
+      .select(SUMMARY_COLUMNS)
+      .eq("category_slug", categorySlug)
+      .neq("id", excludeId)
+      .order("is_verified", { ascending: false })
+      .order("name", { ascending: true })
+      .limit(3),
+  );
+}
+
+/** Owner claim — the same member RPC the website's claim form calls. */
+export async function claimBusiness(businessId: string, message: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const text = message.trim();
+  if (text.length < 10 || text.length > 1000) return { ok: false, message: "Describe your connection to this business in 10–1000 characters." };
+  const { error } = await supabase().rpc("member_business_claim", { p_business_id: businessId, p_message: text });
+  if (!error) return { ok: true };
+  if (error.message === "claim_already_open") return { ok: false, message: "You already have an open claim for this business." };
+  if (error.message === "claim_already_owner") return { ok: false, message: "This listing is already linked to your account." };
+  return { ok: false, message: "The claim could not be submitted right now. Please try again." };
 }
 
 export async function fetchPeopleDirectory(page: number): Promise<PersonListItem[]> {

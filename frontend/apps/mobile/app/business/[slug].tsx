@@ -1,7 +1,18 @@
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+/**
+ * Business profile — parity with epelawa.com/business-directory/<slug>:
+ * logo, verified + featured badges, call / WhatsApp / directions / website,
+ * opening hours with "Open now", photo gallery, "More in <category>" and the
+ * owner claim. Shows the list row instantly (from the Discover/Home cache)
+ * while the full profile loads; the gallery/featured/claimed details come
+ * from one public RPC so a profile costs at most three small requests.
+ * A route-level ErrorBoundary means a bad record can never blank the screen.
+ */
+import { useMemo, useRef, useState } from "react";
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
+import { router, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, gradients, radius, spacing } from "../../src/theme";
@@ -9,24 +20,68 @@ import { AppText } from "../../src/components/ui/text";
 import { Avatar } from "../../src/components/ui/avatar";
 import { Badge } from "../../src/components/ui/badge";
 import { Button } from "../../src/components/ui/button";
+import { IconButton } from "../../src/components/ui/icon-button";
+import { Sheet } from "../../src/components/ui/sheet";
+import { TextField } from "../../src/components/ui/text-field";
+import { showToast } from "../../src/components/ui/dialog";
+import { openShare } from "../../src/components/ui/share-sheet";
+import { BusinessRow } from "../../src/components/content/directory-cards";
 import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
-import { EmptyState, ErrorState, SkeletonRow } from "../../src/components/ui/state-views";
-import { directionsHref, fetchBusinessBySlug, safeWebsite, telHref, whatsappHref } from "../../src/features/discover/queries";
+import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
+import {
+  claimBusiness,
+  directionsHref,
+  fetchBusinessBySlug,
+  fetchBusinessExtras,
+  fetchRelatedBusinesses,
+  safeWebsite,
+  telHref,
+  whatsappHref,
+} from "../../src/features/discover/queries";
+import type { BusinessDetail, BusinessListItem } from "../../src/features/discover/types";
+import { businessOpenNow, hourRows, parseBusinessHours } from "../../src/features/discover/hours";
 import { publicMediaUrl } from "../../src/lib/media";
+import { siteLink } from "../../src/lib/config";
+import { haptic } from "../../src/lib/haptics";
+import { useAuth } from "../../src/stores/auth";
 
-function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+/** Any render error on this screen lands here instead of a blank page. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.info}>
+    <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
+      <DetailHeader title="Business" />
+      <EmptyState icon="storefront-outline" title="This profile didn’t open" note="Something in this listing couldn’t be shown. Try again, or go back to the directory." actionLabel="Try again" onAction={() => void retry()} />
+    </View>
+  );
+}
+
+/** The row the member just tapped (Discover list or Home chips), to paint instantly. */
+function cachedRow(client: QueryClient, slug: string): BusinessListItem | undefined {
+  for (const [, data] of client.getQueriesData<InfiniteData<BusinessListItem[]> | BusinessListItem[]>({ queryKey: ["discover", "businesses"] })) {
+    const pages = data && !Array.isArray(data) ? data.pages : [];
+    for (const page of pages) {
+      const hit = Array.isArray(page) ? page.find((b) => b?.slug === slug) : undefined;
+      if (hit) return hit;
+    }
+  }
+  const home = client.getQueryData<BusinessListItem[]>(["home", "businesses"]);
+  return Array.isArray(home) ? home.find((b) => b?.slug === slug) : undefined;
+}
+
+function InfoRow({ icon, label, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "link" : undefined} style={styles.info}>
       <View style={styles.infoIcon}>
         <Ionicons name={icon} size={16} color={colors.royalSteel} />
       </View>
       <View style={styles.flex}>
         <AppText variant="caption">{label}</AppText>
-        <AppText variant="body" selectable>
+        <AppText variant="body" selectable tone={onPress ? "accent" : undefined}>
           {value}
         </AppText>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -34,22 +89,50 @@ export default function BusinessScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = typeof rawSlug === "string" ? rawSlug : "";
   const insets = useSafeAreaInsets();
-  const business = useQuery({ queryKey: ["business", slug], queryFn: () => fetchBusinessBySlug(slug), enabled: Boolean(slug) });
+  const client = useQueryClient();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const preview = useMemo(() => cachedRow(client, slug), [client, slug]);
+
+  const business = useQuery({
+    queryKey: ["business", slug],
+    queryFn: () => fetchBusinessBySlug(slug),
+    enabled: Boolean(slug),
+    staleTime: 10 * 60_000,
+    // Paint the tapped row at once; the full profile replaces it in a moment.
+    placeholderData: preview ? ({ landmark: null, phone: null, whatsapp: null, email: null, website: null, ...preview } as BusinessDetail) : undefined,
+  });
+  const loaded = business.data && !business.isPlaceholderData ? business.data : null;
+  const extras = useQuery({ queryKey: ["business", slug, "extras"], queryFn: () => fetchBusinessExtras(slug), enabled: Boolean(loaded), staleTime: 30 * 60_000 });
+  const related = useQuery({
+    queryKey: ["business", slug, "related", loaded?.category_slug],
+    queryFn: () => fetchRelatedBusinesses(loaded!.category_slug, loaded!.id),
+    enabled: Boolean(loaded?.category_slug),
+    staleTime: 30 * 60_000,
+  });
   const topPad = insets.top + DETAIL_BAR_HEIGHT;
 
   if (business.data === null) {
     return (
       <View style={[styles.screen, { paddingTop: topPad }]}>
         <DetailHeader title="Business" />
-        <EmptyState icon="storefront-outline" title="Business not found" note="This listing may have been removed or renamed." actionLabel="Go back" onAction={goBack} />
+        <EmptyState icon="storefront-outline" title="Business not found" note="This listing may have been removed or renamed. Browse the directory for others nearby." actionLabel="Open the directory" onAction={() => router.replace("/(tabs)/discover")} />
       </View>
     );
   }
   if (!business.data) {
     return (
-      <View style={[styles.screen, styles.pad, { paddingTop: topPad }]}>
+      <View style={[styles.screen, { paddingTop: topPad }]}>
         <DetailHeader title="Business" />
-        {business.isError ? <ErrorState error={business.error} onRetry={() => void business.refetch()} /> : [0, 1, 2].map((i) => <SkeletonRow key={i} />)}
+        {business.isError ? (
+          <ErrorState error={business.error} onRetry={() => void business.refetch()} />
+        ) : (
+          <View style={styles.loading}>
+            <Skeleton height={84} width={84} round={20} />
+            <Skeleton height={24} width="60%" />
+            <Skeleton height={120} round={radius.lg} />
+            <Skeleton height={160} round={radius.lg} />
+          </View>
+        )}
       </View>
     );
   }
@@ -59,37 +142,97 @@ export default function BusinessScreen() {
   const whatsapp = whatsappHref(b.whatsapp);
   const website = safeWebsite(b.website);
   const directions = directionsHref(b.address, b.area);
-  const open = (url: string | null) => url && void Linking.openURL(url).catch(() => undefined);
+  const open = (url: string | null) => url && void Linking.openURL(url).catch(() => showToast("No app on this phone can open that link."));
+  const hours = parseBusinessHours(b.hours);
+  const openNow = businessOpenNow(hours);
+  const gallery = (extras.data?.photos ?? []).map((photo) => ({ url: publicMediaUrl(photo.key), alt: photo.alt ?? b.name })).filter((photo): photo is { url: string; alt: string } => Boolean(photo.url));
+  const shareUrl = siteLink(`/business-directory/${encodeURIComponent(b.slug)}`);
+  const share = () => openShare({ title: b.name, url: shareUrl, text: [b.category_label, b.area].filter(Boolean).join(" · "), imageUrl: publicMediaUrl(b.logo_key) });
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title={b.name} />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}>
+      <DetailHeader title={b.name} scrollY={scrollY} fadeAt={200} right={<IconButton icon="share-social-outline" label="Share this business" tone="scrim" onPress={share} />} />
+      <Animated.ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+        scrollEventThrottle={16}
+      >
         <LinearGradient colors={[...gradients.heroSoft]} style={[styles.hero, { paddingTop: topPad + spacing.lg }]}>
           <Avatar name={b.name} uri={publicMediaUrl(b.logo_key)} size={84} square />
           <AppText variant="headline" tone="inverse" style={styles.centerText} accessibilityRole="header">
             {b.name}
           </AppText>
           <View style={styles.badges}>
-            <Badge label={b.category_label} tone="inverse" />
+            {b.category_label ? <Badge label={b.category_label} tone="inverse" /> : null}
             {b.is_verified ? <Badge label="Verified" tone="success" icon="checkmark-circle" /> : null}
+            {extras.data?.featured ? <Badge label="Featured" tone="warning" icon="star" /> : null}
+            {openNow !== null ? <Badge label={openNow ? "Open now" : "Closed now"} tone={openNow ? "success" : "neutral"} icon="time-outline" /> : null}
           </View>
+          {b.area ? (
+            <AppText variant="small" tone="inverseMuted">
+              {b.area}
+            </AppText>
+          ) : null}
         </LinearGradient>
 
         <View style={styles.body}>
-          <View style={styles.actions}>
-            {call ? <Button label="Call" icon="call" onPress={() => open(call)} style={styles.flex} /> : null}
-            {whatsapp ? <Button label="WhatsApp" icon="logo-whatsapp" variant="secondary" onPress={() => open(whatsapp)} style={styles.flex} /> : null}
-          </View>
+          {call || whatsapp ? (
+            <View style={styles.actions}>
+              {call ? <Button label="Call" icon="call" onPress={() => {
+                    haptic.select();
+                    open(call);
+                  }} style={styles.flex} /> : null}
+              {whatsapp ? <Button label="WhatsApp" icon="logo-whatsapp" variant="secondary" onPress={() => open(whatsapp)} style={styles.flex} /> : null}
+            </View>
+          ) : null}
 
           {b.description ? (
             <View style={styles.card}>
               <AppText variant="overline" tone="accent">
                 About
               </AppText>
-              <AppText variant="body" tone="soft">
+              <AppText variant="body" tone="soft" selectable>
                 {b.description}
               </AppText>
+            </View>
+          ) : null}
+
+          {Object.keys(hours).length ? (
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <AppText variant="overline" tone="accent">
+                  Opening hours
+                </AppText>
+                {openNow !== null ? (
+                  <AppText variant="caption" style={{ color: openNow ? colors.success : colors.inkMuted, fontWeight: "700" }}>
+                    {openNow ? "Open now" : "Closed now"}
+                  </AppText>
+                ) : null}
+              </View>
+              {hourRows(hours).map((row) => (
+                <View key={row.day} style={styles.hourRow}>
+                  <AppText variant="body">{row.label}</AppText>
+                  <AppText variant="body" tone={row.range ? undefined : "muted"}>
+                    {row.range ?? "Closed"}
+                  </AppText>
+                </View>
+              ))}
+              <AppText variant="caption" tone="muted">
+                Times are Lagos time. Call ahead on public holidays.
+              </AppText>
+            </View>
+          ) : null}
+
+          {gallery.length ? (
+            <View style={styles.card}>
+              <AppText variant="overline" tone="accent">
+                Photos
+              </AppText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
+                {gallery.map((photo, index) => (
+                  <Image key={`${photo.url}-${index}`} source={{ uri: photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
+                ))}
+              </ScrollView>
             </View>
           ) : null}
 
@@ -97,12 +240,12 @@ export default function BusinessScreen() {
             <AppText variant="overline" tone="accent">
               Details
             </AppText>
-            {b.address ? <InfoRow icon="location-outline" label="Address" value={b.address} /> : null}
-            {b.area ? <InfoRow icon="map-outline" label="Area" value={b.area} /> : null}
+            {b.address ? <InfoRow icon="location-outline" label="Address" value={b.address} onPress={directions ? () => open(directions) : undefined} /> : null}
             {b.landmark ? <InfoRow icon="flag-outline" label="Landmark" value={b.landmark} /> : null}
-            {b.phone ? <InfoRow icon="call-outline" label="Phone" value={b.phone} /> : null}
-            {b.email ? <InfoRow icon="mail-outline" label="Email" value={b.email} /> : null}
-            {!b.address && !b.area && !b.landmark && !b.phone && !b.email ? (
+            {b.phone ? <InfoRow icon="call-outline" label="Phone" value={b.phone} onPress={call ? () => open(call) : undefined} /> : null}
+            {b.email ? <InfoRow icon="mail-outline" label="Email" value={b.email} onPress={() => open(`mailto:${b.email}`)} /> : null}
+            {website ? <InfoRow icon="globe-outline" label="Website" value={website.replace(/^https:\/\//, "").replace(/\/$/, "")} onPress={() => open(website)} /> : null}
+            {!b.address && !b.landmark && !b.phone && !b.email && !website ? (
               <AppText variant="small" tone="muted">
                 No contact details have been published for this business yet.
               </AppText>
@@ -111,26 +254,120 @@ export default function BusinessScreen() {
 
           <View style={styles.links}>
             {directions ? <Button label="Get directions" icon="navigate-outline" variant="secondary" onPress={() => open(directions)} fullWidth /> : null}
-            {website ? <Button label="Visit website" icon="globe-outline" variant="secondary" onPress={() => open(website)} fullWidth /> : null}
-            {b.email ? <Button label="Send an email" icon="mail-outline" variant="ghost" onPress={() => open(`mailto:${b.email}`)} fullWidth /> : null}
+            <Button label="Share this business" icon="share-social-outline" variant="ghost" onPress={share} fullWidth />
           </View>
+
+          {loaded ? <ClaimCard businessId={b.id} slug={b.slug} claimed={extras.data?.claimed === true} verified={b.is_verified} /> : null}
+
+          {related.data?.length ? (
+            <View style={styles.related}>
+              <AppText variant="overline" tone="accent">
+                More in {b.category_label}
+              </AppText>
+              {related.data.map((r) => (
+                <BusinessRow key={r.id} business={r} />
+              ))}
+            </View>
+          ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+    </View>
+  );
+}
+
+/** "Own this business? Claim it" — member RPC, verified by the desk before anything changes. */
+function ClaimCard({ businessId, slug, claimed, verified }: { businessId: string; slug: string; claimed: boolean; verified: boolean }) {
+  const session = useAuth((s) => s.session);
+  const setPendingIntent = useAuth((s) => s.setPendingIntent);
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  if (claimed && verified) {
+    return (
+      <View style={styles.claim}>
+        <Ionicons name="shield-checkmark" size={18} color={colors.success} />
+        <AppText variant="small" tone="muted" style={styles.flex}>
+          This listing is managed by its owner and verified by the EPE LAWA desk.
+        </AppText>
+      </View>
+    );
+  }
+
+  const start = () => {
+    if (!session) {
+      setPendingIntent(`/business/${slug}`);
+      router.push("/auth/sign-in");
+      return;
+    }
+    setOpen(true);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await claimBusiness(businessId, message);
+    setBusy(false);
+    if (!result.ok) {
+      haptic.error();
+      setError(result.message);
+      return;
+    }
+    haptic.success();
+    setSent(true);
+    setOpen(false);
+    showToast("Claim sent — the desk will confirm by email", { icon: "checkmark-circle" });
+  };
+
+  return (
+    <View style={styles.claimCard}>
+      <AppText variant="subtitle">{sent ? "Claim sent" : "Own this business?"}</AppText>
+      <AppText variant="small" tone="muted">
+        {sent
+          ? "The team will verify your connection and confirm by email. Nothing changes on the listing until then."
+          : "Owners can claim a listing to keep it accurate. The desk verifies every claim before linking an account; nothing changes until then."}
+      </AppText>
+      {!sent ? <Button label={session ? "Claim this listing" : "Sign in to claim it"} icon="key-outline" variant="secondary" onPress={start} /> : null}
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Claim this business" subtitle="Tell the desk how you’re connected. They’ll check before linking it to your account.">
+        <TextField
+          label="Your connection"
+          value={message}
+          onChangeText={(v) => {
+            setMessage(v.slice(0, 1000));
+            if (error) setError(null);
+          }}
+          multiline
+          error={error ?? undefined}
+          hint={`${message.trim().length}/1000 · at least 10 characters`}
+          placeholder="e.g. I manage this shop and can confirm the listed phone number…"
+        />
+        <Button label={busy ? "Sending…" : "Send claim"} onPress={() => void submit()} disabled={busy || message.trim().length < 10} fullWidth />
+      </Sheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
-  pad: { paddingHorizontal: spacing.lg },
   flex: { flex: 1 },
+  loading: { padding: spacing.lg, gap: spacing.md, alignItems: "center" },
   centerText: { textAlign: "center" },
   hero: { alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   badges: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", justifyContent: "center" },
   body: { padding: spacing.lg, gap: spacing.md, marginTop: -spacing.xl },
   actions: { flexDirection: "row", gap: spacing.sm },
   card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  hourRow: { flexDirection: "row", justifyContent: "space-between" },
+  gallery: { gap: spacing.sm },
+  photo: { width: 220, height: 160, borderRadius: radius.md, backgroundColor: colors.mist },
   info: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
   infoIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   links: { gap: spacing.sm },
+  claim: { flexDirection: "row", gap: spacing.sm, alignItems: "center", padding: spacing.md },
+  claimCard: { backgroundColor: colors.mist, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  related: { gap: spacing.sm, marginTop: spacing.sm },
 });

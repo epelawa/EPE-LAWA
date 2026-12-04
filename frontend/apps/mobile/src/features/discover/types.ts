@@ -28,6 +28,7 @@ export type BusinessDetail = BusinessListItem & {
   whatsapp: string | null;
   email: string | null;
   website: string | null;
+  hours?: unknown;
 };
 
 export type PersonListItem = {
