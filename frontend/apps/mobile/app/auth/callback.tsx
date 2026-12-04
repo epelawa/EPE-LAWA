@@ -14,19 +14,20 @@ import { errorMessage } from "../../src/lib/errors";
 import { useAuth } from "../../src/stores/auth";
 
 export default function AuthCallback() {
-  const params = useGlobalSearchParams<{ code?: string; error_description?: string }>();
+  const params = useGlobalSearchParams<{ code?: string; error?: string; error_description?: string }>();
   const consumePendingIntent = useAuth((s) => s.consumePendingIntent);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    const query = [params.code ? `code=${encodeURIComponent(params.code)}` : "", params.error_description ? `error_description=${encodeURIComponent(params.error_description)}` : ""].filter(Boolean).join("&");
+    const query = [params.code ? `code=${encodeURIComponent(params.code)}` : "", params.error ? `error=${encodeURIComponent(params.error)}` : "", params.error_description ? `error_description=${encodeURIComponent(params.error_description)}` : ""].filter(Boolean).join("&");
     completeGoogleRedirect(`epelawa://auth/callback?${query}`)
-      .then(() => {
+      .then((success) => {
+        if (!success) throw new Error("Google sign-in did not complete.");
         const intent = consumePendingIntent();
-        router.replace((intent ?? "/home") as never);
+        router.replace((intent ?? "/(tabs)/home") as never);
       })
       .catch((cause) => setProblem(errorMessage(cause)));
-  }, [params.code, params.error_description]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [params.code, params.error, params.error_description]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={styles.screen}>

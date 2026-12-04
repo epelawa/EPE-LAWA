@@ -18,6 +18,7 @@ export const DEEP_LINK_ROUTES = {
   live: "/live",
   weather: "/weather",
   "past-shows": "/past-shows",
+  events: "/events",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
@@ -36,7 +37,7 @@ const WEB_ALIASES: { prefix: string[]; route: DeepLinkRoute }[] = [
   { prefix: ["who-is-who"], route: "person" },
 ];
 
-const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", forum: "square", map: "map-ai", "business-directory": "discover", "who-is-who": "discover" };
+const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", forum: "square", map: "map-ai", events: "events", "business-directory": "discover", "who-is-who": "discover" };
 
 const SEGMENT = /^[a-z0-9-]{1,120}$/i;
 
@@ -75,7 +76,7 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   if (!first || !(first in DEEP_LINK_ROUTES)) return null;
   if (rest.length > 1) return null;
   // Tab roots never take segments; detail routes take exactly one.
-  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows") {
+  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows" || first === "events") {
     return rest.length ? null : DEEP_LINK_ROUTES[first as DeepLinkRoute];
   }
   if (!rest.length) return null;

@@ -184,7 +184,7 @@ export async function registerDevice(session: Session | null, topics: PushTopics
   if (!token) return null;
   if (session) {
     await registerMemberDevice(session, token);
-    await saveMemberTopics(session, topics).catch(() => undefined);
+    await saveMemberTopics(session, topics);
   } else {
     await registerGuestDevice(token, topics);
   }

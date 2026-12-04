@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * in lib/push-fanout.ts.
  */
 
-const KIND_TOPICS = { news_published: "news", radio_live: "radio" } as const;
+const KIND_TOPICS = { news_published: "news", event_published: "news", radio_live: "radio" } as const;
 const URL_PATTERN = /^\/[A-Za-z0-9/_?=&%.-]*$/;
 
 type DispatchBody = { kind: keyof typeof KIND_TOPICS; title: string; body: string; url?: string };
@@ -24,7 +24,7 @@ function parseBody(raw: unknown): DispatchBody | null {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Record<string, unknown>;
   const kindRaw = typeof source.kind === "string" ? source.kind : "";
-  if (kindRaw !== "news_published" && kindRaw !== "radio_live") return null;
+  if (kindRaw !== "news_published" && kindRaw !== "event_published" && kindRaw !== "radio_live") return null;
   const kind = kindRaw as keyof typeof KIND_TOPICS;
   const title = typeof source.title === "string" ? source.title.trim() : "";
   const body = typeof source.body === "string" ? source.body.trim() : "";

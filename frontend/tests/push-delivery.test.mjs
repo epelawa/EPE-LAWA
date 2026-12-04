@@ -144,6 +144,15 @@ test('the newsroom publish hooks fire the dispatch after the article goes live',
   assert.match(actions, /url: `\/news\/\$\{article\.slug\}`/);
 });
 
+test('approved community events dispatch a best-effort push through the opted-in news topic', async () => {
+  const action = await read('frontend/apps/admin/lib/event-actions.ts');
+  const route = await read('frontend/apps/main/app/api/push/dispatch/route.ts');
+  assert.match(action, /after\(\(\) => dispatchApprovedEventPush/);
+  assert.match(action, /kind: "event_published"/);
+  assert.match(action, /url: "\/events"/);
+  assert.match(route, /event_published: "news"/);
+});
+
 
 test('push destinations are restricted to known providers and cannot use credentials or ports', () => {
   // jmt17.google.com is the endpoint Chrome handed the owner's phone (production push_subscriptions row, Nov 2026).
