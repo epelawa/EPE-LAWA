@@ -67,7 +67,8 @@ test("extras are wired into the screens", () => {
   assert.match(article, /onQuote=\{shareQuote\}/);
   assert.ok(existsSync(mobileRoot + "app/emergency.tsx"));
   assert.match(mobile("app/emergency.tsx"), /tel:\$\{number\}/);
-  assert.match(mobile("src/components/ui/cover-image.tsx"), /usePicturesAllowed\(\)/);
+  // Data Saver shrinks pictures (our resizer) instead of hiding them.
+  assert.match(mobile("src/components/ui/cover-image.tsx"), /savedImageUrl\(uri, thumb, saver\)/);
   const account = mobile("app/account.tsx");
   assert.match(account, /Data saver/);
   assert.match(account, /clearOfflineData\(queryClient\)/);

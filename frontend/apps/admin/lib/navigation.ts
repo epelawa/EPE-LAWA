@@ -110,7 +110,7 @@ const itemCapabilities: Record<string, string[]> = {
   "/events": ["events.review", "article.publish"],
   "/people": ["people.manage"],
   "/ads": ["article.publish"],
-  "/live": ["article.publish"],
+  "/live": ["admin.access"],
   "/appeals": ["moderation.review"],
   "/support": ["moderation.review"],
   "/members": ["staff.manage"],

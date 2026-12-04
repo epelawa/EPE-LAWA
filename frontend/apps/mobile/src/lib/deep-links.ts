@@ -17,6 +17,7 @@ export const DEEP_LINK_ROUTES = {
   "map-ai": "/map-ai",
   live: "/live",
   weather: "/weather",
+  "past-shows": "/past-shows",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
@@ -74,7 +75,7 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   if (!first || !(first in DEEP_LINK_ROUTES)) return null;
   if (rest.length > 1) return null;
   // Tab roots never take segments; detail routes take exactly one.
-  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather") {
+  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows") {
     return rest.length ? null : DEEP_LINK_ROUTES[first as DeepLinkRoute];
   }
   if (!rest.length) return null;
