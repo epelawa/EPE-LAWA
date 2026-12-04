@@ -60,11 +60,11 @@ Checked on 26 Nov 2026: no keystore existed in the repo or the workspace, and th
 
 | | |
 |---|---|
-| File | `android-signing/epelawa-upload.jks` (**git-ignored**, never committed) + `fingerprints.txt` + `PASSWORDS-DO-NOT-SHARE.txt` |
-| Alias | `epelawa-upload` · RSA 4096 · valid 4 Dec 2026 → 21 Apr 2054 |
+| File | `android-signing/epelawa-upload-key.zip` = `epelawa-upload.jks` + `PASSWORDS-DO-NOT-SHARE.txt` + `fingerprints.txt` (**git-ignored**, never committed; **not kept between sessions — download it the same day**) |
+| Alias | `epelawa-upload` · RSA 4096 · PKCS12 · created 4 Dec 2026 (replaces a first key that was lost before use) · valid to 21 Apr 2054 |
 | Subject | CN=EPE LAWA, OU=Mobile, O=EPE LAWA, L=Epe, ST=Lagos, C=NG |
-| **SHA-1** | `71:20:B9:43:2E:48:1D:BA:F4:D1:0F:9A:43:F0:10:7D:E4:34:F8:7B` |
-| **SHA-256** | `5F:FA:E4:13:2E:05:48:7F:D4:42:54:40:E7:AE:9A:E7:4C:B4:01:DF:52:5E:EE:F9:A1:48:41:16:12:47:EA:DC` |
+| **SHA-1** | `46:93:70:D9:2D:1A:7C:9F:4E:50:DA:6F:B9:56:55:02:D8:31:61:23` |
+| **SHA-256** | `24:81:CC:8C:5A:52:5B:E8:E0:E6:97:75:84:87:87:01:A8:18:5C:41:09:4A:D5:11:25:1F:58:37:F9:36:21:73` |
 
 - [ ] **Download** the `android-signing/` folder from the workspace, store the `.jks` and the passwords file in a password manager
   (and one offline copy), then **delete the folder from the workspace**. Never commit it, never paste the passwords in chat.

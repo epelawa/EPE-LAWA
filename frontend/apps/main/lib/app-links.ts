@@ -18,7 +18,7 @@ export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
 
 /** Upload key created for EPE LAWA on 4 Dec 2026 (android-signing/, kept off git). */
-export const UPLOAD_KEY_SHA256 = "5F:FA:E4:13:2E:05:48:7F:D4:42:54:40:E7:AE:9A:E7:4C:B4:01:DF:52:5E:EE:F9:A1:48:41:16:12:47:EA:DC";
+export const UPLOAD_KEY_SHA256 = "24:81:CC:8C:5A:52:5B:E8:E0:E6:97:75:84:87:87:01:A8:18:5C:41:09:4A:D5:11:25:1F:58:37:F9:36:21:73";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
 export const APP_LINK_PATHS = ["/news/*", "/forum/thread/*", "/business-directory/*", "/who-is-who/*", "/live", "/radio", "/map"] as const;
