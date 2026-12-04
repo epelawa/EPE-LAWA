@@ -159,6 +159,7 @@ export default function RootLayout() {
               <Stack.Screen name="index" />
               <Stack.Screen name="article/[slug]" />
               <Stack.Screen name="thread/[slug]" />
+              <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />
               <Stack.Screen name="business/[slug]" />
               <Stack.Screen name="person/[slug]" />
               <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />

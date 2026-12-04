@@ -1,0 +1,324 @@
+/**
+ * Add your business — the full website listing form in the app: logo from the
+ * camera or gallery (square crop), name, category, description, area, address,
+ * landmark, phone, WhatsApp, email, website and opening hours. Members are
+ * linked automatically; guests leave a name and email for the desk. Listings
+ * stay unpublished until staff review them (same rules as epelawa.com).
+ * The draft is saved on the phone as you type, so a call or a closed app
+ * never loses it.
+ */
+import { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, spacing } from "../../src/theme";
+import { AppText } from "../../src/components/ui/text";
+import { Button } from "../../src/components/ui/button";
+import { TextField } from "../../src/components/ui/text-field";
+import { Chip } from "../../src/components/ui/chip";
+import { Sheet } from "../../src/components/ui/sheet";
+import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
+import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
+import { emptyDraft, fetchSubmitCategories, submitBusinessListing, validateDraft, WEEK, type BusinessDraft, type Day } from "../../src/features/discover/submit";
+import { useAuth } from "../../src/stores/auth";
+import { errorMessage } from "../../src/lib/errors";
+import { haptic } from "../../src/lib/haptics";
+import { readJson, writeJson } from "../../src/lib/storage";
+
+const DRAFT_FILE = "business-draft.v1";
+const DAY_LABEL: Record<Day, string> = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun" };
+
+export default function SubmitBusiness() {
+  const insets = useSafeAreaInsets();
+  const session = useAuth((s) => s.session);
+  const guest = !session;
+  const [draft, setDraft] = useState<BusinessDraft>(emptyDraft);
+  const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
+  const [busy, setBusy] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const restored = useRef(false);
+  const categories = useQuery({ queryKey: ["discover", "submit-categories"], queryFn: fetchSubmitCategories, staleTime: 60 * 60_000 });
+
+  // Restore the saved draft once, then keep it saved (debounced).
+  useEffect(() => {
+    readJson<Partial<BusinessDraft> | null>(DRAFT_FILE, null)
+      .then((saved) => {
+        if (saved && typeof saved === "object") setDraft((current) => ({ ...current, ...saved, hours: { ...current.hours, ...(saved.hours ?? {}) } }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        restored.current = true;
+      });
+  }, []);
+  useEffect(() => {
+    if (!restored.current || done) return;
+    const timer = setTimeout(() => void writeJson(DRAFT_FILE, draft).catch(() => undefined), 600);
+    return () => clearTimeout(timer);
+  }, [draft, done]);
+
+  const set = <K extends keyof BusinessDraft>(key: K, value: BusinessDraft[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+  const setDay = (day: Day, patch: Partial<BusinessDraft["hours"][Day]>) => {
+    setDraft((d) => ({ ...d, hours: { ...d.hours, [day]: { ...d.hours[day], ...patch } } }));
+    if (errors.hours) setErrors((e) => ({ ...e, hours: undefined }));
+  };
+
+  const pickLogo = async (source: "camera" | "library") => {
+    setPhotoSheet(false);
+    try {
+      const permission = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showToast(source === "camera" ? "Camera access is off for EPE LAWA." : "Photo access is off for EPE LAWA.", { icon: "lock-closed-outline" });
+        return;
+      }
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.9 };
+      const result = source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+      const uri = result.canceled ? null : result.assets?.[0]?.uri;
+      if (uri) {
+        haptic.select();
+        set("logoUri", uri);
+      }
+    } catch {
+      showToast("That image couldn’t be opened. Try another.", { icon: "alert-circle-outline" });
+    }
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    const problems = validateDraft(draft, guest);
+    setErrors(problems);
+    if (Object.values(problems).some(Boolean)) {
+      haptic.error();
+      showToast("Check the highlighted fields", { icon: "alert-circle-outline" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const message = await submitBusinessListing(draft, session?.access_token ?? null);
+      haptic.success();
+      setDone(message);
+      void writeJson(DRAFT_FILE, null).catch(() => undefined);
+    } catch (cause) {
+      haptic.error();
+      void showDialog({ title: "Not sent yet", message: `${errorMessage(cause)} Your draft is saved on this phone.`, icon: "cloud-offline-outline", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = async () => {
+    const dirty = draft.name || draft.description || draft.phone || draft.logoUri;
+    if (!dirty || done) return router.back();
+    const discard = await confirmDialog({ title: "Keep your draft?", message: "It stays saved on this phone so you can finish later.", confirmLabel: "Discard draft", cancelLabel: "Keep it", destructive: true });
+    if (discard) {
+      void writeJson(DRAFT_FILE, null).catch(() => undefined);
+      setDraft(emptyDraft());
+    }
+    router.back();
+  };
+
+  if (done) {
+    return (
+      <View style={[styles.screen, styles.doneWrap, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
+        <DetailHeader title="Add your business" />
+        <View style={styles.doneIcon}>
+          <Ionicons name="checkmark-done" size={40} color={colors.success} />
+        </View>
+        <AppText variant="headline" style={styles.center}>
+          Listing sent for review
+        </AppText>
+        <AppText variant="body" tone="muted" style={styles.center}>
+          {done} You’ll get an email once it’s live.
+        </AppText>
+        <Button label="Back to the directory" onPress={() => router.back()} />
+        <Button
+          label="Add another business"
+          variant="ghost"
+          onPress={() => {
+            setDraft(emptyDraft());
+            setDone(null);
+          }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <DetailHeader title="Add your business" right={<Button label="Clear" variant="ghost" size="sm" onPress={() => void leave()} />} />
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          <AppText variant="small" tone="muted">
+            Free for every business in Epe Division. The desk checks each listing before it goes live — nothing is published until then.
+          </AppText>
+
+          <Pressable onPress={() => setPhotoSheet(true)} accessibilityRole="button" accessibilityLabel={draft.logoUri ? "Change the logo" : "Add a logo or shop photo"} style={styles.logoRow}>
+            <View style={styles.logo}>
+              {draft.logoUri ? <Image source={{ uri: draft.logoUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="image-outline" size={30} color={colors.royalSteel} />}
+              <View style={styles.logoBadge}>
+                <Ionicons name={draft.logoUri ? "create" : "add"} size={14} color={colors.white} />
+              </View>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="subtitle">{draft.logoUri ? "Logo added" : "Logo or shop photo"}</AppText>
+              <AppText variant="caption" tone="muted">
+                Optional · from your camera or gallery, cropped square
+              </AppText>
+              {draft.logoUri ? (
+                <AppText variant="caption" tone="danger" onPress={() => set("logoUri", null)}>
+                  Remove
+                </AppText>
+              ) : null}
+            </View>
+          </Pressable>
+
+          <Section title="The business" />
+          <TextField label="Business name *" value={draft.name} onChangeText={(v) => set("name", v.slice(0, 160))} error={errors.name} placeholder="e.g. Mama Tunde Kitchen" />
+          <AppText variant="caption" style={styles.label}>
+            Category *
+          </AppText>
+          <View style={styles.chips}>
+            {(categories.data ?? []).map((c) => (
+              <Chip key={c.id} label={c.label} selected={draft.category_id === c.id} onPress={() => set("category_id", c.id)} />
+            ))}
+            {categories.isError ? (
+              <AppText variant="caption" tone="danger" onPress={() => void categories.refetch()}>
+                Categories didn’t load — tap to retry
+              </AppText>
+            ) : null}
+          </View>
+          {errors.category_id ? (
+            <AppText variant="caption" tone="danger">
+              {errors.category_id}
+            </AppText>
+          ) : null}
+          <TextField label="What do you offer?" value={draft.description} onChangeText={(v) => set("description", v.slice(0, 4000))} multiline error={errors.description} hint={`${draft.description.length}/4000`} placeholder="Products, services, specialities…" />
+
+          <Section title="Where to find you" />
+          <TextField label="Area / town" value={draft.area} onChangeText={(v) => set("area", v.slice(0, 160))} error={errors.area} placeholder="e.g. Odo-Egiri, Epe" />
+          <TextField label="Street address" value={draft.address} onChangeText={(v) => set("address", v.slice(0, 300))} error={errors.address} placeholder="e.g. 12 Lagos Road" />
+          <TextField label="Landmark" value={draft.landmark} onChangeText={(v) => set("landmark", v.slice(0, 200))} error={errors.landmark} placeholder="e.g. Opposite Epe Grammar School" />
+
+          <Section title="How customers reach you" />
+          <TextField label="Phone" value={draft.phone} onChangeText={(v) => set("phone", v.slice(0, 24))} keyboardType="phone-pad" error={errors.phone} placeholder="0803 123 4567" />
+          <TextField label="WhatsApp" value={draft.whatsapp} onChangeText={(v) => set("whatsapp", v.slice(0, 24))} keyboardType="phone-pad" error={errors.whatsapp} placeholder="Same as phone, or another number" />
+          <TextField label="Business email" value={draft.email} onChangeText={(v) => set("email", v.slice(0, 254))} keyboardType="email-address" autoCapitalize="none" error={errors.email} placeholder="shop@example.com" />
+          <TextField label="Website" value={draft.website} onChangeText={(v) => set("website", v.slice(0, 2048))} keyboardType="url" autoCapitalize="none" error={errors.website} placeholder="https://" />
+
+          <Section title="Opening hours" note="Switch off the days you’re closed. 24-hour times." />
+          <View style={styles.card}>
+            {WEEK.map((day) => {
+              const h = draft.hours[day];
+              return (
+                <View key={day} style={styles.dayRow}>
+                  <AppText variant="body" style={styles.dayName}>
+                    {DAY_LABEL[day]}
+                  </AppText>
+                  <Switch value={h.open} onValueChange={(open) => setDay(day, { open })} trackColor={{ true: colors.royalSteel, false: colors.hairline }} accessibilityLabel={`Open on ${day}`} />
+                  {h.open ? (
+                    <View style={styles.times}>
+                      <TimeInput value={h.from} onChange={(from) => setDay(day, { from })} label={`${day} opening time`} />
+                      <AppText tone="muted">–</AppText>
+                      <TimeInput value={h.to} onChange={(to) => setDay(day, { to })} label={`${day} closing time`} />
+                    </View>
+                  ) : (
+                    <AppText variant="small" tone="muted" style={styles.flex}>
+                      Closed
+                    </AppText>
+                  )}
+                </View>
+              );
+            })}
+            {errors.hours ? (
+              <AppText variant="caption" tone="danger">
+                {errors.hours}
+              </AppText>
+            ) : null}
+          </View>
+
+          {guest ? (
+            <>
+              <Section title="Your contact" note="For the desk only — never shown on the listing. Signing in links the listing to your account instead." />
+              <TextField label="Your name *" value={draft.submitter_name} onChangeText={(v) => set("submitter_name", v.slice(0, 100))} error={errors.submitter_name} />
+              <TextField label="Your email *" value={draft.submitter_email} onChangeText={(v) => set("submitter_email", v.slice(0, 254))} keyboardType="email-address" autoCapitalize="none" error={errors.submitter_email} />
+              <Button label="Sign in instead" variant="ghost" size="sm" onPress={() => router.push("/auth/sign-in")} />
+            </>
+          ) : null}
+
+          <Button label={busy ? "Sending…" : "Submit for review"} icon="send" onPress={() => void submit()} disabled={busy} fullWidth />
+          <AppText variant="caption" tone="muted" style={styles.center}>
+            By submitting you confirm the details are accurate and you may list this business.
+          </AppText>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="Business logo" subtitle="A clear logo or shop-front photo helps customers find you.">
+        <Button label="Take a photo" icon="camera-outline" variant="secondary" onPress={() => void pickLogo("camera")} fullWidth />
+        <Button label="Choose from gallery" icon="images-outline" variant="secondary" onPress={() => void pickLogo("library")} fullWidth />
+      </Sheet>
+    </View>
+  );
+}
+
+function Section({ title, note }: { title: string; note?: string }) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="overline" tone="accent">
+        {title}
+      </AppText>
+      {note ? (
+        <AppText variant="caption" tone="muted">
+          {note}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+function TimeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={(v) => {
+        // Auto-insert the colon: "0830" → "08:30".
+        const digits = v.replace(/[^0-9]/g, "").slice(0, 4);
+        onChange(digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits);
+      }}
+      keyboardType="number-pad"
+      maxLength={5}
+      accessibilityLabel={label}
+      style={styles.time}
+      placeholder="08:00"
+      placeholderTextColor={colors.silver}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.cloud },
+  flex: { flex: 1 },
+  center: { textAlign: "center" },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  section: { marginTop: spacing.md, gap: 2 },
+  label: { fontWeight: "700", color: colors.inkSoft },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  logoRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  logo: { width: 76, height: 76, borderRadius: 18, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  logoBadge: { position: "absolute", right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  dayRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
+  dayName: { width: 40, fontWeight: "700" },
+  times: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: spacing.xs },
+  time: { width: 70, height: 38, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, textAlign: "center", color: colors.ink, fontSize: 15, backgroundColor: colors.cloud },
+  doneWrap: { alignItems: "center", justifyContent: "center", gap: spacing.md, paddingHorizontal: spacing.xl },
+  doneIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.successSoft, alignItems: "center", justifyContent: "center" },
+});
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

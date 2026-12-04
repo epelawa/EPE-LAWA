@@ -21,6 +21,7 @@ import { Avatar } from "../../src/components/ui/avatar";
 import { Badge } from "../../src/components/ui/badge";
 import { Button } from "../../src/components/ui/button";
 import { IconButton } from "../../src/components/ui/icon-button";
+import { Fab } from "../../src/components/ui/fab";
 import { Sheet } from "../../src/components/ui/sheet";
 import { TextField } from "../../src/components/ui/text-field";
 import { showToast } from "../../src/components/ui/dialog";
@@ -271,6 +272,7 @@ export default function BusinessScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+      <Fab icon="add" accessibilityLabel="Add your own business" onPress={() => router.push("/business/submit")} bottom={insets.bottom + spacing.lg} />
     </View>
   );
 }
