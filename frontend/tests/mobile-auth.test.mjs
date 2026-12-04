@@ -73,3 +73,15 @@ test("auth screens exist and are wired for expo-router", () => {
   const intent = mobile("src/lib/auth-intent.ts");
   assert.match(intent, /useAuthGate/);
 });
+
+test("Google OAuth rejects incomplete callbacks and keeps failed exchanges retryable", () => {
+  const google = mobile("src/features/auth/google.ts");
+  assert.match(google, /if \(error\) throw new AppError/);
+  assert.match(google, /if \(!code\) throw new AppError/);
+  assert.match(google, /exchangeError[\s\S]*?usedCodes\.add\(code\)/);
+  assert.match(google, /Platform\.OS === "android"/);
+  assert.match(google, /Never send Android users to a website login page/);
+  const callback = mobile("app/auth/callback.tsx");
+  assert.match(callback, /if \(!success\) throw/);
+  assert.match(callback, /router\.replace\(\(intent \?\? "\/\(tabs\)\/home"\)/);
+});

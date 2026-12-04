@@ -19,7 +19,7 @@ export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
-export const APP_LINK_PATHS = ["/news/*", "/forum/thread/*", "/business-directory/*", "/who-is-who/*", "/live", "/radio", "/map"] as const;
+export const APP_LINK_PATHS = ["/news/*", "/forum/thread/*", "/business-directory/*", "/who-is-who/*", "/events", "/live", "/radio", "/map"] as const;
 
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 

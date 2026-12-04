@@ -50,6 +50,11 @@
             {
               "scheme": "https",
               "host": "epelawa.com",
+              "pathPrefix": "/events"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
               "path": "/live"
             },
             {

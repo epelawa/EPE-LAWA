@@ -130,13 +130,13 @@ export function NotificationPrompt() {
               Never miss what matters in Epe
             </AppText>
             <AppText variant="small" tone="inverseMuted" style={styles.center}>
-              Get EPE LAWA news alerts the moment important stories break. No spam — you choose what to receive.
+              Choose the updates you want. Alerts can arrive while the app is closed; delivery depends on your phone and network settings.
             </AppText>
           </LinearGradient>
 
           <View style={styles.body}>
-            <TopicRow icon="newspaper-outline" title="News alerts" note="Breaking and important local stories" value={draft.news} onChange={(news) => setDraft((d) => ({ ...d, news }))} />
-            <TopicRow icon="radio-outline" title="Radio reminders" note="When EPE LAWA programmes go on air" value={draft.radio} onChange={(radio) => setDraft((d) => ({ ...d, radio }))} />
+            <TopicRow icon="newspaper-outline" title="News & community alerts" note="Important stories, approved events, and live news" value={draft.news} onChange={(news) => setDraft((d) => ({ ...d, news }))} />
+            <TopicRow icon="radio-outline" title="Radio reminders" note="When a scheduled EPE LAWA programme goes on air" value={draft.radio} onChange={(radio) => setDraft((d) => ({ ...d, radio }))} />
 
             {message ? (
               <AppText variant="small" tone="danger" style={styles.center} accessibilityLiveRegion="polite">

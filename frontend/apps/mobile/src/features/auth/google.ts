@@ -33,7 +33,7 @@ export function parseAuthRedirect(url: string): { code: string | null; error: st
     const match = new RegExp(`(?:^|&)${key}=([^&]*)`).exec(source);
     return match ? decodeURIComponent(match[1]!.replace(/\+/g, " ")) : null;
   };
-  return { code: read(query, "code"), error: read(query, "error_description") ?? read(hash, "error_description") ?? read(query, "error") };
+  return { code: read(query, "code"), error: read(query, "error_description") ?? read(hash, "error_description") ?? read(query, "error") ?? read(hash, "error") };
 }
 
 const usedCodes = new Set<string>();
@@ -42,11 +42,13 @@ const usedCodes = new Set<string>();
 export async function completeGoogleRedirect(url: string): Promise<boolean> {
   const { code, error } = parseAuthRedirect(url);
   if (error) throw new AppError("invalid", "google_sign_in", { serverMessage: "Google sign-in was not completed. Please try again." });
-  if (!code || usedCodes.has(code)) return Boolean(code);
-  usedCodes.add(code);
+  if (!code) throw new AppError("invalid", "google_sign_in", { serverMessage: "Google sign-in did not return a verification code. Please try again." });
+  if (usedCodes.has(code)) return true;
   const db = supabase();
   const { error: exchangeError } = await db.auth.exchangeCodeForSession(code);
   if (exchangeError) throw new AppError("auth", "google_sign_in", { serverMessage: "Google sign-in expired. Please try again." });
+  // Record only a successful exchange. A transient failure must remain retryable.
+  usedCodes.add(code);
   await db.rpc("ensure_my_profile").then(() => undefined, () => undefined);
   await useAuth.getState().refreshProfile();
   return true;
@@ -97,6 +99,13 @@ async function signInNatively(): Promise<"signed_in" | "cancelled" | "unavailabl
 }
 
 export async function signInWithGoogle(): Promise<"signed_in" | "cancelled"> {
+  // On Android use the native Google account chooser and exchange its ID token
+  // directly with Supabase. Never send Android users to a website login page.
+  if (Platform.OS === "android") {
+    const native = await signInNatively();
+    if (native === "unavailable") throw new AppError("server", "google_sign_in", { serverMessage: "In-app Google sign-in is unavailable on this build. Please update the app or use email sign-in." });
+    return native;
+  }
   const native = await signInNatively();
   if (native !== "unavailable") return native;
   return signInWithGoogleInBrowser();

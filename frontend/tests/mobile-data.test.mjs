@@ -227,6 +227,7 @@ test("App Links: website URLs open the matching app screen; others stay on the w
   assert.equal(resolveDeepLink("https://epelawa.com/live"), "/live");
   assert.equal(resolveDeepLink("https://epelawa.com/map"), "/map-ai");
   assert.equal(resolveDeepLink("https://epelawa.com/radio"), "/(tabs)/radio");
+  assert.equal(resolveDeepLink("https://epelawa.com/events"), "/events");
   assert.equal(resolveDeepLink("https://evil.example/news/x"), null);
   assert.equal(resolveDeepLink("epelawa://past-shows"), "/past-shows");
   const intent = mobile("app/+native-intent.tsx");
@@ -237,6 +238,8 @@ test("App Links: website URLs open the matching app screen; others stay on the w
   assert.ok(filter, "an autoVerify intent filter exists");
   const hosts = filter.data.map((d) => d.host);
   assert.ok(hosts.every((h) => h === "epelawa.com"), "never www");
+  assert.ok(filter.data.some((d) => d.pathPrefix === "/events"), "event pages are verified on Android");
+  assert.ok(APP_LINK_PATHS.includes("/events"), "event pages are included in iOS universal links");
   assert.ok(app.ios.associatedDomains.includes("applinks:epelawa.com"));
 });
 
