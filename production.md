@@ -21,7 +21,9 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | Permissions trimmed for Play policy | ✅ Storage, READ_MEDIA_*, SYSTEM_ALERT_WINDOW and **AD_ID blocked**. Image pickers use the system Photo Picker |
 | AI-generated content: users can report answers (Play AI policy) | ✅ "Report answer" flag on every Map AI answer (new in this audit) → admin › Map corrections |
 | UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them |
-| Signing / Play Console / store listing / testers | ❌ **Not started — all on you (sections 1–9)** |
+| Upload key | ✅ Created in the git-ignored `android-signing/` folder (section 2) — **download it, back it up, then delete it from the workspace** |
+| Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
+| Live on Home, past-show downloads, Data usage + Data Saver, native Google sign-in, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
 | Push notifications on Android (FCM V1) | ⚠️ Code is ready; **you must upload the FCM V1 key to EAS** (section 10) |
 | Website Firebase web-push vars | ⚠️ The 7 `NEXT_PUBLIC_FIREBASE_*` Vercel vars are still `REPLACE_ME` (section 11) |
 | Crash reporting | ⚠️ None (only an on-device crash guard). Optional; see section 14 |
