@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "751874381073",
+    "project_id": "epelawa2026",
+    "storage_bucket": "epelawa2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:751874381073:android:e9dd9d61e19ebac38928b0",
+        "android_client_info": {
+          "package_name": "com.epelawa.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRiWiyf_atz6_XoKfsXEY6wa-m0O6TGZc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

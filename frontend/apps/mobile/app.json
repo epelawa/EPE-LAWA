@@ -60,7 +60,8 @@
       "publicConfig": {
         "supabaseUrl": "https://igqmybuiovaxqmrteebd.supabase.co",
         "supabaseKey": "sb_publishable_8kZqp_Q4lUCXiSb5XTX3fg_sUsRdMnM",
-        "siteUrl": "https://epelawa.com"
+        "siteUrl": "https://epelawa.com",
+        "mediaBaseUrl": "https://pub-8739f54a4b9c4f21ab49e996ac4314a2.r2.dev"
       }
     },
     "owner": "epelawacom",

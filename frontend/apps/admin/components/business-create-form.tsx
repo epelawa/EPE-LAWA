@@ -41,7 +41,7 @@ export default function BusinessCreateForm({ categories, areas = [] }: { categor
       </div>
       <BusinessHoursEditor />
       <label className="ui-row"><input type="checkbox" name="verify" checked={verify} onChange={(event) => setVerify(event.currentTarget.checked)} /> Mark as Verified now</label>
-      {verify ? <label className="ui-field"><span className="label">Verification evidence (at least 10 characters)</span><textarea name="evidence" rows={2} maxLength={2000} required className="input" /></label> : null}
+      {verify ? <label className="ui-field"><span className="label">Verification note (optional)</span><textarea name="evidence" rows={2} maxLength={2000} className="input" placeholder="How it was checked — kept privately with the record" /></label> : null}
       {state.message ? <p role={state.status === "error" ? "alert" : "status"} aria-live="polite">{state.message}</p> : null}
       <div className="ui-actions"><SubmitButton /><button className="btn-ghost" type="reset">Clear form</button></div>
       <p className="ui-meta">Publishing makes the listing visible in the public business directory immediately.</p>

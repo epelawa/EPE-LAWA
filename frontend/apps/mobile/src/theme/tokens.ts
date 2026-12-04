@@ -59,11 +59,13 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  card: 16,
-  xl: 22,
+  // One UI / iOS style continuous corners: a little rounder everywhere.
+  sm: 10,
+  md: 14,
+  lg: 20,
+  card: 22,
+  xl: 26,
+  sheet: 28,
   pill: 999,
 } as const;
 

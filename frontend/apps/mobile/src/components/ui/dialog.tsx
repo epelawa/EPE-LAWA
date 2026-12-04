@@ -1,0 +1,249 @@
+/**
+ * Branded dialogs and toasts — the app never shows the plain system Alert.
+ *
+ *   await showDialog({ title, message, actions })  → id of the pressed action (or null)
+ *   await confirmDialog({ title, confirmLabel })   → true / false
+ *   showToast("Saved")                             → small glass pill, auto-hides
+ *
+ * <DialogHost /> is mounted once in the root layout; calls made before it
+ * mounts are queued. Dialogs fade + scale in over a frosted backdrop with the
+ * same rounded corners as the sheets, and buttons give haptic feedback.
+ */
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import { BlurView } from "expo-blur";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, shadow, spacing } from "../../theme";
+import { haptic } from "../../lib/haptics";
+import { AppText } from "./text";
+
+type IconName = keyof typeof Ionicons.glyphMap;
+type Tone = "default" | "danger" | "success";
+
+export type DialogAction = { id: string; label: string; style?: "default" | "cancel" | "destructive" };
+
+type DialogRequest = {
+  key: number;
+  title: string;
+  message?: string;
+  icon?: IconName;
+  tone: Tone;
+  actions: DialogAction[];
+  resolve: (id: string | null) => void;
+};
+
+type Toast = { key: number; message: string; icon?: IconName; durationMs: number };
+
+type Listener = () => void;
+const queue: DialogRequest[] = [];
+let toast: Toast | null = null;
+let counter = 0;
+const listeners = new Set<Listener>();
+const notify = () => listeners.forEach((listener) => listener());
+
+export function showDialog(options: { title: string; message?: string; icon?: IconName; tone?: Tone; actions?: DialogAction[] }): Promise<string | null> {
+  return new Promise((resolve) => {
+    queue.push({
+      key: ++counter,
+      title: options.title,
+      message: options.message,
+      icon: options.icon,
+      tone: options.tone ?? "default",
+      actions: options.actions?.length ? options.actions : [{ id: "ok", label: "OK" }],
+      resolve,
+    });
+    notify();
+  });
+}
+
+export async function confirmDialog(options: { title: string; message?: string; confirmLabel: string; cancelLabel?: string; destructive?: boolean; icon?: IconName }): Promise<boolean> {
+  const id = await showDialog({
+    title: options.title,
+    message: options.message,
+    icon: options.icon ?? (options.destructive ? "alert-circle" : "help-circle"),
+    tone: options.destructive ? "danger" : "default",
+    actions: [
+      { id: "cancel", label: options.cancelLabel ?? "Cancel", style: "cancel" },
+      { id: "confirm", label: options.confirmLabel, style: options.destructive ? "destructive" : "default" },
+    ],
+  });
+  return id === "confirm";
+}
+
+export function showToast(message: string, options: { icon?: IconName; durationMs?: number } = {}): void {
+  toast = { key: ++counter, message, icon: options.icon, durationMs: options.durationMs ?? 2200 };
+  notify();
+}
+
+function useStore() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const listener = () => force((n) => n + 1);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  return { current: queue[0] ?? null, toast };
+}
+
+const toneColor: Record<Tone, { fg: string; bg: string }> = {
+  default: { fg: colors.royalSteel, bg: colors.mist },
+  danger: { fg: colors.danger, bg: colors.dangerSoft },
+  success: { fg: colors.success, bg: colors.successSoft },
+};
+
+function DialogCard({ request }: { request: DialogRequest }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(progress, { toValue: 1, damping: 20, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
+  }, [progress]);
+
+  const finish = (id: string | null) => {
+    Animated.timing(progress, { toValue: 0, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+      queue.shift();
+      request.resolve(id);
+      notify();
+    });
+  };
+  const cancelId = request.actions.find((action) => action.style === "cancel")?.id ?? null;
+  const palette = toneColor[request.tone];
+  const stacked = request.actions.length > 2;
+
+  return (
+    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => finish(cancelId)}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
+        <BlurView intensity={24} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+        <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={() => finish(cancelId)} accessibilityLabel="Close" />
+      </Animated.View>
+      <View style={styles.center} pointerEvents="box-none">
+        <Animated.View
+          accessibilityViewIsModal
+          accessibilityRole="alert"
+          style={[styles.card, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
+        >
+          {request.icon ? (
+            <View style={[styles.iconWrap, { backgroundColor: palette.bg }]}>
+              <Ionicons name={request.icon} size={26} color={palette.fg} />
+            </View>
+          ) : null}
+          <AppText variant="title" style={styles.center_text}>
+            {request.title}
+          </AppText>
+          {request.message ? (
+            <AppText variant="body" tone="soft" style={styles.center_text}>
+              {request.message}
+            </AppText>
+          ) : null}
+          <View style={[styles.actions, stacked && styles.actionsStacked]}>
+            {request.actions.map((action) => {
+              const primary = action.style !== "cancel";
+              const destructive = action.style === "destructive";
+              return (
+                <Pressable
+                  key={action.id}
+                  onPress={() => {
+                    if (destructive) haptic.warning();
+                    else haptic.tap();
+                    finish(action.id);
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.action,
+                    !stacked && styles.actionFlex,
+                    primary ? { backgroundColor: destructive ? colors.danger : colors.navy } : styles.actionCancel,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText variant="subtitle" style={{ color: primary ? colors.white : colors.navy }}>
+                    {action.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+function ToastPill({ item }: { item: Toast }) {
+  const insets = useSafeAreaInsets();
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(progress, { toValue: 1, damping: 18, stiffness: 240, useNativeDriver: true }).start();
+    const timer = setTimeout(() => {
+      Animated.timing(progress, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
+        if (toast?.key === item.key) {
+          toast = null;
+          notify();
+        }
+      });
+    }, item.durationMs);
+    return () => clearTimeout(timer);
+  }, [item, progress]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.toast,
+        { bottom: insets.bottom + 92, opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
+      ]}
+    >
+      <BlurView intensity={40} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      {item.icon ? <Ionicons name={item.icon} size={18} color={colors.white} /> : null}
+      <AppText variant="small" tone="inverse">
+        {item.message}
+      </AppText>
+    </Animated.View>
+  );
+}
+
+export function DialogHost() {
+  const { current, toast: activeToast } = useStore();
+  return (
+    <>
+      {current ? <DialogCard key={current.key} request={current} /> : null}
+      {activeToast ? <ToastPill key={activeToast.key} item={activeToast} /> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  tint: { backgroundColor: "rgba(10, 16, 35, 0.36)" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl },
+  card: {
+    width: "100%",
+    maxWidth: 380,
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: "rgba(255,255,255,0.98)",
+    borderRadius: radius.sheet,
+    padding: spacing.xl,
+    ...shadow.raised,
+  },
+  center_text: { textAlign: "center" },
+  iconWrap: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
+  actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch", marginTop: spacing.md },
+  actionsStacked: { flexDirection: "column-reverse" },
+  action: { minHeight: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
+  actionFlex: { flex: 1 },
+  actionCancel: { backgroundColor: colors.mist },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+  toast: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    overflow: "hidden",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(10, 16, 35, 0.72)",
+    maxWidth: "88%",
+  },
+});

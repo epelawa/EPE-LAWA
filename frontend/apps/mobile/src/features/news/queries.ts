@@ -18,9 +18,29 @@ export function articleShareUrl(slug: string) {
   return `${SITE_ORIGIN}/news/${encodeURIComponent(slug)}`;
 }
 
-export async function fetchNewsFeed(offset: number, category = ""): Promise<NewsListItem[]> {
+/** Date filter offered in the filter sheet ("" = any time). */
+export const NEWS_PERIODS = [
+  { value: "", label: "Any time" },
+  { value: "day", label: "Today" },
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
+] as const;
+export type NewsPeriod = (typeof NEWS_PERIODS)[number]["value"];
+
+/** Start of the period, rounded down to the hour so repeat requests share a cache key. */
+export function periodSince(period: string, now = new Date()): string | null {
+  const hours = period === "day" ? 24 : period === "week" ? 24 * 7 : period === "month" ? 24 * 31 : 0;
+  if (!hours) return null;
+  const since = new Date(now.getTime() - hours * 60 * 60 * 1000);
+  since.setMinutes(0, 0, 0);
+  return since.toISOString();
+}
+
+export async function fetchNewsFeed(offset: number, category = "", period = ""): Promise<NewsListItem[]> {
   let query = supabase().from("published_articles").select(FEED_COLUMNS);
   if (/^[a-z0-9-]{1,60}$/.test(category)) query = query.eq("category_slug", category);
+  const since = periodSince(period);
+  if (since) query = query.gte("published_at", since);
   return rows<NewsListItem>(
     "news_feed",
     query
@@ -50,14 +70,17 @@ export async function fetchArticleCategories(): Promise<ArticleCategory[]> {
   );
 }
 
-export async function searchNews(query: string, offset: number, category = ""): Promise<NewsListItem[]> {
+export async function searchNews(query: string, offset: number, category = "", period = ""): Promise<NewsListItem[]> {
   const trimmed = query.trim().slice(0, 120);
   if (!trimmed) return [];
+  const since = periodSince(period);
+  let request = supabase()
+    .rpc("search_published_news", { p_query: trimmed, p_category: /^[a-z0-9-]{1,60}$/.test(category) ? category : "", p_offset: offset })
+    .select(FEED_COLUMNS);
+  if (since) request = request.gte("published_at", since);
   return rows<NewsListItem>(
     "news_search",
-    supabase()
-      .rpc("search_published_news", { p_query: trimmed, p_category: /^[a-z0-9-]{1,60}$/.test(category) ? category : "", p_offset: offset })
-      .select(FEED_COLUMNS) as unknown as PromiseLike<{ data: NewsListItem[] | null; error: { code?: string; message?: string } | null }>,
+    request as unknown as PromiseLike<{ data: NewsListItem[] | null; error: { code?: string; message?: string } | null }>,
   );
 }
 

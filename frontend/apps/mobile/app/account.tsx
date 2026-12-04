@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +19,8 @@ import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
 import { openInApp } from "../src/lib/browser";
 import { haptic } from "../src/lib/haptics";
+import { confirmDialog } from "../src/components/ui/dialog";
+import { openShare } from "../src/components/ui/share-sheet";
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
@@ -132,35 +134,17 @@ export default function AccountScreen() {
     else haptic.warning();
   };
 
-  const confirmSignOut = () =>
-    Alert.alert("Sign out?", "You can keep reading as a guest. Your saved stories stay on this phone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Sign out",
-        style: "destructive",
-        onPress: () => {
-          void signOut().then(() => router.replace("/(tabs)/home"));
-        },
-      },
-    ]);
+  const confirmSignOut = async () => {
+    const ok = await confirmDialog({ title: "Sign out?", message: "You can keep reading as a guest. Your saved stories stay on this phone.", confirmLabel: "Sign out", destructive: true, icon: "log-out-outline" });
+    if (ok) void signOut().then(() => router.replace("/(tabs)/home"));
+  };
 
-  const confirmSignOutEverywhere = () =>
-    Alert.alert("Sign out everywhere?", "This signs your account out of every phone and browser, including this one. Use it if you've lost a device or shared your password.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Sign out everywhere",
-        style: "destructive",
-        onPress: () => {
-          void signOutEverywhere().then(() => signOut().then(() => router.replace("/(tabs)/home")));
-        },
-      },
-    ]);
+  const confirmSignOutEverywhere = async () => {
+    const ok = await confirmDialog({ title: "Sign out everywhere?", message: "This signs your account out of every phone and browser, including this one. Use it if you've lost a device or shared your password.", confirmLabel: "Sign out everywhere", destructive: true, icon: "shield-checkmark-outline" });
+    if (ok) void signOutEverywhere().then(() => signOut().then(() => router.replace("/(tabs)/home")));
+  };
 
-  const shareApp = () =>
-    void Share.share({
-      title: "EPE LAWA",
-      message: `EPE LAWA — news, radio and community for Epe, Lagos. Get the app: ${PLAY_STORE}`,
-    }).catch(() => undefined);
+  const shareApp = () => openShare({ title: "EPE LAWA", url: PLAY_STORE, text: "News, radio and community for Epe, Lagos. Get the app:" });
 
   const rateApp = () => {
     const market = `market://details?id=${PACKAGE}`;
@@ -301,8 +285,10 @@ export default function AccountScreen() {
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />
           <Row icon="mail-outline" label="Contact the newsroom" onPress={() => open("/contact")} />
-          <Row icon="document-text-outline" label="Terms of use" onPress={() => open("/terms")} />
-          <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => open("/privacy")} />
+          <Row icon="information-circle-outline" label="About EPE LAWA" onPress={() => router.push("/legal/about")} />
+          <Row icon="people-outline" label="Community guidelines" onPress={() => router.push("/legal/guidelines")} />
+          <Row icon="document-text-outline" label="Terms of use" onPress={() => router.push("/legal/terms")} />
+          <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push("/legal/privacy")} />
         </Group>
 
         {session ? (

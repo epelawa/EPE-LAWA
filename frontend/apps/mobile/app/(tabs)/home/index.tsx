@@ -85,7 +85,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
-  const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending() });
+  // Latest stories ranked by views, comments and likes; re-ranked every 5 minutes while the app is open.
+  const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending(), staleTime: 5 * 60 * 1000, refetchInterval: 5 * 60 * 1000 });
   const square = useQuery({ queryKey: ["home", "square"], queryFn: () => fetchSquarePreview() });
   const businesses = useQuery({ queryKey: ["home", "businesses"], queryFn: () => fetchFeaturedBusinesses() });
   const people = useQuery({ queryKey: ["home", "people"], queryFn: () => fetchHomePeople() });
@@ -201,8 +202,8 @@ export default function HomeScreen() {
 
         {/* Trending now */}
         <View style={styles.section}>
-          <SectionHeader overline="Most read" title="Trending now" />
-          <Section state={trending} isEmpty={(items) => items.length === 0} emptyNote="Stories readers are opening most will rank here.">
+          <SectionHeader overline="Hot in Epe" title="Trending now" />
+          <Section state={trending} isEmpty={(items) => items.length === 0} emptyNote="The newest stories readers are opening, liking and discussing most will rank here.">
             {(items) => (
               <View style={styles.panel}>
                 {items.map((story, index) => (

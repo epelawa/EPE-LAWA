@@ -9,6 +9,7 @@ import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
 import { PageHeader } from "../../../src/components/ui/page-header";
 import { SearchBar } from "../../../src/components/ui/search-bar";
+import { FilterSheet } from "../../../src/components/ui/filter-sheet";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { BusinessRow, PersonRow } from "../../../src/components/content/directory-cards";
@@ -32,7 +33,9 @@ export default function DiscoverScreen() {
   const [segment, setSegment] = useState<Segment>(params.tab === "people" ? "people" : "businesses");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const q = useDebounced(query.trim(), 350);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Debounced and lower-cased so typing sends one request and equal searches share a cache entry.
+  const q = useDebounced(query.trim().toLowerCase(), 400);
 
   useEffect(() => {
     if (params.tab === "people" || params.tab === "businesses") setSegment(params.tab);
@@ -46,6 +49,7 @@ export default function DiscoverScreen() {
     queryFn: ({ pageParam }) => searchBusinesses(q, category, pageParam),
     getNextPageParam: (last, pages) => (last.length < DISCOVER_PAGE_SIZE ? undefined : pages.length),
     enabled: segment === "businesses",
+    staleTime: 5 * 60 * 1000,
   });
 
   const people = useInfiniteQuery({
@@ -54,6 +58,7 @@ export default function DiscoverScreen() {
     queryFn: ({ pageParam }) => (q.length >= 2 ? (pageParam === 0 ? searchPeople(q) : Promise.resolve([])) : fetchPeopleDirectory(pageParam)),
     getNextPageParam: (last, pages) => (q.length >= 2 || last.length < DISCOVER_PAGE_SIZE ? undefined : pages.length),
     enabled: segment === "people",
+    staleTime: 5 * 60 * 1000,
   });
 
   const active = segment === "businesses" ? businesses : people;
@@ -131,8 +136,22 @@ export default function DiscoverScreen() {
             </Pressable>
           ))}
         </View>
-        <SearchBar value={query} onChangeText={setQuery} placeholder={segment === "businesses" ? "Search name, service or area" : "Search people"} />
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          placeholder={segment === "businesses" ? "Search businesses..." : "Search people..."}
+          onFilterPress={segment === "businesses" ? () => setFiltersOpen(true) : undefined}
+          filterActive={segment === "businesses" && Boolean(category)}
+        />
       </PageHeader>
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        groups={[{ key: "category", label: "Category", options: [{ value: "", label: "All categories" }, ...(categories.data ?? []).map((item) => ({ value: item.slug, label: item.label }))] }]}
+        values={{ category }}
+        defaults={{ category: "" }}
+        onApply={(values) => setCategory(values.category ?? "")}
+      />
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}

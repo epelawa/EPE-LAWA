@@ -1,6 +1,6 @@
 import { createStaffClient } from "../../../lib/supabase";
 import { parseBusinessHours, hourRows, businessOpenNow } from "../../../lib/business-hours";
-import { reviewBusiness, decideBusinessClaim, featureBusiness, deleteBusiness } from "./actions";
+import { reviewBusiness, decideBusinessClaim, featureBusiness, deleteBusiness, setBusinessVerified } from "./actions";
 import BusinessCreateForm from "../../../components/business-create-form";
 import BusinessEditForm from "../../../components/business-edit-form";
 import ConfirmSubmit from "../../../components/confirm-submit";
@@ -36,7 +36,7 @@ type ClaimRow = {
   businesses: { name: string | null } | null;
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; updated?: string; added?: string; claims?: string; featured?: string; deleted?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; updated?: string; added?: string; claims?: string; featured?: string; deleted?: string; verified?: string }> }) {
   const p = await searchParams;
   const db = await createStaffClient();
   const { data: allowed, error: ge } = await db.rpc("has_capability", { p_capability: "business.review" });
@@ -55,14 +55,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     .map((area) => [area.toLowerCase(), area] as const)).values()].sort((x, y) => x.localeCompare(y, "en-NG"));
   const featuredNow = (featuredResult.data ?? []) as unknown as { businesses: { name: string; slug: string } | null; ends_at: string }[];
   const publishedBusinesses = (publishedResult.data ?? []) as unknown as PublishedRow[];
+  // Which live listings currently show the Verified badge (same source as the public directory).
+  const verifiedRows = publishedBusinesses.length ? (await db.from("published_businesses").select("id,is_verified").in("id", publishedBusinesses.map((b) => b.id))).data : null;
+  const verifiedIds = new Set(((verifiedRows ?? []) as { id: string; is_verified: boolean }[]).filter((row) => row.is_verified).map((row) => row.id));
   const labels = new Map((cats ?? []).map(c => [c.id, c.label]));
   // Private submitter contact (guest name/email) for queued listings.
   const submitterRows = data?.length ? (await db.rpc("staff_business_submitters", { p_ids: data.map(b => b.id) })).data : null;
   const submitters = new Map(((submitterRows ?? []) as { business_id: string; submitter_name: string | null; submitter_email: string | null }[]).map(r => [r.business_id, r]));
   return <PageFrame className="ui-stack">
-    <PageIntro title="Business submissions" description="Review unpublished submissions, record evidence, then publish or reject with a reason." />
+    <PageIntro title="Business submissions" description="Review unpublished submissions, then publish (with or without the Verified badge) or reject with a reason." />
     {p.error ? <Notice tone="danger" role="alert">Review action failed. Confirm evidence and capability, then retry.</Notice> : null}
     {p.updated ? <Notice tone="success" role="status">Review action recorded.</Notice> : null}
+    {p.verified ? <Notice tone="success" role="status">{p.verified === "yes" ? "The Verified badge now shows on that listing." : "The Verified badge was removed from that listing."}</Notice> : null}
     {p.added ? <Notice tone="success" role="status">Listing published — it is now visible in the public business directory.</Notice> : null}
     {p.claims ? <Notice tone="success" role="status">Claim decision recorded.</Notice> : null}
     {p.featured ? <Notice tone="success" role="status">The featured directory slot now points at the chosen business.</Notice> : null}
@@ -80,8 +84,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             <h3 className="ui-item-title">{b.name}</h3>
             <p className="ui-meta">{labels.get(b.category_id) ?? "Category"}{b.area ? ` · ${b.area}` : ""} · /business-directory/{b.slug}{rows.length ? ` · ${rows.map((row) => `${row.label} ${row.range}`).join(" · ")}` : ""}</p>
           </div>
-          <StatusBadge tone="success">published</StatusBadge>
+          <div className="ui-row">
+            <StatusBadge tone="success">published</StatusBadge>
+            {verifiedIds.has(b.id) ? <StatusBadge tone="success">Verified</StatusBadge> : <StatusBadge tone="neutral">Not verified</StatusBadge>}
+          </div>
         </div>
+        <form action={setBusinessVerified} className="ui-row">
+          <input type="hidden" name="business_id" value={b.id} />
+          <input type="hidden" name="verified" value={verifiedIds.has(b.id) ? "no" : "yes"} />
+          <SubmitButton className="btn-ghost">{verifiedIds.has(b.id) ? "Remove the Verified badge" : "Show the Verified badge"}</SubmitButton>
+        </form>
         <details className="ui-stack-sm">
           <summary className="btn-ghost" style={{ width: "fit-content" }}>Edit this listing</summary>
           <div className="ui-divider">
@@ -156,7 +168,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <div className="ui-form-grid">
             <label className="ui-field"><span className="label">Decision</span><select name="status" required defaultValue="reviewing" className="input"><option value="reviewing">Keep in review</option><option value="published">Publish</option><option value="rejected">Reject</option></select></label>
             <label className="ui-field"><span className="label">Reason (at least 5 characters)</span><textarea name="note" required minLength={5} maxLength={1000} className="input" /></label>
-            <label className="ui-field"><span className="label">Verification evidence (required to publish, at least 10 characters)</span><textarea name="evidence" maxLength={2000} className="input" /></label>
+            <label className="ui-field"><span className="label">Verification note (optional)</span><textarea name="evidence" maxLength={2000} className="input" placeholder="How it was checked — kept privately with the record" /></label>
+            <label className="ui-row"><input type="checkbox" name="verify" defaultChecked /> Show the Verified badge when published</label>
           </div>
           <div className="ui-actions"><SubmitButton className="btn-primary">Record review decision</SubmitButton></div>
         </form>

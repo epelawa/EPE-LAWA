@@ -137,9 +137,16 @@
 .pageTitle { font-size:clamp(2rem,3.6vw,3rem); line-height:1.1; }
 .pageDescription { margin-top:8px; }
 .editorialControls { display:grid; gap:12px; }
-.editorialSearch { display:flex; width:min(100%,600px); gap:8px; }
-.editorialSearch input { min-width:0; min-height:46px; flex:1; padding:10px 14px; border:1px solid #c7d5e8; border-radius:6px; background:#fff; color:#17264a; font:inherit; }
-.editorialSearch button { min-height:46px; padding:0 18px; border:0; border-radius: var(--ep-radius-md, 12px); background:#173c78; color:#fff; font:inherit; font-weight:750; cursor:pointer; }
+.editorialSearch { display:flex; width:min(100%,640px); align-items:center; gap:10px; }
+.editorialSearch input { min-width:0; min-height:54px; flex:1; padding:0 20px 0 52px; border:1px solid #e4eaf3; border-radius:28px; color:#17264a; font:inherit; font-size:1rem;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%238a96aa' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 20px center;
+  box-shadow:0 6px 20px rgb(10 16 35 / .08); transition:box-shadow .2s ease, border-color .2s ease; }
+.editorialSearch input::placeholder { color:#8a96aa; }
+.editorialSearch input:focus { outline:none; border-color:#477fe0; box-shadow:0 0 0 3px rgb(71 127 224 / .25), 0 6px 20px rgb(10 16 35 / .08); }
+.editorialSearch button { min-height:54px; padding:0 22px; border:1px solid #e4eaf3; border-radius:28px; background:#fff; color:#17264a; font:inherit; font-weight:750; cursor:pointer;
+  box-shadow:0 6px 20px rgb(10 16 35 / .08); transition:transform .15s ease, background .2s ease; }
+.editorialSearch button:hover { background:#f4f7fc; }
+.editorialSearch button:active { transform:scale(.96); }
 .editorialTabs { display:flex; align-items:center; gap:6px; overflow-x:auto; border-bottom:1px solid #d6dfeb; scrollbar-width:thin; }
 .editorialTabs a { display:flex; flex:none; align-items:center; min-height:44px; padding:0 13px; border-bottom:3px solid transparent; color:#405575; font-size:.875rem; font-weight:750; text-decoration:none; white-space:nowrap; }
 .editorialTabs a[aria-current="page"] { color:#173c78; border-bottom-color:#174e9e; }

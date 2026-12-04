@@ -54,7 +54,9 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 2 * 60 * 1000,
-      gcTime: 30 * 60 * 1000,
+      // Kept for a day so the offline snapshot (src/lib/offline-cache.ts) still has
+      // the last news/home data to restore after a restart with no signal.
+      gcTime: 24 * 60 * 60 * 1000,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
       retry: (failureCount, error) => {

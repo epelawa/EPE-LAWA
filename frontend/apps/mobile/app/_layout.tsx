@@ -3,7 +3,7 @@ import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { colors } from "../src/theme";
 import { queryClient } from "../src/lib/query-client";
 import { fetchHomeLatest } from "../src/features/home/queries";
@@ -17,6 +17,35 @@ import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
 import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
+import { MaintenanceGate } from "../src/features/maintenance/maintenance";
+import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
+import { DialogHost } from "../src/components/ui/dialog";
+import { ShareSheetHost } from "../src/components/ui/share-sheet";
+
+/**
+ * Offline mode: restore the last snapshot before the first screen renders, so
+ * news and home open with what the reader saw last even with no signal. The
+ * snapshot is restored once, then kept fresh in the background.
+ */
+function useOfflineCache(): boolean {
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void restoreOfflineCache(queryClient)
+      .catch(() => false)
+      .finally(() => {
+        if (cancelled) return;
+        setRestored(true);
+        stop = persistOfflineCache(queryClient);
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+  return restored;
+}
 
 // Keep the native splash up until the animated one is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -45,7 +74,8 @@ function useFirstData(sessionReady: boolean): boolean {
 }
 
 function AppShell({ children }: { children: ReactNode }) {
-  const sessionReady = useSessionBootstrap();
+  const cacheRestored = useOfflineCache();
+  const sessionReady = useSessionBootstrap() && cacheRestored;
   const dataReady = useFirstData(sessionReady);
   const [splashDone, setSplashDone] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -66,7 +96,10 @@ function AppShell({ children }: { children: ReactNode }) {
   return (
     <View style={styles.root}>
       {sessionReady ? children : null}
+      {sessionReady ? <MaintenanceGate /> : null}
       {splashDone ? <NotificationPrompt /> : null}
+      <DialogHost />
+      <ShareSheetHost />
       {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => setSplashDone(true)} />}
       {/* Last child: the navy status-bar band sits above every screen and the splash. */}
       <StatusBarScrim />
@@ -76,7 +109,7 @@ function AppShell({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <AppShell>
@@ -84,7 +117,11 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.cloud },
-                animation: "slide_from_right",
+                // iOS-style push with a parallax slide and full-screen back swipe on both platforms.
+                animation: "ios_from_right",
+                gestureEnabled: true,
+                fullScreenGestureEnabled: true,
+                animationDuration: 320,
               }}
             >
               <Stack.Screen name="(tabs)" />
@@ -102,6 +139,7 @@ export default function RootLayout() {
               <Stack.Screen name="security/change-password" />
               <Stack.Screen name="security/delete-account" />
               <Stack.Screen name="saved" />
+              <Stack.Screen name="legal/[page]" />
               <Stack.Screen name="+not-found" />
             </Stack>
             <MiniPlayer />

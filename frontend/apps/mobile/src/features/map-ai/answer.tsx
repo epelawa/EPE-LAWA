@@ -9,7 +9,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
-import * as Sharing from "expo-sharing";
+import { openShare } from "../../components/ui/share-sheet";
 import { AppText } from "../../components/ui/text";
 import { Card } from "../../components/ui/card";
 import { colors, spacing } from "../../theme";
@@ -29,9 +29,8 @@ export function openPlace(place: AssistantPlace): void {
 }
 
 export function sharePlace(place: AssistantPlace): void {
-  void Sharing.shareAsync(mapsUrl(place), {}).catch(() => {
-    // Sharing is optional; the place can still be opened directly.
-  });
+  // expo-sharing only shares local files, so a map link goes through the branded share sheet.
+  openShare({ title: place.name, url: mapsUrl(place), text: "Found with the EPE LAWA app — tap to open the map." });
 }
 
 export function AnswerBody({

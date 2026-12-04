@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,6 +13,7 @@ import { useMapLocation } from "../../src/features/map-ai/location";
 import { searchAreas } from "../../src/features/map-ai/areas";
 import type { AssistantEvent, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
 import { colors, radius, shadow, spacing, tileGradients } from "../../src/theme";
+import { Sheet } from "../../src/components/ui/sheet";
 
 /**
  * Map AI — a conversational guide to Epe. Location is permission-first: the
@@ -302,14 +303,8 @@ export default function MapAiScreen() {
         </View>
       </View>
 
-      <Modal visible={showAreaPicker} animationType="slide" transparent onRequestClose={() => setShowAreaPicker(false)}>
-        <Pressable style={styles.scrim} onPress={() => setShowAreaPicker(false)} accessibilityLabel="Close area picker" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
-          <View style={styles.grabber} />
-          <AppText variant="headline">Choose your area</AppText>
-          <AppText variant="small" tone="muted">
-            Answers will be tailored to this area. Nothing is saved.
-          </AppText>
+      <Sheet visible={showAreaPicker} onClose={() => setShowAreaPicker(false)} title="Choose your area" subtitle="Answers will be tailored to this area. Nothing is saved.">
+        <View style={styles.sheetBody}>
           <SearchBar value={areaQuery} onChangeText={setAreaQuery} placeholder="Search towns in Epe Division" />
           <ScrollView style={styles.areaList} keyboardShouldPersistTaps="handled">
             {areas.map((area) => (
@@ -333,7 +328,7 @@ export default function MapAiScreen() {
             ))}
           </ScrollView>
         </View>
-      </Modal>
+      </Sheet>
     </KeyboardAvoidingView>
   );
 }
@@ -363,9 +358,7 @@ const styles = StyleSheet.create({
   send: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   sendOff: { backgroundColor: colors.silver },
   stop: { backgroundColor: colors.danger },
-  scrim: { flex: 1, backgroundColor: colors.scrim },
-  sheet: { maxHeight: "75%", backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
-  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
+  sheetBody: { gap: spacing.md, flexShrink: 1 },
   areaList: { flexGrow: 0 },
   area: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
 });

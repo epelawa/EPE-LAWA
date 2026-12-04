@@ -113,7 +113,7 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
     retireExpo.set(token, () => db.from("mobile_devices").delete().eq("id", id));
   }
   if (expoTokens.length) {
-    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: topic }).catch(() => null);
+    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: topic, image: payload.image ? new URL(payload.image, siteUrl).href : undefined }).catch(() => null);
     if (!outcomes) return null;
     for (const [token, state] of outcomes) {
       if (state === "sent") sent += 1;

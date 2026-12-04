@@ -18,14 +18,30 @@ export async function reviewBusiness(formData: FormData): Promise<void> {
   const status = value(formData, "status");
   const note = value(formData, "note");
   const evidence = value(formData, "evidence");
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !["reviewing", "published", "rejected"].includes(status) || note.length < 5 || note.length > 1000 || (status === "published" && (evidence.length < 10 || evidence.length > 2000))) {
+  const verify = formData.get("verify") === "on";
+  // The Verified badge and its note are optional: staff may publish an unverified listing.
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !["reviewing", "published", "rejected"].includes(status) || note.length < 5 || note.length > 1000 || evidence.length > 2000) {
     return await redirect(adminHref("/business-review?error=invalid"));
   }
-  const { error } = await db.rpc("business_review_decide", { p_business_id:id, p_status:status, p_note:note, p_evidence:evidence || null });
+  const { error } = await db.rpc("business_review_decide", { p_business_id:id, p_status:status, p_note:note, p_evidence:evidence || null, p_verify: verify });
   if (error) return await redirect(adminHref("/business-review?error=action-failed"));
   revalidatePath(adminHref("/business-review"));
   revalidatePath("/business-directory");
   return await redirect(adminHref("/business-review?updated=1"));
+}
+
+/** Show or hide the Verified badge on a published listing. */
+export async function setBusinessVerified(formData: FormData): Promise<void> {
+  const db = await createStaffClient();
+  const id = value(formData, "business_id");
+  const verified = value(formData, "verified") === "yes";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return await redirect(adminHref("/business-review?error=invalid"));
+  const { error } = await db.rpc("business_set_verified", { p_business_id: id, p_verified: verified, p_note: null });
+  if (error) return await redirect(adminHref("/business-review?error=action-failed"));
+  revalidatePath(adminHref("/business-review"));
+  revalidatePath("/business-directory");
+  revalidatePath("/");
+  return await redirect(adminHref(`/business-review?verified=${verified ? "yes" : "no"}`));
 }
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -59,7 +75,7 @@ export async function staffCreateBusiness(_prev: StaffCreateState, formData: For
   if ((phone && !phoneRx.test(phone)) || (whatsapp && !phoneRx.test(whatsapp))) return { status: "error", message: "Enter a valid phone number (digits, spaces, () and -)." };
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { status: "error", message: "Enter a valid email address." };
   if (website && !/^https:\/\//.test(website)) return { status: "error", message: "The website address must start with https://" };
-  if (verify && evidence.length < 10) return { status: "error", message: "To mark it Verified, record how it was checked (at least 10 characters)." };
+  if (evidence.length > 2000) return { status: "error", message: "The verification note is too long (2,000 characters at most)." };
   const logoUrl = field("logo_url");
   if (logoUrl && !/^https:\/\//.test(logoUrl)) return { status: "error", message: "The logo link must start with https://" };
   let logoKey: string | null = logoUrl || null;

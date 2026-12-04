@@ -11,9 +11,9 @@ const LOGO_RATIO = 514 / 910;
 /**
  * Branded launch animation. The native splash (cloud background + logo) hands
  * over to this view on the same background with the logo at the same size, so
- * there is no flash: the logo grows out of the native icon with a spring,
- * broadcast waves pulse out behind it, the tagline rises in, then the whole
- * layer lifts away to reveal the app once `ready`.
+ * there is no flash: the logo grows out of the native icon with a gentle
+ * spring while one soft halo settles behind it (no looping pulse), the tagline
+ * rises in, then the layer fades and lifts away to reveal the app once `ready`.
  * Reduced-motion users get a quick fade instead.
  */
 export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boolean; reduceMotion: boolean; onFinish: () => void }) {
@@ -21,7 +21,7 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
   const logoWidth = Math.min(300, width * 0.72);
   const intro = useRef(new Animated.Value(0)).current;
   const tagline = useRef(new Animated.Value(0)).current;
-  const waves = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const halo = useRef(new Animated.Value(0)).current;
   const exit = useRef(new Animated.Value(0)).current;
   const [introDone, setIntroDone] = useState(false);
 
@@ -31,32 +31,23 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
     if (reduceMotion) {
       intro.setValue(1);
       tagline.setValue(1);
+      halo.setValue(1);
       setIntroDone(true);
       return;
     }
-    const waveLoops = waves.map((value, index) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(index * 450),
-          Animated.timing(value, { toValue: 1, duration: 1500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-          Animated.timing(value, { toValue: 0, duration: 0, useNativeDriver: true }),
-        ]),
-      ),
-    );
-    waveLoops.forEach((loop) => loop.start());
+    Animated.timing(halo, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     Animated.sequence([
-      Animated.spring(intro, { toValue: 1, friction: 6, tension: 50, useNativeDriver: true }),
+      Animated.spring(intro, { toValue: 1, damping: 16, stiffness: 120, mass: 1, useNativeDriver: true }),
       Animated.timing(tagline, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.delay(250),
     ]).start(() => setIntroDone(true));
-    return () => waveLoops.forEach((loop) => loop.stop());
   }, [reduceMotion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!ready || !introDone) return;
     Animated.timing(exit, {
       toValue: 1,
-      duration: reduceMotion ? 180 : 520,
+      duration: reduceMotion ? 180 : 420,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     }).start(() => onFinish());
@@ -66,32 +57,30 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
   const nativeLogo = 260 * (590 / 1024);
   const logoScale = intro.interpolate({ inputRange: [0, 1], outputRange: [nativeLogo / logoWidth, 1] });
   const layerOpacity = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const layerScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+  const layerScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+  const layerLift = exit.interpolate({ inputRange: [0, 1], outputRange: [0, -24] });
   const taglineShift = tagline.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
 
   return (
     <Animated.View
       pointerEvents={ready && introDone ? "none" : "auto"}
-      style={[StyleSheet.absoluteFill, styles.layer, { opacity: layerOpacity, transform: [{ scale: layerScale }] }]}
+      style={[StyleSheet.absoluteFill, styles.layer, { opacity: layerOpacity, transform: [{ translateY: layerLift }, { scale: layerScale }] }]}
       accessibilityLabel="EPE LAWA is starting"
     >
       <LinearGradient colors={[colors.cloud, colors.cloud, colors.mist]} style={StyleSheet.absoluteFill} />
       <View style={styles.center}>
-        {waves.map((value, index) => (
-          <Animated.View
-            key={index}
-            style={[
-              styles.wave,
-              {
-                width: logoWidth,
-                height: logoWidth,
-                borderRadius: logoWidth / 2,
-                opacity: value.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.28, 0] }),
-                transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.7] }) }],
-              },
-            ]}
-          />
-        ))}
+        <Animated.View
+          style={[
+            styles.halo,
+            {
+              width: logoWidth * 1.25,
+              height: logoWidth * 1.25,
+              borderRadius: (logoWidth * 1.25) / 2,
+              opacity: halo.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }),
+              transform: [{ scale: halo.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
+            },
+          ]}
+        />
         <Animated.Image
           source={LOGO}
           resizeMode="contain"
@@ -111,7 +100,7 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
 const styles = StyleSheet.create({
   layer: { zIndex: 1000, elevation: 1000 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  wave: { position: "absolute", borderWidth: 2, borderColor: colors.cobalt },
+  halo: { position: "absolute", backgroundColor: colors.white },
   footer: { position: "absolute", bottom: spacing.xxxl + spacing.lg, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: spacing.sm },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },
 });
