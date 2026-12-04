@@ -267,8 +267,21 @@ export default function AccountScreen() {
             note={notifications.enabled ? "On for this phone" : "Off"}
             right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} {...toggleColors} accessibilityLabel="Push notifications" />}
           />
-          <Row icon="newspaper-outline" label="News alerts" note="Breaking and important stories" right={<Switch value={notifications.topics.news} onValueChange={(v) => void setTopic("news", v)} {...toggleColors} accessibilityLabel="News alerts" />} />
-          <Row icon="radio-outline" label="Radio reminders" note="When programmes go on air" right={<Switch value={notifications.topics.radio} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />} />
+          {/* Topics only mean something while push is on: show them off and greyed until it is (the saved choice is kept). */}
+          <View style={!notifications.enabled ? styles.topicsOff : undefined}>
+            <Row
+              icon="newspaper-outline"
+              label="News alerts"
+              note={notifications.enabled ? "Breaking and important stories" : "Turn on push notifications first"}
+              right={<Switch value={notifications.enabled && notifications.topics.news} disabled={!notifications.enabled} onValueChange={(v) => void setTopic("news", v)} {...toggleColors} accessibilityLabel="News alerts" />}
+            />
+            <Row
+              icon="radio-outline"
+              label="Radio reminders"
+              note={notifications.enabled ? "When programmes go on air" : "Turn on push notifications first"}
+              right={<Switch value={notifications.enabled && notifications.topics.radio} disabled={!notifications.enabled} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />}
+            />
+          </View>
           <Row icon="flask-outline" label="Send a test alert" note={testNote ?? "Check that this phone shows EPE LAWA alerts"} onPress={() => void testAlert()} />
           <Row icon="settings-outline" label="Phone notification settings" onPress={() => void Linking.openSettings()} />
         </Group>
@@ -308,6 +321,7 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  topicsOff: { opacity: 0.5 },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },

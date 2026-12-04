@@ -18,6 +18,7 @@ export type SquareThread = {
   is_pinned: boolean | null;
   category_id: string | null;
   category_label: string | null;
+  created_at?: string | null;
 };
 
 export type SquareAuthor = {
@@ -45,6 +46,15 @@ export type SquareThreadDetail = {
   category_label: string | null;
   created_at: string | null;
   posts: SquarePost[];
+};
+
+export type SquarePoll = {
+  id: string;
+  question: string;
+  closes_at: string | null;
+  options: { id: string; label: string; votes: number }[];
+  /** The signed-in member's option, if they voted. */
+  myChoice: string | null;
 };
 
 export const REPORT_REASONS = [
