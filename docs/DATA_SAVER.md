@@ -6,8 +6,8 @@ and **only ever show savings this phone has actually measured**.
 ## Measuring (Account › Data usage)
 
 - **Android:** real bytes from the OS per-app counters (`TrafficStats` for EPE LAWA's UID —
-  `frontend/apps/mobile/modules/epe-traffic`). The app samples them on screen changes and every
-  minute while the app is open, then books each delta to the activity running at the time:
+  `frontend/apps/mobile/modules/epe-traffic`). The app samples them every 30 seconds while the app is
+  open or playing/downloading (no timer when idle), then books each delta to the activity running at the time:
   live video › radio › past-show download › news reading › background. Mobile data vs Wi-Fi comes from NetInfo.
 - **Downloads:** exact file bytes from the downloader.
 - **iOS / Expo Go:** no per-app counters, so usage is an **estimate** from stream bitrates and file sizes;
@@ -30,7 +30,7 @@ Code: `src/features/data/usage-core.ts` (`measuredSaving`, `MIN_RATE_SECONDS`), 
 | Live on Home | Autoplays muted while live | Autoplays muted at the lowest rendition | — |
 | Other video | — | Never autoplays | One extra tap |
 | Radio | Station stream (128–192 kbit/s MP3) | Our relay, 32 kbit/s mono HE-AAC (`infra/radio-relay`), when configured | Mono, AM-radio-like treble |
-| Caching | 2–5 min freshness, refresh on focus/reconnect | 15 min freshness, no refresh on focus/reconnect | News appears a few minutes later |
+| Caching | 2 min freshness, refresh on focus/reconnect | 15 min freshness, no refresh on focus/reconnect | News appears a few minutes later |
 | Background | Trending refreshes every 5 min | No timed refresh | Pull to refresh instead |
 
 ## Measured so far
