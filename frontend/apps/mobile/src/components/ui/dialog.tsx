@@ -117,7 +117,7 @@ function DialogCard({ request }: { request: DialogRequest }) {
       {/* Android gives a Modal its own window: keep the status bar visible and light there too. */}
       <StatusBar style="light" hidden={false} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-        <BlurView intensity={24} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={24} tint="dark" blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={() => finish(cancelId)} accessibilityLabel="Close" />
       </Animated.View>
       <View style={styles.center} pointerEvents="box-none">
@@ -196,7 +196,7 @@ function ToastPill({ item }: { item: Toast }) {
         { bottom: insets.bottom + 92, opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
       ]}
     >
-      <BlurView intensity={40} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} />
       {item.icon ? <Ionicons name={item.icon} size={18} color={colors.white} /> : null}
       <AppText variant="small" tone="inverse">
         {item.message}

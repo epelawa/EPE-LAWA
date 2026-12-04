@@ -78,7 +78,7 @@ export function Sheet({
       {/* Android gives a Modal its own window: keep the status bar visible and light there too. */}
       <StatusBar style="light" hidden={false} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-        <BlurView intensity={28} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={28} tint="dark" blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
       </Animated.View>
       {/* The status bar stays readable above the frosted backdrop. */}
