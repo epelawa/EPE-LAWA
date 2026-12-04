@@ -76,3 +76,18 @@ test("extras are wired into the screens", () => {
   assert.match(mobile("app/saved.tsx"), /filterLibrary\(all, find\)/);
   assert.match(mobile("app/(tabs)/home/index.tsx"), /<WhatsNew \/>/);
 });
+
+test("Play launch: AI answers can be flagged in-app, Google members can delete their account, and the public deletion page is listed", () => {
+  const mapAi = mobile("app/map-ai/index.tsx");
+  assert.match(mapAi, /accessibilityLabel="Report answer"/);
+  const client = mobile("src/features/map-ai/client.ts");
+  assert.match(client, /siteRequest<[^>]+>\("\/api\/map\/corrections"/);
+  const removal = mobile("app/security/delete-account.tsx");
+  assert.match(removal, /needsPassword = accountHasPassword\(session\)/);
+  const site = fileURLToPath(new URL("../apps/main/", import.meta.url));
+  assert.ok(existsSync(site + "app/delete-account/page.tsx"));
+  assert.match(readFileSync(site + "app/api/auth/mobile/route.ts", "utf8"), /REAUTH_WINDOW_MS/);
+  assert.match(readFileSync(site + "app/privacy/page.tsx", "utf8"), /href="\/delete-account"/);
+  const manifest = JSON.parse(mobile("app.json")).expo;
+  for (const blocked of ["android.permission.READ_MEDIA_IMAGES", "com.google.android.gms.permission.AD_ID"]) assert.ok(manifest.android.blockedPermissions.includes(blocked), blocked);
+});

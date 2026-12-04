@@ -9,14 +9,14 @@ import { AppText } from "../../src/components/ui/text";
 import { SearchBar } from "../../src/components/ui/search-bar";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
 import { AnswerBody } from "../../src/features/map-ai/answer";
-import { askMapAssistant } from "../../src/features/map-ai/client";
+import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { searchAreas } from "../../src/features/map-ai/areas";
 import type { AssistantEvent, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
 import { colors, radius, shadow, spacing, tileGradients } from "../../src/theme";
 import { Sheet } from "../../src/components/ui/sheet";
 import { IconButton } from "../../src/components/ui/icon-button";
-import { confirmDialog, showToast } from "../../src/components/ui/dialog";
+import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { useMapAiHistory } from "../../src/features/map-ai/history";
 import { answerText as plainAnswer, historyBucket, newConversationId, type ChatMessage } from "../../src/features/map-ai/history-core";
@@ -138,6 +138,24 @@ export default function MapAiScreen() {
     setConversationId(found.id);
     setError("");
     setHistoryOpen(false);
+  };
+
+  const reportAnswer = async (index: number, message: Message) => {
+    const choice = await showDialog({
+      title: "Report this answer",
+      message: "Map AI answers are generated automatically. Tell us what is wrong and a person will review it. Your name and location are not sent.",
+      icon: "flag-outline",
+      actions: [
+        { id: "cancel", label: "Cancel", style: "cancel" },
+        { id: "wrong", label: "Wrong or misleading" },
+        { id: "offensive", label: "Offensive or harmful", style: "destructive" },
+      ],
+    });
+    if (choice !== "wrong" && choice !== "offensive") return;
+    const question = [...messages.slice(0, index)].reverse().find((item) => item.role === "user")?.text ?? "";
+    const result = await reportMapAnswer(question, plainAnswer(message), choice as AnswerReportReason);
+    if (result.ok) haptic.success();
+    showToast(result.message, { icon: result.ok ? "checkmark-circle-outline" : "alert-circle-outline" });
   };
 
   const toggleSpeak = (index: number, message: Message) => {
@@ -369,6 +387,15 @@ export default function MapAiScreen() {
                     style={styles.answerAction}
                   >
                     <Ionicons name="share-social-outline" size={16} color={colors.royalSteel} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void reportAnswer(index, message)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Report answer"
+                    style={styles.answerAction}
+                  >
+                    <Ionicons name="flag-outline" size={16} color={colors.royalSteel} />
                   </Pressable>
                   {index === messages.length - 1 && !streaming ? (
                     <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask again" style={styles.answerAction}>

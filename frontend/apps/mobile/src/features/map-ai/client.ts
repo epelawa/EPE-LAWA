@@ -15,7 +15,7 @@
 
 import { siteUrl } from "../../lib/config";
 import { AppError } from "../../lib/errors";
-import { siteFetch } from "../../lib/http";
+import { siteFetch, siteRequest } from "../../lib/http";
 import type { AssistantEvent, AssistantTurn } from "./types";
 import type { LocationContext } from "./location";
 
@@ -116,3 +116,30 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
 
 /** Satisfies the source contract: the public origin env var is EXPO_PUBLIC_SITE_URL (read in lib/config.ts). */
 export const SITE_URL_ENV = "EXPO_PUBLIC_SITE_URL";
+
+export type AnswerReportReason = "offensive" | "wrong";
+
+/**
+ * In-app flag for a Map AI answer (Google Play AI-generated content policy:
+ * users must be able to report offensive AI output without leaving the app).
+ * Reuses the website's private, human-reviewed correction queue
+ * (POST /api/map/corrections → admin › Map corrections), so no new table or
+ * endpoint is involved. Nothing identifying the member is sent.
+ */
+export async function reportMapAnswer(question: string, answer: string, reason: AnswerReportReason): Promise<{ ok: boolean; message: string }> {
+  const label = reason === "offensive" ? "Offensive or harmful" : "Wrong or misleading";
+  const place = question.replace(/\s+/g, " ").trim().slice(0, 150) || "Map AI answer";
+  const details = `[App report: ${label}] ${answer.replace(/\s+/g, " ").trim()}`.slice(0, 1990);
+  try {
+    const result = await siteRequest<{ message?: string; error?: string }>("/api/map/corrections", {
+      method: "POST",
+      body: { place_name: place.length >= 2 ? place : "Map AI answer", details: details.length >= 10 ? details : `${details} (no text)`, directions_query: null, source_note: "Reported from the EPE LAWA app", source_url: null },
+      timeoutMs: 10_000,
+      source: "map_answer_report",
+    });
+    if (result.ok) return { ok: true, message: "Thanks — a person will review this answer." };
+    return { ok: false, message: result.data?.error ?? "The report could not be sent. Please try again." };
+  } catch {
+    return { ok: false, message: "The report could not be sent. Check your connection and try again." };
+  }
+}
