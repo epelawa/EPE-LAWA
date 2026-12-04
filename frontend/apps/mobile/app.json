@@ -16,6 +16,7 @@
     },
     "plugins": [
       "./plugins/with-android-size",
+      "./plugins/with-notification-channel-names",
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
