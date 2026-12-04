@@ -54,3 +54,16 @@ export function stationById(id: StationId): RadioStation {
 export function stationLabel(station: RadioStation): string {
   return `${station.name} ${station.frequency}`;
 }
+
+/**
+ * The station's low-data stream from our own relay (infra/radio-relay):
+ * 32 kbit/s mono HE-AAC instead of the station's 128–192 kbit/s MP3.
+ * Null when the relay is not configured for this build.
+ */
+export function lowDataUrl(station: RadioStation, base: string | null): string | null {
+  return base ? `${base}/${station.id}.aac` : null;
+}
+
+/** Nominal stream bitrates (kbit/s) — only used to estimate usage where the phone cannot count bytes. */
+export const STREAM_KBPS: Record<StationId, number> = { lagos: 192, guts: 128, eagle: 128 };
+export const LOW_DATA_KBPS = 32;

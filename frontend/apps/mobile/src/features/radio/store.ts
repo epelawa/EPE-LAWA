@@ -26,7 +26,9 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import NetInfo from "@react-native-community/netinfo";
 import { create } from "zustand";
-import { STATIONS, stationById, stationLabel, type RadioStation, type StationId } from "./stations";
+import { STATIONS, lowDataUrl, stationById, stationLabel, type RadioStation, type StationId } from "./stations";
+import { RADIO_LOW_DATA_BASE } from "../../lib/config";
+import { usePrefs } from "../library/prefs";
 import { readJson, writeJson } from "../../lib/storage";
 
 export type PlaybackStatus = "idle" | "connecting" | "playing" | "paused" | "slow" | "error" | "offline";
@@ -40,6 +42,8 @@ export type RadioSnapshot = {
   miniHidden: boolean;
   /** When the sleep timer will stop playback (ms epoch), or null. */
   sleepAt: number | null;
+  /** The current session plays the low-data relay stream. */
+  lowData: boolean;
 };
 
 type RadioStore = RadioSnapshot & {
@@ -60,12 +64,16 @@ const SLOW_AFTER_MS = 8000;
 /** Remote artwork for the lock-screen notification. */
 const BRAND_ARTWORK_URL = "https://epelawa.com/brand-logo.webp";
 
+/** Other audio (downloaded past shows) registers here so it stops before the radio starts. */
+export const radioHooks: { beforePlay: () => void } = { beforePlay: () => undefined };
+
 export const useRadioStore = create<RadioStore>((set, get) => ({
   stationId: "lagos",
   status: "idle",
   started: false,
   miniHidden: false,
   sleepAt: null,
+  lowData: false,
 
   play: async () => {
     const net = await NetInfo.fetch();
@@ -76,6 +84,7 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     attempt += 1;
     const id = attempt;
     const station = stationById(get().stationId);
+    radioHooks.beforePlay();
     set({ status: "connecting", started: true, miniHidden: false });
     try {
       await setAudioModeAsync({
@@ -89,7 +98,10 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     clearReleaseTimer();
     try {
       const player = ensurePlayer(set, get);
-      player.replace({ uri: station.streamUrl });
+      // Data Saver: our 32 kbit/s relay when this build has one (see infra/radio-relay).
+      const low = usePrefs.getState().dataSaver ? lowDataUrl(station, RADIO_LOW_DATA_BASE) : null;
+      set({ lowData: Boolean(low) });
+      player.replace({ uri: low ?? station.streamUrl });
       activateLockScreen(player, station);
       armSlowTimer(id, set, get);
       player.play();

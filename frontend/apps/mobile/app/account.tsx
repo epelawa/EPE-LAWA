@@ -291,9 +291,11 @@ export default function AccountScreen() {
           <Row
             icon="cellular-outline"
             label="Data saver"
-            note={dataSaver ? "Story pictures load only on Wi-Fi" : "Pictures load on Wi-Fi and mobile data"}
+            note={dataSaver ? "On: smaller pictures, no video autoplay, lowest live quality, less background refresh" : "Off: full-quality pictures and video"}
             right={<Switch value={dataSaver} onValueChange={(v) => { haptic.select(); setDataSaver(v); }} {...toggleColors} accessibilityLabel="Data saver" />}
           />
+          <Row icon="stats-chart-outline" label="Data usage" note="News, live video, radio and downloads — by day and month" onPress={() => router.push("/data-usage")} />
+          <Row icon="download-outline" label="Past shows" note="Downloaded recordings play offline" onPress={() => router.push("/past-shows")} />
           <Row
             icon="folder-open-outline"
             label="Offline copies"

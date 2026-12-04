@@ -20,6 +20,10 @@ import { useRadioStore } from "../src/features/radio/store";
 import { MaintenanceGate } from "../src/features/maintenance/maintenance";
 import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
 import { usePrefs } from "../src/features/library/prefs";
+import { wireDataSaver } from "../src/features/data/saver";
+import { startDataMeter } from "../src/features/data/meter";
+import { useDownloads } from "../src/features/recordings/downloads";
+import "../src/features/recordings/player";
 import { DialogHost } from "../src/components/ui/dialog";
 import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
@@ -113,7 +117,9 @@ function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     // On-phone library (saved stories, history, text size) and the last radio station.
     void useLibrary.getState().load();
-    void usePrefs.getState().load();
+    void usePrefs.getState().load().then(wireDataSaver);
+    void startDataMeter();
+    void useDownloads.getState().hydrate();
     void useRadioStore.getState().restore();
   }, []);
 
@@ -178,6 +184,8 @@ export default function RootLayout() {
               <Stack.Screen name="profile/edit" />
               <Stack.Screen name="weather" />
               <Stack.Screen name="live" />
+              <Stack.Screen name="past-shows" />
+              <Stack.Screen name="data-usage" />
               <Stack.Screen name="emergency" />
               <Stack.Screen name="+not-found" />
             </Stack>

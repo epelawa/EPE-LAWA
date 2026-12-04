@@ -21,6 +21,8 @@ import { appTotalBytes } from "../../../modules/epe-traffic";
 import { readJson, writeJson } from "../../lib/storage";
 import { addUsage, attribute, emptyUsage, normaliseUsage, type RatedCategory, type UsageCategory, type UsageState } from "./usage-core";
 import { dataSaverOn } from "./saver";
+import { isActive, useRadioStore } from "../radio/store";
+import { LOW_DATA_KBPS, STREAM_KBPS } from "../radio/stations";
 
 const FILE = "data-usage.v1";
 const TICK_MS = 30_000;
@@ -173,5 +175,11 @@ export async function startDataMeter(): Promise<void> {
     syncTick();
     if (!active) schedulePersist(true);
   });
+  const radioNow = () => {
+    const radio = useRadioStore.getState();
+    setRadioActive(isActive(radio.status), radio.lowData ? LOW_DATA_KBPS : STREAM_KBPS[radio.stationId]);
+  };
+  useRadioStore.subscribe(radioNow);
+  radioNow();
   syncTick();
 }

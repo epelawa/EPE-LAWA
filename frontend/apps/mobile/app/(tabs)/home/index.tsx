@@ -31,6 +31,8 @@ import { stationLabel, stationById } from "../../../src/features/radio/stations"
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
 import { haptic } from "../../../src/lib/haptics";
 import { LiveStrip } from "../../../src/features/live/live-strip";
+import { HomeLive } from "../../../src/features/live/home-live";
+import { useDataSaverEnabled } from "../../../src/features/data/saver";
 import { WhatsNew } from "../../../src/features/library/whats-new";
 
 const LOGO = require("../../../assets/brand-logo.png");
@@ -66,6 +68,7 @@ function Section<T>({
 const HOME_SECTIONS = ["latest", "trending", "square", "businesses", "people"] as const;
 
 const SHORTCUTS = [
+  { key: "live", label: "Live", note: "Watch & past shows", icon: "videocam", colors: ["#D63B3B", "#8E1F1F"], href: "/live" },
   { key: "map", label: "Map AI", note: "Find your way", icon: "navigate", colors: tileGradients.blue, href: "/map-ai" },
   { key: "radio", label: "Radio", note: "Listen live", icon: "radio", colors: tileGradients.orange, href: "/(tabs)/radio" },
   { key: "square", label: "Square", note: "Join the talk", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },
@@ -83,10 +86,12 @@ export default function HomeScreen() {
   const openNotifications = useNotificationStore((s) => s.openModal);
   const radio = useRadioStore();
   const [refreshing, setRefreshing] = useState(false);
+  // Data Saver: no timed re-ranking in the background (pull to refresh still works).
+  const saver = useDataSaverEnabled();
 
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
   // Latest stories ranked by views, comments and likes; re-ranked every 5 minutes while the app is open.
-  const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending(), staleTime: 5 * 60 * 1000, refetchInterval: 5 * 60 * 1000 });
+  const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending(), staleTime: 5 * 60 * 1000, refetchInterval: saver ? false : 5 * 60 * 1000 });
   const square = useQuery({ queryKey: ["home", "square"], queryFn: () => fetchSquarePreview() });
   const businesses = useQuery({ queryKey: ["home", "businesses"], queryFn: () => fetchFeaturedBusinesses() });
   const people = useQuery({ queryKey: ["home", "people"], queryFn: () => fetchHomePeople() });
@@ -149,7 +154,7 @@ export default function HomeScreen() {
           {SHORTCUTS.map((item) => (
             <Pressable
               key={item.key}
-              onPress={() => (item.key === "map" ? router.push("/map-ai") : router.navigate(item.href))}
+              onPress={() => { haptic.tap(); if (item.key === "map" || item.key === "live") router.push(item.href); else router.navigate(item.href); }}
               accessibilityRole="button"
               accessibilityLabel={`${item.label}: ${item.note}`}
               style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}
@@ -167,6 +172,7 @@ export default function HomeScreen() {
 
       <View style={styles.body}>
         {/* Live News: on-air card + breaking ticker (hidden when there is nothing to say) */}
+        <HomeLive />
         <LiveStrip />
         <WhatsNew />
 
