@@ -3,7 +3,7 @@ const illustrations = ["refresh", "tools", "clock", "shield"] as const;
 export type Illustration = (typeof illustrations)[number];
 
 export function isGateExempt(path: string): boolean {
-  return path === "/admin" || path.startsWith("/admin/") || path.startsWith("/_next/static/") || path === "/brand-logo.webp";
+  return path === "/admin" || path.startsWith("/admin/") || path.startsWith("/_next/static/") || path === "/brand-logo.webp" || path.startsWith("/.well-known/");
 }
 /** Short edge cache so the gate stays near-real-time without an RPC on every request. */
 export const MAINTENANCE_CACHE_TTL_MS = 10_000;

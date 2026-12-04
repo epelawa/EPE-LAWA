@@ -160,3 +160,49 @@ export async function deleteRecordings(uid: string, since: string | null, until:
   }
   return removed;
 }
+
+export type Recording = { uid: string; created: string; duration: number };
+export type AudioDownload = { status: "ready" | "inprogress" | "error"; url: string | null; percent: number };
+
+/** Recordings the input made inside [since, until], longest first (for offering a past show). */
+export async function recordingsInWindow(uid: string, since: string, until: string): Promise<Recording[]> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(uid)) return [];
+  const after = Date.parse(since);
+  const before = Date.parse(until);
+  if (!Number.isFinite(after) || !Number.isFinite(before) || before < after) return [];
+  const list = await call<Array<{ uid?: string; created?: string; duration?: number }>>(config, `/live_inputs/${uid}/videos`);
+  if (!list.ok || !Array.isArray(list.result)) return [];
+  return list.result.slice(0, 100).flatMap((video) => {
+    if (!video.uid || !UID.test(video.uid) || !video.created) return [];
+    const created = Date.parse(video.created);
+    if (!Number.isFinite(created) || created < after || created > before) return [];
+    return [{ uid: video.uid, created: video.created, duration: Math.max(0, Math.round(Number(video.duration) || 0)) }];
+  }).sort((a, b) => b.duration - a.duration);
+}
+
+function audioFrom(result: unknown): AudioDownload | null {
+  const audio = (result as { audio?: { status?: string; url?: string; percentComplete?: number } } | null)?.audio;
+  if (!audio || (audio.status !== "ready" && audio.status !== "inprogress" && audio.status !== "error")) return null;
+  const url = typeof audio.url === "string" && /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\/[0-9a-f]{32}\/downloads\/audio\.m4a$/.test(audio.url) ? audio.url : null;
+  return { status: audio.status, url, percent: Math.max(0, Math.min(100, Number(audio.percentComplete) || 0)) };
+}
+
+/**
+ * Asks Cloudflare for an audio-only M4A of a recording (POST /downloads/audio).
+ * Audio is a fraction of the video size, so offline listeners download far less.
+ * Each download is billed by Cloudflare as minutes served, like one viewing.
+ */
+export async function createAudioDownload(videoUid: string): Promise<AudioDownload | null> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(videoUid)) return null;
+  const result = await call<unknown>(config, `/${videoUid}/downloads/audio`, { method: "POST" });
+  return result.ok ? audioFrom(result.result) : null;
+}
+
+export async function audioDownloadStatus(videoUid: string): Promise<AudioDownload | null> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(videoUid)) return null;
+  const result = await call<unknown>(config, `/${videoUid}/downloads`, {}, 2_500);
+  return result.ok ? audioFrom(result.result) : null;
+}

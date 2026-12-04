@@ -3,7 +3,7 @@ import { createStaffClient } from "../../../lib/supabase";
 import { inputConnected, streamConfig } from "../../../lib/cloudflare-stream";
 import ConfirmSubmit from "../../../components/confirm-submit";
 import IngestReveal from "./ingest-reveal";
-import { addTicker, clearTicker, createBroadcast, deleteBroadcast, endBroadcast, goLive, pauseBroadcast, switchOffIngest } from "./actions";
+import { addTicker, clearTicker, createBroadcast, deleteBroadcast, endBroadcast, goLive, offerDownload, pauseBroadcast, refreshDownloadStatuses, switchOffIngest, withdrawDownload } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -35,6 +35,9 @@ const STATUS: Record<string, { tone: "success" | "danger" | "warning"; text: str
   unconfigured: { tone: "danger", text: "Cloudflare Stream is not configured on the server yet. See the setup steps on this page." },
   cloudflare: { tone: "danger", text: "Cloudflare did not accept the request. Check the API token has Stream:Edit and try again." },
   failed: { tone: "danger", text: "The change could not be saved. Reload and try again." },
+  "download-offered": { tone: "success", text: "Past show offered. Cloudflare is making the audio file; it appears in the app’s Past shows once ready (reload this page to check)." },
+  "download-withdrawn": { tone: "success", text: "Past show withdrawn from the app. Phones that already downloaded it keep their copy." },
+  "no-recording": { tone: "danger", text: "Cloudflare has no recording for this broadcast. Only broadcasts with “Keep recording” on, ended in the last 30 days, can be offered." },
 };
 
 function minutesSince(iso: string | null): number {
@@ -44,15 +47,22 @@ function minutesSince(iso: string | null): number {
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ live?: string }> }) {
   const params = await searchParams;
   const db = await createStaffClient();
-  const cap = await db.rpc("has_capability", { p_capability: "article.publish" });
+  const [cap, admin] = await Promise.all([
+    db.rpc("has_capability", { p_capability: "article.publish" }),
+    db.rpc("has_capability", { p_capability: "admin.access" }),
+  ]);
   const intro = <PageIntro title="Live News" description="Go live on the website and the Android app with Cloudflare Stream, and run the breaking-news ticker." />;
-  if (cap.error || cap.data !== true) return <PageFrame className="ui-stack">{intro}<Notice tone="danger" role="alert">The article.publish capability is required.</Notice></PageFrame>;
+  if (cap.error || cap.data !== true || admin.error || admin.data !== true) return <PageFrame className="ui-stack">{intro}<Notice tone="danger" role="alert">Live News is for administrators with the article.publish capability.</Notice></PageFrame>;
 
   const [{ data: rows }, { data: tickers }] = await Promise.all([
     db.from("live_broadcasts").select("id,title,summary,status,cf_input_uid,max_minutes,record,likes,started_at,paused_at,ended_at,created_at").order("created_at", { ascending: false }).limit(12),
     db.from("news_ticker").select("id,text,url,tone,expires_at,created_at").eq("active", true).order("created_at", { ascending: false }).limit(20),
   ]);
   const list = (rows ?? []) as Broadcast[];
+  const { data: offeredRows } = await db.from("live_recordings").select("id,broadcast_id,video_uid,status,expires_at").in("broadcast_id", list.map((row) => row.id).length ? list.map((row) => row.id) : ["00000000-0000-0000-0000-000000000000"]);
+  const offeredList = (offeredRows ?? []) as Array<{ id: string; broadcast_id: string; video_uid: string; status: string; expires_at: string }>;
+  await refreshDownloadStatuses(offeredList);
+  const offered = new Map(offeredList.map((row) => [row.broadcast_id, row]));
   const current = list.find((row) => row.status === "live" || row.status === "paused") ?? list.find((row) => row.status === "ready") ?? null;
   const past = list.filter((row) => row !== current && row.status === "ended");
   const activeTicker = ((tickers ?? []) as Ticker[]).filter((t) => !t.expires_at || Date.parse(t.expires_at) > Date.now());
@@ -163,6 +173,14 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                 <strong>{row.title}</strong>
                 <span className="ui-muted">{row.started_at && row.ended_at ? `${Math.round((Date.parse(row.ended_at) - Date.parse(row.started_at)) / 60_000)} min` : "never went live"} · {row.likes} likes</span>
                 {row.cf_input_uid && row === past[0] ? <form action={switchOffIngest}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Switching off…" className="btn-secondary" useLegacyClasses>Switch off ingest</SubmitButton></form> : null}
+                {offered.get(row.id) ? (
+                  <>
+                    <span className="ui-muted">Past show: {offered.get(row.id)?.status === "processing" ? "preparing audio…" : offered.get(row.id)?.status === "error" ? "Cloudflare could not make the audio" : "in the app"}</span>
+                    <form action={withdrawDownload}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Withdrawing…" className="btn-secondary" useLegacyClasses>Withdraw download</SubmitButton></form>
+                  </>
+                ) : row.record && row.ended_at && Date.now() - Date.parse(row.ended_at) < 29 * 86_400_000 ? (
+                  <form action={offerDownload}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Preparing…" className="btn-secondary" useLegacyClasses>Offer as download</SubmitButton></form>
+                ) : null}
                 <form action={deleteBroadcast}><input type="hidden" name="id" value={row.id} /><SubmitButton pendingLabel="Removing…" className="btn-secondary" useLegacyClasses>Remove</SubmitButton></form>
               </li>
             ))}

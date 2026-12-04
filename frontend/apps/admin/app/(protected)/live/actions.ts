@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
-import { deleteRecordings, ensureLiveInput, ingestDetails, setInputEnabled } from "../../../lib/cloudflare-stream";
+import { audioDownloadStatus, createAudioDownload, deleteRecordings, ensureLiveInput, ingestDetails, recordingsInWindow, setInputEnabled } from "../../../lib/cloudflare-stream";
 import { cronDatabase } from "../../../../main/lib/cron-database";
 import { fanoutPush } from "../../../../main/lib/push-fanout";
 
@@ -23,9 +23,13 @@ async function finish(status: string): Promise<never> {
   return await redirect(adminHref(`/live?live=${encodeURIComponent(status)}`));
 }
 
+/** Live News is admin-only: full admin access (the /admin gate) plus publishing rights. */
 async function allowed(db: Db): Promise<boolean> {
-  const { data, error } = await db.rpc("has_capability", { p_capability: "article.publish" });
-  return !error && data === true;
+  const [publish, admin] = await Promise.all([
+    db.rpc("has_capability", { p_capability: "article.publish" }),
+    db.rpc("has_capability", { p_capability: "admin.access" }),
+  ]);
+  return !publish.error && publish.data === true && !admin.error && admin.data === true;
 }
 
 async function lastInput(db: Db): Promise<string | null> {
@@ -231,4 +235,65 @@ export async function revealIngest(id: string): Promise<IngestView> {
   if (details.state === "unconfigured") return { ok: false, message: "Cloudflare Stream is not configured on the server." };
   if (details.state !== "ready") return { ok: false, message: "Cloudflare did not return the ingest details. Try again in a moment." };
   return { ok: true, rtmpsUrl: details.rtmpsUrl, streamKey: details.streamKey, srtUrl: details.srtUrl, connected: details.connected };
+}
+
+/** Recordings live 30 days at Cloudflare (INPUT_POLICY.deleteRecordingAfterDays). */
+const RECORDING_DAYS = 30;
+
+/**
+ * Offers an ended, recorded broadcast as a past show the app can download for offline
+ * listening. Cloudflare makes an audio-only M4A of the longest recording in the broadcast's
+ * window; the row stays "processing" until Cloudflare reports it ready (checked when this
+ * page loads), and is public only until the recording's 30-day expiry.
+ */
+export async function offerDownload(form: FormData): Promise<void> {
+  const id = String(form.get("id") ?? "");
+  if (!UUID_RE.test(id)) return await finish("invalid");
+  const db = await createStaffClient();
+  if (!(await allowed(db))) return await finish("denied");
+  const row = await load(db, id);
+  if (!row || row.status !== "ended" || !row.record || !row.cf_input_uid || !row.ended_at) return await finish("stale");
+  const since = await recordingWindowStart(db, row);
+  // The recording closes timeoutSeconds (60 s) after the encoder stops; allow a few minutes.
+  const until = new Date(Date.parse(row.ended_at) + 10 * 60_000).toISOString();
+  const [recording] = await recordingsInWindow(row.cf_input_uid, since, until);
+  if (!recording) return await finish("no-recording");
+  const download = await createAudioDownload(recording.uid);
+  if (!download) return await finish("cloudflare");
+  const { data: full } = await db.from("live_broadcasts").select("summary,started_at").eq("id", id).maybeSingle();
+  const details = full as { summary?: string | null; started_at?: string | null } | null;
+  const { error } = await db.from("live_recordings").upsert({
+    broadcast_id: id,
+    title: row.title.slice(0, 160),
+    summary: details?.summary?.slice(0, 600) ?? null,
+    video_uid: recording.uid,
+    audio_url: download.url,
+    status: download.status === "ready" && download.url ? "ready" : download.status === "error" ? "error" : "processing",
+    duration_seconds: recording.duration || null,
+    recorded_at: details?.started_at ?? recording.created,
+    expires_at: new Date(Date.parse(recording.created) + RECORDING_DAYS * 86_400_000).toISOString(),
+  }, { onConflict: "video_uid" });
+  return await finish(error ? "failed" : "download-offered");
+}
+
+export async function withdrawDownload(form: FormData): Promise<void> {
+  const id = String(form.get("id") ?? "");
+  if (!UUID_RE.test(id)) return await finish("invalid");
+  const db = await createStaffClient();
+  if (!(await allowed(db))) return await finish("denied");
+  const { error } = await db.from("live_recordings").delete().eq("broadcast_id", id);
+  return await finish(error ? "failed" : "download-withdrawn");
+}
+
+/** Called by the page: flips "processing" past shows to ready once Cloudflare finishes (max 3 checks per load). */
+export async function refreshDownloadStatuses(rows: Array<{ id: string; video_uid: string; status: string }>): Promise<void> {
+  const pending = rows.filter((row) => row.status === "processing").slice(0, 3);
+  if (!pending.length) return;
+  const db = await createStaffClient();
+  if (!(await allowed(db))) return;
+  await Promise.all(pending.map(async (row) => {
+    const download = await audioDownloadStatus(row.video_uid);
+    if (!download || download.status === "inprogress") return;
+    await db.from("live_recordings").update(download.status === "ready" && download.url ? { status: "ready", audio_url: download.url } : { status: "error" }).eq("id", row.id).eq("status", "processing");
+  }));
 }

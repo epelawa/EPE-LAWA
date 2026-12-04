@@ -47,3 +47,9 @@ Thumbs.db
 .taste-skill/
 agent/
 skills-lock.json
+
+# Android signing material — never commit (download, back up, then delete)
+android-signing/
+*.jks
+*.keystore
+credentials.json
