@@ -3,6 +3,8 @@ import { nodeText } from "./plain-text";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { colors, spacing, typeScale as type } from "../../theme";
+import { savedImageUrl } from "../data/images";
+import { dataSaverOn } from "../data/saver";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -180,7 +182,8 @@ function renderBlock(value: unknown, key: string, st: BodyStyles, onQuote?: (tex
       );
     case "image": {
       const attrs = record(node.attrs);
-      const src = mediaUrl(text(attrs?.src) ?? text(attrs?.key));
+      const full = mediaUrl(text(attrs?.src) ?? text(attrs?.key));
+      const src = full ? savedImageUrl(full, 720, dataSaverOn()) ?? full : null;
       if (!src) return null;
       return (
         <Image

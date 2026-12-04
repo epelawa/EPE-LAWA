@@ -1,6 +1,5 @@
 /**
- * Small app preferences kept on this phone: Data saver (story pictures only
- * on Wi-Fi) and the last "What's new" version seen. One shared NetInfo
+ * Small app preferences kept on this phone: Data Saver (see features/data/saver.ts) and the last "What's new" version seen. One shared NetInfo
  * listener tells every picture whether it's on mobile data.
  */
 import { create } from "zustand";
@@ -55,9 +54,10 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   },
 }));
 
-/** False while Data saver is on and the phone is on mobile data. */
+/**
+ * Pictures are always shown. Data Saver now shrinks them instead of hiding them
+ * (features/data/images.ts), which keeps stories readable on mobile data.
+ */
 export function usePicturesAllowed(): boolean {
-  const dataSaver = usePrefs((s) => s.dataSaver);
-  const cellular = usePrefs((s) => s.cellular);
-  return !(dataSaver && cellular);
+  return true;
 }

@@ -3,7 +3,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../theme";
-import { usePicturesAllowed } from "../../features/library/prefs";
+import { savedImageUrl, type ThumbWidth } from "../../features/data/images";
+import { useDataSaverEnabled } from "../../features/data/saver";
 
 /** https-only remote image; anything else (or a failed load) shows a branded fallback, never a broken box. */
 export function safeImageUrl(raw: string | null | undefined): string | null {
@@ -21,28 +22,22 @@ export function CoverImage({
   alt,
   style,
   icon = "newspaper-outline",
+  thumb = 480,
 }: {
   uri: string | null | undefined;
   alt?: string | null;
   style?: StyleProp<ViewStyle>;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Width asked from the resizer when Data Saver is on. */
+  thumb?: ThumbWidth;
 }) {
   const [failed, setFailed] = useState(false);
-  const allowed = usePicturesAllowed();
-  const source = safeImageUrl(uri);
+  const saver = useDataSaverEnabled();
+  const source = safeImageUrl(savedImageUrl(uri, thumb, saver));
   if (!source || failed) {
     return (
       <View style={[styles.fallback, style]} accessible={false}>
         <Ionicons name={icon} size={28} color={colors.iceBlue} />
-      </View>
-    );
-  }
-  // Data saver on mobile data: a light placeholder instead of downloading the picture
-  // (the card itself stays tappable). Pictures come back on Wi-Fi.
-  if (!allowed) {
-    return (
-      <View style={[styles.fallback, style]} accessible={false}>
-        <Ionicons name="image-outline" size={26} color={colors.iceBlue} />
       </View>
     );
   }
@@ -51,7 +46,7 @@ export function CoverImage({
       source={{ uri: source }}
       style={[styles.image, style as never]}
       contentFit="cover"
-      transition={200}
+      transition={saver ? 0 : 200}
       cachePolicy="memory-disk"
       accessibilityLabel={alt ?? undefined}
       accessible={Boolean(alt)}

@@ -1,0 +1,7 @@
+{
+  "name": "epe-traffic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reads this app's own network byte counters (Android TrafficStats) for the Data Usage screen.",
+  "main": "index.ts"
+}

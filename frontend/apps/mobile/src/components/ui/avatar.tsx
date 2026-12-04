@@ -3,6 +3,8 @@ import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { colors } from "../../theme";
 import { AppText } from "./text";
+import { savedImageUrl } from "../../features/data/images";
+import { useDataSaverEnabled } from "../../features/data/saver";
 
 const BACKGROUNDS = [colors.navy, colors.royalSteel, "#258052", "#7956AD", "#167C93", "#B9582B"];
 
@@ -15,6 +17,7 @@ export function initials(name: string | null | undefined): string {
 /** Round portrait/logo with a deterministic initials fallback (never a broken image). */
 export function Avatar({ name, uri, size = 40, square = false }: { name: string | null | undefined; uri?: string | null; size?: number; square?: boolean }) {
   const [failed, setFailed] = useState(false);
+  const saver = useDataSaverEnabled();
   // Recycled list rows get a new uri: give the new image its own chance to load.
   useEffect(() => setFailed(false), [uri]);
   const seed = (name ?? "").split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
@@ -22,7 +25,7 @@ export function Avatar({ name, uri, size = 40, square = false }: { name: string 
   if (uri && !failed) {
     return (
       <Image
-        source={{ uri }}
+        source={{ uri: savedImageUrl(uri, 320, saver) ?? uri }}
         style={[shape, styles.image, square && styles.logo]}
         // Business logos are shown whole on white (never cropped); portraits fill the circle.
         contentFit={square ? "contain" : "cover"}

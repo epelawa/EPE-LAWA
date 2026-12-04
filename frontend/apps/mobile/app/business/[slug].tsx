@@ -12,6 +12,8 @@ import { Animated, Linking, Pressable, ScrollView, StyleSheet, View } from "reac
 import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
+import { savedImageUrl } from "../../src/features/data/images";
+import { dataSaverOn } from "../../src/features/data/saver";
 import { router, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -231,7 +233,7 @@ export default function BusinessScreen() {
               </AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
                 {gallery.map((photo, index) => (
-                  <Image key={`${photo.url}-${index}`} source={{ uri: photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
+                  <Image key={`${photo.url}-${index}`} source={{ uri: savedImageUrl(photo.url, 480, dataSaverOn()) ?? photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
                 ))}
               </ScrollView>
             </View>
