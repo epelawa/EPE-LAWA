@@ -113,3 +113,16 @@ test("staff login return hints are relative, same-origin, and cannot select logi
   assert.match(editorialActions, /revalidatePath\("\/"\)/, "public homepage cache remains public");
   assert.match(read("frontend/apps/admin/lib/tourism-actions.ts"), /revalidatePath\("\/tourism"\)/, "public tourism route remains public");
 });
+
+test("every admin page is mounted on epelawa.com/admin (Live News and Map corrections included)", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const pages = (dir, prefix = "") => readdirSync(dir).flatMap((name) => {
+    const full = resolve(dir, name);
+    if (statSync(full).isDirectory()) return pages(full, `${prefix}/${name}`);
+    return name === "page.tsx" ? [prefix || "/"] : [];
+  });
+  const source = pages(resolve(root, "frontend/apps/admin/app/(protected)"));
+  const mounted = new Set(pages(resolve(root, "frontend/apps/main/app/admin/(protected)")));
+  for (const route of source) assert.ok(mounted.has(route), `/admin${route} is mounted on the website`);
+  assert.ok(mounted.has("/live") && mounted.has("/map-corrections"));
+});
