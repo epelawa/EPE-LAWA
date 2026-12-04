@@ -8,6 +8,7 @@ import {
   cloneElement,
   isValidElement,
   useEffect,
+  useId,
   useRef,
   useState,
   type ChangeEvent,
@@ -111,6 +112,12 @@ export function LiveField({ label, optional, hint, rules, value, onChange, child
   const [error, setError] = useState("");
   const [shaking, setShaking] = useState(false);
   const lastErrorRef = useRef("");
+  const generatedId = useId();
+  const childProps = isValidElement(children) ? (children.props as Partial<LiveFieldControlProps>) : {};
+  // Link the visible label and the hint/error line to the control (WCAG 1.3.1 / 4.1.2):
+  // honour an id the caller already set, otherwise use a stable React id.
+  const controlId = childProps.id ?? `${generatedId}-control`;
+  const messageId = `${controlId}-message`;
 
   useEffect(() => {
     if (!touched) return;
@@ -143,7 +150,7 @@ export function LiveField({ label, optional, hint, rules, value, onChange, child
 
   return (
     <div className={`ep-live-field${flagged ? " ep-live-field--invalid" : ""}`}>
-      <label className="ep-live-field__label">
+      <label className="ep-live-field__label" htmlFor={controlId}>
         {label}
         {optional ? (
           <span className="ep-live-field__optional">Optional</span>
@@ -156,12 +163,14 @@ export function LiveField({ label, optional, hint, rules, value, onChange, child
             className: `${(children.props as { className?: string }).className ?? ""}${
               flagged ? " ep-live-field__control--invalid" : ""
             }`,
+            id: controlId,
             "aria-invalid": flagged,
+            "aria-describedby": [childProps["aria-describedby"], flagged || hint ? messageId : undefined].filter(Boolean).join(" ") || undefined,
             onChange: commit,
             onBlur: blur,
           })
         : children}
-      <p className={`ep-live-field__message${shaking ? " ep-shake" : ""}`} aria-live="polite">
+      <p id={messageId} className={`ep-live-field__message${shaking ? " ep-shake" : ""}`} aria-live="polite">
         {flagged ? error : hint ?? ""}
       </p>
     </div>

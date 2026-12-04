@@ -10,6 +10,7 @@ import { router, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "./text";
+import { haptic } from "../../lib/haptics";
 import { TAB_BAR_HEIGHT } from "./tab-bar";
 import { colors, radius, shadow, spacing, zIndex } from "../../theme";
 import { currentStation, isActive, statusMessage, useRadioStore } from "../../features/radio/store";
@@ -69,8 +70,13 @@ export function MiniPlayer() {
             {statusMessage(snapshot)}
           </AppText>
         </View>
+        {snapshot.sleepAt ? <Ionicons name="moon" size={14} color={colors.iceBlue} accessibilityLabel="Sleep timer on" /> : null}
         <Pressable
-          onPress={() => (active ? snapshot.pause() : void snapshot.play())}
+          onPress={() => {
+            haptic.tap();
+            if (active) snapshot.pause();
+            else void snapshot.play();
+          }}
           accessibilityRole="button"
           accessibilityLabel={active ? "Pause radio" : "Play radio"}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
@@ -78,9 +84,13 @@ export function MiniPlayer() {
           <Ionicons name={active ? "pause" : "play"} size={18} color={colors.navy} style={active ? undefined : styles.playIcon} />
         </Pressable>
         <Pressable
-          onPress={snapshot.hideMiniPlayer}
+          onPress={() => {
+            haptic.tap();
+            // Closing the player stops the stream too (hideMiniPlayer → stop), instantly.
+            snapshot.hideMiniPlayer();
+          }}
           accessibilityRole="button"
-          accessibilityLabel="Hide mini-player"
+          accessibilityLabel="Stop radio and close the player"
           hitSlop={8}
           style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >

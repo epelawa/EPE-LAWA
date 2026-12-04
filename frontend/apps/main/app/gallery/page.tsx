@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMetadata } from "../../lib/metadata";
 import { createClient } from "../../lib/supabase";
 import { ImageIcon } from "../../components/icons";
 import { EmptyPanel, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, TextLink } from "../../components/design-system";
 import GalleryLightboxGrid, { type LightboxPhoto } from "./lightbox-grid";
 import styles from "./gallery.module.css";
 
-export const metadata: Metadata = { title: "Gallery", description: "A source-credited visual archive of Epe." };
+export const metadata: Metadata = pageMetadata({ title: "Gallery", description: "A source-credited visual archive of Epe.", path: "/gallery" });
 
 type GalleryPhoto = {
   id: string;

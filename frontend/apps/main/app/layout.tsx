@@ -62,7 +62,9 @@ export const metadata: Metadata = {
   keywords,
   robots: isIndexingAllowed() ? undefined : { index: false, follow: false },
   ...(verification.present ? { verification: verification.tags } : {}),
-  alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" }, languages: { en: "/", "x-default": "/" } },
+  // Only the feed link is site-wide. Canonical/hreflang belong to each page: inherited
+  // here they pointed every page without its own metadata at the homepage.
+  alternates: { types: { "application/rss+xml": "/feed.xml" } },
   openGraph: {
     type: "website",
     siteName: "EPE LAWA",

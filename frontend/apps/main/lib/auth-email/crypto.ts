@@ -15,6 +15,8 @@ export const CODE_LENGTH = 6;
 export const CODE_TTL_SECONDS = 5 * 60;
 export const SIGNUP_LINK_TTL_SECONDS = 60 * 60;
 export const RESET_LINK_TTL_SECONDS = 30 * 60;
+/** The 6-digit code in an app-requested reset email. */
+export const RESET_CODE_TTL_SECONDS = 10 * 60;
 export const INVITE_LINK_TTL_SECONDS = 48 * 60 * 60;
 export const RESEND_COOLDOWN_SECONDS = 60;
 

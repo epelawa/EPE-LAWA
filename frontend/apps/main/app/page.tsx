@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, CompassIcon, BuildingIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon } from "../components/icons";
 import { formatPublishedDate } from "../lib/dates";
@@ -20,6 +21,10 @@ import { t, type SiteLanguage } from "../lib/i18n";
 import StructuredData from "../components/structured-data";
 import SponsorSlot, { AdvertiseCallout } from "../components/sponsor-slot";
 import { organizationSchema, websiteSchema } from "../lib/structured-data";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" }, languages: { en: "/", "x-default": "/" } },
+};
 
 // The homepage component does not await anything before rendering the hero. readSiteLanguage()
 // always resolves "en" while full Yoruba is unavailable, so awaiting it only added a suspension

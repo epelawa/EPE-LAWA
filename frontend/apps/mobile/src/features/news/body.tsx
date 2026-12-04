@@ -87,7 +87,7 @@ function renderInline(value: unknown, key: string): ReactNode {
   return null;
 }
 
-const BODY_STYLES = StyleSheet.create({
+const BASE_STYLES = {
   paragraph: { ...type.body, color: colors.ink, marginBottom: spacing.md },
   heading: { ...type.headline, color: colors.navy, marginTop: spacing.lg, marginBottom: spacing.sm },
   quote: {
@@ -101,9 +101,34 @@ const BODY_STYLES = StyleSheet.create({
   rule: { height: 1, backgroundColor: colors.hairline, marginVertical: spacing.lg },
   image: { width: "100%", aspectRatio: 16 / 9, borderRadius: 10, marginBottom: spacing.sm, backgroundColor: colors.mist },
   caption: { ...type.caption, color: colors.inkMuted, marginBottom: spacing.lg },
-});
+} as const;
 
-function renderBlock(value: unknown, key: string): ReactNode {
+type BodyStyles = ReturnType<typeof scaledStyles>;
+const styleCache = new Map<number, BodyStyles>();
+
+/** Reader text size (Account → Reading / the Aa button): scales type, never layout. */
+function scaledStyles(scale: number) {
+  const grow = <T extends { fontSize: number; lineHeight: number }>(t: T) => ({ ...t, fontSize: Math.round(t.fontSize * scale), lineHeight: Math.round(t.lineHeight * scale) });
+  return StyleSheet.create({
+    ...BASE_STYLES,
+    paragraph: grow(BASE_STYLES.paragraph),
+    heading: grow(BASE_STYLES.heading),
+    quoteText: grow(BASE_STYLES.quoteText),
+    listItem: grow(BASE_STYLES.listItem),
+  });
+}
+
+function stylesFor(scale: number): BodyStyles {
+  const key = Math.round(scale * 100) / 100;
+  let cached = styleCache.get(key);
+  if (!cached) {
+    cached = scaledStyles(key);
+    styleCache.set(key, cached);
+  }
+  return cached;
+}
+
+function renderBlock(value: unknown, key: string, st: BodyStyles): ReactNode {
   const node = record(value);
   if (!node) return null;
   const type = text(node.type);
@@ -112,20 +137,20 @@ function renderBlock(value: unknown, key: string): ReactNode {
   switch (type) {
     case "paragraph":
       return (
-        <Text key={key} style={BODY_STYLES.paragraph}>
+        <Text key={key} style={st.paragraph}>
           {children.map((child, i) => renderInline(child, `${key}-${i}`))}
         </Text>
       );
     case "heading":
       return (
-        <Text key={key} style={BODY_STYLES.heading}>
+        <Text key={key} style={st.heading}>
           {children.map((child, i) => renderInline(child, `${key}-${i}`))}
         </Text>
       );
     case "blockquote":
       return (
-        <View key={key} style={BODY_STYLES.quote}>
-          {children.map((child, i) => renderBlock(child, `${key}-${i}`))}
+        <View key={key} style={st.quote}>
+          {children.map((child, i) => renderBlock(child, `${key}-${i}`, st))}
         </View>
       );
     case "bulletList":
@@ -136,7 +161,7 @@ function renderBlock(value: unknown, key: string): ReactNode {
             const item = record(child);
             const itemChildren = Array.isArray(item?.content) ? item.content : [];
             return (
-              <Text key={`${key}-${i}`} style={BODY_STYLES.listItem}>
+              <Text key={`${key}-${i}`} style={st.listItem}>
                 {type === "bulletList" ? "•  " : `${i + 1}.  `}
                 {itemChildren.map((c, j) => renderInline(c, `${key}-${i}-${j}`))}
               </Text>
@@ -152,14 +177,14 @@ function renderBlock(value: unknown, key: string): ReactNode {
         <Image
           key={key}
           source={{ uri: src }}
-          style={BODY_STYLES.image}
+          style={st.image}
           accessibilityLabel={text(attrs?.alt) ?? undefined}
           recyclingKey={src}
         />
       );
     }
     case "horizontalRule":
-      return <View key={key} style={BODY_STYLES.rule} />;
+      return <View key={key} style={st.rule} />;
     default:
       // Unknown structural nodes are unwrapped; unknown attributes and raw HTML are never rendered.
       return (
@@ -170,13 +195,13 @@ function renderBlock(value: unknown, key: string): ReactNode {
   }
 }
 
-function plainParagraphs(body: string): ReactNode[] {
+function plainParagraphs(body: string, st: BodyStyles): ReactNode[] {
   return body
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
     .map((paragraph, index) => (
-      <Text key={`p-${index}`} style={BODY_STYLES.paragraph}>
+      <Text key={`p-${index}`} style={st.paragraph}>
         {paragraph}
       </Text>
     ));
@@ -187,9 +212,10 @@ function plainParagraphs(body: string): ReactNode[] {
  * whitelist the website uses, or plain paragraphs for legacy string bodies.
  * Raw HTML is never rendered.
  */
-export function ArticleBody({ body }: { body: unknown }) {
-  if (typeof body === "string") return <>{plainParagraphs(body)}</>;
+export function ArticleBody({ body, scale = 1 }: { body: unknown; scale?: number }) {
+  const st = stylesFor(scale);
+  if (typeof body === "string") return <>{plainParagraphs(body, st)}</>;
   const doc = record(body);
   if (!doc || text(doc.type) !== "doc" || !Array.isArray(doc.content)) return null;
-  return <>{doc.content.map((node, i) => renderBlock(node, `root-${i}`))}</>;
+  return <>{doc.content.map((node, i) => renderBlock(node, `root-${i}`, st))}</>;
 }

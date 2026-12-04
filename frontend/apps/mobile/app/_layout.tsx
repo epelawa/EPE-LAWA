@@ -3,7 +3,6 @@ import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { colors } from "../src/theme";
 import { queryClient } from "../src/lib/query-client";
@@ -12,9 +11,12 @@ import { ErrorBoundary } from "../src/components/ui/error-boundary";
 import { OfflineBanner } from "../src/components/ui/offline-banner";
 import { MiniPlayer } from "../src/components/ui/mini-player";
 import { AnimatedSplash } from "../src/components/ui/animated-splash";
+import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
+import { useLibrary } from "../src/features/library/store";
+import { useRadioStore } from "../src/features/radio/store";
 
 // Keep the native splash up until the animated one is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -50,6 +52,12 @@ function AppShell({ children }: { children: ReactNode }) {
   usePushRegistration();
 
   useEffect(() => {
+    // On-phone library (saved stories, history, text size) and the last radio station.
+    void useLibrary.getState().load();
+    void useRadioStore.getState().restore();
+  }, []);
+
+  useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled()
       .then(setReduceMotion)
       .catch(() => undefined);
@@ -60,6 +68,8 @@ function AppShell({ children }: { children: ReactNode }) {
       {sessionReady ? children : null}
       {splashDone ? <NotificationPrompt /> : null}
       {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => setSplashDone(true)} />}
+      {/* Last child: the navy status-bar band sits above every screen and the splash. */}
+      <StatusBarScrim />
     </View>
   );
 }
@@ -89,13 +99,15 @@ export default function RootLayout() {
               <Stack.Screen name="auth/sign-in" options={{ animation: "slide_from_bottom" }} />
               <Stack.Screen name="auth/sign-up" />
               <Stack.Screen name="auth/forgot-password" />
+              <Stack.Screen name="security/change-password" />
+              <Stack.Screen name="security/delete-account" />
+              <Stack.Screen name="saved" />
               <Stack.Screen name="+not-found" />
             </Stack>
             <MiniPlayer />
             <OfflineBanner />
           </AppShell>
         </QueryClientProvider>
-        <StatusBar style="dark" />
       </ErrorBoundary>
     </SafeAreaProvider>
   );

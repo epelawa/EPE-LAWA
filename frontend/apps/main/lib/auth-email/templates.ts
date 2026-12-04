@@ -68,8 +68,10 @@ export function existingAccountEmail(input: { name?: string | null; signInUrl: s
   return { subject, text, html };
 }
 
-export function resetEmail(input: { name?: string | null; link: string; ttlSeconds: number; invite?: boolean }): RenderedEmail {
+export function resetEmail(input: { name?: string | null; link: string; ttlSeconds: number; invite?: boolean; code?: string; codeTtlSeconds?: number }): RenderedEmail {
   const invite = input.invite === true;
+  // Requested from the Android app: the same email also carries a 6-digit code to type in the app.
+  if (!invite && input.code) return resetEmailWithCode({ ...input, code: input.code, codeTtlSeconds: input.codeTtlSeconds ?? 600 });
   const subject = invite ? "Set up your EPE LAWA staff account" : "Reset your EPE LAWA password";
   const hello = greeting(input.name, `${invite ? "invite" : "reset"}:${input.link.slice(-6)}`);
   const lead = invite
@@ -82,6 +84,22 @@ export function resetEmail(input: { name?: string | null; link: string; ttlSecon
     <p style="margin:0 0 16px"><a href="${escape(input.link)}" style="${BUTTON}">${invite ? "Set my password" : "Choose a new password"}</a></p>
     <p style="${MUTED};margin-bottom:12px">This link works once and expires in ${minutesLabel(input.ttlSeconds)}.</p>
     <p style="${MUTED}">${invite ? "Not expecting this? Ignore this email." : "Didn’t ask for this? Ignore this email — your password stays the same."}</p>`);
+  return { subject, text, html };
+}
+
+function resetEmailWithCode(input: { name?: string | null; link: string; ttlSeconds: number; code: string; codeTtlSeconds: number }): RenderedEmail {
+  const subject = `${input.code} is your EPE LAWA password reset code`;
+  const hello = greeting(input.name, `reset:${input.link.slice(-6)}`);
+  const spaced = input.code.split("").join(" ");
+  const text = `${hello}\n\nWe received a request to reset the password for your EPE LAWA account.\n\nYour reset code is: ${input.code}\nIt expires in ${minutesLabel(input.codeTtlSeconds)}. Enter it in the EPE LAWA app.\n\nOr choose a new password on the website (link valid for ${minutesLabel(input.ttlSeconds)}, one use only):\n${input.link}\n\nDidn't ask for this? Ignore this email — your password stays the same.\n\n${SIGN_OFF_TEXT}`;
+  const html = emailShell("Reset your password", `
+    <p style="${P}">${escape(hello)}</p>
+    <p style="${P}">We received a request to reset the password for your EPE LAWA account. Enter this code in the app:</p>
+    <p style="margin:0 0 8px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#17264a;font-family:'Courier New',monospace" aria-label="${escape(spaced)}">${escape(input.code)}</p>
+    <p style="${MUTED};margin-bottom:20px">Expires in ${minutesLabel(input.codeTtlSeconds)}. Never share this code — EPE LAWA will never ask you for it.</p>
+    <p style="${P}">Or choose a new password on the website:</p>
+    <p style="margin:0 0 16px"><a href="${escape(input.link)}" style="${BUTTON}">Choose a new password</a></p>
+    <p style="${MUTED}">Didn’t ask for this? Ignore this email — your password stays the same.</p>`);
   return { subject, text, html };
 }
 

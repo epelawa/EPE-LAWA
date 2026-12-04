@@ -7,6 +7,7 @@ import { createClient, SupabaseConfigurationError } from "../../lib/supabase";
 import { formatPublishedDate } from "../../lib/dates";
 import { publishedNewsCover } from "../../lib/published-news-cover";
 import { absoluteUrl } from "../../lib/site";
+import { shareImage } from "../../lib/metadata";
 import { newsArticlePath } from "../../lib/news-urls";
 import NewsImage from "../../components/news-image";
 import HomeLivePill from "../../components/home-live-pill";
@@ -41,7 +42,9 @@ export const metadata: Metadata = {
   title: "News",
   description: newsDescription,
   alternates: { canonical: newsIndexUrl },
-  openGraph: { type: "website", title: "EPE LAWA News", description: newsDescription, url: newsIndexUrl },
+  // A page-level openGraph replaces the layout one entirely, so the share image must be repeated here.
+  openGraph: { type: "website", siteName: "EPE LAWA", title: "EPE LAWA News", description: newsDescription, url: newsIndexUrl, images: [shareImage] },
+  twitter: { card: "summary_large_image", title: "EPE LAWA News", description: newsDescription, images: [shareImage.url] },
 };
 
 const PAGE_SIZE = 30;

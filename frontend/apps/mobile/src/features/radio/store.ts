@@ -13,12 +13,18 @@
  *   app backgrounded (Android media notification included).
  * - Pausing releases the native player so a paused live stream stops buffering
  *   and stops burning mobile data; the next Play starts fresh at the live edge.
+ * - Stopping is instant: the player is paused and muted *before* it is
+ *   released, because Android finishes playing its audio buffer while a
+ *   released player winds down (that was the "Stop takes a while" delay).
+ * - A sleep timer stops playback after 15–90 minutes; the last station is
+ *   remembered between launches.
  */
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import NetInfo from "@react-native-community/netinfo";
 import { create } from "zustand";
-import { stationById, stationLabel, type RadioStation, type StationId } from "./stations";
+import { STATIONS, stationById, stationLabel, type RadioStation, type StationId } from "./stations";
+import { readJson, writeJson } from "../../lib/storage";
 
 export type PlaybackStatus = "idle" | "connecting" | "playing" | "paused" | "slow" | "error" | "offline";
 
@@ -27,14 +33,22 @@ export type RadioSnapshot = {
   status: PlaybackStatus;
   /** True once the listener has pressed Play in this app session; gates the mini-player. */
   started: boolean;
-  /** The listener closed the mini-player; playback is unaffected. Reset by the next Play. */
+  /** The listener closed the mini-player (which also stops playback). Reset by the next Play. */
   miniHidden: boolean;
+  /** When the sleep timer will stop playback (ms epoch), or null. */
+  sleepAt: number | null;
 };
 
 type RadioStore = RadioSnapshot & {
   play: () => Promise<void>;
   pause: () => void;
+  /** Stop listening and close the mini-player. */
+  stop: () => void;
   toggle: () => void;
+  /** Stop automatically after `minutes`; 0 cancels. */
+  setSleepTimer: (minutes: number) => void;
+  /** Restore the last station picked on this phone. */
+  restore: () => Promise<void>;
   selectStation: (id: StationId) => void;
   hideMiniPlayer: () => void;
 };
@@ -48,6 +62,7 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
   status: "idle",
   started: false,
   miniHidden: false,
+  sleepAt: null,
 
   play: async () => {
     const net = await NetInfo.fetch();
@@ -89,6 +104,33 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     set({ status: get().started ? "paused" : "idle" });
   },
 
+  stop: () => {
+    get().pause();
+    clearSleepTimer();
+    set({ miniHidden: true, sleepAt: null });
+  },
+
+  setSleepTimer: (minutes) => {
+    clearSleepTimer();
+    if (!minutes || minutes <= 0) {
+      set({ sleepAt: null });
+      return;
+    }
+    const at = Date.now() + minutes * 60_000;
+    sleepTimer = setTimeout(() => {
+      sleepTimer = undefined;
+      if (isActive(get().status)) get().pause();
+      set({ sleepAt: null });
+    }, minutes * 60_000);
+    set({ sleepAt: at });
+  },
+
+  restore: async () => {
+    const saved = await readJson<{ stationId?: string }>(PREFS_FILE, {});
+    const known = STATIONS.some((station) => station.id === saved.stationId);
+    if (known && !get().started) set({ stationId: saved.stationId as StationId });
+  },
+
   toggle: () => {
     if (isActive(get().status)) get().pause();
     else void get().play();
@@ -101,11 +143,12 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     clearSlowTimer();
     releasePlayer();
     set({ stationId: id, status: get().started ? "paused" : "idle" });
+    void writeJson(PREFS_FILE, { stationId: id });
     // Switching while listening carries straight on with the new station.
     if (wasActive) void get().play();
   },
 
-  hideMiniPlayer: () => set({ miniHidden: true }),
+  hideMiniPlayer: () => get().stop(),
 }));
 
 export function isActive(status: PlaybackStatus): boolean {
@@ -140,7 +183,14 @@ export function statusMessage(snapshot: RadioSnapshot): string {
 
 // --- Native player plumbing (module-private) ---------------------------------
 
+const PREFS_FILE = "radio.v1";
 let player: AudioPlayer | null = null;
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearSleepTimer() {
+  if (sleepTimer !== undefined) clearTimeout(sleepTimer);
+  sleepTimer = undefined;
+}
 let attempt = 0;
 let slowTimer: ReturnType<typeof setTimeout> | undefined;
 /** Binds status updates to one play attempt; stale events are ignored. */
@@ -211,6 +261,14 @@ function releasePlayer() {
     tearingDown = false;
     return;
   }
+  // Silence first: remove() releases asynchronously and Android would keep
+  // playing what it had already buffered for a second or two.
+  try {
+    current.muted = true;
+    current.pause();
+  } catch {
+    // Already stopped.
+  }
   try {
     current.clearLockScreenControls();
   } catch {
@@ -243,6 +301,7 @@ export function __resetRadioForTests() {
   boundAttempt = 0;
   tearingDown = false;
   clearSlowTimer();
+  clearSleepTimer();
   releasePlayer();
-  useRadioStore.setState({ stationId: "lagos", status: "idle", started: false, miniHidden: false });
+  useRadioStore.setState({ stationId: "lagos", status: "idle", started: false, miniHidden: false, sleepAt: null });
 }

@@ -1,10 +1,14 @@
+import { createClient as createStatelessClient, type User } from "@supabase/supabase-js";
 import { formRateAllowance, formRateMessage } from "../../../../lib/form-server";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../../../lib/member-handle";
 import { passwordProblem } from "../../../../lib/password-policy";
 import { nameProblem } from "../../../../lib/live-validation";
-import { createClient } from "../../../../lib/supabase";
+import { createClient, publicConfig } from "../../../../lib/supabase";
+import { deleteMediaObject } from "../../../../lib/media-r2";
+import { recordSigninOutcome } from "../../../../../admin/lib/signin-throttle";
 import {
-  authAdmin, consumeSignupCode, lookupAccount, markConfirmed, sendSignupVerification,
+  authAdmin, consumeResetCode, consumeSignupCode, lookupAccount, markConfirmed, revokeSessions,
+  sendPasswordChanged, sendPasswordReset, sendSignupVerification,
 } from "../../../../lib/auth-email/service";
 
 export const runtime = "nodejs";
@@ -18,6 +22,16 @@ export const maxDuration = 30;
  * app. After the code is accepted here, the app signs in with the password the
  * member chose (device-side Supabase session, SecureStore) and calls the
  * website's `bootstrap_verified_member_profile` RPC for the profile row.
+ *
+ * The same endpoint carries the rest of the account lifecycle so members never
+ * have to leave the app:
+ *  - `reset_request` / `reset_complete`: the website's reset email (same token
+ *    table, rate limits and lockouts) with a 6-digit code added for the app;
+ *  - `change_password`: signed-in change, current password required;
+ *  - `delete_account`: Play-policy self-service deletion, password + "DELETE"
+ *    required, with the same purchase-record and staff guards as the admin tool.
+ * Signed-in intents carry the member's own bearer JWT; the admin API is only
+ * used server-side, after that JWT and the password were both checked.
  */
 
 const NO_STORE = { "cache-control": "no-store" } as const;
@@ -63,14 +77,58 @@ async function handleAvailability(handle: string): Promise<"available" | "taken"
   }
 }
 
+const INTENTS = new Set(["signup", "verify", "reset_request", "reset_complete", "change_password", "delete_account"]);
+
+function bearer(request: Request): string | null {
+  const match = /^Bearer\s+(.+)$/i.exec((request.headers.get("authorization") ?? "").trim());
+  const token = match?.[1]?.trim();
+  return token && token.length > 20 ? token : null;
+}
+
+/** A throwaway anon client: never persists or refreshes a session. */
+function statelessClient() {
+  const { url, key } = publicConfig();
+  return createStatelessClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+}
+
+/** The member behind the bearer JWT, or null when it is missing, expired or unconfirmed. */
+async function memberFromJwt(request: Request): Promise<User | null> {
+  const jwt = bearer(request);
+  if (!jwt) return null;
+  try {
+    const { data, error } = await statelessClient().auth.getUser(jwt);
+    return error || !data.user?.email || !data.user.email_confirmed_at ? null : data.user;
+  } catch {
+    return null;
+  }
+}
+
+/** Proves the password without touching the member's real sessions (the extra session is revoked by the caller). */
+async function passwordMatches(email: string, password: string): Promise<boolean> {
+  if (!password || password.length > 256) return false;
+  try {
+    const client = statelessClient();
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    // The check itself opened a session; end just that one so it never lingers.
+    if (data?.session) await client.auth.signOut({ scope: "local" }).catch(() => undefined);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
   if (!sanctionedApp(request)) return reply(403, { error: "Requests must come from the EPE LAWA app." });
   const raw = await request.text().catch(() => "");
   if (!raw || raw.length > MAX_BYTES) return reply(400, { error: "Check your details and try again." });
   let parsed: Record<string, unknown> | null = null;
   try { parsed = JSON.parse(raw) as Record<string, unknown>; } catch { parsed = null; }
-  const intent = parsed?.intent;
-  if (intent !== "signup" && intent !== "verify") return reply(400, { error: "Unsupported request." });
+  const intent = typeof parsed?.intent === "string" ? parsed.intent : "";
+  if (!INTENTS.has(intent)) return reply(400, { error: "Unsupported request." });
+  if (intent === "reset_request") return resetRequest(parsed ?? {});
+  if (intent === "reset_complete") return resetComplete(parsed ?? {});
+  if (intent === "change_password") return changePassword(request, parsed ?? {});
+  if (intent === "delete_account") return deleteAccount(request, parsed ?? {});
 
   if (!(await formRateAllowance("auth_signup"))) return reply(429, { error: await formRateMessage() });
   let db;
@@ -129,5 +187,116 @@ export async function POST(request: Request) {
     return reply(200, { status: "verified", message: "Your account is verified. Sign in to continue." });
   } catch {
     return reply(503, { error: "We couldn't complete that request. Check your details and try again." });
+  }
+}
+
+/** Same answer whether or not the address has an account; the email carries a code and a link. */
+async function resetRequest(parsed: Record<string, unknown>) {
+  const email = clean(parsed.email, 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "Enter a valid email address.", field: "email" });
+  if (!(await formRateAllowance("auth_reset"))) return reply(429, { error: await formRateMessage() });
+  const notice = { status: "notice", message: `If an account uses ${email}, we've emailed it a 6-digit reset code. It expires in 10 minutes — check your spam folder too.` };
+  try {
+    const db = authAdmin();
+    const account = await lookupAccount(db, email);
+    // Cooldown and hourly-limit outcomes only exist for real accounts, so they get
+    // the same reply as everything else (no account enumeration); the earlier
+    // code stays valid and the app's resend timer matches the 60 s cooldown.
+    if (account) await sendPasswordReset(db, { id: account.id, email, name: account.displayName }, false, { withCode: true });
+    return reply(200, notice);
+  } catch {
+    return reply(503, { error: "Password reset is temporarily unavailable. Please try again in a minute." });
+  }
+}
+
+async function resetComplete(parsed: Record<string, unknown>) {
+  const email = clean(parsed.email, 200).toLowerCase();
+  const token = clean(parsed.token, 12).replace(/\s/g, "");
+  const password = typeof parsed.password === "string" ? parsed.password : "";
+  if (!email || !/^\d{6}$/.test(token)) return reply(400, { error: "Enter the 6-digit code from your email.", field: "code" });
+  // Check the new password before spending the code, so a weak choice never burns it.
+  const weak = passwordProblem(password, { email });
+  if (weak) return reply(400, { error: weak, field: "password" });
+  if (!(await formRateAllowance("auth_otp", 10))) return reply(429, { error: await formRateMessage() });
+  try {
+    const db = authAdmin();
+    const result = await consumeResetCode(db, email, token);
+    if (result.status === "expired") return reply(400, { error: "This code has expired. Ask for a new code and try again.", field: "code" });
+    if (result.status === "locked") return reply(429, { error: "Too many wrong tries for this code. Ask for a new code and try again.", field: "code" });
+    if (result.status === "invalid") {
+      const left = typeof result.remaining === "number" && result.remaining > 0 ? ` ${result.remaining} ${result.remaining === 1 ? "try" : "tries"} left.` : "";
+      return reply(400, { error: `That code isn't right. Check the latest email and try again.${left}`, field: "code" });
+    }
+    if (result.status !== "ok") return reply(503, { error: "Password reset is temporarily unavailable. Please try again in a minute." });
+    const { error } = await db.auth.admin.updateUserById(result.userId, { password, email_confirm: true });
+    if (error) return reply(503, { error: "Your new password could not be saved. Ask for a new code and try again." });
+    // Same as the website's reset: every old session ends, the lock lifts, the owner is told.
+    await revokeSessions(db, result.userId).catch(() => undefined);
+    await recordSigninOutcome(email, "verified");
+    const account = await lookupAccount(db, email).catch(() => null);
+    await sendPasswordChanged(email, account?.displayName ?? null).catch(() => undefined);
+    return reply(200, { status: "reset", message: "Your password has been changed. Signing you in…" });
+  } catch {
+    return reply(503, { error: "Password reset is temporarily unavailable. Please try again in a minute." });
+  }
+}
+
+async function changePassword(request: Request, parsed: Record<string, unknown>) {
+  const user = await memberFromJwt(request);
+  if (!user?.email) return reply(401, { error: "Your session has ended. Sign in again to change your password." });
+  const current = typeof parsed.currentPassword === "string" ? parsed.currentPassword : "";
+  const next = typeof parsed.newPassword === "string" ? parsed.newPassword : "";
+  if (!current) return reply(400, { error: "Enter your current password to confirm this change.", field: "currentPassword" });
+  if (next === current) return reply(400, { error: "Choose a password different from your current one.", field: "newPassword" });
+  const weak = passwordProblem(next, { email: user.email });
+  if (weak) return reply(400, { error: weak, field: "newPassword" });
+  if (!(await formRateAllowance("auth_password_change", 5))) return reply(429, { error: await formRateMessage() });
+  if (!(await passwordMatches(user.email, current))) return reply(400, { error: "That current password is not correct. No change was made.", field: "currentPassword" });
+  try {
+    const db = authAdmin();
+    const { error } = await db.auth.admin.updateUserById(user.id, { password: next });
+    if (error) return reply(503, { error: "Your password could not be changed. Please try again later." });
+    // Old sessions everywhere (and the check session above) end; the app signs straight back in.
+    await revokeSessions(db, user.id).catch(() => undefined);
+    await recordSigninOutcome(user.email, "verified");
+    const name = typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name : null;
+    await sendPasswordChanged(user.email, name).catch(() => undefined);
+    return reply(200, { status: "changed", message: "Your password has been changed. Other devices were signed out." });
+  } catch {
+    return reply(503, { error: "We couldn't complete the password change. Please try again later." });
+  }
+}
+
+async function deleteAccount(request: Request, parsed: Record<string, unknown>) {
+  const user = await memberFromJwt(request);
+  if (!user?.email) return reply(401, { error: "Your session has ended. Sign in again to delete your account." });
+  if (clean(parsed.confirm, 20) !== "DELETE") return reply(400, { error: "Type DELETE to confirm.", field: "confirm" });
+  const password = typeof parsed.password === "string" ? parsed.password : "";
+  if (!password) return reply(400, { error: "Enter your password to confirm.", field: "password" });
+  if (!(await formRateAllowance("auth_password_change", 5))) return reply(429, { error: await formRateMessage() });
+  if (!(await passwordMatches(user.email, password))) return reply(400, { error: "That password is not correct. Nothing was deleted.", field: "password" });
+  let db;
+  try { db = authAdmin(); } catch { return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." }); }
+  try {
+    // Same guards as the admin tool (admin_member_delete): staff are removed by an administrator,
+    // and purchase records must be kept.
+    const staff = await db.from("staff_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (staff.error) return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
+    if (staff.data) return reply(409, { error: "Staff accounts can only be removed by an EPE LAWA administrator." });
+    const orders = await db.from("orders").select("id", { count: "exact", head: true }).eq("buyer_id", user.id);
+    if (orders.error && orders.error.code !== "42P01") return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
+    if ((orders.count ?? 0) > 0) return reply(409, { error: "This account has purchase records we're required to keep. Write to hello@epelawa.com and we'll close it for you." });
+    const profile = await db.from("profiles").select("avatar_key").eq("user_id", user.id).maybeSingle();
+    const avatarKey = typeof profile.data?.avatar_key === "string" ? profile.data.avatar_key : null;
+    await revokeSessions(db, user.id).catch(() => undefined);
+    const { error } = await db.auth.admin.deleteUser(user.id);
+    if (error) {
+      console.error("mobile self-delete failed", { code: error.code ?? error.status ?? "unknown" });
+      return reply(409, { error: "Your account couldn't be deleted automatically. Write to hello@epelawa.com from this email and we'll finish it for you." });
+    }
+    if (avatarKey) await deleteMediaObject(avatarKey).catch(() => false);
+    return reply(200, { status: "deleted", message: "Your EPE LAWA account and profile have been deleted." });
+  } catch {
+    return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
   }
 }

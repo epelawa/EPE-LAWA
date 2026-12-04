@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { Animated, Share, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Animated, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
@@ -9,7 +9,7 @@ import { colors, gradients, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Badge } from "../../src/components/ui/badge";
 import { CoverImage } from "../../src/components/ui/cover-image";
-import { DetailHeader, goBack } from "../../src/components/ui/detail-header";
+import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
 import { IconButton } from "../../src/components/ui/icon-button";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
 import { Screen } from "../../src/components/ui/screen";
@@ -17,6 +17,9 @@ import { StoryRow } from "../../src/components/content/story-cards";
 import { ArticleBody } from "../../src/features/news/body";
 import { articleShareUrl, fetchArticleBySlug, fetchArticleEngagement, fetchPublishedArticleBody, fetchRelatedArticles } from "../../src/features/news/queries";
 import { formatDateTime } from "../../src/lib/dates";
+import { textScaleLabel, useLibrary } from "../../src/features/library/store";
+import { openInApp } from "../../src/lib/browser";
+import { haptic } from "../../src/lib/haptics";
 
 export default function ArticleScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
@@ -25,6 +28,11 @@ export default function ArticleScreen() {
   const { width } = useWindowDimensions();
   const heroHeight = Math.round(width * 0.78);
   const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [contentHeight, setContentHeight] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const library = useLibrary();
 
   const article = useQuery({ queryKey: ["article", slug], queryFn: () => fetchArticleBySlug(slug), enabled: Boolean(slug) });
   const id = article.data?.id;
@@ -35,6 +43,24 @@ export default function ArticleScreen() {
     queryFn: () => fetchRelatedArticles(slug, article.data?.category_slug ?? null),
     enabled: Boolean(id),
   });
+
+  useEffect(() => {
+    void library.load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Reading history: remember the story once it has loaded.
+  const loaded = article.data;
+  useEffect(() => {
+    if (!loaded) return;
+    useLibrary.getState().markRead(loaded);
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 1800);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const share = () => {
     if (!article.data) return;
@@ -69,6 +95,21 @@ export default function ArticleScreen() {
   }
 
   const story = article.data;
+  const saved = library.saved.some((s) => s.slug === story.slug);
+  const toggleSave = () => {
+    const now = useLibrary.getState().toggleSaved(story);
+    if (now) haptic.success();
+    else haptic.select();
+    setToast(now ? "Saved to your library" : "Removed from saved");
+  };
+  const cycleText = () => {
+    haptic.select();
+    setToast(`Text size: ${textScaleLabel(useLibrary.getState().cycleTextScale())}`);
+  };
+  const openOnWebsite = () => void openInApp(articleShareUrl(story.slug));
+  const scrollable = Math.max(1, contentHeight - viewportHeight);
+  const progress = scrollY.interpolate({ inputRange: [0, scrollable], outputRange: [0, 1], extrapolate: "clamp" });
+  const topButton = scrollY.interpolate({ inputRange: [heroHeight * 1.5, heroHeight * 2], outputRange: [0, 1], extrapolate: "clamp" });
   const views = engagement.data?.views ?? 0;
   const minutes = engagement.data?.readMinutes;
   const heroTranslate = scrollY.interpolate({ inputRange: [-heroHeight, 0, heroHeight], outputRange: [-heroHeight / 2, 0, heroHeight * 0.4], extrapolate: "clamp" });
@@ -76,8 +117,26 @@ export default function ArticleScreen() {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title={story.title} scrollY={scrollY} fadeAt={heroHeight - 40} right={<IconButton icon="share-social-outline" label="Share story" tone="scrim" onPress={share} />} />
+      <DetailHeader
+        title={story.title}
+        scrollY={scrollY}
+        fadeAt={heroHeight - 40}
+        right={
+          <>
+            <IconButton icon="text-outline" label={`Text size: ${textScaleLabel(library.textScale)}. Tap to change`} tone="scrim" size={20} onPress={cycleText} />
+            <IconButton icon={saved ? "bookmark" : "bookmark-outline"} label={saved ? "Remove from saved" : "Save story"} tone="scrim" size={20} onPress={toggleSave} />
+            <IconButton icon="share-social-outline" label="Share story" tone="scrim" size={20} onPress={share} />
+          </>
+        }
+      />
+      {/* Reading progress, just under the header bar. */}
+      <View pointerEvents="none" style={[styles.progressTrack, { top: insets.top + DETAIL_BAR_HEIGHT }]}>
+        <Animated.View style={[styles.progressFill, { transform: [{ translateX: -width / 2 }, { scaleX: progress }, { translateX: width / 2 }] }]} />
+      </View>
       <Animated.ScrollView
+        ref={scrollRef}
+        onContentSizeChange={(_w, h) => setContentHeight(h)}
+        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
@@ -131,11 +190,14 @@ export default function ArticleScreen() {
             ) : body.isError ? (
               <ErrorState error={body.error} title="The story text didn’t load" onRetry={() => void body.refetch()} />
             ) : body.data ? (
-              <ArticleBody body={body.data} />
+              <ArticleBody body={body.data} scale={library.textScale} />
             ) : (
-              <AppText variant="body" tone="muted">
-                The full text of this story is available on epelawa.com.
-              </AppText>
+              <Pressable onPress={openOnWebsite} accessibilityRole="link" style={styles.webLink}>
+                <AppText variant="body" tone="muted" style={styles.flex}>
+                  The full text of this story is available on epelawa.com.
+                </AppText>
+                <Ionicons name="open-outline" size={18} color={colors.royalSteel} />
+              </Pressable>
             )}
           </View>
 
@@ -150,10 +212,17 @@ export default function ArticleScreen() {
           <View style={styles.shareCard}>
             <View style={styles.flex}>
               <AppText variant="subtitle">Found this useful?</AppText>
-              <AppText variant="caption">Share it with family and friends in Epe.</AppText>
+              <AppText variant="caption">Share it with family and friends in Epe, or save it for later.</AppText>
             </View>
+            <IconButton icon={saved ? "bookmark" : "bookmark-outline"} label={saved ? "Remove from saved" : "Save story"} tone="light" onPress={toggleSave} />
             <IconButton icon="share-social" label="Share story" tone="dark" onPress={share} />
           </View>
+          <Pressable onPress={openOnWebsite} accessibilityRole="link" style={styles.webRow}>
+            <Ionicons name="globe-outline" size={16} color={colors.royalSteel} />
+            <AppText variant="small" tone="accent" style={styles.bold}>
+              Open on epelawa.com
+            </AppText>
+          </Pressable>
 
           {related.data && related.data.length > 0 ? (
             <View style={styles.related}>
@@ -167,6 +236,26 @@ export default function ArticleScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+
+      <Animated.View pointerEvents="box-none" style={[styles.topButton, { bottom: insets.bottom + spacing.lg, opacity: topButton }]}>
+        <IconButton
+          icon="arrow-up"
+          label="Back to top"
+          tone="dark"
+          onPress={() => {
+            haptic.select();
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+          }}
+        />
+      </Animated.View>
+
+      {toast ? (
+        <View pointerEvents="none" style={[styles.toast, { bottom: insets.bottom + spacing.xxxl + spacing.xl }]} accessibilityLiveRegion="polite">
+          <AppText variant="small" tone="inverse" style={styles.bold}>
+            {toast}
+          </AppText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -196,4 +285,10 @@ const styles = StyleSheet.create({
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   shareCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.cloud, borderRadius: radius.lg, padding: spacing.lg, marginTop: spacing.md },
   related: { marginTop: spacing.lg, gap: spacing.xs },
+  progressTrack: { position: "absolute", left: 0, right: 0, height: 3, zIndex: 21, backgroundColor: "transparent" },
+  progressFill: { height: 3, width: "100%", backgroundColor: colors.cobalt },
+  webLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
+  webRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 44 },
+  topButton: { position: "absolute", right: spacing.lg, zIndex: 22 },
+  toast: { position: "absolute", alignSelf: "center", backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, zIndex: 23 },
 });

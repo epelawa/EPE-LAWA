@@ -1,4 +1,5 @@
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,18 +12,43 @@ import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
 import { memberEmail, memberName, useAuth } from "../src/stores/auth";
 import { useNotificationStore } from "../src/features/notifications/store";
-import { disablePushDevice, registerIfPermitted } from "../src/features/notifications/service";
+import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
+import { signOutEverywhere } from "../src/features/auth/account";
+import { TEXT_SCALES, textScaleLabel, useLibrary } from "../src/features/library/store";
 import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
+import { openInApp } from "../src/lib/browser";
+import { haptic } from "../src/lib/haptics";
 
-function Row({ icon, label, note, onPress, right }: { icon: keyof typeof Ionicons.glyphMap; label: string; note?: string; onPress?: () => void; right?: React.ReactNode }) {
+const PACKAGE = "com.epelawa.mobile";
+const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function Row({ icon, label, note, onPress, right, tone = "default" }: { icon: IconName; label: string; note?: string; onPress?: () => void; right?: ReactNode; tone?: "default" | "danger" }) {
+  const danger = tone === "danger";
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}>
-      <View style={styles.rowIcon}>
-        <Ionicons name={icon} size={18} color={colors.royalSteel} />
+    <Pressable
+      onPress={
+        onPress
+          ? () => {
+              haptic.select();
+              onPress();
+            }
+          : undefined
+      }
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={note ? `${label}. ${note}` : label}
+      style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
+    >
+      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
+        <Ionicons name={icon} size={18} color={danger ? colors.danger : colors.royalSteel} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="body">{label}</AppText>
+        <AppText variant="body" tone={danger ? "danger" : undefined}>
+          {label}
+        </AppText>
         {note ? <AppText variant="caption">{note}</AppText> : null}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={colors.silver} /> : null)}
@@ -30,7 +56,38 @@ function Row({ icon, label, note, onPress, right }: { icon: keyof typeof Ionicon
   );
 }
 
-/** Profile, notification preferences and app info. Guests see a sign-in prompt instead of a profile. */
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <AppText variant="overline" tone="accent" style={styles.groupLabel}>
+        {label}
+      </AppText>
+      <View style={styles.group}>{children}</View>
+    </>
+  );
+}
+
+function Stat({ value, label, onPress }: { value: number | string; label: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={`${value} ${label}`} style={({ pressed }) => [styles.stat, pressed && styles.pressed]}>
+      <AppText variant="title" tone="inverse">
+        {value}
+      </AppText>
+      <AppText variant="caption" tone="inverseMuted">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+const toggleColors = { trackColor: { true: colors.cobalt, false: colors.hairline }, thumbColor: colors.white } as const;
+
+/**
+ * Profile hub: who you are, your saved stories and reading history, reader
+ * text size, notifications, account security (change password, sign out
+ * everywhere, delete account) and the EPE LAWA links. Guests get a sign-in
+ * card instead of a profile and still keep their on-phone library.
+ */
 export default function AccountScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -38,6 +95,13 @@ export default function AccountScreen() {
   const profile = useAuth((s) => s.profile);
   const signOut = useAuth((s) => s.signOut);
   const notifications = useNotificationStore();
+  const library = useLibrary();
+  const [testNote, setTestNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    void library.load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setTopic = async (topic: "news" | "radio", value: boolean) => {
     const topics = { ...notifications.topics, [topic]: value };
@@ -61,8 +125,15 @@ export default function AccountScreen() {
     await notifications.save({ enabled: false });
   };
 
+  const testAlert = async () => {
+    const shown = await sendTestNotification();
+    setTestNote(shown ? "A test alert is on its way — check your notification shade." : "Notifications are blocked for EPE LAWA. Allow them in your phone settings first.");
+    if (shown) haptic.success();
+    else haptic.warning();
+  };
+
   const confirmSignOut = () =>
-    Alert.alert("Sign out?", "You can keep reading as a guest.", [
+    Alert.alert("Sign out?", "You can keep reading as a guest. Your saved stories stay on this phone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign out",
@@ -73,7 +144,38 @@ export default function AccountScreen() {
       },
     ]);
 
-  const open = (path: string) => void Linking.openURL(siteLink(path)).catch(() => undefined);
+  const confirmSignOutEverywhere = () =>
+    Alert.alert("Sign out everywhere?", "This signs your account out of every phone and browser, including this one. Use it if you've lost a device or shared your password.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out everywhere",
+        style: "destructive",
+        onPress: () => {
+          void signOutEverywhere().then(() => signOut().then(() => router.replace("/(tabs)/home")));
+        },
+      },
+    ]);
+
+  const shareApp = () =>
+    void Share.share({
+      title: "EPE LAWA",
+      message: `EPE LAWA — news, radio and community for Epe, Lagos. Get the app: ${PLAY_STORE}`,
+    }).catch(() => undefined);
+
+  const rateApp = () => {
+    const market = `market://details?id=${PACKAGE}`;
+    void Linking.openURL(Platform.OS === "android" ? market : PLAY_STORE).catch(() => void openInApp(PLAY_STORE));
+  };
+
+  const reportProblem = () => {
+    const subject = encodeURIComponent(`EPE LAWA app feedback (v${APP_VERSION})`);
+    const body = encodeURIComponent(`\n\n—\nApp version ${APP_VERSION} · ${Platform.OS} ${String(Platform.Version)}`);
+    void Linking.openURL(`mailto:hello@epelawa.com?subject=${subject}&body=${body}`).catch(() => void openInApp(siteLink("/contact")));
+  };
+
+  const open = (path: string) => void openInApp(siteLink(path));
+  const createdAt = session?.user.created_at ? new Date(session.user.created_at) : null;
+  const memberSince = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : null;
 
   return (
     <View style={styles.screen}>
@@ -82,70 +184,126 @@ export default function AccountScreen() {
         <View style={styles.pad}>
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
-              <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={64} />
-              <View style={styles.flex}>
-                <AppText variant="title" tone="inverse" numberOfLines={1}>
-                  {memberName(session, profile)}
-                </AppText>
-                {profile?.handle ? (
-                  <AppText variant="small" tone="inverseMuted">
-                    @{profile.handle}
+              <View style={styles.profileTop}>
+                <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={64} />
+                <View style={styles.flex}>
+                  <AppText variant="title" tone="inverse" numberOfLines={1}>
+                    {memberName(session, profile)}
                   </AppText>
-                ) : null}
-                <AppText variant="caption" tone="inverseMuted" numberOfLines={1}>
-                  {memberEmail(session)}
-                </AppText>
+                  {profile?.handle ? (
+                    <AppText variant="small" tone="inverseMuted">
+                      @{profile.handle}
+                    </AppText>
+                  ) : null}
+                  <AppText variant="caption" tone="inverseMuted" numberOfLines={1}>
+                    {memberEmail(session)}
+                  </AppText>
+                </View>
+                {profile?.is_verified ? <Badge label="Verified" tone="success" icon="checkmark-circle" /> : null}
               </View>
-              {profile?.is_verified ? <Badge label="Verified" tone="success" icon="checkmark-circle" /> : null}
+              <View style={styles.stats}>
+                <Stat value={library.saved.length} label="Saved" onPress={() => router.push("/saved")} />
+                <View style={styles.statRule} />
+                <Stat value={library.recent.length} label="Read recently" onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
+                <View style={styles.statRule} />
+                <Stat value={memberSince ?? "—"} label="Member since" />
+              </View>
+              <Pressable onPress={() => open("/dashboard")} accessibilityRole="link" style={styles.publicProfile}>
+                <AppText variant="small" tone="inverse" style={styles.bold}>
+                  Edit photo and profile on epelawa.com
+                </AppText>
+                <Ionicons name="open-outline" size={14} color={colors.white} />
+              </Pressable>
             </LinearGradient>
           ) : (
             <View style={styles.guestCard}>
+              <View style={styles.guestIcon}>
+                <Ionicons name="person-circle-outline" size={30} color={colors.royalSteel} />
+              </View>
               <AppText variant="title">You’re browsing as a guest</AppText>
               <AppText variant="small" tone="muted">
-                Sign in to post in the Village Square and react to discussions. News, radio and the directory stay open to everyone.
+                Sign in to post in the Village Square and react to discussions. News, radio, the directory and your saved stories stay open to everyone.
               </AppText>
               <View style={styles.guestButtons}>
                 <Button label="Sign in" onPress={() => router.push("/auth/sign-in")} style={styles.flex} />
-                <Button label="Join" variant="secondary" onPress={() => router.push("/auth/sign-up")} style={styles.flex} />
+                <Button label="Join free" variant="secondary" onPress={() => router.push("/auth/sign-up")} style={styles.flex} />
               </View>
             </View>
           )}
         </View>
 
-        <AppText variant="overline" tone="accent" style={styles.groupLabel}>
-          Notifications
-        </AppText>
-        <View style={styles.group}>
+        <Group label="Your library">
+          <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
+          <Row icon="time-outline" label="Reading history" note={library.recent.length ? `${library.recent.length} recent stories` : "Stories you open appear here"} onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
+        </Group>
+
+        <Group label="Reading">
+          <View style={styles.textSize}>
+            <View style={styles.textSizeHead}>
+              <View style={styles.rowIcon}>
+                <Ionicons name="text-outline" size={18} color={colors.royalSteel} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="body">Story text size</AppText>
+                <AppText variant="caption">{textScaleLabel(library.textScale)}</AppText>
+              </View>
+            </View>
+            <View style={styles.segment} accessibilityRole="radiogroup">
+              {TEXT_SCALES.map((scale) => {
+                const selected = library.textScale === scale;
+                return (
+                  <Pressable
+                    key={scale}
+                    onPress={() => {
+                      haptic.select();
+                      library.setTextScale(scale);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={textScaleLabel(scale)}
+                    style={[styles.segmentItem, selected && styles.segmentOn]}
+                  >
+                    <AppText style={{ fontSize: Math.round(15 * scale), fontWeight: "700", color: selected ? colors.white : colors.navy }}>Aa</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppText variant="caption" style={{ fontSize: Math.round(13 * library.textScale), lineHeight: Math.round(19 * library.textScale) }}>
+              Preview: Epe’s fish market opens early on Saturdays, when the boats return from the lagoon.
+            </AppText>
+          </View>
+        </Group>
+
+        <Group label="Notifications">
           <Row
             icon="notifications-outline"
             label="Push notifications"
             note={notifications.enabled ? "On for this phone" : "Off"}
-            right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} trackColor={{ true: colors.cobalt, false: colors.hairline }} thumbColor={colors.white} />}
+            right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} {...toggleColors} accessibilityLabel="Push notifications" />}
           />
-          <Row
-            icon="newspaper-outline"
-            label="News alerts"
-            note="Breaking and important stories"
-            right={<Switch value={notifications.topics.news} onValueChange={(v) => void setTopic("news", v)} trackColor={{ true: colors.cobalt, false: colors.hairline }} thumbColor={colors.white} />}
-          />
-          <Row
-            icon="radio-outline"
-            label="Radio reminders"
-            note="When programmes go on air"
-            right={<Switch value={notifications.topics.radio} onValueChange={(v) => void setTopic("radio", v)} trackColor={{ true: colors.cobalt, false: colors.hairline }} thumbColor={colors.white} />}
-          />
+          <Row icon="newspaper-outline" label="News alerts" note="Breaking and important stories" right={<Switch value={notifications.topics.news} onValueChange={(v) => void setTopic("news", v)} {...toggleColors} accessibilityLabel="News alerts" />} />
+          <Row icon="radio-outline" label="Radio reminders" note="When programmes go on air" right={<Switch value={notifications.topics.radio} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />} />
+          <Row icon="flask-outline" label="Send a test alert" note={testNote ?? "Check that this phone shows EPE LAWA alerts"} onPress={() => void testAlert()} />
           <Row icon="settings-outline" label="Phone notification settings" onPress={() => void Linking.openSettings()} />
-        </View>
+        </Group>
 
-        <AppText variant="overline" tone="accent" style={styles.groupLabel}>
-          EPE LAWA
-        </AppText>
-        <View style={styles.group}>
+        {session ? (
+          <Group label="Security">
+            <Row icon="key-outline" label="Change password" note="Signs out your other devices" onPress={() => router.push("/security/change-password")} />
+            <Row icon="phone-portrait-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
+            <Row icon="trash-outline" label="Delete account" note="Permanently remove your account" tone="danger" onPress={() => router.push("/security/delete-account")} />
+          </Group>
+        ) : null}
+
+        <Group label="EPE LAWA">
+          <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
+          <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
+          <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />
           <Row icon="mail-outline" label="Contact the newsroom" onPress={() => open("/contact")} />
           <Row icon="document-text-outline" label="Terms of use" onPress={() => open("/terms")} />
           <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => open("/privacy")} />
-        </View>
+        </Group>
 
         {session ? (
           <View style={styles.pad}>
@@ -164,14 +322,27 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
+  bold: { fontWeight: "700" },
   pressed: { opacity: 0.85 },
   pad: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  profile: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
+  profile: { padding: spacing.lg, borderRadius: radius.xl, gap: spacing.md },
+  profileTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  stats: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: radius.lg, paddingVertical: spacing.sm },
+  stat: { flex: 1, alignItems: "center", gap: 2, paddingHorizontal: spacing.xs },
+  statRule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: "rgba(255,255,255,0.25)" },
+  publicProfile: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 },
   guestCard: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  guestIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   guestButtons: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   groupLabel: { paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.sm },
   group: { marginHorizontal: spacing.lg, backgroundColor: colors.white, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
+  rowIconDanger: { backgroundColor: colors.dangerSoft },
+  textSize: { padding: spacing.md, gap: spacing.md },
+  textSizeHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  segment: { flexDirection: "row", backgroundColor: colors.mist, borderRadius: radius.pill, padding: 4, gap: 4 },
+  segmentItem: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  segmentOn: { backgroundColor: colors.navy },
   version: { textAlign: "center", marginTop: spacing.xl },
 });

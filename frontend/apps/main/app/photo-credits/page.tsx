@@ -1,10 +1,12 @@
 import heroImages from "../../lib/hero-images.json";
+import { pageMetadata } from "../../lib/metadata";
 import { PageFrame, PageIntro } from "../../components/design-system";
 
-export const metadata = {
-  title: "Photo credits | EPE LAWA",
+export const metadata = pageMetadata({
+  title: "Photo credits",
   description: "Photographers, source pages and license details for photographs featured on EPE LAWA.",
-};
+  path: "/photo-credits",
+});
 
 export default function PhotoCreditsPage() {
   return (
@@ -15,7 +17,7 @@ export default function PhotoCreditsPage() {
         <ol>
           {heroImages.map((image) => (
             <li key={image.slug}>
-              <strong>{image.label}</strong> — Photo by {image.author}. <a href={image.source} rel="noreferrer">Source page</a>. License: <a href={image.licenseUrl} rel="license noreferrer">{image.license}</a>.
+              <strong>{image.label}</strong> — Photo by {image.author}. <a href={image.source} rel="noreferrer">Source page<span className="sr-only"> for {image.label}</span></a>. License: <a href={image.licenseUrl} rel="license noreferrer">{image.license}</a>.
             </li>
           ))}
         </ol>

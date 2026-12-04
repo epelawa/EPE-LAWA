@@ -5,13 +5,14 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { colors, gradients, radius, shadow, spacing } from "../../theme";
 import { useAuth } from "../../stores/auth";
-import { requestPushRegistration } from "../../features/notifications/service";
+import { pushFailureMessage, requestPushRegistration } from "../../features/notifications/service";
 import { useNotificationStore } from "../../features/notifications/store";
 import { AppText } from "./text";
 import { Button } from "./button";
 
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const FIRST_DELAY_MS = 2500;
+const RETRY_AFTER_UPDATE_MS = 3 * 24 * 60 * 60 * 1000;
 
 function TopicRow({ icon, title, note, value, onChange }: { icon: keyof typeof Ionicons.glyphMap; title: string; note: string; value: boolean; onChange: (value: boolean) => void }) {
   return (
@@ -100,11 +101,9 @@ export function NotificationPrompt() {
         setMessage("Notifications are turned off for EPE LAWA in your phone settings.");
         return;
       }
-      setMessage(
-        result.reason === "offline"
-          ? "You're offline. Connect to the internet and try again."
-          : "Notifications couldn't be set up on this device right now. Please try again shortly.",
-      );
+      // Not fixable by retrying on this build: ask again in a few days (after the update) instead of every launch.
+      if (result.reason === "push_not_configured" || result.reason === "expo_go") await save({ asked: true, topics: draft, snoozedUntil: Date.now() + RETRY_AFTER_UPDATE_MS });
+      setMessage(pushFailureMessage(result.reason));
     } finally {
       setBusy(false);
     }
