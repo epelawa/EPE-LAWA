@@ -124,6 +124,12 @@
       "path": "/admin/legal-pages"
     },
     {
+      "path": "/admin/live"
+    },
+    {
+      "path": "/admin/map-corrections"
+    },
+    {
       "path": "/admin/login"
     },
     {

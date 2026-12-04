@@ -21,7 +21,8 @@ test("trending ranks the latest stories by real views, comments and likes, and r
   assert.match(trendingFn, /rpc\("trending_articles", \{ p_limit: count \}\)/);
   assert.match(trendingFn, /\.in\("id", ids\)/);
   const screen = mobile("app/(tabs)/home/index.tsx");
-  assert.match(screen, /refetchInterval: 5 \* 60 \* 1000/);
+  // Data Saver stops the background refresh (less background fetching).
+  assert.match(screen, /refetchInterval: saver \? false : 5 \* 60 \* 1000/);
   const migration = readFileSync(new URL("../../backend/supabase/migrations/20261213100000_trending_articles.sql", import.meta.url), "utf8");
   assert.match(migration, /article_views/);
   assert.match(migration, /article_likes/);
