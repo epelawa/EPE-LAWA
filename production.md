@@ -1,0 +1,340 @@
+# EPE LAWA — Production launch checklist (Android / Google Play + website)
+
+Last audited: 26 Nov 2026 · app `com.epelawa.mobile` · version **1.0.0** · Expo SDK 58 / React Native 0.88
+EAS project `c9c0775b-2162-4173-9437-6d061199bcc0` (owner `epelawacom`) · website `https://epelawa.com`
+
+Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, money, ID or devices).
+**[DONE]** = already done in the repo; just confirm it.
+
+---
+
+## 0. Honest status
+
+| Area | Status |
+|---|---|
+| App features (News, Radio, Square/forum, Directory, People, Map AI, Weather, Live News, Emergency, Saved, Account) | **Done and merged** (PRs up to #381) |
+| Typecheck, unit and node tests, CI | Green (4 node tests fail **only in the sandbox**: 300, 302–304) |
+| Target API level | **targetSdk 36** (Play requires 36 for new apps since 31 Aug 2026), minSdk 24, compileSdk 37 ✅ |
+| Account deletion in the app | ✅ Password members: password + type DELETE. **Google members (fixed this audit):** sign in again, then delete within 15 minutes |
+| Account deletion on the web (Play requires this) | ✅ `https://epelawa.com/delete-account` (new in this audit) |
+| Privacy policy covers the Android app | ✅ Section 2.6 added to `https://epelawa.com/privacy` |
+| Permissions trimmed for Play policy | ✅ Storage, READ_MEDIA_*, SYSTEM_ALERT_WINDOW and **AD_ID blocked**. Image pickers use the system Photo Picker |
+| AI-generated content: users can report answers (Play AI policy) | ✅ "Report answer" flag on every Map AI answer (new in this audit) → admin › Map corrections |
+| UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them |
+| Signing / Play Console / store listing / testers | ❌ **Not started — all on you (sections 1–9)** |
+| Push notifications on Android (FCM V1) | ⚠️ Code is ready; **you must upload the FCM V1 key to EAS** (section 10) |
+| Website Firebase web-push vars | ⚠️ The 7 `NEXT_PUBLIC_FIREBASE_*` Vercel vars are still `REPLACE_ME` (section 11) |
+| Crash reporting | ⚠️ None (only an on-device crash guard). Optional; see section 14 |
+
+**Bottom line:** the code is ready for a Play **closed test**. What is left is accounts, signing, the store listing,
+the Play Console declarations, 14 days of closed testing with 12+ testers, and rotating and setting the secrets.
+
+---
+
+## 1. Accounts you need  [YOU]
+
+- [ ] **Google Play Console developer account** (US$25, one-time) at https://play.google.com/console/signup
+  - **Personal account:** needs government ID and phone verification. Accounts created after 13 Nov 2023 **must run a closed test (12+ testers for 14 days) before production** (section 8).
+  - **Organization account:** needs a **D-U-N-S number** (free from Dun & Bradstreet, can take up to ~28 days) and a website verified in Google Search Console. No 12-tester rule.
+  - If EPE LAWA is a registered business, an **organization account** is recommended: it avoids the 14-day test and looks more trustworthy for a news app.
+- [ ] **Android developer verification.** Apps on Play are registered automatically; check the Play Console **Home** page for any verification task. Enforcement started 30 Sep 2026 in Brazil, Indonesia, Singapore and Thailand, and goes global in 2027.
+- [ ] **Payments profile.** Only needed for paid apps or in-app purchases. EPE LAWA is free with no purchases, so you can skip it.
+- [ ] **Expo account** `epelawacom` (owns the EAS project). Turn on 2FA.
+- [ ] **Firebase project** `epelawa2026` (sender `751874381073`). The Android app `com.epelawa.mobile` is already registered there (`google-services.json` matches).
+- [ ] **Google Cloud project** for the Play publishing service account (section 6). It can be the same project as Firebase.
+
+---
+
+## 2. App signing  [YOU, about 10 minutes]
+
+EPE LAWA uses **EAS-managed credentials + Play App Signing** (the standard, safest setup):
+
+```
+Your upload key (kept by EAS) ──signs──▶ .aab ──▶ Play Console ──re-signs with──▶ App signing key (kept by Google) ──▶ users
+```
+
+- [ ] Install the tools: `npm i -g eas-cli`, then `eas login` (account `epelawacom`).
+- [ ] `cd frontend/apps/mobile && eas credentials -p android` → profile **production** → **"Set up a new keystore"** (let EAS generate it).
+  Do **not** create a keystore by hand or commit one. `android-release.yml` relies on EAS Secure Credentials.
+- [ ] **Back up the upload keystore:** `eas credentials -p android` → *Download credentials*. Store the `.jks` and its passwords in a password manager, **never in the repo**.
+- [ ] On the first upload, Play Console enrols the app in **Play App Signing** automatically (required for AAB). Accept the Google-generated app signing key.
+- [ ] After the first upload, copy both certificate fingerprints from **Play Console → Test and release → App integrity → App signing**:
+  - **App signing key** SHA-1/SHA-256. This is what users' phones see.
+  - **Upload key** SHA-1/SHA-256. This should match `eas credentials`.
+  - You **do not** need them today: Google sign-in uses Supabase in a secure browser tab, so there is no Android OAuth client or SHA-1 to register, and the app has no `https` App Links.
+  - Keep them anyway. You will need them if you later add native Google Sign-In, Firebase App Check, or App Links (`/.well-known/assetlinks.json`).
+- [ ] If the upload key is ever lost or leaked: Play Console → App integrity → **Request upload key reset**. The app signing key stays safe with Google.
+
+---
+
+## 3. Version and build numbers
+
+- [DONE] `app.json` → `"version": "1.0.0"`. This is the **versionName** users see. Bump it for each public release (1.0.1, 1.1.0 …).
+- [DONE] `eas.json`: `appVersionSource: "remote"` + `production.autoIncrement: true`. EAS stores and increments the **versionCode** for you. Never lower it; Play rejects a versionCode it has already seen.
+- [ ] If a versionCode was ever used in a manual upload, sync it with `eas build:version:set -p android`.
+
+---
+
+## 4. Build the release AAB
+
+Pick one option:
+
+- **A. From your computer:** `cd frontend/apps/mobile && eas build -p android --profile production`
+- **B. From GitHub:**
+  1. [ ] Add the repository secret **`EXPO_TOKEN`**: expo.dev → Account → Access tokens → create; then GitHub → Settings → Secrets and variables → Actions.
+  2. [ ] Create the GitHub environment **`epe-lawa-android-release`** with required reviewers (Settings → Environments).
+  3. [ ] Run **Actions → "Android release build" → Run workflow**, or push a tag `mobile-v1.0.0`.
+- **Preview APK for phones (no Play needed):** Actions → **android-preview** (manual), or `eas build -p android --profile preview`.
+
+Checks before you upload:
+- [ ] Install the **preview APK** on a real low-end Android phone (Android 8–10) and on a recent one (Android 15/16).
+  Go through every tab, radio with the screen locked, Map AI voice, push permission, Google sign-in, image upload, Live, Emergency, and Delete account (test it on a throwaway account).
+- [ ] Rotate to landscape on a **tablet or foldable emulator (≥600dp)**. API 36 ignores portrait lock on large screens, so the layout must not break.
+- [ ] Edge-to-edge (forced on API 36) and predictive back gesture: check that headers and bottom bars do not sit under the system bars.
+- [ ] **16 KB memory pages:** required for app **updates from 1 Feb 2027**. Expo SDK 58 / RN 0.88 libraries are 16 KB-aligned.
+  - Confirm in Play Console → *App bundle explorer* → "Memory page size: supports 16 KB" after upload.
+  - Or run `zipalign -c -P 16 -v 4 app.apk`.
+
+---
+
+## 5. Create the app in Play Console  [YOU]
+
+- [ ] **Create app**: name **EPE LAWA** · default language **English (United Kingdom)** or (United States) · **App** · **Free** · accept the declarations.
+- [ ] **First upload must be manual.** The Play API cannot create the first release, so upload the first `.aab` by hand:
+  1. Download it from the EAS build page.
+  2. Go to Play Console → Test and release → Testing → **Internal testing** → Create release → upload.
+- [ ] Release name `1.0.0 (versionCode)`. Release notes, for example: "First release of EPE LAWA — news, radio, community and local discovery for Epe Division."
+
+---
+
+## 6. Automatic uploads with `eas submit` (optional, after the first manual upload)
+
+- [ ] Google Cloud Console → IAM → **Service accounts** → create `play-publisher` → create a **JSON key**.
+- [ ] Play Console → **Users and permissions** → Invite the service-account email → app permissions: *Release to testing tracks* (and *Release to production* later).
+- [ ] `eas credentials -p android` → **Google Service Account → Upload key for Play Store submissions** (stored by EAS, **never committed**).
+- [ ] Then: `eas submit -p android --profile production --latest`.
+  `eas.json` submits to the **`internal`** track. Change `submit.production.android.track` to `alpha` (closed testing) or `production` when you move up.
+
+---
+
+## 7. Store listing  [YOU]
+
+Play Console → Grow users → Store presence → **Main store listing**.
+
+| Item | Requirement | Suggestion / where to get it |
+|---|---|---|
+| App name | ≤ 30 characters | `EPE LAWA` |
+| Short description | ≤ 80 characters | `News, radio, community and local guide for Epe Division, Lagos.` |
+| Full description | ≤ 4,000 characters, no keyword stuffing, no "best/#1" claims, no emoji spam | What it is, the features (News, Live, Radio, Square, Directory, People, Map AI, Weather, Emergency), and who runs it, with a contact email |
+| App icon | **512×512 PNG**, 32-bit, ≤ 1 MB, no rounded corners (Play adds them) | Export from `frontend/apps/mobile/assets/icon.png` (1024²): `npx sharp-cli -i assets/icon.png -o icon-512.png resize 512 512` |
+| Feature graphic | **1024×500** JPG/PNG, no alpha | Needs designing (logo plus a skyline / Epe lagoon on brand colours) |
+| Phone screenshots | **2–8**, PNG/JPG, 16:9 or 9:16, each side 320–3840 px; **4+ at ≥1080 px is recommended** for featuring | Home, News article, Radio, Square thread, Directory, Map AI, Live, Weather |
+| 7" and 10" tablet screenshots | Optional (needed to be featured on tablets) | Take them on a tablet emulator |
+| Video | Optional YouTube link | — |
+| Category | **News & Magazines** | Tags: News, Local, Radio |
+| Contact details | Email **required**; website and phone optional | `hello@epelawa.com`, `https://epelawa.com` |
+| Privacy policy URL | **Required** | `https://epelawa.com/privacy` |
+
+- [ ] Screenshots must show the real app. No fake device frames with false claims, and no other brands' logos.
+
+---
+
+## 8. Testing tracks and the road to production
+
+1. [ ] **Internal testing** (up to 100 testers, available in minutes, no review). Use it for the first smoke test with your team.
+2. [ ] **Closed testing** (track "Alpha" or a custom name). This is required for new **personal** accounts:
+   - [ ] **≥ 12 testers continuously opted in for 14 days straight.** Internal testing does **not** count.
+     If someone opts out, the count drops, so recruit **15–20**.
+   - [ ] The easiest way is a **Google Group** (for example `epelawa-testers@googlegroups.com`) added as the tester list. Share the opt-in link and ask testers to install **and use** the app.
+   - [ ] Ship **at least one update** during the 14 days and collect feedback (Google asks about this).
+   - [ ] Testers' devices: aim for a mix of Android versions and brands (Tecno, Infinix, itel and Samsung are common in Lagos).
+3. [ ] **Apply for production access** (Dashboard → "Apply for production"). You answer 3 sections:
+   - **About your closed test:** how you recruited testers, how engaged they were, what feedback you got and what you changed.
+   - **About your app:** audience and value.
+   - **Production readiness:** how you know it is ready.
+   Review takes **about 7 days**. Rejections usually say "test more", which restarts the clock.
+4. [ ] **Production:** start with a **staged rollout** (for example 10% → 50% → 100%). Watch **Android vitals** (crash rate < 1.09%, ANR < 0.47%) and reviews.
+5. [ ] **Pre-launch report** (automatic on test tracks):
+   - Read the crashes, accessibility and security warnings.
+   - Give the robot a test login: App content → App access.
+
+Organization accounts can skip step 2's 12-tester rule, but a short closed test is still strongly recommended.
+
+---
+
+## 9. Play Console → Policy → **App content** (all required before review)  [YOU]
+
+### 9.1 Privacy policy
+- [ ] URL: `https://epelawa.com/privacy` [DONE]. It covers the Android app in section 2.6, deletion, push, location, voice and the categories of service providers.
+
+### 9.2 App access
+Posting, profile and Square need sign-in; reading does not.
+- [ ] Choose **"All or some functionality is restricted"**. Create a **reviewer account** (email + password, not Google), for example `play-review@epelawa.com`. Put the email and password in the form with instructions such as: "Sign in from Account → Sign in. Reading news, radio, directory and Map AI work without an account."
+- [ ] Keep this account **active forever** and never 2FA-lock it. Reviewers use it for every update.
+
+### 9.3 Ads
+- [ ] **"No, my app does not contain ads."** [DONE] No ads SDK, and AD_ID is blocked in the manifest.
+
+### 9.4 Content rating (IARC questionnaire)
+- [ ] Category: **"News, education, reference, or utility"**. Then answer honestly:
+  - Violence / sexual content / drugs: news may *report* on crime or accidents → answer as news reporting (usually a low rating).
+  - **Users can interact / share content: YES** (Square forum, replies, reactions, business submissions).
+  - Shares user location with other users: the app only does so if the user taps **Emergency → Send my location**, which opens the phone's share sheet. Answering **Yes** is the safe choice.
+  - Unrestricted internet access / web content: **Yes** (articles link out).
+  - Digital purchases / gambling: **No**.
+
+### 9.5 Target audience and content
+- [ ] Age groups: select **13–15, 16–17 and 18+** (or 18+ only). **Do not select under 13**: the privacy policy says the service is not directed at children under 13, and including them triggers the Families policy.
+- [ ] "Could your store listing unintentionally appeal to children?" → **No**.
+
+### 9.6 News apps declaration
+- [ ] "Is your app a news app?" → **Yes**. The listing category must then be **News & Magazines**.
+  - Requirements: publisher and owner info, a contact method, and original or properly attributed content.
+  - Our sources: `https://epelawa.com/about`, `/contact` and `/guidelines`. Articles show author, date and source.
+  - Be ready to give your **publisher name / organisation** and a link to the editorial or ownership page.
+
+### 9.7 Data safety form
+Base it on privacy section 2.6. **Collected** = sent off the phone to our servers. **Shared** = given to a third party *other than* service providers acting for us. Using our own hosting, email, push and AI providers is **not** "sharing".
+
+General answers:
+- Does the app collect or share user data? **Yes, collects; does not share.**
+- Is all data encrypted in transit? **Yes** (HTTPS only).
+- Can users request deletion? **Yes**, with deletion URL `https://epelawa.com/delete-account`.
+- Independent security review: **No** (optional).
+
+| Data type (Play name) | Collected | Optional? | Purpose(s) | Notes |
+|---|---|---|---|---|
+| Personal info → **Name** | Yes | Optional (account) | Account management, App functionality | Display name / username |
+| Personal info → **Email address** | Yes | Optional (account) | Account management, Developer communications (only if subscribed) | Sign-in, account emails, newsletter only if confirmed |
+| Personal info → **User IDs** | Yes | Optional | Account management, App functionality | Account ID |
+| Location → **Precise location** | Yes, **processed ephemerally** | Optional (permission) | App functionality | Rounded to ~110 m on the phone and sent with a Map AI question; not stored with the account. Weather uses fixed places |
+| Messages → **Other in-app messages** | Yes | Optional | App functionality | Square posts and replies (public by design) |
+| Photos and videos → **Photos** | Yes | Optional | App functionality | Profile picture and business logo you choose (Photo Picker) |
+| App activity → **Other user-generated content** | Yes | Optional | App functionality | Business submissions, reports, Map AI questions and answer reports |
+| App activity → **App interactions** | Yes | Optional | App functionality, Analytics | Reactions, poll votes, Live likes, thread read marks, article view counts |
+| Device or other IDs | Yes | Optional (alerts) | App functionality | Expo / FCM **push token** when alerts are turned on |
+| Audio → Voice or sound recordings | **No** | — | — | Voice questions are turned into text on the phone by Android's speech service; only the text reaches us (it is listed above as Map AI questions) |
+| Financial, Health, Contacts, Calendar, Files, Web history, SMS | **No** | — | — | — |
+| App info and performance → Crash logs / Diagnostics | **No** today | — | — | Change this if you add Sentry or Crashlytics (section 14) |
+
+Saved articles, reading history, streaks, recent searches and Map AI history stay **on the phone only**. They are not collected.
+
+### 9.8 Account deletion
+- [ ] Data safety → "Delete account URL": **`https://epelawa.com/delete-account`** [DONE]. It explains the in-app path, the email path for people without the app, what is deleted and what is kept.
+- [ ] In-app path: **Account → Security → Delete account** [DONE]. This works for password **and Google** members.
+
+### 9.9 Government apps / Financial features / Health
+- [ ] Government app: **No**.
+- [ ] Financial features: **"My app doesn't provide any financial features."**
+- [ ] Health: **"My app does not have any health features."** Emergency numbers are information, not a health service.
+
+### 9.10 Foreground service permissions (required: the radio plays in the background)
+- [ ] The manifest has `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (expo-audio `AudioControlsService`, used by Radio and lock-screen controls).
+- [ ] Declare: **Media playback**. Description, for example: "EPE LAWA Radio keeps playing the live radio stream when the user leaves the app or locks the screen, with play/pause on the lock screen and in the notification. Playback starts only when the user presses Play and stops when they press Pause/Stop."
+- [ ] **Video link (required):** a 30–60 second screen recording uploaded unlisted to YouTube or Drive. Show: open Radio → press Play → go home and lock the phone → audio keeps playing → lock-screen controls pause it.
+
+### 9.11 Other permission declarations
+Final permission list in the release manifest:
+
+| Permission | Why | Play declaration? |
+|---|---|---|
+| INTERNET | Everything | No |
+| ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION | Map AI "near me", Emergency (foreground only, asked when used) | No (not background) |
+| RECORD_AUDIO | Map AI voice questions (asked when the mic button is tapped) | No |
+| CAMERA | Take a profile or logo photo | No |
+| POST_NOTIFICATIONS | Alerts the user opts into | No |
+| FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK | Radio in the background | **Yes (9.10)** |
+| MODIFY_AUDIO_SETTINGS, VIBRATE, RECEIVE_BOOT_COMPLETED | Audio focus, haptics, notification library | No |
+| ~~READ/WRITE_EXTERNAL_STORAGE, READ_MEDIA_IMAGES/VIDEO/AUDIO~~ | **Blocked.** Uses the system Photo Picker | Avoids the Photo & Video Permissions declaration |
+| ~~SYSTEM_ALERT_WINDOW~~ | **Blocked** | — |
+| ~~com.google.android.gms.permission.AD_ID~~ | **Blocked** (no ads, no advertising ID) | Answer "No" to the Advertising ID question |
+
+- [ ] Play Console → App content → **Advertising ID** → "Does your app use advertising ID?" → **No**.
+
+### 9.12 User-generated content and AI (policy checks, no form)
+- [DONE] Users must accept Terms and Guidelines. Sign-in and sign-up link to Terms, and the Guidelines ban abuse.
+- [DONE] In-app **report** on forum posts → admin moderation queue.
+- [DONE] In-app **report** on AI (Map AI) answers → admin › Map corrections.
+- [ ] Recommended: a **"Block user"** option in Square. Not built; Play lists blocking as a best practice, and reviewers sometimes ask for it.
+- [ ] Moderate reports regularly (within 24 hours is a good target). Remove illegal or hateful content and suspend repeat offenders.
+
+---
+
+## 10. Push notifications (FCM V1)  [YOU]
+
+- [DONE] `google-services.json` for `com.epelawa.mobile` is in `frontend/apps/mobile/` (a public client config, safe to commit). `app.config.js` also accepts an EAS file env `GOOGLE_SERVICES_JSON`.
+- [ ] Firebase Console → Project settings → **Service accounts** → *Generate new private key*. This gives you a JSON file. **Never commit it.**
+- [ ] `eas credentials -p android` → production → **Google Service Account → Manage your FCM V1 service account key** → upload that JSON.
+  Without this, Expo cannot deliver pushes to Android.
+- [ ] Test with a preview build: turn alerts on in the app → Admin → send a test push. Also try the Expo push tool (https://expo.dev/notifications) with your token.
+- [ ] Known small gap: the push token is not removed on sign-out (guest alerts keep working). Optional fix later.
+
+---
+
+## 11. Secrets and environment variables  [YOU — do these first]
+
+### 11.1 Rotate the leaked or shared secrets (they have appeared in chats or files)
+- [ ] **Firebase Admin key** (id starting `932c40f…`): Firebase → Service accounts → delete that key → generate a new one.
+  Update Vercel `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (update the existing vars; do not create duplicates).
+- [ ] **Google OAuth client secret** (client `471449644624-e046…`): Google Cloud → Credentials → reset the secret → paste it into **Supabase → Auth → Providers → Google**.
+- [ ] Supabase `service_role` / `sb_secret_…` key: rotate it if it was ever pasted anywhere, then update Vercel and GitHub secrets.
+- [ ] Any Resend, OpenRouter, Cloudflare or R2 key that was shared in chat: rotate it.
+
+### 11.2 Vercel (project `prj_iCr02kZMXVOclp2cww6KDPcdimPM`)
+- [ ] Replace the **7 placeholder** values (currently `REPLACE_ME…`) with the real Firebase **web app** config (Firebase → Project settings → Your apps → Web app):
+  `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID` (`epelawa2026`), `_STORAGE_BUCKET`, `_MESSAGING_SENDER_ID` (`751874381073`), `_APP_ID`, `_VAPID_KEY` (Cloud Messaging → Web Push certificates).
+  Then **redeploy**.
+- [ ] Admin app, for Live News: set `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` (required) and a Cloudflare API token with **Stream:Edit** (`CLOUDFLARE_STREAM_API_TOKEN`, or reuse `CLOUDFLARE_API_TOKEN`).
+- [ ] Confirm the following are set for **Production**: `DATABASE_URL`, Supabase URL and keys, `RESEND_*`, `AI_KEYS_SECRET`, `OPENROUTER…`, `PUSH_DISPATCH_SECRET`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `EMAIL_HEALTH_TOKEN`, `RESEND_WEBHOOK_SECRET`, `BACKUP_*`. They were confirmed present in this audit.
+
+### 11.3 GitHub repository secrets
+- [ ] `EXPO_TOKEN` (for the Android workflows).
+- [ ] Check that the backup workflow secrets exist (db-backup / db-restore).
+
+### 11.4 EAS (expo.dev → project → Environment variables)
+- [ ] Optional: `GOOGLE_SERVICES_JSON` as a **file** variable, if you prefer not to keep the file in git.
+- [ ] Not needed: the public Supabase URL and publishable key and the site URL are already in `app.json → extra.publicConfig`.
+
+---
+
+## 12. Website go-live checks (epelawa.com)
+
+- [ ] Open `https://epelawa.com/privacy`, `/terms`, `/guidelines`, `/contact` and **`/delete-account`** on a phone. All must load without sign-in. Play's reviewer opens the deletion and privacy URLs.
+- [ ] `hello@epelawa.com` receives mail. It is used for deletion requests, the Play contact and News policy.
+- [ ] Supabase Auth: `site_url` is `https://epelawa.com`, and the redirect allow-list contains `epelawa://auth/callback` [DONE].
+- [ ] Google Search Console: verify `epelawa.com` (needed for organization verification and for News).
+- [ ] After launch, optionally add a Play badge and link on the website.
+
+---
+
+## 13. Launch-day runbook
+
+1. Rotate the secrets (11.1) → update Vercel (11.2) → redeploy the website.
+2. `eas credentials` → keystore + FCM V1 key (2, 10).
+3. `eas build -p android --profile production` → manual upload to **Internal testing** (5).
+4. Complete **every App content item** (9) and the store listing (7).
+5. Promote the same build to **Closed testing** → 12–20 testers for **14 days** (8) → ship one update during the test.
+6. Apply for production → about 7 days → **staged rollout** → watch vitals and reviews.
+7. For every later release: bump `version` in `app.json` → build → `eas submit` → promote.
+
+---
+
+## 14. Open items / recommended (not Play blockers)
+
+- [ ] **Crash reporting** (Sentry `@sentry/react-native` or Firebase Crashlytics). If you add it, update the Data safety form (Crash logs, Diagnostics) and privacy section 4.
+- [ ] **Block user** in Square (see 9.12).
+- [ ] **Backup retention period:** the privacy policy does not say how long database backups are kept. Decide (for example 30 days) and add it.
+- [ ] Remove the push token on sign-out.
+- [ ] Offline fallbacks for Map AI routes; a cron job for the Live auto cut-off.
+- [ ] Live News review leftovers from the last PR: strict audit write before reporting success; the ticker bar resync while the page stays open; the race at the end of a broadcast; the admin page being slow when Cloudflare is down; expired headlines staying on open pages.
+- [ ] `allowBackup="true"` is kept so users keep settings when they change phones. Secure-store data (session tokens) is excluded by the backup rules, so this is fine for review.
+- [ ] Consider an organization developer account and a D-U-N-S number if EPE LAWA becomes a registered company.
+
+---
+
+### Reference facts
+- Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)
+- Supabase project `igqmybuiovaxqmrteebd` · Firebase `epelawa2026` · Vercel team `team_ieJzsCiKtLUIFGGHZKTX9apW`
+- Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, auto versionCode, channel `production`)
+- Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual, AAB)
+- Play rules used here: target API 36 (from 31 Aug 2026); 16 KB pages for updates from 1 Feb 2027; 12 testers for 14 days for personal accounts created after 13 Nov 2023; developer verification rolling out in 2027.

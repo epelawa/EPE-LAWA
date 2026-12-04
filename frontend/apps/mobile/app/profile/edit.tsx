@@ -56,7 +56,7 @@ export default function EditProfileScreen() {
 
   const pick = async (source: "camera" | "library") => {
     setPickerOpen(false);
-    const permission = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true }; // library = system photo picker, no permission needed
     if (!permission.granted) {
       showToast(source === "camera" ? "Camera access is off. Turn it on in Settings to take a photo." : "Photo access is off. Turn it on in Settings to choose a photo.", { icon: "lock-closed-outline" });
       return;

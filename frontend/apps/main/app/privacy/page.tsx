@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   const intake = process.env.ENQUIRY_INTAKE_ENABLED === "true";
   return (
     <InformationPage title="Privacy notice" description="How EPE LAWA collects, uses, stores and protects your personal information.">
-      <p className="legal-date"><strong>Last updated:</strong> 28 November 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 4 December 2026</p>
 
       <SitePageNote page="privacy" label="A note from EPE LAWA" />
 
@@ -45,6 +45,20 @@ export default function PrivacyPage() {
       <h3>2.5 Uploaded media</h3>
       <p>Images you upload may be resized or compressed before storage, and stored with our third-party storage provider. Do not upload images that contain private information you would not publish.</p>
 
+      <h3 id="android-app">2.6 The EPE LAWA Android app</h3>
+      <p>The app works without an account for reading news, listening to radio and browsing places. It asks for each device permission only when you use the feature that needs it, and you can refuse or withdraw any of them in your phone&apos;s settings.</p>
+      <ul>
+        <li><strong>Location (optional).</strong> Used for Map AI, &quot;near me&quot; results and the Emergency help screen. GPS coordinates are rounded on your phone to about 110 metres before they are sent with a question, and we do not store them with your account. If you choose &quot;Send my location&quot; on the Emergency screen, your phone&apos;s share sheet sends a map link to the person or app you pick; it does not pass through us.</li>
+        <li><strong>Microphone and speech (optional).</strong> Used only when you tap the microphone to ask Map AI a question. Your phone&apos;s speech service turns your voice into text; we receive the text, never the recording.</li>
+        <li><strong>Camera and photos (optional).</strong> Used only when you choose a profile photo or a business logo. Photos are picked with Android&apos;s own photo picker, so the app cannot browse your gallery; only the picture you choose is uploaded.</li>
+        <li><strong>Notifications (optional).</strong> If you allow alerts, the app registers a push token for your phone with our mobile push services (including Google&apos;s Android messaging service) and we store it, with the topics you chose, so we can send those alerts. Turning alerts off in the app removes it, and we delete tokens the push service reports as expired. Deleting your account removes the alerts tied to it.</li>
+        <li><strong>Map AI questions.</strong> Your question and the rounded area are sent to the AI providers described in section 2.3 to produce an answer. We keep the text of popular questions and their answers, without any account or device details, so the same question can be answered again without another AI request.</li>
+        <li><strong>Live News.</strong> Live video is streamed by our live video provider, which receives the technical details needed to deliver video (such as IP address and device type). If you like a broadcast, the app stores a random identifier on your phone so each phone counts once; it is not linked to your name.</li>
+        <li><strong>Stored on your phone only.</strong> Saved stories, reading history and position, your reading streak, recent searches and your settings stay on your phone. Deleting the app removes them.</li>
+        <li><strong>No advertising identifiers.</strong> The app does not use the Android advertising ID, analytics SDKs or third-party advertising.</li>
+      </ul>
+      <p>You can delete your account from inside the app (Account &rarr; Security &rarr; Delete account) or without the app by following the steps on our <Link href="/delete-account">account deletion page</Link>.</p>
+
       <h2>3. Why we process personal information (lawful bases)</h2>
       <p>We process personal information only where we have a lawful basis:</p>
       <ul>
@@ -58,7 +72,7 @@ export default function PrivacyPage() {
       <h2>4. Who we share information with</h2>
       <p>We do not sell personal information. We share it only with:</p>
       <ul>
-        <li><strong>Service providers</strong> who help us operate the platform: our hosting, account and media storage providers, email delivery providers for account, acknowledgement, support and newsletter emails, browser push services for alerts you turn on, and the AI model providers behind the assistant described in section 2.3. They process information on our instructions or under their own published terms.</li>
+        <li><strong>Service providers</strong> who help us operate the platform: our hosting, account and media storage providers, our live video provider, email delivery providers for account, acknowledgement, support and newsletter emails, browser and mobile push services for alerts you turn on, and the AI model providers behind the assistant described in section 2.3. They process information on our instructions or under their own published terms.</li>
         <li><strong>Authorised staff</strong> who review submissions, contributions and enquiries.</li>
         <li><strong>Authorities</strong> where the law requires or permits it, such as to respond to a valid legal request, or to protect someone's safety.</li>
       </ul>
