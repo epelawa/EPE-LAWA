@@ -47,4 +47,3 @@ export async function saveSearch(term: string): Promise<string[]> {
 export async function clearSearches(): Promise<void> {
   await writeJson(SEARCHES_FILE, []);
 }
-

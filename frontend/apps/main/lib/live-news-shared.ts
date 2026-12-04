@@ -47,4 +47,3 @@ export function toBroadcast(row: LiveRow, now = Date.now()): LiveBroadcast | nul
 }
 
 export const LIVE_COLUMNS = "id,title,summary,status,playback_iframe,playback_hls,likes,started_at,max_minutes";
-

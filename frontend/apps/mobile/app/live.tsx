@@ -172,3 +172,5 @@ const styles = StyleSheet.create({
   toneLive: { backgroundColor: colors.midnight },
   toneText: { color: colors.white, fontWeight: "800", fontSize: 10, letterSpacing: 0.6 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

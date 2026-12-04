@@ -138,3 +138,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   tips: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.warningSoft },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";
