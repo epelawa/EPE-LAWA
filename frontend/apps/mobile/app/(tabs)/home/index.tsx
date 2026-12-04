@@ -41,17 +41,18 @@ const LOGO = require("../../../assets/brand-logo.png");
 function Section<T>({
   state,
   isEmpty,
-  emptyNote,
+  empty,
   children,
 }: {
   state: UseQueryResult<T>;
   isEmpty: (data: T) => boolean;
-  emptyNote?: string;
+  /** What this section shows when it has nothing: its own words, icon and next step. */
+  empty: { title: string; note: string; icon: keyof typeof Ionicons.glyphMap; actionLabel?: string; onAction?: () => void };
   children: (data: T) => ReactNode;
 }) {
   if (state.data !== undefined) {
     return isEmpty(state.data) ? (
-      emptyNote ? <EmptyState title="Nothing here yet" note={emptyNote} /> : <EmptyState title="Nothing here yet" />
+      <EmptyState title={empty.title} note={empty.note} icon={empty.icon} actionLabel={empty.actionLabel} onAction={empty.onAction} />
     ) : (
       <>{children(state.data)}</>
     );
@@ -173,7 +174,7 @@ export default function HomeScreen() {
         {/* Latest stories */}
         <View style={styles.section}>
           <SectionHeader overline="Fresh" title="Latest stories" actionLabel="All news" onAction={() => router.navigate("/(tabs)/news")} />
-          <Section state={latest} isEmpty={(items) => items.length === 0} emptyNote="New stories from Epe will appear here as soon as they’re published.">
+          <Section state={latest} isEmpty={(items) => items.length === 0} empty={{ icon: "newspaper-outline", title: "No stories published yet", note: "New stories from Epe will appear here as soon as the newsroom publishes them.", actionLabel: "Listen to the radio", onAction: () => router.navigate("/(tabs)/radio") }}>
             {(items) => (
               <View style={styles.stack}>
                 <StoryHero story={items[0]!} />
@@ -192,7 +193,7 @@ export default function HomeScreen() {
         {/* Trending now */}
         <View style={styles.section}>
           <SectionHeader overline="Hot in Epe" title="Trending now" />
-          <Section state={trending} isEmpty={(items) => items.length === 0} emptyNote="The newest stories readers are opening, liking and discussing most will rank here.">
+          <Section state={trending} isEmpty={(items) => items.length === 0} empty={{ icon: "flame-outline", title: "Nothing trending yet", note: "The stories readers open, like and discuss most this week will rank here." }}>
             {(items) => (
               <View style={styles.panel}>
                 {items.map((story, index) => (
@@ -235,7 +236,7 @@ export default function HomeScreen() {
         {/* Village Square */}
         <View style={styles.section}>
           <SectionHeader overline="Community" title="Village Square" actionLabel="Open" onAction={() => router.navigate("/(tabs)/square")} />
-          <Section state={square} isEmpty={(items) => items.length === 0} emptyNote="Be the first to start a conversation in the Square.">
+          <Section state={square} isEmpty={(items) => items.length === 0} empty={{ icon: "chatbubbles-outline", title: "The Square is quiet", note: "No one has started a conversation yet. Ask a question or share news from your street.", actionLabel: "Open the Square", onAction: () => router.navigate("/(tabs)/square") }}>
             {(items) => (
               <View style={styles.list}>
                 {items.map((thread) => (
@@ -267,7 +268,7 @@ export default function HomeScreen() {
         {/* Featured businesses */}
         <View style={styles.section}>
           <SectionHeader overline="Directory" title="Featured businesses" actionLabel="See all" onAction={() => router.navigate("/(tabs)/discover")} />
-          <Section state={businesses} isEmpty={(items) => items.length === 0} emptyNote="Verified local businesses will be featured here.">
+          <Section state={businesses} isEmpty={(items) => items.length === 0} empty={{ icon: "storefront-outline", title: "No featured businesses yet", note: "Verified local businesses will be featured here. Own one? List it free.", actionLabel: "List a business", onAction: () => router.push("/business/submit") }}>
             {(items) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>
                 {items.map((business) => (
@@ -281,7 +282,7 @@ export default function HomeScreen() {
         {/* Who is who */}
         <View style={styles.section}>
           <SectionHeader overline="People" title="Who is who" actionLabel="Directory" onAction={() => router.navigate({ pathname: "/(tabs)/discover", params: { tab: "people" } })} />
-          <Section state={people} isEmpty={(items) => items.length === 0} emptyNote="Profiles of notable people from Epe are being researched and verified.">
+          <Section state={people} isEmpty={(items) => items.length === 0} empty={{ icon: "people-outline", title: "No profiles published yet", note: "Profiles of notable people from Epe are being researched and verified before they appear here." }}>
             {(items) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>
                 {items.map((person) => (

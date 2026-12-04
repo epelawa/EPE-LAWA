@@ -51,7 +51,10 @@ test("every home section degrades independently and honestly", () => {
   // Section component owns per-section loading, error and empty states
   assert.match(screen, /state\.isPending \? <SkeletonRow/);
   assert.match(screen, /state\.isError \? \(?\s*\n?\s*<ErrorState/);
-  assert.match(screen, /<EmptyState title="Nothing here yet" \/>/);
+  // Each section has its own empty state (title, icon, next step) — never a generic "Nothing here yet".
+  assert.match(screen, /<EmptyState title=\{empty\.title\} note=\{empty\.note\} icon=\{empty\.icon\}/);
+  assert.doesNotMatch(screen, /Nothing here yet/);
+  assert.ok((screen.match(/empty=\{\{ icon: "/g) ?? []).length >= 5, "every home section names its own empty state");
   // Pull-to-refresh re-fetches every section
   assert.match(screen, /<RefreshControl/);
   assert.match(screen, /refetchQueries\(\{ queryKey: \["home",/);
