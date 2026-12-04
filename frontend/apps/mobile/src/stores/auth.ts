@@ -3,6 +3,7 @@ import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
 import { publicMediaUrl } from "../lib/media";
+import { sessionExpiredByInactivity, touchActive, watchActivity } from "../features/auth/session-policy";
 
 /**
  * Guest-first auth: the app opens without an account; `session` is null for
@@ -50,6 +51,12 @@ export const useAuth = create<AuthStore>((set, get) => ({
     // getSession() refreshes an expired token over the network and can hang
     // on a weak signal: never hold the launch screen for it. If it is slow the
     // app opens as a guest and onAuthStateChange signs the member in moments later.
+    // 7 days without opening the app ends the session on this phone (session-policy-core.ts).
+    if (await sessionExpiredByInactivity()) {
+      await db.auth.signOut({ scope: "local" }).catch(() => undefined);
+    }
+    touchActive();
+    watchActivity();
     const result = await withTimeout(db.auth.getSession().then((r) => r.data.session ?? null), 4000, undefined);
     if (result === undefined) {
       set({ ready: true });

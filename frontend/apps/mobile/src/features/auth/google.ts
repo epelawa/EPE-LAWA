@@ -1,13 +1,21 @@
 /**
- * "Continue with Google" — the same Google provider the website uses
- * (Supabase Auth), run in a secure system browser tab (Custom Tabs / ASWebAuthenticationSession)
- * with PKCE, so the app never sees the Google password and a stolen redirect
- * is useless without this phone's code verifier.
+ * "Continue with Google" — the same Google provider the website uses (Supabase Auth).
+ *
+ * 1. Native first (Android): the system Google account sheet
+ *    (@react-native-google-signin/google-signin) returns a Google ID token for
+ *    our web client, which Supabase verifies (signInWithIdToken). No browser,
+ *    no password typed. Needs an Android OAuth client in Google Cloud with the
+ *    app's SHA-1 fingerprints (upload key + Play App Signing key, production.md §2).
+ * 2. Fallback: a secure system browser tab (Custom Tabs / ASWebAuthenticationSession)
+ *    with PKCE, so the app never sees the Google password and a stolen redirect
+ *    is useless without this phone's code verifier. Used on iOS, in Expo Go,
+ *    and whenever the native sheet is not configured (DEVELOPER_ERROR).
  *
  * After sign-in the database gives new members a profile with an automatic
  * username (ensure_my_profile, migration 20261214110000) which they can
  * change any time in Edit profile.
  */
+import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { AppError } from "../../lib/errors";
 import { supabase } from "../../lib/supabase";
@@ -44,7 +52,57 @@ export async function completeGoogleRedirect(url: string): Promise<boolean> {
   return true;
 }
 
+/** The website's Google OAuth web client (public). The ID token is issued for it, so Supabase accepts it. */
+export const GOOGLE_WEB_CLIENT_ID =
+  (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "").trim() || "471449644624-e046658u384c0qjmo5qd1uc6rpibu60t.apps.googleusercontent.com";
+
+type NativeGoogle = typeof import("@react-native-google-signin/google-signin");
+let nativeModule: NativeGoogle | null | undefined;
+
+function loadNativeGoogle(): NativeGoogle | null {
+  if (nativeModule !== undefined) return nativeModule;
+  try {
+    // Missing in Expo Go and on web: then the browser flow is used.
+    nativeModule = Platform.OS === "android" ? (require("@react-native-google-signin/google-signin") as NativeGoogle) : null;
+  } catch {
+    nativeModule = null;
+  }
+  return nativeModule;
+}
+
+/** "unavailable" means: fall back to the browser flow (never shown as an error). */
+async function signInNatively(): Promise<"signed_in" | "cancelled" | "unavailable"> {
+  const google = loadNativeGoogle();
+  if (!google) return "unavailable";
+  try {
+    google.GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, offlineAccess: false, scopes: ["email", "profile"] });
+    await google.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    // Always offer the account chooser (like prompt=select_account on the web).
+    await google.GoogleSignin.signOut().catch(() => undefined);
+    const response = await google.GoogleSignin.signIn();
+    if (!google.isSuccessResponse(response)) return "cancelled";
+    const idToken = response.data.idToken;
+    if (!idToken) return "unavailable";
+    const db = supabase();
+    const { error } = await db.auth.signInWithIdToken({ provider: "google", token: idToken });
+    if (error) return "unavailable";
+    await db.rpc("ensure_my_profile").then(() => undefined, () => undefined);
+    await useAuth.getState().refreshProfile();
+    return "signed_in";
+  } catch (error) {
+    if (google.isErrorWithCode(error) && error.code === google.statusCodes.SIGN_IN_CANCELLED) return "cancelled";
+    if (google.isErrorWithCode(error) && error.code === google.statusCodes.IN_PROGRESS) return "cancelled";
+    return "unavailable";
+  }
+}
+
 export async function signInWithGoogle(): Promise<"signed_in" | "cancelled"> {
+  const native = await signInNatively();
+  if (native !== "unavailable") return native;
+  return signInWithGoogleInBrowser();
+}
+
+async function signInWithGoogleInBrowser(): Promise<"signed_in" | "cancelled"> {
   const db = supabase();
   const { data, error } = await db.auth.signInWithOAuth({
     provider: "google",
