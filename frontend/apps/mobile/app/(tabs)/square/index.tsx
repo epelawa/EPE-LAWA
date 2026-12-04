@@ -12,13 +12,14 @@ import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { ThreadRow } from "../../../src/components/content/directory-cards";
 import { SQUARE_PAGE_SIZE, fetchSquareCategories, fetchSquareFeed, fetchUnreadThreadIds } from "../../../src/features/community/queries";
-import { SQUARE_SORTS, cleanSearch, type SquareSort } from "../../../src/features/community/chat";
+import { SQUARE_SORTS, cleanSearch, feedThreads, unreadSet, type SquareSort } from "../../../src/features/community/chat";
 import { useSquareActivity } from "../../../src/features/community/live";
 import { useSquareStore } from "../../../src/features/community/store";
 import type { SquareThread } from "../../../src/features/community/types";
 import { useAuthGate } from "../../../src/lib/auth-intent";
 import { useAuth } from "../../../src/stores/auth";
 import { haptic } from "../../../src/lib/haptics";
+import { RowBoundary } from "../../../src/components/ui/row-boundary";
 
 export default function SquareScreen() {
   const router = useRouter();
@@ -58,9 +59,12 @@ export default function SquareScreen() {
     enabled: Boolean(session),
     staleTime: 2 * 60 * 1000,
   });
-  const threads = useMemo(() => feed.data?.pages.flat() ?? [], [feed.data]);
-  const activeCategory = categories.data?.find((c) => c.id === categoryId) ?? null;
+  // Everything read from the cache is shape-checked: a bad row is skipped, never a crash.
+  const threads = useMemo(() => feedThreads(feed.data?.pages), [feed.data]);
+  const categoryList = useMemo(() => (Array.isArray(categories.data) ? categories.data.filter((c) => c && typeof c.id === "string" && typeof c.name === "string") : []), [categories.data]);
+  const activeCategory = categoryList.find((c) => c.id === categoryId) ?? null;
   const savedSet = useMemo(() => new Set(saved), [saved]);
+  const unreadIds = useMemo(() => unreadSet(unread.data), [unread.data]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -152,7 +156,7 @@ export default function SquareScreen() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip label="All topics" selected={!categoryId} onPress={() => setCategoryId(null)} role="tab" />
-          {(categories.data ?? []).map((category) => (
+          {categoryList.map((category) => (
             <Chip key={category.id} label={category.name} selected={categoryId === category.id} onPress={() => setCategoryId(category.id)} role="tab" />
           ))}
         </ScrollView>
@@ -161,7 +165,11 @@ export default function SquareScreen() {
       <FlatList<SquareThread>
         data={threads}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <ThreadRow thread={item} unread={unread.data?.has(item.id) ?? false} saved={savedSet.has(item.id)} />}
+        renderItem={({ item }) => (
+          <RowBoundary name="square-thread">
+            <ThreadRow thread={item} unread={unreadIds.has(item.id)} saved={savedSet.has(item.id)} />
+          </RowBoundary>
+        )}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListHeaderComponent={
           activeCategory?.description ? (

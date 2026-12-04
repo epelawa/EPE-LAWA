@@ -284,7 +284,8 @@ export async function voteInPoll(pollId: string, optionId: string): Promise<void
 }
 
 /** Thread ids with replies the member hasn't read (website's own tracking). Signed-in only. */
-export async function fetchUnreadThreadIds(limit = 60): Promise<Set<string>> {
+/** Plain array (not a Set): query data must stay JSON-safe for the offline snapshot. */
+export async function fetchUnreadThreadIds(limit = 60): Promise<string[]> {
   const data = await run<unknown>("square_unread", supabase().rpc("forum_unread_threads", { p_limit: limit }));
   const ids = new Set<string>();
   if (Array.isArray(data)) {
@@ -296,7 +297,7 @@ export async function fetchUnreadThreadIds(limit = 60): Promise<Set<string>> {
       }
     }
   }
-  return ids;
+  return [...ids];
 }
 
 /** Same marker the website's read-ping sets; failures are silent (it's only a dot). */

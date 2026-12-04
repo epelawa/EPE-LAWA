@@ -29,7 +29,8 @@ import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
-import { buildQuote, pollPercents, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
+import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
+import { RowBoundary } from "../../src/components/ui/row-boundary";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
@@ -363,12 +364,12 @@ export default function ThreadScreen() {
       if (delta > 0) liked.current.add(postId);
       else liked.current.delete(postId);
       client.setQueryData(["thread", slug], (old: typeof thread.data) =>
-        old ? { ...old, posts: old.posts.map((p) => (p.id === postId ? { ...p, reactions: Math.max(0, p.reactions + delta) } : p)) } : old,
+        old ? { ...old, posts: safePosts(old.posts).map((p) => (p.id === postId ? { ...p, reactions: Math.max(0, p.reactions + delta) } : p)) } : old,
       );
     },
     onSuccess: (count, postId) => {
       if (count === null) return;
-      client.setQueryData(["thread", slug], (old: typeof thread.data) => (old ? { ...old, posts: old.posts.map((p) => (p.id === postId ? { ...p, reactions: count } : p)) } : old));
+      client.setQueryData(["thread", slug], (old: typeof thread.data) => (old ? { ...old, posts: safePosts(old.posts).map((p) => (p.id === postId ? { ...p, reactions: count } : p)) } : old));
     },
     onError: (error) => {
       void client.invalidateQueries({ queryKey: ["thread", slug] });
@@ -392,7 +393,9 @@ export default function ThreadScreen() {
     }
   };
 
-  const items = useMemo(() => withDaySeparators(thread.data?.posts.slice(1) ?? []), [thread.data?.posts]);
+  // Shape-checked: a malformed post from an old cache or the server is skipped, never a crash.
+  const posts = useMemo(() => safePosts(thread.data?.posts), [thread.data?.posts]);
+  const items = useMemo(() => withDaySeparators(posts.slice(1)), [posts]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -434,8 +437,8 @@ export default function ThreadScreen() {
 
   const detail = thread.data;
   const open = detail.state === "open";
-  const opening = detail.posts[0];
-  const replies = Math.max(0, detail.posts.length - 1);
+  const opening = posts[0];
+  const replies = Math.max(0, posts.length - 1);
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -499,9 +502,11 @@ export default function ThreadScreen() {
               </View>
             ) : null}
             {opening ? (
-              <Message post={opening} grouped={false} own={false} first onReact={() => {
-                  if (gate(intent)) react.mutate(opening.id);
-                }} onLongPress={() => setActionsFor(opening)} onMention={mention} />
+              <RowBoundary name="thread-opening">
+                <Message post={opening} grouped={false} own={false} first onReact={() => {
+                    if (gate(intent)) react.mutate(opening.id);
+                  }} onLongPress={() => setActionsFor(opening)} onMention={mention} />
+              </RowBoundary>
             ) : null}
             {poll.data ? <PollCard poll={poll.data} open={open} signedIn={Boolean(session)} onVote={(id) => void vote(id)} voting={voting} onSignIn={() => gate(intent)} /> : null}
             {replies === 0 ? (
@@ -522,20 +527,22 @@ export default function ThreadScreen() {
               </AppText>
             </View>
           ) : (
-            <Message
-              post={item.post}
-              grouped={item.grouped}
-              own={Boolean(userId && item.post.author_id === userId)}
-              first={false}
-              onReact={() => {
-                if (gate(intent)) react.mutate(item.post.id);
-              }}
-              onLongPress={() => {
-                haptic.select();
-                setActionsFor(item.post);
-              }}
-              onMention={mention}
-            />
+            <RowBoundary name="thread-post">
+              <Message
+                post={item.post}
+                grouped={item.grouped}
+                own={Boolean(userId && item.post.author_id === userId)}
+                first={false}
+                onReact={() => {
+                  if (gate(intent)) react.mutate(item.post.id);
+                }}
+                onLongPress={() => {
+                  haptic.select();
+                  setActionsFor(item.post);
+                }}
+                onMention={mention}
+              />
+            </RowBoundary>
           )
         }
         ListFooterComponent={

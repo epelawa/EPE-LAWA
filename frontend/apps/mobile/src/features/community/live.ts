@@ -12,7 +12,7 @@ import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { fetchPostById } from "./queries";
-import { mergePost } from "./chat";
+import { mergePost, safePosts } from "./chat";
 import type { SquareThreadDetail } from "./types";
 
 type Channel = ReturnType<ReturnType<typeof supabase>["channel"]>;
@@ -39,7 +39,7 @@ export function useThreadLive(threadId: string | undefined, slug: string, onNewP
           void fetchPostById(postId)
             .then((post) => {
               if (!post) return;
-              client.setQueryData<SquareThreadDetail | null>(["thread", slug], (old) => (old ? { ...old, posts: mergePost(old.posts, post) } : old));
+              client.setQueryData<SquareThreadDetail | null>(["thread", slug], (old) => (old ? { ...old, posts: mergePost(safePosts(old.posts), post) } : old));
               onNew.current(post.id, post.author_id);
             })
             .catch(() => undefined);
