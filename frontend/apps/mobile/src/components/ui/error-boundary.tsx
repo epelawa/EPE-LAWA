@@ -5,21 +5,29 @@ import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
 import { reportError } from "../../lib/crash-guard";
+import { recoverAndReload } from "../../lib/recovery";
 
 type Props = { children: ReactNode };
-type State = { error: Error | null };
+type State = { error: Error | null; busy: boolean; gaveUp: boolean };
 
 /** App-wide boundary: a crashed screen shows a clear, restartable state, never a white screen. */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, busy: false, gaveUp: false };
 
   static getDerivedStateFromError(error: Error): State {
-    return { error };
+    return { error } as Partial<State> as State;
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     reportError(error, "app");
     if (__DEV__) console.warn("EPE LAWA crashed:", error.message, info.componentStack);
+  }
+
+  private async retry() {
+    this.setState({ busy: true });
+    const result = await recoverAndReload("app");
+    // No reload (it already happened twice in a few minutes): re-render once instead of looping.
+    if (result === "gave-up") this.setState({ error: null, busy: false, gaveUp: true });
   }
 
   render() {
@@ -33,9 +41,11 @@ export class ErrorBoundary extends Component<Props, State> {
           EPE LAWA hit a problem
         </AppText>
         <AppText variant="body" tone="muted" style={styles.center}>
-          The app recovered as much as it could. Restart this screen to continue.
+          {this.state.gaveUp
+            ? "Still having trouble. Close EPE LAWA and open it again — you stay signed in and keep your downloads."
+            : "Retry refreshes the app and clears its temporary files. You stay signed in, and downloads and saved stories are kept."}
         </AppText>
-        <Button label="Try again" icon="refresh" onPress={() => this.setState({ error: null })} />
+        <Button label="Retry" icon="refresh" loading={this.state.busy} onPress={() => void this.retry()} />
       </View>
     );
   }

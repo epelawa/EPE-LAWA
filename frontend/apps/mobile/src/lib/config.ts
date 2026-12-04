@@ -103,3 +103,6 @@ function httpsBase(raw: string | null | undefined): string | null {
     return null;
   }
 }
+
+/** Version + native build number: changes with every store build (used to drop caches from older builds). */
+export const APP_BUILD_ID: string = `${APP_VERSION}+${(Constants as { nativeBuildVersion?: string | null }).nativeBuildVersion ?? "dev"}`;

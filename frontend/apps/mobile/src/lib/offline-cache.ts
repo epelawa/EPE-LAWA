@@ -14,6 +14,7 @@ import { AppState } from "react-native";
 import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { fileSize, readJson, removeJson, writeJson } from "./storage";
+import { APP_BUILD_ID } from "./config";
 
 const SNAPSHOT = "offline-cache-v1";
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -22,7 +23,8 @@ const WRITE_EVERY_MS = 5_000;
 
 export const PERSISTED_ROOTS = new Set(["home", "news", "article", "weather", "discover", "business", "person", "radio", "square", "thread", "legal"]);
 
-type Snapshot = { savedAt: number; state: DehydratedState };
+/** `version`: the app version that wrote it — a snapshot from another version is dropped (data shapes change between updates). */
+type Snapshot = { savedAt: number; version?: string; state: DehydratedState };
 
 export function shouldPersistQuery(query: Query): boolean {
   const root = query.queryKey[0];
@@ -33,6 +35,10 @@ export function shouldPersistQuery(query: Query): boolean {
 export async function restoreOfflineCache(client: QueryClient): Promise<boolean> {
   const snapshot = await readJson<Snapshot | null>(SNAPSHOT, null);
   if (!snapshot || typeof snapshot.savedAt !== "number" || !snapshot.state || Date.now() - snapshot.savedAt > MAX_AGE_MS) return false;
+  if (snapshot.version !== APP_BUILD_ID) {
+    removeJson(SNAPSHOT);
+    return false;
+  }
   try {
     hydrate(client, snapshot.state);
     return true;
@@ -45,10 +51,10 @@ async function save(client: QueryClient): Promise<void> {
   const state = dehydrate(client, { shouldDehydrateQuery: shouldPersistQuery, shouldDehydrateMutation: () => false });
   // Newest first; drop the oldest queries until the snapshot fits.
   state.queries.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
-  let json = JSON.stringify({ savedAt: Date.now(), state });
+  let json = JSON.stringify({ savedAt: Date.now(), version: APP_BUILD_ID, state });
   while (json.length > MAX_BYTES && state.queries.length > 1) {
     state.queries.splice(Math.ceil(state.queries.length * 0.75));
-    json = JSON.stringify({ savedAt: Date.now(), state });
+    json = JSON.stringify({ savedAt: Date.now(), version: APP_BUILD_ID, state });
   }
   await writeJson(SNAPSHOT, JSON.parse(json));
 }
@@ -74,6 +80,11 @@ export function persistOfflineCache(client: QueryClient): () => void {
     appState.remove();
     if (timer) clearTimeout(timer);
   };
+}
+
+/** Deletes the offline snapshot only (used by Retry after a broken screen). */
+export function dropOfflineSnapshot(): void {
+  removeJson(SNAPSHOT);
 }
 
 /** Size of the offline snapshot on this phone, in bytes (0 when there is none). */
