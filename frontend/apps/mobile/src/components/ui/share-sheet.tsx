@@ -38,12 +38,20 @@ function caption(request: ShareRequest): string {
   return [request.title, request.text, request.url].filter(Boolean).join("\n\n");
 }
 
+/** The real picture type, so WhatsApp/Instagram accept the file (covers are often WebP). */
+export function imageType(url: string): { ext: string; mime: string } {
+  const path = url.split(/[?#]/)[0].toLowerCase();
+  if (path.endsWith(".webp")) return { ext: "webp", mime: "image/webp" };
+  if (path.endsWith(".png")) return { ext: "png", mime: "image/png" };
+  return { ext: "jpg", mime: "image/jpeg" };
+}
+
 /** Downloads the cover once into the cache (reused on later shares). */
 async function cachedImage(imageUrl: string): Promise<string | null> {
   try {
     const dir = new Directory(Paths.cache, "share");
     dir.create({ intermediates: true, idempotent: true });
-    const name = `${imageUrl.replace(/[^a-z0-9]+/gi, "-").slice(-80)}.jpg`;
+    const name = `${imageUrl.replace(/[^a-z0-9]+/gi, "-").slice(-80)}.${imageType(imageUrl).ext}`;
     const target = new File(dir, name);
     if (target.exists) return target.uri;
     const file = await File.downloadFileAsync(imageUrl, target);
@@ -104,7 +112,7 @@ const TARGETS: Target[] = [
       if (local && (await Sharing.isAvailableAsync())) {
         await Clipboard.setStringAsync(caption(r)).catch(() => undefined);
         showToast("Caption copied — paste it with the photo", { icon: "clipboard" });
-        await Sharing.shareAsync(local, { mimeType: "image/jpeg", dialogTitle: r.title });
+        await Sharing.shareAsync(local, { mimeType: imageType(r.imageUrl!).mime, dialogTitle: r.title });
         return;
       }
       await Share.share({ title: r.title, message: caption(r), url: r.url });

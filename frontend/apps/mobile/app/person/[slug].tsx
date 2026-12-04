@@ -13,6 +13,9 @@ import { EmptyState, ErrorState, SkeletonRow } from "../../src/components/ui/sta
 import { safeImageUrl } from "../../src/components/ui/cover-image";
 import { fetchPersonBySlug } from "../../src/features/discover/queries";
 import { publicMediaUrl } from "../../src/lib/media";
+import { siteLink } from "../../src/lib/config";
+import { IconButton } from "../../src/components/ui/icon-button";
+import { openShare } from "../../src/components/ui/share-sheet";
 
 function years(start: string | null, end: string | null, current: boolean | null): string {
   const s = start ? start.slice(0, 4) : null;
@@ -47,7 +50,10 @@ export default function PersonScreen() {
   const p = person.data;
   return (
     <View style={styles.screen}>
-      <DetailHeader title={p.full_name} />
+      <DetailHeader
+        title={p.full_name}
+        right={<IconButton icon="share-social-outline" label={`Share ${p.full_name}`} tone="glass" onPress={() => openShare({ title: p.full_name, url: siteLink(`/who-is-who/${encodeURIComponent(slug)}`), text: p.community ? `${p.full_name} · ${p.community} — on EPE LAWA's Who is who` : "On EPE LAWA's Who is who", imageUrl: publicMediaUrl(p.portrait_key) })} />}
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}>
         <LinearGradient colors={[...gradients.hero]} style={[styles.hero, { paddingTop: topPad + spacing.lg }]}>
           <View style={styles.portraitRing}>
