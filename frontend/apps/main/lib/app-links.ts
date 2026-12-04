@@ -8,17 +8,15 @@
  *     App integrity → App signing) — what Play users install;
  *   - the upload key — what EAS internal / preview builds are signed with.
  * Fingerprints are public (they are printed in every APK), never secret.
- * Extra fingerprints come from ANDROID_CERT_SHA256 (comma-separated) so the
- * Play key can be added in Vercel without a code change.
+ * They come only from the Vercel env ANDROID_CERT_SHA256 (comma-separated:
+ * upload key, Play App Signing key), so a new key never needs a code change.
+ * Until it is set the list is empty and links simply open the website.
  *
  * iOS needs the Apple Developer Team ID; until APPLE_TEAM_ID is set the
  * association file is not served (404) and links simply open the website.
  */
 export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
-
-/** Upload key created for EPE LAWA on 4 Dec 2026 (android-signing/, kept off git). */
-export const UPLOAD_KEY_SHA256 = "5F:FA:E4:13:2E:05:48:7F:D4:42:54:40:E7:AE:9A:E7:4C:B4:01:DF:52:5E:EE:F9:A1:48:41:16:12:47:EA:DC";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
 export const APP_LINK_PATHS = ["/news/*", "/forum/thread/*", "/business-directory/*", "/who-is-who/*", "/live", "/radio", "/map"] as const;
@@ -27,7 +25,7 @@ const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 export function androidFingerprints(env: Record<string, string | undefined> = process.env): string[] {
   const extra = (env.ANDROID_CERT_SHA256 ?? "").split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
-  return [...new Set([UPLOAD_KEY_SHA256, ...extra])].filter((value) => FINGERPRINT.test(value));
+  return [...new Set(extra)].filter((value) => FINGERPRINT.test(value));
 }
 
 export function assetLinks(env: Record<string, string | undefined> = process.env) {

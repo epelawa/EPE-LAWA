@@ -17,7 +17,7 @@ import { thumbUrl } from "../apps/mobile/src/features/data/images-core.ts";
 import { lowestVariantManifest, variantsOf } from "../apps/mobile/src/features/live/quality-core.ts";
 import { approxDownloadBytes, fileNameFor, formatDuration, percent, toRecording } from "../apps/mobile/src/features/recordings/core.ts";
 import { resolveDeepLink } from "../apps/mobile/src/lib/deep-links.ts";
-import { androidFingerprints, appleAssociation, assetLinks, UPLOAD_KEY_SHA256, APP_LINK_PATHS } from "../apps/main/lib/app-links.ts";
+import { androidFingerprints, appleAssociation, assetLinks, APP_LINK_PATHS } from "../apps/main/lib/app-links.ts";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p) => readFileSync(repoRoot + p, "utf8");
@@ -240,12 +240,14 @@ test("App Links: website URLs open the matching app screen; others stay on the w
   assert.ok(app.ios.associatedDomains.includes("applinks:epelawa.com"));
 });
 
-test("assetlinks.json lists the package and upload key; iOS file only with a Team ID", () => {
+test("assetlinks.json lists the package and the keys from ANDROID_CERT_SHA256 only; iOS file only with a Team ID", () => {
   const [entry] = assetLinks({});
   assert.equal(entry.target.package_name, "com.epelawa.mobile");
-  assert.deepEqual(entry.target.sha256_cert_fingerprints, [UPLOAD_KEY_SHA256]);
-  const play = "AB:".repeat(31) + "CD";
-  assert.deepEqual(androidFingerprints({ ANDROID_CERT_SHA256: ` ${play.toLowerCase()} , junk ` }), [UPLOAD_KEY_SHA256, play]);
+  assert.deepEqual(entry.target.sha256_cert_fingerprints, [], "no key is hard-coded in the repo");
+  const upload = "AB:".repeat(31) + "CD";
+  const play = "12:".repeat(31) + "EF";
+  assert.deepEqual(androidFingerprints({ ANDROID_CERT_SHA256: ` ${upload.toLowerCase()} , junk, ${play}, ${upload} ` }), [upload, play]);
+  assert.doesNotMatch(read("frontend/apps/main/lib/app-links.ts"), /([0-9A-F]{2}:){31}[0-9A-F]{2}/, "no fingerprint literal in code");
   assert.equal(appleAssociation({}), null);
   const ios = appleAssociation({ APPLE_TEAM_ID: "abcde12345" });
   assert.deepEqual(ios.applinks.details[0].appIDs, ["ABCDE12345.com.epelawa.mobile"]);
