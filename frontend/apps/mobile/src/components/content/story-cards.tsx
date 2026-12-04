@@ -1,4 +1,4 @@
-import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,7 @@ import { Badge } from "../ui/badge";
 import { CoverImage } from "../ui/cover-image";
 import { useLibrary } from "../../features/library/store";
 import { haptic } from "../../lib/haptics";
+import { showToast } from "../ui/dialog";
 
 export type StoryLike = {
   slug: string;
@@ -30,7 +31,7 @@ function quickSave(story: StoryLike) {
   const saved = useLibrary.getState().toggleSaved(story);
   if (saved) haptic.success();
   else haptic.select();
-  Alert.alert(saved ? "Saved for later" : "Removed from saved", saved ? "Find it any time in Account → Saved stories." : story.title);
+  showToast(saved ? "Saved for later — find it in Account → Saved stories" : "Removed from saved", { icon: saved ? "bookmark" : "bookmark-outline" });
 }
 
 function Meta({ story, inverse }: { story: StoryLike; inverse?: boolean }) {

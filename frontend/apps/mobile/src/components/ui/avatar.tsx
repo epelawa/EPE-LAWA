@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { colors } from "../../theme";
@@ -15,14 +15,18 @@ export function initials(name: string | null | undefined): string {
 /** Round portrait/logo with a deterministic initials fallback (never a broken image). */
 export function Avatar({ name, uri, size = 40, square = false }: { name: string | null | undefined; uri?: string | null; size?: number; square?: boolean }) {
   const [failed, setFailed] = useState(false);
+  // Recycled list rows get a new uri: give the new image its own chance to load.
+  useEffect(() => setFailed(false), [uri]);
   const seed = (name ?? "").split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const shape = { width: size, height: size, borderRadius: square ? size * 0.24 : size / 2 };
   if (uri && !failed) {
     return (
       <Image
         source={{ uri }}
-        style={[shape, styles.image]}
-        contentFit="cover"
+        style={[shape, styles.image, square && styles.logo]}
+        // Business logos are shown whole on white (never cropped); portraits fill the circle.
+        contentFit={square ? "contain" : "cover"}
+        cachePolicy="memory-disk"
         transition={150}
         onError={() => setFailed(true)}
         accessibilityIgnoresInvertColors
@@ -40,6 +44,7 @@ export function Avatar({ name, uri, size = 40, square = false }: { name: string 
 
 const styles = StyleSheet.create({
   image: { backgroundColor: colors.mist },
+  logo: { backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   fallback: { alignItems: "center", justifyContent: "center" },
   letters: { fontWeight: "800", lineHeight: undefined },
 });

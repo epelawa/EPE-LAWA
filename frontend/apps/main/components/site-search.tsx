@@ -22,7 +22,23 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
 ];
 const BROWSE: Array<[string, string]> = [["/news", "News"], ["/business-directory", "Businesses"], ["/tourism", "Places"], ["/who-is-who", "People"], ["/forum", "Forum"]];
 const MIN = 2;
-const DEBOUNCE_MS = 260;
+const DEBOUNCE_MS = 320;
+/** Answers kept in the tab for 2 minutes, so retyping or switching filters back does not hit the server again. */
+const CACHE_MS = 2 * 60 * 1000;
+const CACHE_MAX = 40;
+type Answer = { at: number; total: number; groups: Group[] };
+const answers = new Map<string, Answer>();
+function cachedAnswer(key: string): Answer | null {
+  const hit = answers.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_MS) { answers.delete(key); return null; }
+  return hit;
+}
+function rememberAnswer(key: string, answer: Answer) {
+  answers.delete(key);
+  answers.set(key, answer);
+  while (answers.size > CACHE_MAX) answers.delete(answers.keys().next().value as string);
+}
 
 function cleanQuery(value: string) {
   return value.slice(0, 100);
@@ -43,6 +59,7 @@ export default function SiteSearch() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [total, setTotal] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
   const statusId = useId();
@@ -101,6 +118,9 @@ export default function SiteSearch() {
     if (!trimmed) { setStatus("idle"); setGroups([]); setTotal(0); return; }
     if (trimmed.length < MIN) { setStatus("short"); setGroups([]); setTotal(0); return; }
     const id = ++requestRef.current;
+    const cacheKey = `${category}:${trimmed.toLowerCase()}`;
+    const cached = cachedAnswer(cacheKey);
+    if (cached) { setGroups(cached.groups); setTotal(cached.total); setStatus(cached.groups.length ? "ok" : "empty"); return; }
     setStatus("loading");
     const timer = window.setTimeout(async () => {
       const controller = new AbortController();
@@ -108,12 +128,14 @@ export default function SiteSearch() {
       try {
         const params = new URLSearchParams({ q: trimmed });
         if (category !== "all") params.set("type", category);
-        const response = await fetch(`/api/search?${params.toString()}`, { signal: controller.signal, cache: "no-store", headers: { accept: "application/json" } });
+        const response = await fetch(`/api/search?${params.toString()}`, { signal: controller.signal, headers: { accept: "application/json" } });
         const data: { state?: string; total?: number; groups?: Group[] } = await response.json().catch(() => ({}));
         if (id !== requestRef.current) return;
         if (!response.ok || data.state !== "ok" || !Array.isArray(data.groups)) { setStatus("error"); setGroups([]); setTotal(0); return; }
+        const answerTotal = typeof data.total === "number" ? data.total : 0;
+        rememberAnswer(cacheKey, { at: Date.now(), total: answerTotal, groups: data.groups });
         setGroups(data.groups);
-        setTotal(typeof data.total === "number" ? data.total : 0);
+        setTotal(answerTotal);
         setStatus(data.groups.length ? "ok" : "empty");
       } catch (error) {
         if (id !== requestRef.current || (error instanceof DOMException && error.name === "AbortError")) return;
@@ -173,12 +195,13 @@ export default function SiteSearch() {
         <div className={styles.head}>
           <div className={styles.headCopy}>
             <h2 id={titleId} className={styles.title}>Search EPE LAWA</h2>
-            <p id={descriptionId} className={styles.subtitle}>Find stories, people, businesses, places and more across Epe.</p>
+            <p id={descriptionId} className={styles.subtitle}>What are you looking for? Find stories, people, businesses, places and more across Epe.</p>
           </div>
           <button type="button" className={styles.close} aria-label="Close search" onClick={close}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
         </div>
+        <div className={styles.searchRow}>
         <form role="search" className={styles.field} onSubmit={(event) => event.preventDefault()}>
           <SearchIcon size={20} className={styles.fieldIcon} />
           <label className="sr-only" htmlFor={`${titleId}-input`}>Search EPE LAWA</label>
@@ -191,7 +214,7 @@ export default function SiteSearch() {
             autoComplete="off"
             spellCheck={false}
             maxLength={100}
-            placeholder="What are you looking for?"
+            placeholder="Search..."
             value={query}
             aria-describedby={statusId}
             aria-controls={`${titleId}-results`}
@@ -200,7 +223,19 @@ export default function SiteSearch() {
           />
           {query ? <button type="button" className={styles.clear} onClick={() => { setQuery(""); inputRef.current?.focus(); }}>Clear</button> : null}
         </form>
-        <div className={styles.filters} role="group" aria-label="Filter results">
+          <button
+            type="button"
+            className={styles.filterButton}
+            aria-label={category === "all" ? "Filter results" : `Filter results (showing ${CATEGORIES.find((item) => item.key === category)?.label ?? ""})`}
+            aria-expanded={filtersOpen}
+            aria-controls={`${titleId}-filters`}
+            data-active={category !== "all" ? "true" : undefined}
+            onClick={() => setFiltersOpen((value) => !value)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2" /><circle cx="6" cy="12" r="2" /><circle cx="12" cy="8" r="2" /><circle cx="18" cy="16" r="2" /></svg>
+          </button>
+        </div>
+        <div id={`${titleId}-filters`} className={styles.filters} data-open={filtersOpen || category !== "all" ? "true" : undefined} role="group" aria-label="Filter results">
           {CATEGORIES.map((item) => <button key={item.key} type="button" className={styles.chip} aria-pressed={category === item.key} onClick={() => setCategory(item.key)}>{item.label}</button>)}
         </div>
         <p id={statusId} className="sr-only" role="status" aria-live="polite">{announcement}</p>

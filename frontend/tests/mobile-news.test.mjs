@@ -34,7 +34,16 @@ test("shared article links use the canonical website URL", () => {
   const screen = mobile("app/article/[slug].tsx");
   assert.match(queries, /SITE_ORIGIN = "https:\/\/epelawa\.com"/);
   assert.match(queries, /\/news\/\$\{encodeURIComponent\(slug\)\}/);
-  assert.ok(screen.includes("Share.share"));
+  // The article opens the branded share sheet (with the cover photo); the sheet keeps the system share as "More apps".
+  assert.ok(screen.includes("openShare({"));
+  assert.ok(screen.includes("articleShareUrl(story.slug)"));
+  assert.ok(screen.includes("imageUrl: safeImageUrl(story.cover_url)"));
+  const sheet = mobile("src/components/ui/share-sheet.tsx");
+  for (const target of ["WhatsApp", "Facebook", "Telegram", "Photo + caption", "Copy link", "More apps", "Share.share"]) assert.ok(sheet.includes(target), target);
+  assert.ok(mobile("src/features/news/types.ts").includes("export function tagLabels(tags: unknown): string[]"));
+  for (const file of ["app/account.tsx", "app/saved.tsx", "app/thread/[slug].tsx", "src/components/content/story-cards.tsx"]) {
+    assert.ok(!mobile(file).includes("Alert.alert"), `${file} still uses the plain system Alert`);
+  }
 });
 
 test("the feed paginates and degrades honestly", () => {

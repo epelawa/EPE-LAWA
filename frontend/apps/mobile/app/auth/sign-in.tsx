@@ -95,11 +95,11 @@ export default function SignInScreen() {
           </Pressable>
           <AppText variant="caption" style={styles.legal}>
             By continuing you agree to the{" "}
-            <AppText variant="caption" tone="accent" onPress={() => void openInApp(siteLink("/terms"))}>
+            <AppText variant="caption" tone="accent" onPress={() => router.push("/legal/terms")}>
               Terms
             </AppText>{" "}
             and{" "}
-            <AppText variant="caption" tone="accent" onPress={() => void openInApp(siteLink("/privacy"))}>
+            <AppText variant="caption" tone="accent" onPress={() => router.push("/legal/privacy")}>
               Privacy Policy
             </AppText>
             . One account works here and on epelawa.com.

@@ -6,10 +6,11 @@ import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
 import { PageHeader } from "../../../src/components/ui/page-header";
 import { SearchBar } from "../../../src/components/ui/search-bar";
+import { FilterSheet, type FilterGroup } from "../../../src/components/ui/filter-sheet";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { StoryHero, StoryRow } from "../../../src/components/content/story-cards";
-import { NEWS_PAGE_SIZE, fetchArticleCategories, fetchBreakingNews, fetchNewsFeed, searchNews } from "../../../src/features/news/queries";
+import { NEWS_PAGE_SIZE, NEWS_PERIODS, fetchArticleCategories, fetchBreakingNews, fetchNewsFeed, searchNews } from "../../../src/features/news/queries";
 import type { NewsListItem } from "../../../src/features/news/types";
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -24,17 +25,21 @@ function useDebounced<T>(value: T, ms: number): T {
 export default function NewsScreen() {
   const bottomPadding = useTabContentPadding();
   const [category, setCategory] = useState("");
+  const [period, setPeriod] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const search = useDebounced(query.trim(), 350);
+  // Debounced and lower-cased: one request after typing stops, and "Epe" / "epe" share a cache entry.
+  const search = useDebounced(query.trim().toLowerCase(), 400);
   const searching = search.length >= 2;
 
   const categories = useQuery({ queryKey: ["news", "categories"], queryFn: fetchArticleCategories, staleTime: 30 * 60 * 1000 });
   const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: 5 * 60 * 1000 });
 
   const feed = useInfiniteQuery({
-    queryKey: ["news", "feed", category, searching ? search : ""],
+    queryKey: ["news", "feed", category, period, searching ? search : ""],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => (searching ? searchNews(search, pageParam, category) : fetchNewsFeed(pageParam, category)),
+    queryFn: ({ pageParam }) => (searching ? searchNews(search, pageParam, category, period) : fetchNewsFeed(pageParam, category, period)),
+    staleTime: 5 * 60 * 1000,
     getNextPageParam: (last, pages) => (last.length < NEWS_PAGE_SIZE ? undefined : pages.length * NEWS_PAGE_SIZE),
   });
 
@@ -53,7 +58,11 @@ export default function NewsScreen() {
     }
   }, [feed, breaking]);
 
-  const breakingStory = !searching && !category ? breaking.data?.[0] : undefined;
+  const breakingStory = !searching && !category && !period ? breaking.data?.[0] : undefined;
+  const filterGroups: FilterGroup[] = [
+    { key: "category", label: "Section", options: [{ value: "", label: "All sections" }, ...(categories.data ?? []).map((item) => ({ value: item.slug, label: item.label }))] },
+    { key: "period", label: "When", options: NEWS_PERIODS.map((item) => ({ value: item.value, label: item.label })) },
+  ];
   const lead = !searching && items.length > 0 ? items[0] : undefined;
   const rest = lead ? items.slice(1) : items;
 
@@ -95,14 +104,14 @@ export default function NewsScreen() {
     return searching ? (
       <EmptyState icon="search-outline" title="No matching stories" note="Try a different word, or clear the search to see the latest news." actionLabel="Clear search" onAction={() => setQuery("")} />
     ) : (
-      <EmptyState icon="newspaper-outline" title="No stories yet" note={category ? "Nothing has been published in this section yet." : "The newsroom hasn’t published any stories yet. Pull down to check again."} />
+      <EmptyState icon="newspaper-outline" title="No stories yet" note={period ? "Nothing was published in this period. Try a wider date in the filters." : category ? "Nothing has been published in this section yet." : "The newsroom hasn’t published any stories yet. Pull down to check again."} />
     );
   };
 
   return (
     <View style={styles.screen}>
       <PageHeader title="News" subtitle="Verified reporting from across Epe Division">
-        <SearchBar value={query} onChangeText={setQuery} placeholder="Search stories" />
+        <SearchBar value={query} onChangeText={setQuery} placeholder="Search..." onFilterPress={() => setFiltersOpen(true)} filterActive={Boolean(category || period)} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip label="All" selected={!category} onPress={() => setCategory("")} role="tab" />
           {(categories.data ?? []).map((item) => (
@@ -110,6 +119,17 @@ export default function NewsScreen() {
           ))}
         </ScrollView>
       </PageHeader>
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        groups={filterGroups}
+        values={{ category, period }}
+        defaults={{ category: "", period: "" }}
+        onApply={(values) => {
+          setCategory(values.category ?? "");
+          setPeriod(values.period ?? "");
+        }}
+      />
       <FlatList<NewsListItem>
         data={rest}
         keyExtractor={(item) => item.id}

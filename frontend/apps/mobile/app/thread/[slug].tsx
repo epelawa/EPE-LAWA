@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +18,8 @@ import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, fetchThreadBySlug, replyToThread, reportPost, toggleReaction } from "../../src/features/community/queries";
 import { REPORT_REASONS, type ReportReason, type SquarePost } from "../../src/features/community/types";
+import { showDialog } from "../../src/components/ui/dialog";
+import { Sheet } from "../../src/components/ui/sheet";
 
 function PostCard({ post, first, onReact, onReport }: { post: SquarePost; first: boolean; onReact: () => void; onReport: () => void }) {
   return (
@@ -66,7 +68,7 @@ function ReportSheet({ postId, onClose }: { postId: string | null; onClose: () =
   const report = useMutation({
     mutationFn: () => reportPost(postId!, session!.user.id, reason!, note),
     onSuccess: () => {
-      Alert.alert("Thank you", "Moderators will review this post.");
+      void showDialog({ title: "Thank you", message: "Moderators will review this post.", icon: "checkmark-circle", tone: "success" });
       close();
     },
   });
@@ -77,14 +79,8 @@ function ReportSheet({ postId, onClose }: { postId: string | null; onClose: () =
     onClose();
   };
   return (
-    <Modal visible={Boolean(postId)} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={styles.scrim} onPress={close} accessibilityLabel="Close report" />
-      <View style={styles.sheet}>
-        <View style={styles.grabber} />
-        <AppText variant="headline">Report this post</AppText>
-        <AppText variant="small" tone="muted">
-          Reports are private. Choose the reason that fits best.
-        </AppText>
+    <Sheet visible={Boolean(postId)} onClose={close} title="Report this post" subtitle="Reports are private. Choose the reason that fits best.">
+      <View style={styles.sheetBody}>
         <View style={styles.reasons}>
           {REPORT_REASONS.map((item) => (
             <Pressable
@@ -115,7 +111,7 @@ function ReportSheet({ postId, onClose }: { postId: string | null; onClose: () =
         ) : null}
         <Button label="Send report" onPress={() => report.mutate()} disabled={!reason} loading={report.isPending} fullWidth />
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -149,7 +145,7 @@ export default function ThreadScreen() {
         old ? { ...old, posts: old.posts.map((p) => (p.id === postId ? { ...p, reactions: count } : p)) } : old,
       );
     },
-    onError: (error) => Alert.alert("Couldn’t save that", errorMessage(error)),
+    onError: (error) => void showDialog({ title: "Couldn’t save that", message: errorMessage(error), icon: "alert-circle", tone: "danger" }),
   });
 
   if (thread.data === null) {
@@ -281,9 +277,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, maxHeight: 140, minHeight: 44, backgroundColor: colors.cloud, borderRadius: 22, paddingHorizontal: spacing.lg, paddingTop: 12, paddingBottom: 12, fontSize: 15, color: colors.ink },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   sendOff: { backgroundColor: colors.silver },
-  scrim: { flex: 1, backgroundColor: colors.scrim },
-  sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
+  sheetBody: { gap: spacing.md },
   reasons: { gap: spacing.xs },
   reason: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.cloud },
   reasonOn: { backgroundColor: colors.mist },

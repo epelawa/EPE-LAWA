@@ -8,19 +8,25 @@ const mobile = (p) => readFileSync(mobileRoot + p, "utf8");
 
 test("home queries read only the same public sources the website reads", () => {
   const queries = mobile("src/features/home/queries.ts");
-  for (const source of ["published_articles", "published_article_engagement", "forum_threads", "forum_categories", "published_businesses", "published_people"]) {
+  for (const source of ["published_articles", "trending_articles", "forum_threads", "forum_categories", "published_businesses", "published_people"]) {
     assert.ok(queries.includes(`"${source}"`), `missing public source ${source}`);
   }
   assert.ok(!/from\("(articles|businesses|people|threads)"\)/.test(queries), "must not read non-public tables directly");
   assert.ok(!/SUPABASE_SERVICE_ROLE|service_role/.test(queries));
 });
 
-test("trending is grounded in real view counts, never fabricated", () => {
+test("trending ranks the latest stories by real views, comments and likes, and refreshes itself", () => {
   const queries = mobile("src/features/home/queries.ts");
   const trendingFn = queries.slice(queries.indexOf("fetchHomeTrending"), queries.indexOf("fetchSquarePreview"));
-  assert.match(trendingFn, /published_article_engagement/);
-  assert.match(trendingFn, /\.gt\("view_count", 0\)/);
+  assert.match(trendingFn, /rpc\("trending_articles", \{ p_limit: count \}\)/);
   assert.match(trendingFn, /\.in\("id", ids\)/);
+  const screen = mobile("app/(tabs)/home/index.tsx");
+  assert.match(screen, /refetchInterval: 5 \* 60 \* 1000/);
+  const migration = readFileSync(new URL("../../backend/supabase/migrations/20261213100000_trending_articles.sql", import.meta.url), "utf8");
+  assert.match(migration, /article_views/);
+  assert.match(migration, /article_likes/);
+  assert.match(migration, /public\.comments/);
+  assert.match(migration, /grant execute on function public\.trending_articles\(integer\) to anon, authenticated/);
 });
 
 test("the Village Square preview uses the website's public-thread filters", () => {

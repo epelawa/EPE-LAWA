@@ -24,6 +24,10 @@ test('site-wide search queries every public collection through the search API an
   assert.match(dialog, /fetch\(`\/api\/search\?/);
   assert.match(dialog, /Search EPE LAWA/);
   assert.match(dialog, /What are you looking for\?/);
+  // Search pill + round filter button design, with a client cache so repeat queries never re-hit the server.
+  assert.match(dialog, /placeholder="Search\.\.\."/);
+  assert.match(dialog, /className=\{styles\.filterButton\}/);
+  assert.match(dialog, /cachedAnswer\(cacheKey\)/);
   assert.throws(() => mainApp('app/search/page.tsx'), /ENOENT/, 'the /search page is retired');
   const legacy = mainApp('app/search/route.ts');
   assert.match(legacy, /new URLSearchParams\(\{ open: "search" \}\)/, 'old /search links redirect to the dialog');

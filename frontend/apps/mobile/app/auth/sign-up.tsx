@@ -114,11 +114,11 @@ export default function SignUpScreen() {
       footer={
         <AppText variant="caption" style={styles.legal}>
           By creating an account you agree to the{" "}
-          <AppText variant="caption" tone="accent" onPress={() => void openInApp(siteLink("/terms"))}>
+          <AppText variant="caption" tone="accent" onPress={() => router.push("/legal/terms")}>
             Terms
           </AppText>{" "}
           and{" "}
-          <AppText variant="caption" tone="accent" onPress={() => void openInApp(siteLink("/privacy"))}>
+          <AppText variant="caption" tone="accent" onPress={() => router.push("/legal/privacy")}>
             Privacy Policy
           </AppText>
           .

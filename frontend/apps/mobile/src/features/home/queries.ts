@@ -35,31 +35,28 @@ export async function fetchHomeLatest(limit = HOME_LATEST_LIMIT): Promise<HomeSt
 }
 
 /**
- * Trending = the most-read stories, using the public aggregate view the
- * website uses for view counts. Only stories that actually have views appear;
- * when nobody has read anything yet the section is honestly empty.
+ * Trending ("Hot in Epe") = the newest stories ranked by real engagement:
+ * views in the last 7 days, comments and likes, weighted towards recent
+ * publication (public.trending_articles). One RPC + one row fetch; the home
+ * screen refreshes it every 5 minutes while open. Counts are real — when
+ * nothing has been published yet the section is honestly empty.
  */
 export async function fetchHomeTrending(limit = HOME_TRENDING_LIMIT): Promise<HomeStory[]> {
   const count = clamp(limit, 20);
-  const engagement = await rows<{ article_id: string; view_count: number | string }>(
+  const ranked = await rows<{ article_id: string; views: number | string; comments: number | string; likes: number | string }>(
     "home_trending",
-    supabase()
-      .from("published_article_engagement")
-      .select("article_id,view_count")
-      .gt("view_count", 0)
-      .order("view_count", { ascending: false })
-      .limit(count),
+    supabase().rpc("trending_articles", { p_limit: count }) as unknown as PromiseLike<{ data: { article_id: string; views: number | string; comments: number | string; likes: number | string }[] | null; error: { code?: string; message?: string } | null }>,
   );
-  const ids = [...new Set(engagement.map((row) => row.article_id).filter(Boolean))];
+  const ids = [...new Set(ranked.map((row) => row.article_id).filter(Boolean))];
   if (ids.length === 0) return [];
   const stories = await rows<HomeStory>("home_trending", supabase().from("published_articles").select(STORY_COLUMNS).in("id", ids));
   const byId = new Map(stories.map((story) => [story.id, story]));
-  const viewsById = new Map(engagement.map((row) => [row.article_id, Number(row.view_count) || 0]));
+  const statsById = new Map(ranked.map((row) => [row.article_id, row]));
+  // Keep the RPC's ranking order.
   return ids
     .map((id) => byId.get(id))
     .filter((story): story is HomeStory => Boolean(story))
-    .map((story) => ({ ...story, views: viewsById.get(story.id) ?? 0 }))
-    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+    .map((story) => ({ ...story, views: Number(statsById.get(story.id)?.views) || 0 }))
     .slice(0, count);
 }
 

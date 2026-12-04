@@ -23,7 +23,18 @@ const MAX_BATCH = 100;
  * ("news", "radio", "community"); without it Android files the alert under a
  * generic fallback channel instead of "News alerts".
  */
-export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: "news" | "radio" | "community" };
+export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: "news" | "radio" | "community"; image?: string };
+
+/** Large picture for the notification: absolute https URLs only. */
+function pushImage(image: string | undefined): string | undefined {
+  if (!image) return undefined;
+  try {
+    const url = new URL(image);
+    return url.protocol === "https:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export type ExpoDeliveryState = "sent" | "failed" | "gone";
 
@@ -45,6 +56,8 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
   for (let start = 0; start < tokens.length; start += MAX_BATCH) {
     const batch = tokens.slice(start, start + MAX_BATCH);
     const ticketToToken = new Map<string, string>();
+    const image = pushImage(payload.image);
+    const data = { ...(payload.url ? { url: payload.url } : {}), ...(image ? { image } : {}) };
     try {
       const response = await fetch(EXPO_PUSH_URL, {
         method: "POST",
@@ -57,7 +70,9 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
             sound: "default",
             priority: "high",
             channelId: payload.channelId ?? "news",
-            ...(payload.url ? { data: { url: payload.url } } : {}),
+            ...(Object.keys(data).length ? { data } : {}),
+            // Android shows it as the expanded big picture; iOS needs a service extension.
+            ...(image ? { richContent: { image } } : {}),
           })),
         ),
       });

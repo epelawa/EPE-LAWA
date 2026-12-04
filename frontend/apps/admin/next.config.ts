@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ["*.e2b.app"],
   transpilePackages: ["@epelawa/ui", "@epelawa/image-optimizer"],
+  // Broadcast pictures and business logos are sent through server actions; the
+  // browser-compressed picture (about 700 KB, ~1 MB as base64) needs more than
+  // Next's 1 MB default.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   // Function bundles stay small: build-time tooling and test-only packages are
   // never needed at request time, so they are kept out of the traced files.
   outputFileTracingExcludes: {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { StoryRow } from "../src/components/content/story-cards";
 import { useLibrary, type LibraryStory } from "../src/features/library/store";
 import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
+import { confirmDialog } from "../src/components/ui/dialog";
 
 type Tab = "saved" | "recent";
 
@@ -35,17 +36,15 @@ export default function SavedScreen() {
 
   const remove = (story: LibraryStory) => {
     haptic.warning();
-    Alert.alert("Remove from saved?", story.title, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => library.removeSaved(story.slug) },
-    ]);
+    void confirmDialog({ title: "Remove from saved?", message: story.title, confirmLabel: "Remove", destructive: true, icon: "bookmark-outline" }).then((ok) => {
+      if (ok) library.removeSaved(story.slug);
+    });
   };
 
   const clearHistory = () =>
-    Alert.alert("Clear reading history?", "This only clears the list on this phone.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Clear", style: "destructive", onPress: () => library.clearRecent() },
-    ]);
+    void confirmDialog({ title: "Clear reading history?", message: "This only clears the list on this phone.", confirmLabel: "Clear", destructive: true, icon: "time-outline" }).then((ok) => {
+      if (ok) library.clearRecent();
+    });
 
   return (
     <View style={styles.screen}>

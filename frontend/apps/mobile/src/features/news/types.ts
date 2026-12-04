@@ -12,8 +12,27 @@ export type NewsListItem = {
   category_label: string | null;
   cover_url: string | null;
   cover_alt: string | null;
-  tags: string[] | null;
+  /** jsonb `[{ slug, label }]` on the website; older rows may hold plain strings. Read with tagLabels(). */
+  tags: unknown;
 };
+
+/** Hashtag labels from either shape — never "[object Object]". */
+export function tagLabels(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const labels: string[] = [];
+  for (const tag of tags) {
+    let label = "";
+    if (typeof tag === "string") label = tag;
+    else if (tag && typeof tag === "object") {
+      const record = tag as { label?: unknown; name?: unknown; slug?: unknown };
+      const value = record.label ?? record.name ?? record.slug;
+      label = typeof value === "string" ? value : "";
+    }
+    label = label.replace(/^#+/, "").trim();
+    if (label && !labels.includes(label)) labels.push(label);
+  }
+  return labels;
+}
 
 export type ArticleDetail = NewsListItem & {
   cover_credit: string | null;

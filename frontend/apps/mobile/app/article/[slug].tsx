@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, gradients, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Badge } from "../../src/components/ui/badge";
-import { CoverImage } from "../../src/components/ui/cover-image";
+import { CoverImage, safeImageUrl } from "../../src/components/ui/cover-image";
+import { openShare } from "../../src/components/ui/share-sheet";
+import { tagLabels } from "../../src/features/news/types";
 import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
 import { IconButton } from "../../src/components/ui/icon-button";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
@@ -64,8 +66,14 @@ export default function ArticleScreen() {
 
   const share = () => {
     if (!article.data) return;
-    const url = articleShareUrl(article.data.slug);
-    void Share.share({ title: article.data.title, message: `${article.data.title}\n\n${url}`, url }).catch(() => undefined);
+    const story = article.data;
+    // Branded share sheet: WhatsApp, Facebook, X, Telegram, photo + caption (the cover), copy link, more apps.
+    openShare({
+      title: story.title,
+      url: articleShareUrl(story.slug),
+      text: story.summary ?? undefined,
+      imageUrl: safeImageUrl(story.cover_url),
+    });
   };
 
   if (article.data === null || (!slug && !article.isPending)) {
@@ -201,9 +209,9 @@ export default function ArticleScreen() {
             )}
           </View>
 
-          {story.tags && story.tags.length > 0 ? (
+          {tagLabels(story.tags).length > 0 ? (
             <View style={styles.tags}>
-              {story.tags.slice(0, 8).map((tag) => (
+              {tagLabels(story.tags).slice(0, 8).map((tag) => (
                 <Badge key={tag} label={`#${tag}`} />
               ))}
             </View>
