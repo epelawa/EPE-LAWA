@@ -21,7 +21,7 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | Permissions trimmed for Play policy | ✅ Storage, READ_MEDIA_*, SYSTEM_ALERT_WINDOW and **AD_ID blocked**. Image pickers use the system Photo Picker |
 | AI-generated content: users can report answers (Play AI policy) | ✅ "Report answer" flag on every Map AI answer (new in this audit) → admin › Map corrections |
 | UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them |
-| Upload key | ✅ Created in the git-ignored `android-signing/` folder (section 2) — **download it, back it up, then delete it from the workspace** |
+| Upload key | ❌ **Yours to create** with `eas credentials` (section 2). None is stored in the repo or workspace |
 | Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
 | Live on Home, past-show downloads, Data usage + Data Saver, native Google sign-in, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
 | Push notifications on Android (FCM V1) | ⚠️ Code is ready; **you must upload the FCM V1 key to EAS** (section 10) |
@@ -49,36 +49,27 @@ the Play Console declarations, 14 days of closed testing with 12+ testers, and r
 
 ## 2. App signing  [YOU, about 15 minutes]
 
-EPE LAWA uses **your own upload key + Play App Signing**:
+EPE LAWA uses **an upload key you own + Play App Signing**:
 
 ```
-Upload key (android-signing/epelawa-upload.jks) ──signs──▶ .aab ──▶ Play Console ──re-signs with──▶ App signing key (Google) ──▶ users
+Upload key (yours, kept by EAS or your password manager) ──signs──▶ .aab ──▶ Play Console ──re-signs with──▶ App signing key (Google) ──▶ users
 ```
 
-Checked on 26 Nov 2026: no keystore existed in the repo or the workspace, and the app is **not published** on Play
-(`play.google.com/store/apps/details?id=com.epelawa.mobile` has no listing). So a new upload key was created:
+No keystore, password or fingerprint is stored in this repository or the workspace (by your decision, 4 Dec 2026).
+`.gitignore` blocks `*.jks`, `*.keystore`, `android-signing/` and `credentials.json` so one can never be committed by accident.
 
-| | |
-|---|---|
-| File | `android-signing/epelawa-upload-key.zip` = `epelawa-upload.jks` + `PASSWORDS-DO-NOT-SHARE.txt` + `fingerprints.txt` (**git-ignored**, never committed; **not kept between sessions — download it the same day**) |
-| Alias | `epelawa-upload` · RSA 4096 · PKCS12 · created 4 Dec 2026 (replaces a first key that was lost before use) · valid to 21 Apr 2054 |
-| Subject | CN=EPE LAWA, OU=Mobile, O=EPE LAWA, L=Epe, ST=Lagos, C=NG |
-| **SHA-1** | `46:93:70:D9:2D:1A:7C:9F:4E:50:DA:6F:B9:56:55:02:D8:31:61:23` |
-| **SHA-256** | `24:81:CC:8C:5A:52:5B:E8:E0:E6:97:75:84:87:87:01:A8:18:5C:41:09:4A:D5:11:25:1F:58:37:F9:36:21:73` |
-
-- [ ] **Download** the `android-signing/` folder from the workspace, store the `.jks` and the passwords file in a password manager
-  (and one offline copy), then **delete the folder from the workspace**. Never commit it, never paste the passwords in chat.
-- [ ] Before using it, run `eas credentials -p android` once: if EAS already holds a keystore for `com.epelawa.mobile`
-  (from an earlier build), **keep using that one** instead and tell the developer its SHA-1/SHA-256 so App Links and Google sign-in can use it.
-- [ ] Give the key to EAS: `cd frontend/apps/mobile && eas credentials -p android` → profile **production** →
-  *Keystore: Manage everything needed to build your project* → **Set up a new keystore → upload existing** → the `.jks`, alias `epelawa-upload`, both passwords from the file.
+- [ ] Create or upload your key: `cd frontend/apps/mobile && eas credentials -p android` → profile **production** → *Keystore*:
+  **Generate new keystore** (EAS stores it safely; download a backup from the same menu) **or** upload one you made yourself.
+  If EAS already holds a keystore for `com.epelawa.mobile`, keep using that one.
+- [ ] Note its **SHA-1** and **SHA-256** (shown by `eas credentials`).
 - [ ] First upload: Play Console enrols the app in **Play App Signing** (required for AAB). Accept the Google-generated app signing key.
 - [ ] Then copy the **App signing key** SHA-1 and SHA-256 from **Play Console → Test and release → App integrity → App signing**
   (they only exist after the first AAB upload). They are needed for:
   1. **Google sign-in (native):** Google Cloud → APIs & Services → Credentials → *Create OAuth client ID* → **Android**,
-     package `com.epelawa.mobile`, SHA-1 = the **App signing** SHA-1. Create a second Android client with the **upload key** SHA-1 above (for internal/preview builds).
-     No secret is involved; the app keeps using the existing web client ID.
-  2. **App Links:** Vercel → env `ANDROID_CERT_SHA256` = the App signing SHA-256 → redeploy. `https://epelawa.com/.well-known/assetlinks.json` then lists both keys.
+     package `com.epelawa.mobile`: one client with the **App signing** SHA-1, one with your **upload key** SHA-1 (internal/preview builds).
+     No secret is involved; the app keeps using the existing web client ID. Until these exist, the app falls back to browser sign-in.
+  2. **App Links:** Vercel → env `ANDROID_CERT_SHA256` = `<upload SHA-256>,<App signing SHA-256>` (comma-separated) → redeploy.
+     `https://epelawa.com/.well-known/assetlinks.json` then lists both. Until it is set, links open the website.
 - [ ] If the upload key is ever lost or leaked: Play Console → App integrity → **Request upload key reset**. The app signing key stays safe with Google.
 
 ---
@@ -352,7 +343,7 @@ Final permission list in the release manifest:
 
 - Links to `https://epelawa.com/news/…`, `/forum/thread/…`, `/business-directory/…`, `/who-is-who/…`, `/live`, `/radio`, `/map` open the **app** when it is installed, and the **website** otherwise.
 - Android: `app.json` intent filter with `autoVerify` (host `epelawa.com` only, never www) + `https://epelawa.com/.well-known/assetlinks.json`
-  (lists the upload key; add the Play App Signing SHA-256 with Vercel env `ANDROID_CERT_SHA256`, §2).
+  (lists the keys in Vercel env `ANDROID_CERT_SHA256`: your upload key and the Play App Signing key, §2).
 - iOS: `associatedDomains: applinks:epelawa.com` + `/.well-known/apple-app-site-association`, served only once Vercel env `APPLE_TEAM_ID` (10 characters) is set.
 - The maintenance gate never blocks `/.well-known/`.
 - [ ] After the first Play install, check verification on a phone: `adb shell pm get-app-links com.epelawa.mobile` → `epelawa.com: verified`.
@@ -413,7 +404,7 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 
 | Requirement | Status | Notes |
 |---|---|---|
-| Signed AAB | ⚙️ Manual | `eas build -p android --profile production` after §2. Upload key ready (git-ignored) |
+| Signed AAB | ⚙️ Manual | `eas build -p android --profile production` after you create your key (§2) |
 | Package name `com.epelawa.mobile` | ✅ Pass | Permanent once published |
 | Versioning | ✅ Pass | `version` 1.0.0 in app.json; versionCode auto-incremented by EAS (`production` profile) |
 | Target API 36 (required since 31 Aug 2026) | ✅ Pass | targetSdk 36, compileSdk 37, minSdk 24 |
