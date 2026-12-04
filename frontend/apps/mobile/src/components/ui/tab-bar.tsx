@@ -7,6 +7,7 @@ import type { Tabs } from "expo-router";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { AppText } from "./text";
 import { useRadioStore } from "../../features/radio/store";
+import { haptic } from "../../lib/haptics";
 
 export type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
@@ -20,6 +21,30 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   discover: ["compass", "compass-outline"],
   radio: ["radio", "radio-outline"],
 };
+
+/**
+ * Expo Router names a tab folder's screen "home/index" (not "home"), so the
+ * icon lookup uses the folder name. Without this every tab fell back to the
+ * placeholder dot.
+ */
+export function tabKey(routeName: string): string {
+  return routeName.split("/").find((segment) => segment in ICONS) ?? routeName;
+}
+
+/** Active icons grow and lift slightly; inactive ones settle back. */
+function TabIcon({ focused, on, off }: { focused: boolean; on: keyof typeof Ionicons.glyphMap; off: keyof typeof Ionicons.glyphMap }) {
+  const lift = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(lift, { toValue: focused ? 1 : 0, useNativeDriver: true, friction: 6, tension: 140 }).start();
+  }, [focused, lift]);
+  const scale = lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] });
+  const translateY = lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] });
+  return (
+    <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
+      <Ionicons name={focused ? on : off} size={21} color={focused ? colors.white : colors.silver} />
+    </Animated.View>
+  );
+}
 
 /**
  * Floating navy dock with a sliding highlight behind the active tab. Labels
@@ -53,10 +78,13 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           const focused = state.index === index;
           const options = descriptors[route.key]?.options;
           const label = typeof options?.title === "string" ? options.title : route.name;
-          const [on, off] = ICONS[route.name] ?? ["ellipse", "ellipse-outline"];
+          const [on, off] = ICONS[tabKey(route.name)] ?? ["ellipse", "ellipse-outline"];
           const onPress = () => {
             const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+            if (!focused && !event.defaultPrevented) {
+              haptic.select();
+              navigateToTab(route.key);
+            }
           };
           return (
             <Pressable
@@ -68,7 +96,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               accessibilityLabel={label}
               style={styles.item}
             >
-              <Ionicons name={focused ? on : off} size={21} color={focused ? colors.white : colors.silver} />
+              <TabIcon focused={focused} on={on} off={off} />
               <AppText variant="caption" numberOfLines={1} style={[styles.label, { color: focused ? colors.white : colors.silver }]}>
                 {label}
               </AppText>

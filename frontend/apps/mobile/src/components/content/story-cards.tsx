@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +7,8 @@ import { relativeTime } from "../../lib/dates";
 import { AppText } from "../ui/text";
 import { Badge } from "../ui/badge";
 import { CoverImage } from "../ui/cover-image";
+import { useLibrary } from "../../features/library/store";
+import { haptic } from "../../lib/haptics";
 
 export type StoryLike = {
   slug: string;
@@ -23,6 +25,14 @@ export type StoryLike = {
 
 const openStory = (slug: string) => router.push({ pathname: "/article/[slug]", params: { slug } });
 
+/** Long-press any story card to save it for later (or remove it). */
+function quickSave(story: StoryLike) {
+  const saved = useLibrary.getState().toggleSaved(story);
+  if (saved) haptic.success();
+  else haptic.select();
+  Alert.alert(saved ? "Saved for later" : "Removed from saved", saved ? "Find it any time in Account → Saved stories." : story.title);
+}
+
 function Meta({ story, inverse }: { story: StoryLike; inverse?: boolean }) {
   const parts = [story.category_label, relativeTime(story.published_at)].filter(Boolean).join("  ·  ");
   return (
@@ -37,6 +47,9 @@ export function StoryHero({ story, height = 300 }: { story: StoryLike; height?: 
   return (
     <Pressable
       onPress={() => openStory(story.slug)}
+      onLongPress={() => quickSave(story)}
+      delayLongPress={400}
+      accessibilityHint="Long-press to save for later"
       accessibilityRole="link"
       accessibilityLabel={story.title}
       style={({ pressed }) => [styles.hero, { height }, pressed && styles.pressed]}
@@ -61,6 +74,9 @@ export function StoryTile({ story, width }: { story: StoryLike; width?: number }
   return (
     <Pressable
       onPress={() => openStory(story.slug)}
+      onLongPress={() => quickSave(story)}
+      delayLongPress={400}
+      accessibilityHint="Long-press to save for later"
       accessibilityRole="link"
       accessibilityLabel={story.title}
       style={({ pressed }) => [styles.tile, { width: w }, pressed && styles.pressed]}
@@ -81,6 +97,9 @@ export function StoryRow({ story, rank }: { story: StoryLike; rank?: number }) {
   return (
     <Pressable
       onPress={() => openStory(story.slug)}
+      onLongPress={() => quickSave(story)}
+      delayLongPress={400}
+      accessibilityHint="Long-press to save for later"
       accessibilityRole="link"
       accessibilityLabel={story.title}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

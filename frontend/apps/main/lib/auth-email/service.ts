@@ -5,7 +5,7 @@ import { deliverResendMessage, MailDeliveryError, mailIdempotencyKey, outgoingMa
 import { createClient } from "../supabase";
 import { siteUrl } from "../site";
 import {
-  CODE_TTL_SECONDS, INVITE_LINK_TTL_SECONDS, RESET_LINK_TTL_SECONDS, SIGNUP_LINK_TTL_SECONDS,
+  CODE_TTL_SECONDS, INVITE_LINK_TTL_SECONDS, RESET_CODE_TTL_SECONDS, RESET_LINK_TTL_SECONDS, SIGNUP_LINK_TTL_SECONDS,
   codeDigest, linkDigest, newCode, newLinkToken, validCodeShape, validLinkShape, type TokenPurpose,
 } from "./crypto";
 import { existingAccountEmail, passwordChangedEmail, resetEmail, verificationEmail, welcomeEmail, type RenderedEmail } from "./templates";
@@ -55,7 +55,7 @@ export function failureEvent(error: unknown): string {
 
 export type QueueKind = "verify" | "existing" | "reset" | "invite" | "welcome" | "changed";
 /** Set when a queued email is being sent: no re-queue, no settle (the queue runner records the result). */
-export type DeliverOptions = { fromQueue?: boolean };
+export type DeliverOptions = { fromQueue?: boolean; /** App-requested reset: include a 6-digit code as well as the link. */ withCode?: boolean };
 
 /**
  * Failures that may clear on their own (quota, outage, network, sender/API
@@ -153,18 +153,34 @@ export async function sendPasswordReset(db: SupabaseClient, account: { id: strin
   const purpose: TokenPurpose = invite ? "invite" : "reset";
   const ttl = invite ? INVITE_LINK_TTL_SECONDS : RESET_LINK_TTL_SECONDS;
   const token = newLinkToken();
-  const issued = await issue(db, { userId: account.id, email, purpose, codeHash: null, linkHash: linkDigest(purpose, token), codeTtl: 60, linkTtl: ttl });
+  // One token row carries both: whichever is used first (code in the app, link on the web) spends it.
+  const code = !invite && options.withCode ? newCode() : null;
+  const issued = await issue(db, {
+    userId: account.id, email, purpose,
+    codeHash: code ? codeDigest(purpose, email, code) : null, linkHash: linkDigest(purpose, token),
+    codeTtl: code ? RESET_CODE_TTL_SECONDS : 60, linkTtl: ttl,
+  });
   if (!issued.ok) return issued;
   const target = link("/auth/reset", token) + (invite ? "&invite=1" : "");
-  const sent = await deliver(db, email, resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite }), [invite ? "invite" : "reset", email, token], purpose, options);
+  const rendered = resetEmail({ name: account.name, link: target, ttlSeconds: ttl, invite, ...(code ? { code, codeTtlSeconds: RESET_CODE_TTL_SECONDS } : {}) });
+  const sent = await deliver(db, email, rendered, [invite ? "invite" : "reset", email, token], purpose, options);
   if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent" } : { status: "failed" };
 }
 
 export async function consumeSignupCode(db: SupabaseClient, email: string, code: string): Promise<CodeOutcome> {
+  return consumeCode(db, "signup", email, code);
+}
+
+/** The 6-digit code from an app-requested reset email (same lockout rules as signup codes). */
+export async function consumeResetCode(db: SupabaseClient, email: string, code: string): Promise<CodeOutcome> {
+  return consumeCode(db, "reset", email, code);
+}
+
+async function consumeCode(db: SupabaseClient, purpose: "signup" | "reset", email: string, code: string): Promise<CodeOutcome> {
   const clean = email.trim().toLowerCase();
   if (!validCodeShape(code)) return { status: "invalid" };
-  const { data, error } = await db.rpc("auth_email_code_consume", { p_email: clean, p_purpose: "signup", p_code_hash: codeDigest("signup", clean, code), p_ip_hash: await requestIpHash() });
+  const { data, error } = await db.rpc("auth_email_code_consume", { p_email: clean, p_purpose: purpose, p_code_hash: codeDigest(purpose, clean, code), p_ip_hash: await requestIpHash() });
   if (error) return { status: "unavailable" };
   const result = record(data);
   if (result.status === "ok" && typeof result.user_id === "string") return { status: "ok", userId: result.user_id, email: clean };

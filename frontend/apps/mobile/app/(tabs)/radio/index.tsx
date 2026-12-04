@@ -12,6 +12,7 @@ import { STATIONS, stationLabel } from "../../../src/features/radio/stations";
 import { currentStation, isActive, statusMessage, useRadioStore } from "../../../src/features/radio/store";
 import { DAY_NAMES, formatTime, slotOnAir, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
 import { lagosDay } from "../../../src/lib/dates";
+import { haptic } from "../../../src/lib/haptics";
 
 function lagosMinute(now = new Date()): number {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
@@ -58,6 +59,22 @@ function Pulse({ active }: { active: boolean }) {
   );
 }
 
+const SLEEP_CHOICES = [15, 30, 60, 90] as const;
+
+/** "Stops in 24 min" — refreshed every 30 s while a timer runs. */
+function useSleepLabel(sleepAt: number | null): string | null {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!sleepAt) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [sleepAt]);
+  if (!sleepAt) return null;
+  const minutes = Math.max(1, Math.ceil((sleepAt - now) / 60_000));
+  return `Stops in ${minutes} min`;
+}
+
 export default function RadioScreen() {
   const insets = useSafeAreaInsets();
   const bottomPadding = useTabContentPadding();
@@ -66,6 +83,8 @@ export default function RadioScreen() {
   const today = lagosDay();
   const [day, setDay] = useState(today);
   const [refreshing, setRefreshing] = useState(false);
+  const sleepLabel = useSleepLabel(snapshot.sleepAt);
+  const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
 
   const station = currentStation(snapshot);
   const active = isActive(snapshot.status);
@@ -105,7 +124,11 @@ export default function RadioScreen() {
         <View style={styles.dialWrap}>
           <Pulse active={snapshot.status === "playing"} />
           <Pressable
-            onPress={() => (active ? snapshot.pause() : void snapshot.play())}
+            onPress={() => {
+              haptic.tap();
+              if (active) snapshot.pause();
+              else void snapshot.play();
+            }}
             accessibilityRole="button"
             accessibilityLabel={active ? `Pause ${stationLabel(station)}` : `Play ${stationLabel(station)}`}
             style={({ pressed }) => [styles.dial, pressed && styles.pressed]}
@@ -124,7 +147,51 @@ export default function RadioScreen() {
         <AppText variant="small" tone="inverse" style={[styles.center, styles.status]} accessibilityLiveRegion="polite">
           {statusMessage(snapshot)}
         </AppText>
+        {snapshot.started ? (
+          <Pressable onPress={() => { haptic.tap(); snapshot.stop(); }} accessibilityRole="button" accessibilityLabel="Stop radio" style={({ pressed }) => [styles.stop, pressed && styles.pressed]}>
+            <Ionicons name="stop" size={14} color={colors.white} />
+            <AppText variant="small" tone="inverse" style={styles.bold}>
+              Stop
+            </AppText>
+          </Pressable>
+        ) : null}
       </LinearGradient>
+
+      <View style={styles.sleepCard}>
+        <View style={styles.sleepHead}>
+          <View style={styles.sleepIcon}>
+            <Ionicons name="moon" size={16} color={colors.royalSteel} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="subtitle">Sleep timer</AppText>
+            <AppText variant="caption">{sleepLabel ?? "Fall asleep to the radio — it stops by itself."}</AppText>
+          </View>
+        </View>
+        <View style={styles.sleepChoices}>
+          {SLEEP_CHOICES.map((minutes) => (
+            <Chip
+              key={minutes}
+              label={`${minutes} min`}
+              selected={Boolean(snapshot.sleepAt) && sleepMinutes === minutes}
+              onPress={() => {
+                haptic.select();
+                setSleepMinutes(minutes);
+                snapshot.setSleepTimer(minutes);
+              }}
+            />
+          ))}
+          {snapshot.sleepAt ? (
+            <Chip
+              label="Off"
+              selected={false}
+              onPress={() => {
+                haptic.select();
+                snapshot.setSleepTimer(0);
+              }}
+            />
+          ) : null}
+        </View>
+      </View>
 
       <View style={styles.body}>
         <AppText variant="overline" tone="accent">
@@ -138,6 +205,7 @@ export default function RadioScreen() {
               <Pressable
                 key={item.id}
                 onPress={() => {
+                  haptic.select();
                   if (!selected) {
                     snapshot.selectStation(item.id);
                     if (!active) void useRadioStore.getState().play();
@@ -228,6 +296,11 @@ const styles = StyleSheet.create({
   ring: { position: "absolute", width: 130, height: 130, borderRadius: 65, backgroundColor: colors.iceBlue },
   dial: { width: 130, height: 130, borderRadius: 65, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", borderWidth: 6, borderColor: "rgba(167,197,245,0.6)" },
   status: { opacity: 0.9, marginTop: spacing.xs },
+  stop: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.16)", marginTop: spacing.sm },
+  sleepCard: { marginHorizontal: spacing.lg, marginTop: spacing.lg, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  sleepHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  sleepIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
+  sleepChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   body: { padding: spacing.lg, gap: spacing.md },
   stations: { gap: spacing.sm },
   station: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },

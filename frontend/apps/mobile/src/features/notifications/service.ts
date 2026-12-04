@@ -21,6 +21,7 @@
  */
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import type { Session } from "@supabase/supabase-js";
 import { APP_VERSION, EAS_PROJECT_ID, siteUrl } from "../../lib/config";
 import { colors } from "../../theme";
@@ -29,7 +30,24 @@ import { run, supabase } from "../../lib/supabase";
 import { toAppError } from "../../lib/errors";
 
 export type PushTopics = { news: boolean; radio: boolean };
+/**
+ * Why a registration could not finish:
+ *  - "push_not_configured": this build has no Firebase (google-services.json),
+ *    so Android cannot issue a push token — fixed by the next build, not a retry;
+ *  - "expo_go": the Expo Go client cannot receive remote pushes on Android;
+ *  - an AppError kind ("offline", "server", …) for the registration call itself.
+ */
 export type PushRegistration = { status: "registered"; token: string } | { status: "denied" } | { status: "unavailable"; reason?: string };
+
+const FIREBASE_MISSING = /firebase|fcm|google-services|default firebaseapp|push notifications? (?:are|is) not supported|remote notifications/i;
+
+/** Map a failure from getExpoPushTokenAsync to a reason the UI can explain honestly. */
+export function pushFailureReason(error: unknown): string {
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return "expo_go";
+  const text = error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ""}` : String(error ?? "");
+  if (FIREBASE_MISSING.test(text)) return "push_not_configured";
+  return toAppError(error).kind;
+}
 
 const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
 
@@ -85,9 +103,22 @@ export async function pushPermission(): Promise<Notifications.NotificationPermis
   return Notifications.getPermissionsAsync();
 }
 
+/** Thrown when Android could not issue a push token; carries the classified reason. */
+export class PushTokenError extends Error {
+  constructor(readonly reason: string) {
+    super(`push_token:${reason}`);
+    this.name = "PushTokenError";
+  }
+}
+
 /** Read the Expo push token, or null when this install cannot have one. */
 export async function expoPushToken(): Promise<string | null> {
-  const token = await Notifications.getExpoPushTokenAsync(EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined);
+  let token: Notifications.ExpoPushToken;
+  try {
+    token = await Notifications.getExpoPushTokenAsync(EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined);
+  } catch (error) {
+    throw new PushTokenError(pushFailureReason(error));
+  }
   return EXPO_TOKEN.test(token.data) ? token.data : null;
 }
 
@@ -155,7 +186,42 @@ export async function requestPushRegistration(session: Session | null, topics: P
     const token = await registerDevice(session, topics);
     return token ? { status: "registered", token } : { status: "unavailable" };
   } catch (error) {
-    return { status: "unavailable", reason: toAppError(error).kind };
+    return { status: "unavailable", reason: error instanceof PushTokenError ? error.reason : toAppError(error).kind };
+  }
+}
+
+/** Friendly copy for each failure reason (opt-in modal and Account). */
+export function pushFailureMessage(reason?: string): string {
+  switch (reason) {
+    case "push_not_configured":
+      return "Alerts aren't switched on in this version of the app yet. They'll start working after the next app update — nothing to do on your phone.";
+    case "expo_go":
+      return "Push alerts need the installed EPE LAWA app; the Expo Go preview can't receive them.";
+    case "offline":
+    case "timeout":
+      return "You're offline. Connect to the internet and try again.";
+    case "rate_limited":
+      return "Too many tries from this network. Please wait a little and try again.";
+    case "maintenance":
+      return "EPE LAWA is briefly under maintenance. Please try again in a few minutes.";
+    default:
+      return "Notifications couldn't be set up on this device right now. Please try again shortly.";
+  }
+}
+
+/** A local test alert (no server involved) to confirm the phone shows EPE LAWA notifications. */
+export async function sendTestNotification(): Promise<boolean> {
+  try {
+    await ensureChannels();
+    const permission = await pushPermission();
+    if (!permission.granted) return false;
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "EPE LAWA", body: "Notifications are working on this phone. You'll hear from us when it matters.", data: { url: "/(tabs)/home" } },
+      trigger: Platform.OS === "android" ? { channelId: "news", seconds: 1, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL } : null,
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 

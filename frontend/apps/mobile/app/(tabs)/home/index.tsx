@@ -28,6 +28,9 @@ import { memberName, useAuth } from "../../../src/stores/auth";
 import { useNotificationStore } from "../../../src/features/notifications/store";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
+import { useLibrary } from "../../../src/features/library/store";
+import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
+import { haptic } from "../../../src/lib/haptics";
 
 const LOGO = require("../../../assets/brand-logo.png");
 
@@ -77,6 +80,8 @@ export default function HomeScreen() {
   const pushEnabled = useNotificationStore((s) => s.enabled);
   const openNotifications = useNotificationStore((s) => s.openModal);
   const radio = useRadioStore();
+  const recent = useLibrary((s) => s.recent);
+  const savedCount = useLibrary((s) => s.saved.length);
   const [refreshing, setRefreshing] = useState(false);
 
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
@@ -88,7 +93,7 @@ export default function HomeScreen() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await Promise.all(HOME_SECTIONS.map((section) => client.refetchQueries({ queryKey: ["home", section] })));
+      await Promise.all([...HOME_SECTIONS.map((section) => client.refetchQueries({ queryKey: ["home", section] })), client.refetchQueries({ queryKey: WEATHER_QUERY_KEY })]);
     } finally {
       setRefreshing(false);
     }
@@ -160,6 +165,21 @@ export default function HomeScreen() {
       </LinearGradient>
 
       <View style={styles.body}>
+        {/* Weather in Epe (hides itself when unavailable) */}
+        <WeatherCard />
+
+        {/* Continue reading — from this phone's reading history */}
+        {recent.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader overline="Your library" title="Continue reading" actionLabel={savedCount ? `Saved · ${savedCount}` : "History"} onAction={() => router.push(savedCount ? "/saved" : { pathname: "/saved", params: { tab: "recent" } })} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>
+              {recent.slice(0, 6).map((story) => (
+                <StoryTile key={story.slug} story={story} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
         {/* Latest stories */}
         <View style={styles.section}>
           <SectionHeader overline="Fresh" title="Latest stories" actionLabel="All news" onAction={() => router.navigate("/(tabs)/news")} />
@@ -208,7 +228,11 @@ export default function HomeScreen() {
               </AppText>
             </View>
             <Pressable
-              onPress={() => (radioPlaying ? radio.pause() : void radio.play())}
+              onPress={() => {
+                haptic.tap();
+                if (radioPlaying) radio.pause();
+                else void radio.play();
+              }}
               accessibilityRole="button"
               accessibilityLabel={radioPlaying ? "Pause radio" : "Play radio"}
               style={styles.playButton}
