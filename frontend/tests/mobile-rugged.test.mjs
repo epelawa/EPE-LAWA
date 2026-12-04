@@ -11,7 +11,7 @@ function routes(dir) {
   return readdirSync(root + dir).flatMap((name) => {
     const rel = join(dir, name);
     if (statSync(root + rel).isDirectory()) return routes(rel);
-    return name.endsWith(".tsx") && !name.startsWith("_") && name !== "+not-found.tsx" ? [rel] : [];
+    return name.endsWith(".tsx") && !name.startsWith("_") && name !== "+not-found.tsx" && name !== "+native-intent.tsx" ? [rel] : [];
   });
 }
 

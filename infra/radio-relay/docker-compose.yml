@@ -1,0 +1,55 @@
+# EPE LAWA low-data radio relay: re-encodes each station's public stream to
+# 32 kbit/s mono HE-AAC (about 14 MB per hour instead of 58–86 MB) and serves it
+# from Icecast. One small VPS (1 vCPU / 1 GB) handles all three stations.
+#
+#   cp env.example .env   # set ICECAST_SOURCE_PASSWORD / ADMIN password
+#   docker compose up -d
+#   → https://radio.epelawa.com/low/lagos.aac  (put Caddy or Cloudflare in front for HTTPS)
+#
+# Then build the app with EXPO_PUBLIC_RADIO_LOW_DATA_BASE=https://radio.epelawa.com/low
+# Rights: relaying a station's stream needs that station's permission (see production.md §9.12).
+services:
+  icecast:
+    image: libretime/icecast:2.4.4
+    restart: unless-stopped
+    environment:
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD:?set in .env}
+      ICECAST_ADMIN_PASSWORD: ${ICECAST_ADMIN_PASSWORD:?set in .env}
+      ICECAST_RELAY_PASSWORD: ${ICECAST_ADMIN_PASSWORD:?set in .env}
+      ICECAST_MAX_CLIENTS: "500"
+      ICECAST_MAX_SOURCES: "6"
+    ports:
+      - "8000:8000"
+
+  lagos:
+    image: linuxserver/ffmpeg:7.1.1
+    restart: unless-stopped
+    depends_on: [icecast]
+    entrypoint: ["/bin/sh", "/relay.sh"]
+    volumes: ["./relay.sh:/relay.sh:ro"]
+    environment:
+      SOURCE_URL: https://azstream.elektranbroadcast.com/listen/radiolagos1075/radio.mp3
+      MOUNT: /low/lagos.aac
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}
+
+  guts:
+    image: linuxserver/ffmpeg:7.1.1
+    restart: unless-stopped
+    depends_on: [icecast]
+    entrypoint: ["/bin/sh", "/relay.sh"]
+    volumes: ["./relay.sh:/relay.sh:ro"]
+    environment:
+      SOURCE_URL: https://stream.voltsradio.com/listen/cfm/radio.mp3
+      MOUNT: /low/guts.aac
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}
+
+  eagle:
+    image: linuxserver/ffmpeg:7.1.1
+    restart: unless-stopped
+    depends_on: [icecast]
+    entrypoint: ["/bin/sh", "/relay.sh"]
+    volumes: ["./relay.sh:/relay.sh:ro"]
+    environment:
+      SOURCE_URL: https://stream.zeno.fm/tqfux3rznv8uv
+      MOUNT: /low/eagle.aac
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}

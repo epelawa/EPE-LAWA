@@ -57,7 +57,7 @@ export default function SavedScreen() {
         title="Your library"
         right={
           tab === "recent" && library.recent.length ? (
-            <Pressable onPress={clearHistory} accessibilityRole="button" hitSlop={8} style={styles.clear}>
+            <Pressable onPress={clearHistory} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
               <AppText variant="small" tone="accent" style={styles.bold}>
                 Clear
               </AppText>
@@ -86,7 +86,7 @@ export default function SavedScreen() {
                 {tab === "saved" ? "Saved" : "Read"} {relativeTime(new Date(item.at).toISOString())}
               </AppText>
               {tab === "saved" ? (
-                <Pressable onPress={() => remove(item)} accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from saved`} hitSlop={8} style={styles.remove}>
+                <Pressable onPress={() => remove(item)} accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from saved`} hitSlop={8} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
                   <Ionicons name="bookmark" size={14} color={colors.royalSteel} />
                   <AppText variant="caption" tone="accent" style={styles.bold}>
                     Remove
@@ -147,6 +147,7 @@ const styles = StyleSheet.create({
   rail: { gap: spacing.md, paddingHorizontal: spacing.lg },
   bleed: { marginHorizontal: -spacing.lg },
   remove: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
+  pressed: { opacity: 0.6 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

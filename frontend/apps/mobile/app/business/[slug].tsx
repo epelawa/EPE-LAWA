@@ -12,6 +12,8 @@ import { Animated, Linking, Pressable, ScrollView, StyleSheet, View } from "reac
 import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
+import { savedImageUrl } from "../../src/features/data/images";
+import { dataSaverOn } from "../../src/features/data/saver";
 import { router, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -72,7 +74,7 @@ function cachedRow(client: QueryClient, slug: string): BusinessListItem | undefi
 
 function InfoRow({ icon, label, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "link" : undefined} style={styles.info}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "link" : undefined} style={({ pressed }) => [styles.info, pressed && styles.pressed]}>
       <View style={styles.infoIcon}>
         <Ionicons name={icon} size={16} color={colors.royalSteel} />
       </View>
@@ -231,7 +233,7 @@ export default function BusinessScreen() {
               </AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
                 {gallery.map((photo, index) => (
-                  <Image key={`${photo.url}-${index}`} source={{ uri: photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
+                  <Image key={`${photo.url}-${index}`} source={{ uri: savedImageUrl(photo.url, 480, dataSaverOn()) ?? photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
                 ))}
               </ScrollView>
             </View>
@@ -372,4 +374,5 @@ const styles = StyleSheet.create({
   claim: { flexDirection: "row", gap: spacing.sm, alignItems: "center", padding: spacing.md },
   claimCard: { backgroundColor: colors.mist, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   related: { gap: spacing.sm, marginTop: spacing.sm },
+  pressed: { opacity: 0.6 },
 });

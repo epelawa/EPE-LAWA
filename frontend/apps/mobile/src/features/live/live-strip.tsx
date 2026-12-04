@@ -1,13 +1,11 @@
 /**
- * Home-screen Live News: a red "LIVE" card when the newsroom is on air and a
- * TV-style breaking ticker that scrolls the staff headlines. Renders nothing
+ * Home-screen Live News ticker: a TV-style breaking ticker that scrolls the staff headlines. Renders nothing
  * when there is nothing to say. Animation runs on the native driver and stops
  * when "reduce motion" is on.
  */
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
 import { AppText } from "../../components/ui/text";
 import { haptic } from "../../lib/haptics";
@@ -68,51 +66,20 @@ function Ticker({ lines }: { lines: TickerLine[] }) {
   );
 }
 
+/** The breaking ticker (the on-air card itself is HomeLive, at the top of Home). */
 export function LiveStrip() {
-  const router = useRouter();
   const { data } = useLiveNews();
-  const broadcast = data?.broadcast ?? null;
   const ticker = data?.ticker ?? [];
-  if (!broadcast && !ticker.length) return null;
+  if (!ticker.length) return null;
   return (
     <View style={styles.wrap}>
-      {broadcast ? (
-        <Pressable
-          onPress={() => { haptic.tap(); router.push("/live"); }}
-          accessibilityRole="button"
-          accessibilityLabel={`${broadcast.status === "live" ? "Live now" : "Live broadcast paused"}: ${broadcast.title}. Watch`}
-          style={({ pressed }) => [styles.live, pressed && styles.pressed]}
-        >
-          <View style={styles.badge}>
-            <View style={[styles.dot, broadcast.status === "paused" && styles.dotPaused]} />
-            <AppText variant="caption" style={styles.badgeText}>{broadcast.status === "live" ? "LIVE" : "PAUSED"}</AppText>
-          </View>
-          <AppText variant="subtitle" tone="inverse" numberOfLines={1} style={styles.liveTitle}>{broadcast.title}</AppText>
-          <Ionicons name="play-circle" size={28} color={colors.white} />
-        </Pressable>
-      ) : null}
-      {ticker.length ? <Ticker lines={ticker} /> : null}
+      <Ticker lines={ticker} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
-  live: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.live,
-  },
-  pressed: { opacity: 0.85 },
-  badge: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: "rgba(0,0,0,0.22)", paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  badgeText: { color: colors.white, fontWeight: "800", letterSpacing: 1 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.white },
-  dotPaused: { backgroundColor: colors.focus },
-  liveTitle: { flex: 1 },
   ticker: { flexDirection: "row", alignItems: "stretch", borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.midnight, minHeight: 38 },
   tickerLabel: { justifyContent: "center", paddingHorizontal: spacing.md, backgroundColor: colors.live },
   tickerLabelText: { color: colors.white, fontWeight: "800", letterSpacing: 1 },

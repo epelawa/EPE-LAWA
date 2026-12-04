@@ -28,7 +28,7 @@ export function SectionHeader({
         </AppText>
       </View>
       {onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={`${actionLabel}: ${title}`} hitSlop={10} style={styles.action}>
+        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={`${actionLabel}: ${title}`} hitSlop={10} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
           <AppText variant="small" tone="accent" style={styles.actionLabel}>
             {actionLabel}
           </AppText>
@@ -44,4 +44,5 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 2 },
   action: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 32 },
   actionLabel: { fontWeight: "700" },
+  pressed: { opacity: 0.6 },
 });

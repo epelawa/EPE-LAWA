@@ -20,6 +20,7 @@ type PublicConfig = {
   supabaseKey?: string;
   siteUrl?: string;
   mediaBaseUrl?: string;
+  radioLowDataBase?: string;
 };
 
 type Extra = { publicConfig?: PublicConfig; eas?: { projectId?: string } };
@@ -85,3 +86,23 @@ export const EAS_PROJECT_ID: string | null =
   (process.env.EXPO_PUBLIC_EAS_PROJECT_ID || extra.eas?.projectId || "").trim() || null;
 
 export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
+
+/**
+ * Base address of our own low-bitrate radio relay (32 kbit/s mono AAC per station,
+ * see infra/radio-relay). Unset means "no low-data radio": Data Saver then plays
+ * the stations' normal streams and says so.
+ */
+export const RADIO_LOW_DATA_BASE: string | null = httpsBase(process.env.EXPO_PUBLIC_RADIO_LOW_DATA_BASE || fromApp.radioLowDataBase);
+
+function httpsBase(raw: string | null | undefined): string | null {
+  try {
+    const url = new URL((raw ?? "").trim());
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
+    return url.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/** Version + native build number: changes with every store build (used to drop caches from older builds). */
+export const APP_BUILD_ID: string = `${APP_VERSION}+${(Constants as { nativeBuildVersion?: string | null }).nativeBuildVersion ?? "dev"}`;

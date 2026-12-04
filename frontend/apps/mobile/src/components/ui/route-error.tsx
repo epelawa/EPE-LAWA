@@ -4,7 +4,7 @@
  * calm "try again / go home" card in that screen only — tabs, the radio
  * mini-player and the rest of the app keep working.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { router, type ErrorBoundaryProps } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,10 +13,24 @@ import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
 import { reportError } from "../../lib/crash-guard";
+import { recoverAndReload } from "../../lib/recovery";
 
 export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const insets = useSafeAreaInsets();
   useEffect(() => reportError(error, "route"), [error]);
+  const [busy, setBusy] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+
+  // Retry: clear the app's caches (not your sign-in, downloads or saved stories) and reload.
+  async function onRetry() {
+    setBusy(true);
+    const result = await recoverAndReload("route");
+    if (result === "gave-up") {
+      setGaveUp(true);
+      setBusy(false);
+      void retry();
+    }
+  }
   return (
     <View style={[styles.wrap, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}>
       <View style={styles.icon}>
@@ -26,10 +40,12 @@ export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         This screen didn’t load properly
       </AppText>
       <AppText variant="body" tone="muted" style={styles.center}>
-        The rest of EPE LAWA is fine. Try again, or head back home.
+        {gaveUp
+          ? "Still not loading. Go home and try this screen later — your account, downloads and saved stories are safe."
+          : "The rest of EPE LAWA is fine. Retry refreshes the app (you stay signed in and keep your downloads), or head back home."}
       </AppText>
       <View style={styles.buttons}>
-        <Button label="Try again" icon="refresh" onPress={() => void retry()} />
+        {gaveUp ? null : <Button label="Retry" icon="refresh" loading={busy} onPress={() => void onRetry()} />}
         <Button
           label="Go home"
           variant="secondary"

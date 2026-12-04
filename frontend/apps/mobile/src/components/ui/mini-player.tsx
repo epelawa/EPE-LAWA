@@ -10,6 +10,7 @@ import { router, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "./text";
+import { GlassFill, useGlassBlur } from "./glass";
 import { haptic } from "../../lib/haptics";
 import { TAB_BAR_HEIGHT } from "./tab-bar";
 import { colors, radius, shadow, spacing, zIndex } from "../../theme";
@@ -47,6 +48,7 @@ export function MiniPlayer() {
   const snapshot = useRadioStore();
   const insets = useSafeAreaInsets();
   const segments = useSegments() as string[];
+  const glass = useGlassBlur();
   const visible = snapshot.started && !snapshot.miniHidden;
   const onTabs = segments[0] === "(tabs)";
   const onRadio = onTabs && segments[1] === "radio";
@@ -58,7 +60,8 @@ export function MiniPlayer() {
 
   return (
     <View pointerEvents="box-none" style={[styles.bar, { bottom }]} accessibilityLiveRegion="polite">
-      <Pressable style={styles.inner} onPress={() => router.navigate("/(tabs)/radio")} accessibilityRole="button" accessibilityLabel={`Open radio. ${statusMessage(snapshot)}`}>
+      <Pressable style={[styles.inner, glass && styles.innerGlass]} onPress={() => router.navigate("/(tabs)/radio")} accessibilityRole="button" accessibilityLabel={`Open radio. ${statusMessage(snapshot)}`}>
+        <GlassFill />
         <View style={styles.art}>
           <Equalizer active={snapshot.status === "playing"} />
         </View>
@@ -102,6 +105,8 @@ export function MiniPlayer() {
 }
 
 const styles = StyleSheet.create({
+  // Frosted: the blur shows through a lighter tint (text stays white on dark).
+  innerGlass: { backgroundColor: "rgba(23,38,74,0.62)" },
   bar: { position: "absolute", left: spacing.md, right: spacing.md, zIndex: zIndex.miniPlayer },
   inner: {
     flexDirection: "row",
@@ -109,6 +114,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     backgroundColor: colors.navy,
     borderRadius: radius.lg,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.18)",
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     ...shadow.raised,

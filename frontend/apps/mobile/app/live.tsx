@@ -10,7 +10,6 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, RefreshControl, ScrollView, StyleSheet, View, Pressable } from "react-native";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useVideoPlayer, VideoView } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../src/theme";
@@ -21,15 +20,8 @@ import { EmptyState, ErrorState } from "../src/components/ui/state-views";
 import { openShare } from "../src/components/ui/share-sheet";
 import { haptic } from "../src/lib/haptics";
 import { siteLink } from "../src/lib/config";
+import { LivePlayer } from "../src/features/live/live-player";
 import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, tickerRoute, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
-
-function Player({ uri }: { uri: string }) {
-  const player = useVideoPlayer({ uri, contentType: "hls" }, (p) => {
-    p.staysActiveInBackground = false;
-    p.play();
-  });
-  return <VideoView player={player} style={styles.video} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }} allowsPictureInPicture={false} />;
-}
 
 export default function LiveScreen() {
   const insets = useSafeAreaInsets();
@@ -82,7 +74,7 @@ export default function LiveScreen() {
       >
         <View style={styles.stage}>
           {watching && status === "live" && broadcast?.hls ? (
-            <Player uri={broadcast.hls} />
+            <LivePlayer hls={broadcast.hls} style={styles.video} />
           ) : (
             <View style={styles.poster}>
               {status === "live" ? (
@@ -98,7 +90,7 @@ export default function LiveScreen() {
                     <Ionicons name="play" size={22} color={colors.midnight} />
                     <AppText variant="subtitle" style={{ color: colors.midnight }}>Watch live</AppText>
                   </Pressable>
-                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>Video starts only when you tap, and stops when you leave the app — it never uses your data in the background.</AppText>
+                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>Live video uses data. It starts only when you tap and stops when you leave the app. Data Saver plays the lowest quality.</AppText>
                 </>
               ) : status === "paused" ? (
                 <>
@@ -132,6 +124,20 @@ export default function LiveScreen() {
             </View>
           </View>
         ) : null}
+
+        <Pressable
+          onPress={() => { haptic.tap(); router.push("/past-shows"); }}
+          accessibilityRole="button"
+          accessibilityLabel="Past shows: download recordings to listen offline"
+          style={({ pressed }) => [styles.pastShows, pressed && { transform: [{ scale: 0.98 }] }]}
+        >
+          <Ionicons name="download-outline" size={22} color={colors.royalSteel} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="subtitle">Past shows</AppText>
+            <AppText variant="caption" tone="muted">Live needs data. Downloads are recordings you can play offline.</AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+        </Pressable>
 
         <View style={styles.headlines}>
           <AppText variant="overline" tone="muted">Headlines</AppText>
@@ -168,6 +174,7 @@ const styles = StyleSheet.create({
   play: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.white, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.pill, minHeight: 48 },
   info: { gap: spacing.sm },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
+  pastShows: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, minHeight: 64 },
   headlines: { gap: spacing.sm, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg },
   headline: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
   tone: { backgroundColor: colors.live, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },

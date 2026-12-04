@@ -17,7 +17,7 @@ const RETRY_AFTER_UPDATE_MS = 3 * 24 * 60 * 60 * 1000;
 
 function TopicRow({ icon, title, note, value, onChange }: { icon: keyof typeof Ionicons.glyphMap; title: string; note: string; value: boolean; onChange: (value: boolean) => void }) {
   return (
-    <Pressable style={styles.topic} onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={title}>
+    <Pressable style={({ pressed }) => [styles.topic, pressed && styles.pressed]} onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={title}>
       <View style={styles.topicIcon}>
         <Ionicons name={icon} size={18} color={colors.royalSteel} />
       </View>
@@ -169,4 +169,5 @@ const styles = StyleSheet.create({
   topic: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.cloud },
   topicIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
   topicCopy: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.6 },
 });

@@ -21,6 +21,60 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "com.google.android.gms.permission.AD_ID"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/news/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/forum/thread/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/business-directory/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/who-is-who/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/live"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/radio"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/map"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.epelawa.mobile",
+      "supportsTablet": true,
+      "associatedDomains": [
+        "applinks:epelawa.com"
       ]
     },
     "plugins": [

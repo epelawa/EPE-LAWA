@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
@@ -11,6 +11,7 @@ import { router } from "expo-router";
 import { Avatar } from "./avatar";
 import { memberAvatarUrl, memberName, useAuth } from "../../stores/auth";
 import { haptic } from "../../lib/haptics";
+import { GlassFill, useReduceTransparency } from "./glass";
 
 export type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
@@ -56,6 +57,10 @@ function TabIcon({ focused, on, off }: { focused: boolean; on: keyof typeof Ioni
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
+  const reduceTransparency = useReduceTransparency();
+  // Real blur on iOS. On Android the dock lives inside the blur source (the app content),
+  // so it keeps its solid tint there — same look, no per-frame cost on low-end phones.
+  const iosGlass = Platform.OS === "ios" && !reduceTransparency;
   const slide = useRef(new Animated.Value(state.index)).current;
   // Five tabs plus the profile button (opens Settings) at the end of the dock.
   const count = state.routes.length + 1;
@@ -69,7 +74,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-      <View style={styles.bar} onLayout={onLayout} accessibilityRole="tablist">
+      <View style={[styles.bar, iosGlass && styles.barGlass]} onLayout={onLayout} accessibilityRole="tablist">
+        {iosGlass ? <GlassFill /> : null}
         {slot > 0 ? (
           <Animated.View
             style={[
@@ -150,8 +156,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.midnight,
     borderRadius: radius.xl,
     padding: spacing.xs,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.16)",
     ...shadow.raised,
   },
+  barGlass: { backgroundColor: "rgba(10,16,35,0.7)" },
   highlight: {
     position: "absolute",
     top: spacing.xs,

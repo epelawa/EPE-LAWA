@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRootNavigationState } from "expo-router";
@@ -10,6 +10,8 @@ import { fetchHomeLatest } from "../src/features/home/queries";
 import { ErrorBoundary } from "../src/components/ui/error-boundary";
 import { OfflineBanner } from "../src/components/ui/offline-banner";
 import { MiniPlayer } from "../src/components/ui/mini-player";
+import { BlurTargetView } from "expo-blur";
+import { GlassTargetContext } from "../src/components/ui/glass";
 import { AnimatedSplash } from "../src/components/ui/animated-splash";
 import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
@@ -20,6 +22,10 @@ import { useRadioStore } from "../src/features/radio/store";
 import { MaintenanceGate } from "../src/features/maintenance/maintenance";
 import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
 import { usePrefs } from "../src/features/library/prefs";
+import { wireDataSaver } from "../src/features/data/saver";
+import { startDataMeter } from "../src/features/data/meter";
+import { useDownloads } from "../src/features/recordings/downloads";
+import "../src/features/recordings/player";
 import { DialogHost } from "../src/components/ui/dialog";
 import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
@@ -113,7 +119,9 @@ function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     // On-phone library (saved stories, history, text size) and the last radio station.
     void useLibrary.getState().load();
-    void usePrefs.getState().load();
+    void usePrefs.getState().load().then(wireDataSaver);
+    void startDataMeter();
+    void useDownloads.getState().hydrate();
     void useRadioStore.getState().restore();
   }, []);
 
@@ -141,47 +149,55 @@ function AppShell({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
+  // The app content is the blur source for the frosted radio player (Android 12+; iOS blurs natively).
+  const glassTarget = useRef<ComponentRef<typeof View>>(null);
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <AppShell>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.cloud },
-                // iOS-style push with a parallax slide and full-screen back swipe on both platforms.
-                animation: "ios_from_right",
-                gestureEnabled: true,
-                fullScreenGestureEnabled: true,
-                animationDuration: 320,
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="index" />
-              <Stack.Screen name="article/[slug]" />
-              <Stack.Screen name="thread/[slug]" />
-              <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />
-              <Stack.Screen name="business/[slug]" />
-              <Stack.Screen name="person/[slug]" />
-              <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />
-              <Stack.Screen name="map-ai/index" />
-              <Stack.Screen name="account" />
-              <Stack.Screen name="auth/sign-in" options={{ animation: "slide_from_bottom" }} />
-              <Stack.Screen name="auth/sign-up" />
-              <Stack.Screen name="auth/forgot-password" />
-              <Stack.Screen name="security/change-password" />
-              <Stack.Screen name="security/delete-account" />
-              <Stack.Screen name="saved" />
-              <Stack.Screen name="legal/[page]" />
-              <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
-              <Stack.Screen name="profile/edit" />
-              <Stack.Screen name="weather" />
-              <Stack.Screen name="live" />
-              <Stack.Screen name="emergency" />
-              <Stack.Screen name="+not-found" />
-            </Stack>
-            <MiniPlayer />
+            <GlassTargetContext.Provider value={glassTarget}>
+              <BlurTargetView ref={glassTarget} style={styles.flex}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.cloud },
+                    // iOS-style push with a parallax slide and full-screen back swipe on both platforms.
+                    animation: "ios_from_right",
+                    gestureEnabled: true,
+                    fullScreenGestureEnabled: true,
+                    animationDuration: 320,
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="article/[slug]" />
+                  <Stack.Screen name="thread/[slug]" />
+                  <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="business/[slug]" />
+                  <Stack.Screen name="person/[slug]" />
+                  <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="map-ai/index" />
+                  <Stack.Screen name="account" />
+                  <Stack.Screen name="auth/sign-in" options={{ animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="auth/sign-up" />
+                  <Stack.Screen name="auth/forgot-password" />
+                  <Stack.Screen name="security/change-password" />
+                  <Stack.Screen name="security/delete-account" />
+                  <Stack.Screen name="saved" />
+                  <Stack.Screen name="legal/[page]" />
+                  <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
+                  <Stack.Screen name="profile/edit" />
+                  <Stack.Screen name="weather" />
+                  <Stack.Screen name="live" />
+                  <Stack.Screen name="past-shows" />
+                  <Stack.Screen name="data-usage" />
+                  <Stack.Screen name="emergency" />
+                  <Stack.Screen name="+not-found" />
+                </Stack>
+              </BlurTargetView>
+              <MiniPlayer />
+            </GlassTargetContext.Provider>
             <OfflineBanner />
           </AppShell>
         </QueryClientProvider>
@@ -192,4 +208,5 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.cloud },
+  flex: { flex: 1 },
 });

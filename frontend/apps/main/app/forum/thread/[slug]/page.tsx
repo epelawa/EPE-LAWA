@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "../../../../lib/supabase";
 import { formatLagosDateTime } from "../../../../lib/dates";
 import { publicMediaUrl } from "../../../../lib/media";
+import { pageMetadata } from "../../../../lib/metadata";
 import { EmptyPanel, Notice, PageFrame, StatusBadge } from "../../../../components/design-system";
 import { reportPost, voteInPoll } from "../../actions";
 import ReplyComposer from "../../reply-composer";
@@ -13,7 +14,21 @@ import ForumReadPing from "../../read-ping";
 import styles from "../../forum.module.css";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ posted?: string; reported?: string; voted?: string; forum_error?: string }> };
-export async function generateMetadata({ params }: Props): Promise<Metadata> { const { slug } = await params; return { title: `Forum thread · ${slug}` }; }
+/** Link previews show the real discussion title (one small read; falls back to a generic card). */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const path = `/forum/thread/${encodeURIComponent(slug)}` as const;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.from("forum_threads").select("title,state").eq("slug", slug).maybeSingle();
+    if (data?.title && data.state !== "removed") {
+      return pageMetadata({ title: String(data.title).slice(0, 110), description: `Join the conversation on EPE LAWA's Village Square: ${String(data.title).slice(0, 140)}`, path });
+    }
+  } catch {
+    // generic card below
+  }
+  return pageMetadata({ title: "Village Square discussion", description: "Join the conversation on EPE LAWA's Village Square.", path });
+}
 export default async function ThreadPage({ params, searchParams }: Props) {
   const [{ slug }, notice] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
