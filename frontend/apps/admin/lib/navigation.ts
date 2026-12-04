@@ -42,6 +42,7 @@ const peopleAndWorkPages: NavItem[] = [
   { label: "Events", href: "/events", hint: "Community event submissions", group: "PEOPLE & WORK" },
   { label: "Careers", href: "/careers", hint: "Job postings and applications", group: "PEOPLE & WORK" },
   { label: "Ads", href: "/ads", hint: "Businesses shown in the public ad carousel", group: "PEOPLE & WORK" },
+  { label: "Live News", href: "/live", hint: "Go live with Cloudflare Stream and run the breaking ticker", group: "PEOPLE & WORK" },
 ];
 
 const communityPages: NavItem[] = [
@@ -109,6 +110,7 @@ const itemCapabilities: Record<string, string[]> = {
   "/events": ["events.review", "article.publish"],
   "/people": ["people.manage"],
   "/ads": ["article.publish"],
+  "/live": ["article.publish"],
   "/appeals": ["moderation.review"],
   "/support": ["moderation.review"],
   "/members": ["staff.manage"],

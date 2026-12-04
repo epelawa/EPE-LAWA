@@ -38,6 +38,7 @@ export const footerNavigation: NavItem[] = [
   { label: "Epe Business Directory", href: "/business-directory" },
   { label: "Historical Sites & Tourism", href: "/tourism" },
   { label: "EPE LAWA Radio", href: "/radio" },
+  { label: "EPE LAWA Live", href: "/live" },
   { label: "Who is Who in Epe", href: "/who-is-who" },
   { label: "Advertise with EPE LAWA", href: "/advertise" },
 ];

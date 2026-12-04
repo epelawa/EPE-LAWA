@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "../../lib/supabase.client";
+import { LIVE_COLUMNS, toBroadcast, type LiveBroadcast, type TickerLine } from "../../lib/live-news-shared";
+import styles from "./live.module.css";
+
+const LIKER_KEY = "epelawa-live-liker";
+const LIKED_KEY = "epelawa-live-liked";
+/** Unload the player after this long in a hidden tab: nobody is watching, so stop paying for minutes. */
+const HIDDEN_UNLOAD_MS = 2 * 60_000;
+
+function likerId(): string {
+  try {
+    const known = localStorage.getItem(LIKER_KEY);
+    if (known && known.length >= 8) return known;
+    const fresh = crypto.randomUUID();
+    localStorage.setItem(LIKER_KEY, fresh);
+    return fresh;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function minutesOnAir(startedAt: string | null, now: number): string {
+  if (!startedAt) return "";
+  const minutes = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/**
+ * Live News viewer. Status, likes and ticker changes arrive over the public
+ * Realtime topic "live-news" (pushed by database triggers) — never polled.
+ * Frugal with Cloudflare minutes: the player loads only when the visitor
+ * presses Watch, unloads while staff have paused, and unloads after two
+ * minutes in a background tab.
+ */
+export default function LiveViewer({ initial, ticker: initialTicker, unavailable }: { initial: LiveBroadcast | null; ticker: TickerLine[]; unavailable: boolean }) {
+  const [broadcast, setBroadcast] = useState(initial);
+  const [ticker, setTicker] = useState(initialTicker);
+  const [watching, setWatching] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [note, setNote] = useState<string | null>(null);
+  const hiddenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const supabase = useRef<ReturnType<typeof createClient> | null>(null);
+
+  const db = useCallback(() => {
+    supabase.current ??= createClient();
+    return supabase.current;
+  }, []);
+
+  const refetch = useCallback(async () => {
+    const { data } = await db().from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    const next = data ? toBroadcast(data as Parameters<typeof toBroadcast>[0]) : null;
+    setBroadcast((current) => {
+      if (!next && current) return { ...current, status: "ended" };
+      return next;
+    });
+  }, [db]);
+
+  const refetchTicker = useCallback(async () => {
+    const { data } = await db().from("news_ticker").select("id,text,url,tone").order("created_at", { ascending: false }).limit(8);
+    if (data) setTicker(data as TickerLine[]);
+  }, [db]);
+
+  // Realtime: one channel for the page.
+  useEffect(() => {
+    const client = db();
+    const channel = client.channel("live-news")
+      .on("broadcast", { event: "status" }, () => { void refetch(); })
+      .on("broadcast", { event: "likes" }, ({ payload }) => {
+        const p = payload as { id?: string; likes?: number };
+        if (typeof p.likes === "number") setBroadcast((current) => (current && current.id === p.id ? { ...current, likes: p.likes as number } : current));
+      })
+      .on("broadcast", { event: "ticker" }, () => { void refetchTicker(); })
+      .subscribe();
+    return () => { void client.removeChannel(channel); };
+  }, [db, refetch, refetchTicker]);
+
+  // Clock for the "on air for" label and the automatic cut-off; once a minute is enough.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    try { setLiked(Boolean(broadcast && localStorage.getItem(LIKED_KEY) === broadcast.id)); } catch { setLiked(false); }
+  }, [broadcast?.id]);
+
+  // Background tab: unload the player after a while.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (hiddenTimer.current) clearTimeout(hiddenTimer.current);
+      if (document.visibilityState === "hidden") {
+        hiddenTimer.current = setTimeout(() => { setWatching(false); setNote("We stopped the video while you were away to save your data. Press Watch to continue."); }, HIDDEN_UNLOAD_MS);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { document.removeEventListener("visibilitychange", onVisibility); if (hiddenTimer.current) clearTimeout(hiddenTimer.current); };
+  }, []);
+
+  const overdue = broadcast?.startedAt && now - Date.parse(broadcast.startedAt) > broadcast.maxMinutes * 60_000;
+  const status = broadcast ? (overdue ? "ended" : broadcast.status) : null;
+  const playing = watching && status === "live" && Boolean(broadcast?.iframe);
+
+  async function like() {
+    if (!broadcast || liked) return;
+    setLiked(true);
+    setBurst((n) => n + 1);
+    setBroadcast((current) => (current ? { ...current, likes: current.likes + 1 } : current));
+    try { localStorage.setItem(LIKED_KEY, broadcast.id); } catch { /* private mode */ }
+    const { data, error } = await db().rpc("live_like", { p_broadcast_id: broadcast.id, p_liker: likerId() });
+    if (!error && typeof data === "number") setBroadcast((current) => (current ? { ...current, likes: data } : current));
+  }
+
+  async function share() {
+    const url = `${window.location.origin}/live`;
+    const title = broadcast ? `Live on EPE LAWA: ${broadcast.title}` : "EPE LAWA Live";
+    try {
+      if (navigator.share) await navigator.share({ title, url });
+      else { await navigator.clipboard.writeText(url); setNote("Link copied. Paste it anywhere to invite people."); }
+    } catch { /* cancelled */ }
+  }
+
+  return (
+    <>
+      <header className={styles.head}>
+        <p className={styles.kicker}>{status === "live" ? <><span className={styles.dot} aria-hidden="true" /> On air now</> : "EPE LAWA Live"}</p>
+        <h1>{broadcast && status !== "ended" ? broadcast.title : "Live News"}</h1>
+        {broadcast?.summary && status !== "ended" ? <p className={styles.lede}>{broadcast.summary}</p> : null}
+      </header>
+
+      <section className={styles.stage} aria-label="Live video">
+        {playing && broadcast?.iframe ? (
+          <iframe
+            className={styles.frame}
+            src={`${broadcast.iframe}?autoplay=true&letterboxColor=transparent`}
+            title={broadcast.title}
+            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        ) : (
+          <div className={styles.poster}>
+            {status === "live" ? (
+              <>
+                <span className={styles.badge}><span className={styles.dot} aria-hidden="true" /> LIVE</span>
+                <button type="button" className={styles.play} onClick={() => { setWatching(true); setNote(null); }}>▶ Watch live</button>
+                <p className={styles.small}>The video starts only when you press Watch, so it never uses your data in the background.</p>
+              </>
+            ) : status === "paused" ? (
+              <>
+                <span className={`${styles.badge} ${styles.badgePaused}`}>PAUSED</span>
+                <p className={styles.posterTitle}>We&apos;ll be right back</p>
+                <p className={styles.small}>Stay on this page. The broadcast resumes here automatically.</p>
+              </>
+            ) : status === "ended" ? (
+              <>
+                <p className={styles.posterTitle}>This broadcast has ended</p>
+                <p className={styles.small}>Thanks for watching. Turn on news alerts to hear when we go live again.</p>
+              </>
+            ) : (
+              <>
+                <p className={styles.posterTitle}>{unavailable ? "Live News is unreachable right now" : "We're not live right now"}</p>
+                <p className={styles.small}>
+                  {unavailable ? "Check your connection and reload the page." : "When the newsroom goes live from Epe, the video appears here by itself. No need to refresh."}
+                </p>
+                <div className={styles.links}><Link href="/news">Read the latest news</Link><Link href="/radio">Listen to the radio</Link></div>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      {broadcast && status !== "ended" ? (
+        <div className={styles.engage}>
+          <button type="button" className={`${styles.like} ${liked ? styles.liked : ""}`} onClick={() => void like()} aria-pressed={liked} disabled={liked}>
+            <span aria-hidden="true">{liked ? "♥" : "♡"}</span> {liked ? "Liked" : "Like"} · {broadcast.likes.toLocaleString("en-NG")}
+            {burst ? <span key={burst} className={styles.burst} aria-hidden="true">♥</span> : null}
+          </button>
+          <button type="button" className={styles.action} onClick={() => void share()}>Share</button>
+          {broadcast.startedAt ? <span className={styles.meta}>On air for {minutesOnAir(broadcast.startedAt, now)}</span> : null}
+        </div>
+      ) : null}
+      {note ? <p className={styles.note} role="status">{note}</p> : null}
+
+      <section className={styles.tickerBox} aria-labelledby="live-ticker-title">
+        <h2 id="live-ticker-title">Headlines</h2>
+        {ticker.length ? (
+          <ul>
+            {ticker.map((line) => (
+              <li key={line.id}>
+                <span className={styles[`tone_${line.tone}`] ?? styles.tone_breaking}>{line.tone}</span>
+                {line.url ? <Link href={line.url}>{line.text}</Link> : <span>{line.text}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.small}>No breaking headlines right now. When the newsroom posts one, it appears here and in the strip at the top of every page.</p>
+        )}
+      </section>
+    </>
+  );
+}
