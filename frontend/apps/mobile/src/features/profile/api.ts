@@ -12,11 +12,9 @@ import { AppError, fromSupabase } from "../../lib/errors";
 import { siteRequest } from "../../lib/http";
 import { supabase } from "../../lib/supabase";
 
-export const RESERVED_HANDLES = new Set([
-  "admin", "administrator", "epelawa", "epe", "support", "moderator", "mod",
-  "news", "radio", "api", "staff", "system", "help", "info", "contact",
-  "official", "root", "security", "editor", "publisher", "deleted",
-]);
+import { RESERVED_HANDLES } from "./handle";
+
+export { RESERVED_HANDLES };
 
 export type ProfileDraft = { displayName: string; handle: string; bio: string };
 

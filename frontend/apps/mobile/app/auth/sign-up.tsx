@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
+import { GoogleButton } from "../../src/components/auth/google-button";
+import { suggestHandle } from "../../src/features/profile/handle";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
@@ -29,6 +31,7 @@ export default function SignUpScreen() {
   const [step, setStep] = useState<Step>("details");
   const [displayName, setDisplayName] = useState("");
   const [handle, setHandle] = useState("");
+  const [handleEdited, setHandleEdited] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -131,15 +134,26 @@ export default function SignUpScreen() {
       </View>
       {step === "details" ? (
         <>
-          <TextField label="Full name" value={displayName} onChangeText={setDisplayName} autoComplete="name" textContentType="name" maxLength={60} error={fieldError("displayName")} placeholder="e.g. Adebayo Ogunleye" />
+          <GoogleButton label="Sign up with Google" />
+          <TextField
+            label="Full name"
+            value={displayName}
+            onChangeText={(v) => {
+              setDisplayName(v);
+              // Auto-give a username from the name until the member edits it themselves.
+              if (!handleEdited) setHandle(suggestHandle(v));
+            }} autoComplete="name" textContentType="name" maxLength={60} error={fieldError("displayName")} placeholder="e.g. Adebayo Ogunleye" />
           <TextField
             label="Handle"
             value={handle}
-            onChangeText={(v) => setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24))}
+            onChangeText={(v) => {
+              setHandleEdited(true);
+              setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24));
+            }}
             autoCapitalize="none"
             autoCorrect={false}
             error={fieldError("handle")}
-            hint={handle ? `You’ll appear as @${handle}` : "3–24 lowercase letters, numbers or underscores."}
+            hint={handle ? `You’ll appear as @${handle}${handleEdited ? "" : " · suggested from your name, change it any time"}` : "3–24 lowercase letters, numbers or underscores. We’ll suggest one from your name."}
             placeholder="adebayo_epe"
             trailing={<AppText variant="subtitle" tone="muted">@</AppText>}
           />

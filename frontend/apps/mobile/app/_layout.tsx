@@ -140,6 +140,8 @@ export default function RootLayout() {
               <Stack.Screen name="security/delete-account" />
               <Stack.Screen name="saved" />
               <Stack.Screen name="legal/[page]" />
+              <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
+              <Stack.Screen name="profile/edit" />
               <Stack.Screen name="+not-found" />
             </Stack>
             <MiniPlayer />

@@ -61,6 +61,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** Channel id used by expo-audio's media controls service (AudioControlsService.CHANNEL_ID). */
+export const AUDIO_CONTROLS_CHANNEL = "expo_audio_channel";
+
 let channelsReady: Promise<void> | null = null;
 
 /** Create the named Android channels once (creating a channel never prompts). */
@@ -88,6 +91,20 @@ export function ensureChannels(): Promise<void> {
         description: "Replies and activity in community discussions",
         importance: Notifications.AndroidImportance.DEFAULT,
         lightColor: colors.cobalt,
+      }),
+      // The radio's lock-screen player (expo-audio) files its controls under
+      // this channel id and, if the channel is missing, creates it named after
+      // the raw id ("expo_audio_channel"), which is what App info showed.
+      // Creating it first (or renaming it on phones that already have it)
+      // gives it a proper EPE LAWA name. Silent, no badge.
+      Notifications.setNotificationChannelAsync(AUDIO_CONTROLS_CHANNEL, {
+        name: "Radio player",
+        description: "Play and pause controls while EPE LAWA Radio is playing",
+        importance: Notifications.AndroidImportance.LOW,
+        sound: null,
+        enableVibrate: false,
+        showBadge: false,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       }),
     ])
       .then(() => undefined)

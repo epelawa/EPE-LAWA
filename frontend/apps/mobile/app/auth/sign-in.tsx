@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { GoogleButton } from "../../src/components/auth/google-button";
 import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import { colors, radius, spacing } from "../../src/theme";
@@ -108,6 +109,7 @@ export default function SignInScreen() {
       }
     >
       <Animated.View style={[styles.form, shakeStyle]}>
+        <GoogleButton label="Continue with Google" />
         <TextField
           label="Email"
           value={email}
