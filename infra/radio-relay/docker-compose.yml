@@ -2,7 +2,7 @@
 # 32 kbit/s mono HE-AAC (about 14 MB per hour instead of 58–86 MB) and serves it
 # from Icecast. One small VPS (1 vCPU / 1 GB) handles all three stations.
 #
-#   cp .env.example .env   # set ICECAST_SOURCE_PASSWORD / ADMIN password
+#   cp env.example .env   # set ICECAST_SOURCE_PASSWORD / ADMIN password
 #   docker compose up -d
 #   → https://radio.epelawa.com/low/lagos.aac  (put Caddy or Cloudflare in front for HTTPS)
 #
