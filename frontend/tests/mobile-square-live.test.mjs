@@ -111,3 +111,9 @@ test("Add your business: floating button, full form, device logo, website action
   assert.match(route, /submitBusiness/);
   assert.match(route, /app_access_token/);
 });
+
+test("Continue reading lives at the bottom of Saved, never on the home page", () => {
+  assert.ok(!/Continue reading/.test(mobile("app/(tabs)/home/index.tsx")));
+  const saved = mobile("app/saved.tsx");
+  assert.match(saved, /ListFooterComponent=\{[\s\S]*Continue reading/);
+});
