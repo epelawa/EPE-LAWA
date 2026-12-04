@@ -24,7 +24,7 @@ import {
 } from "../../../src/features/home/queries";
 import { greeting, todayLabel } from "../../../src/lib/dates";
 import { publicMediaUrl } from "../../../src/lib/media";
-import { memberName, useAuth } from "../../../src/stores/auth";
+import { memberName, useAuth, memberAvatarUrl } from "../../../src/stores/auth";
 import { useNotificationStore } from "../../../src/features/notifications/store";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
@@ -124,7 +124,7 @@ export default function HomeScreen() {
             style={styles.avatarButton}
           >
             {session ? (
-              <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={40} />
+              <Avatar name={memberName(session, profile)} uri={memberAvatarUrl(session, profile)} size={40} />
             ) : (
               <View style={styles.guest}>
                 <Ionicons name="person-outline" size={20} color={colors.white} />

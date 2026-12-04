@@ -10,7 +10,7 @@ import { Avatar } from "../src/components/ui/avatar";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
-import { memberEmail, memberName, useAuth } from "../src/stores/auth";
+import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores/auth";
 import { useNotificationStore } from "../src/features/notifications/store";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
 import { signOutEverywhere } from "../src/features/auth/account";
@@ -169,7 +169,9 @@ export default function AccountScreen() {
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
               <View style={styles.profileTop}>
-                <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={64} />
+                <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" accessibilityLabel="Change profile photo">
+                  <Avatar name={memberName(session, profile)} uri={memberAvatarUrl(session, profile)} size={64} />
+                </Pressable>
                 <View style={styles.flex}>
                   <AppText variant="title" tone="inverse" numberOfLines={1}>
                     {memberName(session, profile)}
@@ -192,11 +194,11 @@ export default function AccountScreen() {
                 <View style={styles.statRule} />
                 <Stat value={memberSince ?? "—"} label="Member since" />
               </View>
-              <Pressable onPress={() => open("/dashboard")} accessibilityRole="link" style={styles.publicProfile}>
+              <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" style={styles.publicProfile}>
+                <Ionicons name="create-outline" size={15} color={colors.white} />
                 <AppText variant="small" tone="inverse" style={styles.bold}>
-                  Edit photo and profile on epelawa.com
+                  Edit photo, name and username
                 </AppText>
-                <Ionicons name="open-outline" size={14} color={colors.white} />
               </Pressable>
             </LinearGradient>
           ) : (

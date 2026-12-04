@@ -7,6 +7,9 @@ import type { Tabs } from "expo-router";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { AppText } from "./text";
 import { useRadioStore } from "../../features/radio/store";
+import { router } from "expo-router";
+import { Avatar } from "./avatar";
+import { memberAvatarUrl, memberName, useAuth } from "../../stores/auth";
 import { haptic } from "../../lib/haptics";
 
 export type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
@@ -54,7 +57,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
   const slide = useRef(new Animated.Value(state.index)).current;
-  const count = state.routes.length;
+  // Five tabs plus the profile button (opens Settings) at the end of the dock.
+  const count = state.routes.length + 1;
 
   useEffect(() => {
     Animated.spring(slide, { toValue: state.index, useNativeDriver: true, friction: 9, tension: 90 }).start();
@@ -103,8 +107,38 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             </Pressable>
           );
         })}
+        <ProfileTab />
       </View>
     </View>
+  );
+}
+
+/** Last dock item: the member's photo (or a person icon for guests) → Settings. */
+function ProfileTab() {
+  const session = useAuth((s) => s.session);
+  const profile = useAuth((s) => s.profile);
+  const uri = memberAvatarUrl(session, profile);
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.select();
+        router.push("/account");
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={session ? "Your profile and settings" : "Settings and sign in"}
+      style={({ pressed }) => [styles.item, pressed && { opacity: 0.75 }]}
+    >
+      {session ? (
+        <View style={styles.avatarRing}>
+          <Avatar name={memberName(session, profile)} uri={uri} size={24} />
+        </View>
+      ) : (
+        <Ionicons name="person-circle-outline" size={23} color={colors.silver} />
+      )}
+      <AppText variant="caption" numberOfLines={1} style={[styles.label, { color: colors.silver }]}>
+        {session ? "Me" : "Profile"}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -127,7 +161,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.royalSteel,
   },
   item: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
-  label: { fontSize: 10.5, lineHeight: 13, fontWeight: "700" },
+  label: { fontSize: 10, lineHeight: 13, fontWeight: "700" },
+  avatarRing: { borderRadius: 14, borderWidth: 1.5, borderColor: colors.silver, padding: 1 },
 });
 
 /** Bottom padding for scrollable tab content: clears the dock (and the mini-player when it shows). */
