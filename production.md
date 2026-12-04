@@ -45,24 +45,38 @@ the Play Console declarations, 14 days of closed testing with 12+ testers, and r
 
 ---
 
-## 2. App signing  [YOU, about 10 minutes]
+## 2. App signing  [YOU, about 15 minutes]
 
-EPE LAWA uses **EAS-managed credentials + Play App Signing** (the standard, safest setup):
+EPE LAWA uses **your own upload key + Play App Signing**:
 
 ```
-Your upload key (kept by EAS) ──signs──▶ .aab ──▶ Play Console ──re-signs with──▶ App signing key (kept by Google) ──▶ users
+Upload key (android-signing/epelawa-upload.jks) ──signs──▶ .aab ──▶ Play Console ──re-signs with──▶ App signing key (Google) ──▶ users
 ```
 
-- [ ] Install the tools: `npm i -g eas-cli`, then `eas login` (account `epelawacom`).
-- [ ] `cd frontend/apps/mobile && eas credentials -p android` → profile **production** → **"Set up a new keystore"** (let EAS generate it).
-  Do **not** create a keystore by hand or commit one. `android-release.yml` relies on EAS Secure Credentials.
-- [ ] **Back up the upload keystore:** `eas credentials -p android` → *Download credentials*. Store the `.jks` and its passwords in a password manager, **never in the repo**.
-- [ ] On the first upload, Play Console enrols the app in **Play App Signing** automatically (required for AAB). Accept the Google-generated app signing key.
-- [ ] After the first upload, copy both certificate fingerprints from **Play Console → Test and release → App integrity → App signing**:
-  - **App signing key** SHA-1/SHA-256. This is what users' phones see.
-  - **Upload key** SHA-1/SHA-256. This should match `eas credentials`.
-  - You **do not** need them today: Google sign-in uses Supabase in a secure browser tab, so there is no Android OAuth client or SHA-1 to register, and the app has no `https` App Links.
-  - Keep them anyway. You will need them if you later add native Google Sign-In, Firebase App Check, or App Links (`/.well-known/assetlinks.json`).
+Checked on 26 Nov 2026: no keystore existed in the repo or the workspace, and the app is **not published** on Play
+(`play.google.com/store/apps/details?id=com.epelawa.mobile` has no listing). So a new upload key was created:
+
+| | |
+|---|---|
+| File | `android-signing/epelawa-upload.jks` (**git-ignored**, never committed) + `fingerprints.txt` + `PASSWORDS-DO-NOT-SHARE.txt` |
+| Alias | `epelawa-upload` · RSA 4096 · valid 4 Dec 2026 → 21 Apr 2054 |
+| Subject | CN=EPE LAWA, OU=Mobile, O=EPE LAWA, L=Epe, ST=Lagos, C=NG |
+| **SHA-1** | `71:20:B9:43:2E:48:1D:BA:F4:D1:0F:9A:43:F0:10:7D:E4:34:F8:7B` |
+| **SHA-256** | `5F:FA:E4:13:2E:05:48:7F:D4:42:54:40:E7:AE:9A:E7:4C:B4:01:DF:52:5E:EE:F9:A1:48:41:16:12:47:EA:DC` |
+
+- [ ] **Download** the `android-signing/` folder from the workspace, store the `.jks` and the passwords file in a password manager
+  (and one offline copy), then **delete the folder from the workspace**. Never commit it, never paste the passwords in chat.
+- [ ] Before using it, run `eas credentials -p android` once: if EAS already holds a keystore for `com.epelawa.mobile`
+  (from an earlier build), **keep using that one** instead and tell the developer its SHA-1/SHA-256 so App Links and Google sign-in can use it.
+- [ ] Give the key to EAS: `cd frontend/apps/mobile && eas credentials -p android` → profile **production** →
+  *Keystore: Manage everything needed to build your project* → **Set up a new keystore → upload existing** → the `.jks`, alias `epelawa-upload`, both passwords from the file.
+- [ ] First upload: Play Console enrols the app in **Play App Signing** (required for AAB). Accept the Google-generated app signing key.
+- [ ] Then copy the **App signing key** SHA-1 and SHA-256 from **Play Console → Test and release → App integrity → App signing**
+  (they only exist after the first AAB upload). They are needed for:
+  1. **Google sign-in (native):** Google Cloud → APIs & Services → Credentials → *Create OAuth client ID* → **Android**,
+     package `com.epelawa.mobile`, SHA-1 = the **App signing** SHA-1. Create a second Android client with the **upload key** SHA-1 above (for internal/preview builds).
+     No secret is involved; the app keeps using the existing web client ID.
+  2. **App Links:** Vercel → env `ANDROID_CERT_SHA256` = the App signing SHA-256 → redeploy. `https://epelawa.com/.well-known/assetlinks.json` then lists both keys.
 - [ ] If the upload key is ever lost or leaked: Play Console → App integrity → **Request upload key reset**. The app signing key stays safe with Google.
 
 ---
@@ -329,6 +343,96 @@ Final permission list in the release manifest:
 - [ ] Live News review leftovers from the last PR: strict audit write before reporting success; the ticker bar resync while the page stays open; the race at the end of a broadcast; the admin page being slow when Cloudflare is down; expired headlines staying on open pages.
 - [ ] `allowBackup="true"` is kept so users keep settings when they change phones. Secure-store data (session tokens) is excluded by the backup rules, so this is fine for review.
 - [ ] Consider an organization developer account and a D-U-N-S number if EPE LAWA becomes a registered company.
+
+---
+
+## 15. Deep links: Android App Links and iOS Universal Links
+
+- Links to `https://epelawa.com/news/…`, `/forum/thread/…`, `/business-directory/…`, `/who-is-who/…`, `/live`, `/radio`, `/map` open the **app** when it is installed, and the **website** otherwise.
+- Android: `app.json` intent filter with `autoVerify` (host `epelawa.com` only, never www) + `https://epelawa.com/.well-known/assetlinks.json`
+  (lists the upload key; add the Play App Signing SHA-256 with Vercel env `ANDROID_CERT_SHA256`, §2).
+- iOS: `associatedDomains: applinks:epelawa.com` + `/.well-known/apple-app-site-association`, served only once Vercel env `APPLE_TEAM_ID` (10 characters) is set.
+- The maintenance gate never blocks `/.well-known/`.
+- [ ] After the first Play install, check verification on a phone: `adb shell pm get-app-links com.epelawa.mobile` → `epelawa.com: verified`.
+  If it says `none`/`1024`, the SHA-256 in assetlinks.json does not match the installed build.
+
+## 16. Google sign-in and sessions
+
+- Android: **native Google account sheet** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. No browser.
+  Until the Android OAuth clients exist (§2), the sheet reports a developer error and the app **automatically falls back** to the secure browser tab, so sign-in always works.
+- iOS / Expo Go: the secure browser tab (PKCE), as before.
+- Sessions: members stay signed in until **7 days without opening the app** (same rule as the website's member session). Each launch renews it.
+  Signing out because of inactivity only affects that phone.
+
+## 17. Live News: Home autoplay, past-show downloads and data
+
+- **Admin only:** `https://epelawa.com/admin/live` now exists (it was a 404 — the page was not mounted in the main site) and needs **admin access**
+  (`admin.access` **and** `article.publish`); it is hidden from other staff in the menu.
+- **Home:** while live, a card at the top of Home plays the broadcast **muted**, with Pause, Sound and Full-screen buttons; it disappears when the broadcast ends.
+  It plays only while Home is visible and the app is open; a reader who presses Pause is not autoplayed again for that broadcast.
+  ⚠️ Every autoplay is billed by Cloudflare as minutes watched. Watch Stream usage the first week.
+- **Past shows (downloads):** admin › Live › Recent broadcasts › **Offer as download** (only for broadcasts recorded with "Keep recording" on, within 29 days).
+  Cloudflare makes an M4A audio file; it appears in the app under **Live › Past shows** and **Account › Past shows** for 30 days.
+  Listeners download once (progress, size, cancel, delete, delete all) and play **offline**. Downloads stay until the listener deletes them.
+  ⚠️ Cloudflare bills each download as minutes served (duration × downloads). There is no storage cost.
+  Labels in the app: "Live needs data. Downloads are recordings."
+- **Low-data radio (32 kbit/s mono):** the stations publish only 128–192 kbit/s MP3 (checked on their AzuraCast APIs), so a relay is needed:
+  `infra/radio-relay/` (Icecast + FFmpeg HE-AAC 32k, one small VPS). Then build the app with `EXPO_PUBLIC_RADIO_LOW_DATA_BASE=https://<relay host>/low`.
+  Without it, Data Saver plays the normal streams. **Rights:** relaying needs each station's written permission (§9.12).
+
+## 18. Data usage and Data Saver — measured results
+
+**How the app measures:** Android's own per-app counters (`TrafficStats` for EPE LAWA's UID, `modules/epe-traffic`), split by what was running
+(live video › radio › reading › background), plus exact byte counts from the downloader. The **Data usage** screen shows today / this month / last 7 days / by month,
+mobile-data share, and a Reset. A **saving is shown only after this phone has measured the same activity for ≥ 10 min (reading) or ≥ 5 min (radio, live) with Data Saver off and on.**
+Estimates (iOS, Expo Go) are labelled and never used for savings.
+
+**What Data Saver changes:** pictures from our resizer (`/api/media/thumb`, WebP q45, 320/480/720 px, CDN-cached 30 days, falls back to the original);
+no video autoplay except Live on Home at the **lowest rendition**; radio from the low-data relay when configured; 15-minute cache freshness and
+no refetch on focus/reconnect; no 5-minute Trending refresh.
+
+**Measured in the sandbox (`node_modules/.bin/tsx frontend/apps/main/scripts/measure-data-saver.ts`)** — 15 EPE LAWA photos, as stored by the upload pipeline vs what Data Saver downloads:
+
+| Picture width | Before | After | Saving |
+|---|---|---|---|
+| 320 px (avatars, rows) | 4,651 KB | 109 KB | **97.7%** |
+| 480 px (cards) | 4,651 KB | 218 KB | **95.3%** |
+| 720 px (article pictures) | 4,651 KB | 443 KB | **90.5%** |
+
+Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine detail is softer when zoomed. Story text and JSON are unchanged.
+
+**Not measured yet (needs a real phone and the live services, which the sandbox cannot reach):**
+- News reading per hour (pictures are the bulk; the text part is unchanged) — measure on a device with Data usage.
+- Live video: lowest Cloudflare rendition vs adaptive. The trimmed playlist keeps only the lowest rendition; the actual kbit/s depends on the broadcast.
+- Radio: 192/128 kbit/s → 32 kbit/s is an **83% / 75% lower bitrate by specification**, not a measurement; measure once the relay runs.
+- The app never displays a figure for these until the phone has measured it.
+
+## 19. Play readiness — pass / fail / manual (checked 26 Nov 2026)
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Signed AAB | ⚙️ Manual | `eas build -p android --profile production` after §2. Upload key ready (git-ignored) |
+| Package name `com.epelawa.mobile` | ✅ Pass | Permanent once published |
+| Versioning | ✅ Pass | `version` 1.0.0 in app.json; versionCode auto-incremented by EAS (`production` profile) |
+| Target API 36 (required since 31 Aug 2026) | ✅ Pass | targetSdk 36, compileSdk 37, minSdk 24 |
+| 16 KB memory pages (updates from 1 Feb 2027) | ✅ Pass (expected) | RN 0.88 / Expo 58 ship 16 KB-aligned libraries; the new modules add no native `.so`. Confirm in Play Console → App bundle explorer after the first upload |
+| Edge-to-edge / predictive back (API 36) | ✅ Pass | Expo SDK 58 default; screens use safe-area insets |
+| Minimal permissions | ✅ Pass | §9.11. No new permissions: downloads use the app's private folder; the data meter needs none |
+| Background audio declaration | ⚙️ Manual | Foreground service: Media playback + video (§9.10). Now also covers offline past-show playback |
+| Privacy policy | ✅ Pass | `https://epelawa.com/privacy` (2.6 Android app) |
+| Data safety form | ⚙️ Manual | §9.7 unchanged: the data meter, downloads and Data Saver keep everything on the phone |
+| In-app and web account deletion | ✅ Pass | §9.8 |
+| Content rating (IARC) | ⚙️ Manual | §9.4 (news, UGC, unrestricted internet, location sharing in Emergency) |
+| News app declaration | ⚙️ Manual | §9.6 |
+| UGC moderation | ✅ Pass / ⚠️ | Reports + admin queue. **Block user still missing** (recommended, §9.12) |
+| Rights to broadcast and offer downloads | ⚠️ Manual | Live News and past shows are your own content: OK. Third-party music/clips inside a broadcast need licences before offering the download. Relaying Radio Lagos / Guts FM / Eagle FM at low bitrate needs each station's written permission |
+| Icon, feature graphic, screenshots, descriptions | ⚙️ Manual | §7. Add screenshots of Live on Home, Past shows and Data usage |
+| Reviewer login | ⚙️ Manual | App access (§9.2): a test member account; Google sign-in is optional |
+| Testing track and tester rules | ⚙️ Manual | §8: personal account → closed test 12+ testers × 14 days |
+| Crashes / freezes | ✅ Pass (code) / ⚙️ | Error boundaries on every screen, crash guard, Retry clears caches and reloads without signing out or deleting downloads, max 2 reloads in 3 min (no loop). Watch Android vitals |
+| Slow networks / offline | ✅ Pass (code) | Offline snapshot (dropped when the app build changes), offline banner, timeouts, offline past shows |
+| Low-end devices | ✅ Pass (code) / ⚙️ | Blur only on Android 12+, Data Saver, small images. Test on a 2–3 GB RAM Tecno/itel during the closed test |
+| Submitted to Play | ❌ Not done | Waiting for your approval — nothing is submitted automatically (`android-release.yml` has no submit step) |
 
 ---
 

@@ -74,7 +74,7 @@ function cachedRow(client: QueryClient, slug: string): BusinessListItem | undefi
 
 function InfoRow({ icon, label, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "link" : undefined} style={styles.info}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "link" : undefined} style={({ pressed }) => [styles.info, pressed && styles.pressed]}>
       <View style={styles.infoIcon}>
         <Ionicons name={icon} size={16} color={colors.royalSteel} />
       </View>
@@ -374,4 +374,5 @@ const styles = StyleSheet.create({
   claim: { flexDirection: "row", gap: spacing.sm, alignItems: "center", padding: spacing.md },
   claimCard: { backgroundColor: colors.mist, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   related: { gap: spacing.sm, marginTop: spacing.sm },
+  pressed: { opacity: 0.6 },
 });

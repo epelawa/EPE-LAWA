@@ -162,7 +162,7 @@ export default function HomeScreen() {
               <LinearGradient colors={[...item.colors]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.shortcutIcon}>
                 <Ionicons name={item.icon} size={20} color={colors.white} />
               </LinearGradient>
-              <AppText variant="caption" tone="inverse" style={styles.shortcutLabel} numberOfLines={1}>
+              <AppText variant="caption" tone="inverse" style={styles.shortcutLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>
                 {item.label}
               </AppText>
             </Pressable>
@@ -328,7 +328,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     gap: spacing.xs,
+    minWidth: 0,
     paddingVertical: spacing.md,
+    paddingHorizontal: 2,
     borderRadius: radius.lg,
     backgroundColor: "rgba(255,255,255,0.08)",
     borderWidth: StyleSheet.hairlineWidth,

@@ -145,7 +145,7 @@ export default function SquareScreen() {
             </ScrollView>
           )}
           {!searchOpen ? (
-            <Pressable onPress={() => setSearchOpen(true)} style={styles.searchButton} accessibilityRole="button" accessibilityLabel="Search discussions" hitSlop={6}>
+            <Pressable onPress={() => setSearchOpen(true)} style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Search discussions" hitSlop={6}>
               <Ionicons name="search" size={18} color={colors.royalSteel} />
             </Pressable>
           ) : null}
@@ -253,6 +253,7 @@ const styles = StyleSheet.create({
     ...shadow.raised,
   },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
+  pressed: { opacity: 0.6 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";
