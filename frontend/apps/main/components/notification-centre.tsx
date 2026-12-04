@@ -195,7 +195,8 @@ export default function NotificationCentre() {
     <dialog
       ref={dialogRef}
       className={styles.panel}
-      aria-labelledby={titleId}
+      // The heading only exists while open; never point at a missing id.
+      aria-labelledby={open ? titleId : undefined}
       onCancel={(event) => { event.preventDefault(); setOpen(false); }}
       onClose={() => setOpen(false)}
       onClick={(event) => { if (event.target === dialogRef.current) setOpen(false); }}

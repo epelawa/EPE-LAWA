@@ -5,7 +5,8 @@ export default function Loading() {
   return <div className={`${styles.page} page-full-bleed`}>
     <section className={styles.hero} aria-labelledby="directory-loading-title">
       <div className={styles.container}>
-        <h1 id="directory-loading-title">Discover Local Businesses</h1>
+        {/* Not an <h1>: streamed HTML keeps this fallback next to the page's real <h1>. */}
+        <p id="directory-loading-title" className={styles.loadingTitle}>Discover Local Businesses</p>
         <p className={styles.lede}>Find trusted services, businesses and organisations around Epe.</p>
       </div>
     </section>

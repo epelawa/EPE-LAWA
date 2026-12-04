@@ -323,11 +323,11 @@ The owner reports separate image/media rights from Lagos State Government; that 
 ### New Epe road · Epe
 - Optimized local variants: AVIF (`/home-hero/optimized/avif/new-epe-road-640.avif` at 640w; `/home-hero/optimized/avif/new-epe-road-1280.avif` at 1280w); WebP (`/home-hero/optimized/webp/new-epe-road-640.webp` at 640w; `/home-hero/optimized/webp/new-epe-road-1280.webp` at 1280w); JPEG fallback (`/home-hero/optimized/jpg/new-epe-road-1280.jpg`).
 - Author: Joseph Slyboy
-- License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en)
+- License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 - Source: [New Epe road · Epe](https://commons.wikimedia.org/wiki/File:New_Epe_lagos_road.jpg)
 
 ### Fish statue · Epe
 - Optimized local variants: AVIF (`/home-hero/optimized/avif/fish-statue-epe-640.avif` at 640w; `/home-hero/optimized/avif/fish-statue-epe-1280.avif` at 1280w); WebP (`/home-hero/optimized/webp/fish-statue-epe-640.webp` at 640w; `/home-hero/optimized/webp/fish-statue-epe-1280.webp` at 1280w); JPEG fallback (`/home-hero/optimized/jpg/fish-statue-epe-1280.jpg`).
 - Author: Kwadoskii
-- License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en)
+- License: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 - Source: [Fish statue · Epe](https://commons.wikimedia.org/wiki/File:Fish_Statue_Epe.jpg)

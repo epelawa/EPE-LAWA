@@ -795,7 +795,7 @@ export default function MapAssistant() {
         {turns.length ? <button type="button" className={styles.iconButton} onClick={newChat} disabled={busy}>
           <Svg size={17}><path d="M12 5v14M5 12h14" /></Svg><span>New chat</span>
         </button> : null}
-        <button type="button" ref={menuButtonRef} className={styles.iconButton} aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen((open) => !open)}>
+        <button type="button" ref={menuButtonRef} className={styles.iconButton} aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} onClick={() => setMenuOpen((open) => !open)}>
           <Svg size={18}><path d="M4 7h16M4 12h16M4 17h16" /></Svg><span>Menu</span>
         </button>
         {menuOpen ? <div id={menuId} className={styles.menu} role="menu" aria-label="Assistant menu">
@@ -929,7 +929,7 @@ export default function MapAssistant() {
           <Svg size={20}><PinPath /></Svg>
         </button>
         <label htmlFor={inputId} className="sr-only">Ask about a road, market or landmark in Epe</label>
-        <textarea id={inputId} ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a road, market or landmark…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
+        <textarea id={inputId} name="question" ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a road, market or landmark…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
         {voiceSupported ? <button type="button" className={styles.mic} data-listening={listening ? "true" : "false"} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Speak your question"}>
           <MicIcon /><span className={styles.micLabel} aria-hidden="true">{listening ? "Stop" : "Speak"}</span>
         </button> : null}

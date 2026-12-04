@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import BrandedDialog from "../../components/branded-dialog";
 import GuestContactFields from "../../components/guest-contact-fields";
 import SubmissionImageInput from "../../components/submission-image-input";
@@ -42,6 +42,9 @@ function checkStep(step: number, v: Values): { field: keyof Values; message: str
  */
 export default function SubmitEventModal({ signedIn, accountEmail = null, variant = "primary" }: { signedIn: boolean; accountEmail?: string | null; variant?: "primary" | "secondary" }) {
   const [state, action, pending] = useActionState(submitEvent, initialState);
+  // The page can mount this modal twice (header + empty state): keep every id unique per instance.
+  const uid = useId();
+  const fieldId = (name: string) => `${uid}-event-${name}`;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Values>(EMPTY);
@@ -125,44 +128,44 @@ export default function SubmitEventModal({ signedIn, accountEmail = null, varian
 
         <section data-step="0" hidden={step !== 0} className="ui-stack-sm">
           <div className="ui-field">
-            <label className="label" htmlFor="event-title">Event name</label>
-            <input className="input" id="event-title" name="title" value={values.title} onChange={change} aria-invalid={invalid("title")} maxLength={200} data-autofocus placeholder="e.g. Epe Fishermen's Festival" />
+            <label className="label" htmlFor={fieldId("title")}>Event name</label>
+            <input className="input" id={fieldId("title")} name="title" value={values.title} onChange={change} aria-invalid={invalid("title")} maxLength={200} data-autofocus placeholder="e.g. Epe Fishermen's Festival" />
           </div>
           <div className="ui-field">
-            <label className="label" htmlFor="event-category">Category</label>
-            <select className="input" id="event-category" name="category" value={values.category} onChange={change} aria-invalid={invalid("category")}>
+            <label className="label" htmlFor={fieldId("category")}>Category</label>
+            <select className="input" id={fieldId("category")} name="category" value={values.category} onChange={change} aria-invalid={invalid("category")}>
               <option value="" disabled>Choose a category</option>
               {EVENT_CATEGORIES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
             </select>
           </div>
           <div className="ui-field">
-            <label className="label" htmlFor="event-description">What happens there?</label>
-            <textarea className="input" id="event-description" name="description" value={values.description} onChange={change} aria-invalid={invalid("description")} maxLength={4000} rows={4} placeholder="Who is it for, what should people expect, is it free?" />
+            <label className="label" htmlFor={fieldId("description")}>What happens there?</label>
+            <textarea className="input" id={fieldId("description")} name="description" value={values.description} onChange={change} aria-invalid={invalid("description")} maxLength={4000} rows={4} placeholder="Who is it for, what should people expect, is it free?" />
           </div>
         </section>
 
         <section data-step="1" hidden={step !== 1} className="ui-stack-sm">
           <div className={styles.dateGrid}>
             <div className="ui-field">
-              <label className="label" htmlFor="event-date">Date</label>
-              <input className="input" id="event-date" name="date" type="date" min={todayInLagos()} value={values.date} onChange={change} aria-invalid={invalid("date")} />
+              <label className="label" htmlFor={fieldId("date")}>Date</label>
+              <input className="input" id={fieldId("date")} name="date" type="date" min={todayInLagos()} value={values.date} onChange={change} aria-invalid={invalid("date")} />
             </div>
             <div className="ui-field">
-              <label className="label" htmlFor="event-time">Start time (WAT)</label>
-              <input className="input" id="event-time" name="time" type="time" value={values.time} onChange={change} aria-invalid={invalid("time")} />
+              <label className="label" htmlFor={fieldId("time")}>Start time (WAT)</label>
+              <input className="input" id={fieldId("time")} name="time" type="time" value={values.time} onChange={change} aria-invalid={invalid("time")} />
             </div>
             <div className="ui-field">
-              <label className="label" htmlFor="event-end-date">End date <span className="ui-meta">(optional)</span></label>
-              <input className="input" id="event-end-date" name="end_date" type="date" min={values.date || todayInLagos()} value={values.end_date} onChange={change} aria-invalid={invalid("end_date")} />
+              <label className="label" htmlFor={fieldId("end-date")}>End date <span className="ui-meta">(optional)</span></label>
+              <input className="input" id={fieldId("end-date")} name="end_date" type="date" min={values.date || todayInLagos()} value={values.end_date} onChange={change} aria-invalid={invalid("end_date")} />
             </div>
             <div className="ui-field">
-              <label className="label" htmlFor="event-end-time">End time (WAT) <span className="ui-meta">(optional)</span></label>
-              <input className="input" id="event-end-time" name="end_time" type="time" value={values.end_time} onChange={change} aria-invalid={invalid("end_time")} />
+              <label className="label" htmlFor={fieldId("end-time")}>End time (WAT) <span className="ui-meta">(optional)</span></label>
+              <input className="input" id={fieldId("end-time")} name="end_time" type="time" value={values.end_time} onChange={change} aria-invalid={invalid("end_time")} />
             </div>
           </div>
           <div className="ui-field">
-            <label className="label" htmlFor="event-venue">Venue or meeting point</label>
-            <input className="input" id="event-venue" name="venue" value={values.venue} onChange={change} aria-invalid={invalid("venue")} maxLength={200} placeholder="e.g. Epe Town Hall" />
+            <label className="label" htmlFor={fieldId("venue")}>Venue or meeting point</label>
+            <input className="input" id={fieldId("venue")} name="venue" value={values.venue} onChange={change} aria-invalid={invalid("venue")} maxLength={200} placeholder="e.g. Epe Town Hall" />
           </div>
         </section>
 
@@ -180,7 +183,7 @@ export default function SubmitEventModal({ signedIn, accountEmail = null, varian
             <div><dt>When</dt><dd>{values.date ? `${values.date}${values.time ? ` · ${values.time}` : ""}${values.end_date && values.end_date !== values.date ? ` → ${values.end_date}` : ""}${values.end_time ? ` · until ${values.end_time}` : ""} WAT` : "—"}</dd></div>
             <div><dt>Where</dt><dd>{values.venue || "—"}</dd></div>
           </dl>
-          <GuestContactFields signedIn={signedIn} accountEmail={accountEmail} idPrefix="event" />
+          <GuestContactFields signedIn={signedIn} accountEmail={accountEmail} idPrefix={`${uid}-event`} />
           <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
         </section>
 

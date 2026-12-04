@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 /** Shared Open Graph image. 1200×630, the size the file in `public/` actually is. */
-const shareImage = {
+export const shareImage = {
   url: "/share.png",
   width: 1200,
   height: 630,

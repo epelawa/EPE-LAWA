@@ -97,7 +97,7 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
           <p className="ui-muted">{item.description}</p>
           {item.visitor_context ? <p>{item.visitor_context}</p> : null}
           <p className="ui-meta">Source: {item.source_url ? <a href={item.source_url} rel="noreferrer">{item.source_citation}</a> : item.source_citation}</p>
-          <Link className="ui-text-link" href={`/tourism/${encodeURIComponent(item.slug)}`}>Destination details</Link>
+          <Link className="ui-text-link" href={`/tourism/${encodeURIComponent(item.slug)}`}>Destination details<span className="sr-only">: {item.name}</span></Link>
         </li>)}
       </ul>
     </section>}
@@ -112,7 +112,7 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
       {submission === "error" ? <Notice tone="danger" role="alert">The private suggestion could not be saved. Please try again in a moment.</Notice> : null}
       <Panel><details className="ui-disclosure"><summary className="btn-primary">Suggest a destination</summary><form action={submitTourismContribution} className="ui-stack">
         <div className="ui-form-grid">
-          <div className="ui-field"><label className="label" htmlFor="tourism-name">Destination name</label><input className="input" id="tourism-name" name="name" required minLength={2} maxLength={180} /></div>
+          <div className="ui-field"><label className="label" htmlFor="tourism-name">Destination name</label><input className="input" id="tourism-name" name="name" autoComplete="off" required minLength={2} maxLength={180} /></div>
           <div className="ui-field"><label className="label" htmlFor="tourism-source">Source citation</label><textarea className="input" id="tourism-source" name="source_citation" required minLength={5} maxLength={2000} /></div>
           <div className="ui-field"><label className="label" htmlFor="tourism-description">Description and historical context</label><textarea className="input" id="tourism-description" name="description" required minLength={20} maxLength={12000} /></div>
           <div className="ui-field"><label className="label" htmlFor="tourism-visitor">Visitor context (optional)</label><textarea className="input" id="tourism-visitor" name="visitor_context" maxLength={3000} /></div>

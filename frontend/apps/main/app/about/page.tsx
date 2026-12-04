@@ -83,6 +83,7 @@ export default async function AboutPage() {
 
       <section className={styles.destinationSection} aria-labelledby="destination-title">
         <SectionHeading
+          id="destination-title"
           title="One community, several useful paths."
           description="Start with the area that helps you today. Availability varies by approved records and configured services."
         />

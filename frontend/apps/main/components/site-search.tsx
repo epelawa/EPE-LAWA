@@ -161,8 +161,9 @@ export default function SiteSearch() {
     <dialog
       ref={dialogRef}
       className={styles.dialog}
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      // The title/description only exist while open; never point at missing ids.
+      aria-labelledby={open ? titleId : undefined}
+      aria-describedby={open ? descriptionId : undefined}
       onCancel={(event) => { event.preventDefault(); close(); }}
       onClose={() => setOpen(false)}
       onClick={(event) => { if (event.target === dialogRef.current) close(); }}
