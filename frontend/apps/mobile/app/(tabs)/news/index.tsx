@@ -171,3 +171,5 @@ const styles = StyleSheet.create({
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
   end: { textAlign: "center", paddingVertical: spacing.xl },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

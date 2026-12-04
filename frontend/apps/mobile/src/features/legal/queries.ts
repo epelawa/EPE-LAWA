@@ -9,7 +9,20 @@
 import { AppError } from "../../lib/errors";
 import { APP_HEADER } from "../../lib/http";
 import { siteLink } from "../../lib/config";
+import { run, supabase } from "../../lib/supabase";
 import { parseLegalHtml, type LegalBlock } from "./html";
+import { BUNDLED_LEGAL } from "./bundled";
+
+/** The copy built into the app (scripts/build-legal.ts): shown instantly and offline, never a browser. */
+export function bundledLegal(page: LegalPageKey) {
+  return BUNDLED_LEGAL[page];
+}
+
+/** The staff note edited in Admin → Site pages (empty string when there is none). */
+export async function fetchLegalNote(page: LegalPageKey): Promise<string> {
+  const row = await run<{ body: string | null }>("site_page_note", supabase().from("site_pages").select("body").eq("page", page).maybeSingle());
+  return (row?.body ?? "").trim().slice(0, 20_000);
+}
 
 export const LEGAL_PAGES = {
   terms: { title: "Terms of use", path: "/terms" },

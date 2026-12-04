@@ -300,3 +300,5 @@ const styles = StyleSheet.create({
   topButton: { position: "absolute", right: spacing.lg, zIndex: 22 },
   toast: { position: "absolute", alignSelf: "center", backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, zIndex: 23 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

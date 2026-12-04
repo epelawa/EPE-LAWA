@@ -11,8 +11,11 @@
  * Native specifics:
  * - `shouldPlayInBackground` + lock-screen controls keep audio playing with the
  *   app backgrounded (Android media notification included).
- * - Pausing releases the native player so a paused live stream stops buffering
- *   and stops burning mobile data; the next Play starts fresh at the live edge.
+ * - Pausing is "soft" for PAUSE_GRACE_MS: the player and its Android media
+ *   notification / lock-screen / status-bar media chip stay, so the listener
+ *   can resume from them (or a headset button). After the grace period the
+ *   native player is released so a paused live stream stops buffering and
+ *   stops burning mobile data. Every Play rejoins at the live edge.
  * - Stopping is instant: the player is paused and muted *before* it is
  *   released, because Android finishes playing its audio buffer while a
  *   released player winds down (that was the "Stop takes a while" delay).
@@ -83,6 +86,7 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     } catch {
       // Audio mode is a preference; playback can still proceed without it.
     }
+    clearReleaseTimer();
     try {
       const player = ensurePlayer(set, get);
       player.replace({ uri: station.streamUrl });
@@ -100,12 +104,30 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
   pause: () => {
     attempt += 1;
     clearSlowTimer();
-    releasePlayer();
+    if (player) {
+      // Soft pause: keep the media notification so Play works from it.
+      tearingDown = true;
+      try {
+        player.pause();
+      } catch {
+        releasePlayer();
+      }
+      tearingDown = false;
+      // Events from this player stay current, so Play on the notification updates the app.
+      boundAttempt = attempt;
+      armReleaseTimer();
+    } else {
+      releasePlayer();
+    }
     set({ status: get().started ? "paused" : "idle" });
   },
 
   stop: () => {
-    get().pause();
+    attempt += 1;
+    clearSlowTimer();
+    clearReleaseTimer();
+    releasePlayer();
+    set({ status: get().started ? "paused" : "idle" });
     clearSleepTimer();
     set({ miniHidden: true, sleepAt: null });
   },
@@ -221,6 +243,7 @@ function ensurePlayer(set: SetFn, get: GetFn): AudioPlayer {
     }
     if (status.playing) {
       clearSlowTimer();
+      clearReleaseTimer();
       setStore(set, { status: "playing" });
       return;
     }
@@ -233,7 +256,12 @@ function ensurePlayer(set: SetFn, get: GetFn): AudioPlayer {
     }
     // Not playing and not buffering while we believed we were playing: the
     // system paused us (audio focus loss, headphones unplugged, another app).
-    if (snapshot.status === "playing") setStore(set, { status: "paused" });
+    // Paused from the notification / lock screen / headset: keep the session
+    // for the grace period so Play there resumes, then stop downloading.
+    if (snapshot.status === "playing") {
+      setStore(set, { status: "paused" });
+      armReleaseTimer();
+    }
   });
   player = created;
   return created;
@@ -282,6 +310,25 @@ function releasePlayer() {
   tearingDown = false;
 }
 
+/** How long a paused session keeps its media notification before releasing. */
+const PAUSE_GRACE_MS = 5 * 60_000;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearReleaseTimer() {
+  if (releaseTimer !== undefined) clearTimeout(releaseTimer);
+  releaseTimer = undefined;
+}
+
+/** A paused live stream that keeps buffering wastes data: release after the grace period. */
+function armReleaseTimer() {
+  clearReleaseTimer();
+  releaseTimer = setTimeout(() => {
+    releaseTimer = undefined;
+    const status = useRadioStore.getState().status;
+    if (!isActive(status)) releasePlayer();
+  }, PAUSE_GRACE_MS);
+}
+
 function clearSlowTimer() {
   if (slowTimer !== undefined) clearTimeout(slowTimer);
   slowTimer = undefined;
@@ -302,6 +349,7 @@ export function __resetRadioForTests() {
   tearingDown = false;
   clearSlowTimer();
   clearSleepTimer();
+  clearReleaseTimer();
   releasePlayer();
   useRadioStore.setState({ stationId: "lagos", status: "idle", started: false, miniHidden: false, sleepAt: null });
 }

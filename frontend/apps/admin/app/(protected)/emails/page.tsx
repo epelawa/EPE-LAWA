@@ -6,7 +6,7 @@ import { adminHref } from "../../../lib/admin-path";
 import { lagosExact } from "../../../lib/lagos-time";
 import ConfirmSubmit from "../../../components/confirm-submit";
 import { retryFailedEmails, sendQueuedEmails } from "./actions";
-import { emailEventLabel, emailEventTone, nextLagosMidnight, queueKindLabel, type EmailOverview } from "../../../lib/email-tracking";
+import { emailEventLabel, emailEventTone, emailPurposeLabel, nextLagosMidnight, queueKindLabel, type EmailOverview } from "../../../lib/email-tracking";
 
 export const metadata: Metadata = { title: "Emails", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -58,7 +58,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageFrame className="ui-stack">
-      <PageIntro title="Emails" description="Every account email EPE LAWA sends (verification codes, password resets, invitations, welcome and security notices): how many went out, reached the inbox, bounced or failed, and what is waiting in the queue. Addresses are masked; codes and links are never stored." />
+      <PageIntro title="Emails" description="Every email EPE LAWA sends through Resend — account codes and links, newsletters and digests, support and enquiry replies, business, event and Ìtàn Ilú Mi notices, AI replies: how many went out, reached the inbox, bounced or failed, and what is waiting in the queue. Addresses are hashed or masked; message bodies, codes and links are never stored." />
       {flash(params)}
       <nav className="ui-tabs" aria-label="Time window">
         {Object.entries(WINDOWS).map(([key, value]) => <Link key={key} href={`${adminHref("/emails")}?window=${key}`} aria-current={key === windowKey ? "page" : undefined}>{value.label}</Link>)}
@@ -66,6 +66,14 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       <div className="ui-grid">
         {stats.map((stat) => <Panel key={stat.label}><p className="ui-muted" style={{ margin: 0 }}>{stat.label}</p><p className="ui-number" style={{ margin: "6px 0", fontSize: 30, fontWeight: 700 }}>{stat.value}</p><p className="ui-muted" style={{ margin: 0, fontSize: 13 }}>{stat.hint}</p></Panel>)}
       </div>
+      {overview.by_purpose?.length ? <Panel className="ui-stack-sm">
+        <SectionHeading title="By email type" description={`${WINDOWS[windowKey].label}. Newsletters, support, business and other non-account emails are counted from this update on; earlier ones were not recorded.`} />
+        <div className="ui-table-wrap" style={{ overflowX: "auto" }}>
+          <table className="ui-table"><thead><tr><th>Type</th><th>Sent</th><th>Delivered</th><th>Failed</th></tr></thead>
+            <tbody>{overview.by_purpose.map((row) => <tr key={row.purpose}><td>{emailPurposeLabel(row.purpose)}</td><td className="ui-number">{row.sent}</td><td className="ui-number">{webhookReady ? row.delivered : "—"}</td><td className="ui-number">{row.failed}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </Panel> : null}
       {!webhookReady ? <Notice tone="warning">Delivered and bounced counts need Resend’s delivery webhook. In Resend → Webhooks add <code>https://epelawa.com/api/webhooks/resend</code> with the events email.delivered, email.bounced, email.complained and email.delivery_delayed, then save its signing secret in Vercel as <code>RESEND_WEBHOOK_SECRET</code> and redeploy.</Notice> : null}
 
       <Panel className="ui-stack-sm">
@@ -84,7 +92,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         <SectionHeading title="Activity" description={`${WINDOWS[windowKey].label}: ${c.issued} codes/links issued, ${c.confirmed} used. Most recent first.`} />
         {overview.events.length === 0 ? <p className="ui-muted" style={{ margin: 0 }}>No email activity in this window.</p> : <ul className="ui-list ui-stack-sm" style={{ gap: 10 }}>
           {overview.events.map((event) => <li key={event.id} className="ui-row" style={{ justifyContent: "space-between" }}>
-            <span className="ui-row" style={{ gap: 10 }}><StatusBadge tone={emailEventTone(event.event)}>{emailEventLabel(event.event)}</StatusBadge><span className="ui-muted">{event.purpose ?? "—"}{event.who ? ` · #${event.who}` : ""}</span></span>
+            <span className="ui-row" style={{ gap: 10 }}><StatusBadge tone={emailEventTone(event.event)}>{emailEventLabel(event.event)}</StatusBadge><span className="ui-muted">{emailPurposeLabel(event.purpose)}{event.who ? ` · #${event.who}` : ""}</span></span>
             <span className="ui-number ui-muted">{lagosExact(event.created_at)}</span>
           </li>)}
         </ul>}

@@ -3,6 +3,8 @@
 export type EmailOverview = {
   since: string;
   counts: { sent: number; delivered: number; bounced: number; delayed: number; failed: number; queued_events: number; issued: number; confirmed: number };
+  /** Sent / delivered / failed per email type (newsletter, support, account …). */
+  by_purpose?: Array<{ purpose: string; sent: number; delivered: number; failed: number }>;
   queue: { queued: number; failed: number; sent: number };
   queue_rows: Array<{ id: number; kind: string; status: string; attempts: number; last_error: string | null; queued_at: string; sent_at: string | null; recipient: string }>;
   events: Array<{ id: number; event: string; purpose: string | null; created_at: string; tracked: boolean; who: string }>;
@@ -23,6 +25,17 @@ const EVENT_LABEL: Record<string, string> = {
   mail_complained: "Marked as spam", mail_delayed: "Delayed", mail_queued: "Queued",
   link_ok: "Link used", sessions_revoked: "Sessions signed out",
 };
+
+const PURPOSE_LABEL: Record<string, string> = {
+  verify: "Verification codes", reset: "Password resets", invite: "Staff invitations", welcome: "Welcome emails", changed: "Security notices",
+  account: "Account (sign-up / login links)", newsletter: "Newsletter", digest: "News digest", support: "Support tickets", enquiry: "Enquiries",
+  business: "Business directory", event: "Events", history: "Ìtàn Ilú Mi", ai_reply: "AI assistant replies", health: "Health check", other: "Other",
+};
+
+export function emailPurposeLabel(purpose: string | null): string {
+  if (!purpose) return "Other";
+  return PURPOSE_LABEL[purpose] ?? purpose.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
 
 export function emailEventLabel(event: string): string {
   if (event.startsWith("mail_failed")) {

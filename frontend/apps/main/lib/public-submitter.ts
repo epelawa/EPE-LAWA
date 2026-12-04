@@ -1,5 +1,6 @@
 import "server-only";
-import { createClient } from "./supabase";
+import { createClient as createAnonClient } from "@supabase/supabase-js";
+import { createClient, publicConfig } from "./supabase";
 import { formAdminClient } from "./form-server";
 
 /**
@@ -39,10 +40,19 @@ export function validateGuestContact(name: string, email: string): string | null
 
 export async function resolvePublicSubmitter(f: FormData): Promise<SubmitterResult> {
   let user: { id: string; email?: string | null; email_confirmed_at?: string | null } | null = null;
+  // The mobile app has no cookies: its routes pass the member's own access
+  // token, which Supabase verifies exactly like a cookie session.
+  const appToken = text(f, "app_access_token");
   try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    user = data.user ?? null;
+    if (appToken) {
+      const { url, key } = publicConfig();
+      const { data } = await createAnonClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }).auth.getUser(appToken);
+      user = data.user ?? null;
+    } else {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      user = data.user ?? null;
+    }
   } catch {
     user = null;
   }

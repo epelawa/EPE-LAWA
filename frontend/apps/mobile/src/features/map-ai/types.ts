@@ -30,6 +30,8 @@ export type AssistantReply = {
   nearestKnown: AssistantPlace | null;
   language: string;
   fallback: boolean;
+  /** Replayed instantly from the website's recent-answer cache. */
+  cached?: boolean;
   needsLocation?: boolean;
 };
 

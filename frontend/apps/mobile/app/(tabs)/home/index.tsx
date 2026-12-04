@@ -24,11 +24,10 @@ import {
 } from "../../../src/features/home/queries";
 import { greeting, todayLabel } from "../../../src/lib/dates";
 import { publicMediaUrl } from "../../../src/lib/media";
-import { memberName, useAuth } from "../../../src/stores/auth";
+import { memberName, useAuth, memberAvatarUrl } from "../../../src/stores/auth";
 import { useNotificationStore } from "../../../src/features/notifications/store";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
-import { useLibrary } from "../../../src/features/library/store";
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
 import { haptic } from "../../../src/lib/haptics";
 
@@ -80,8 +79,6 @@ export default function HomeScreen() {
   const pushEnabled = useNotificationStore((s) => s.enabled);
   const openNotifications = useNotificationStore((s) => s.openModal);
   const radio = useRadioStore();
-  const recent = useLibrary((s) => s.recent);
-  const savedCount = useLibrary((s) => s.saved.length);
   const [refreshing, setRefreshing] = useState(false);
 
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
@@ -124,7 +121,7 @@ export default function HomeScreen() {
             style={styles.avatarButton}
           >
             {session ? (
-              <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={40} />
+              <Avatar name={memberName(session, profile)} uri={memberAvatarUrl(session, profile)} size={40} />
             ) : (
               <View style={styles.guest}>
                 <Ionicons name="person-outline" size={20} color={colors.white} />
@@ -168,18 +165,6 @@ export default function HomeScreen() {
       <View style={styles.body}>
         {/* Weather in Epe (hides itself when unavailable) */}
         <WeatherCard />
-
-        {/* Continue reading — from this phone's reading history */}
-        {recent.length > 0 ? (
-          <View style={styles.section}>
-            <SectionHeader overline="Your library" title="Continue reading" actionLabel={savedCount ? `Saved · ${savedCount}` : "History"} onAction={() => router.push(savedCount ? "/saved" : { pathname: "/saved", params: { tab: "recent" } })} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>
-              {recent.slice(0, 6).map((story) => (
-                <StoryTile key={story.slug} story={story} />
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
 
         {/* Latest stories */}
         <View style={styles.section}>
@@ -350,3 +335,5 @@ const styles = StyleSheet.create({
   mapCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
   mapIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

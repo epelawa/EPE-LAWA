@@ -128,11 +128,53 @@ export async function deliverResendMessage(message: OutgoingMessage, config: Res
       signal: AbortSignal.timeout(8000),
     });
   } catch (cause) {
-    throw new MailDeliveryError("network", 0, cause instanceof Error && cause.name === "TimeoutError" ? "timeout" : "network_error", "could not reach the mail provider");
+    const failure = new MailDeliveryError("network", 0, cause instanceof Error && cause.name === "TimeoutError" ? "timeout" : "network_error", "could not reach the mail provider");
+    await recordMailEvent(message, `mail_failed:network:${failure.code}`, null);
+    throw failure;
   }
   const body = (await response.json().catch(() => null)) as { id?: unknown; name?: unknown; message?: unknown } | null;
   if (!response.ok) {
-    throw new MailDeliveryError("provider", response.status, typeof body?.name === "string" ? body.name.slice(0, 40) : "http_error", safeDetail(body?.message));
+    const failure = new MailDeliveryError("provider", response.status, typeof body?.name === "string" ? body.name.slice(0, 40) : "http_error", safeDetail(body?.message));
+    await recordMailEvent(message, `mail_failed:${response.status}:${failure.code}`.slice(0, 40), null);
+    throw failure;
   }
-  return { id: typeof body?.id === "string" ? body.id : null };
+  const id = typeof body?.id === "string" ? body.id : null;
+  await recordMailEvent(message, "mail_sent", id);
+  return { id };
+}
+
+/**
+ * What kind of email this was, from its idempotency key namespace
+ * ("newsletter/…", "business-ack/…", "support/…"): shown on the admin Emails
+ * page. Account emails sent by lib/auth-email ("auth-v2/…") record their own
+ * richer events, so they are not counted twice.
+ */
+export function mailPurpose(idempotencyKey: string): string | null {
+  const namespace = idempotencyKey.split("/")[0]?.toLowerCase() ?? "";
+  if (!namespace || namespace === "auth-v2") return null;
+  if (namespace === "auth") return "account";
+  const head = namespace.split("-")[0] ?? namespace;
+  return (head === "ai" ? "ai_reply" : head).replace(/[^a-z0-9_]/g, "").slice(0, 20) || "other";
+}
+
+/**
+ * Counts every email EPE LAWA sends through Resend on the admin Emails page
+ * (and lets the delivery webhook match delivered/bounced back to it).
+ * Fire-and-forget with a short timeout: logging can never block or fail a send.
+ * The address is hashed in the database; the body, codes and links are never stored.
+ */
+async function recordMailEvent(message: OutgoingMessage, event: string, providerId: string | null): Promise<void> {
+  const purpose = mailPurpose(message.idempotencyKey);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim(), key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!purpose || !url || !key || !/^https:\/\//.test(url)) return;
+  try {
+    await fetch(`${url.replace(/\/+$/, "")}/rest/v1/rpc/auth_email_log`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_event: event, p_purpose: purpose, p_user_id: null, p_email: message.to, p_ip_hash: null, p_provider_id: providerId }),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch {
+    // Tracking is best-effort.
+  }
 }

@@ -8,3 +8,5 @@ import { Redirect } from "expo-router";
 export default function RootIndex() {
   return <Redirect href="/(tabs)/home" />;
 }
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

@@ -31,6 +31,8 @@ export type AssistantReply = {
   language: AssistantLanguage;
   /** True when no AI model could answer and this reply comes from EPE LAWA's own records only. */
   fallback: boolean;
+  /** Replayed from EPE LAWA's recent-answer cache (no model call). */
+  cached?: boolean;
   /** The question needs a starting point the visitor has not given; the UI shows the location card. */
   needsLocation?: boolean;
 };
@@ -260,14 +262,28 @@ export async function answerMapQuestionStream(
     emit({ type: "reply", reply });
     return reply;
   }
+  // Faster answers: a popular question answered in the last few days is replayed
+  // instantly from EPE LAWA's own cache — no web lookups, no model call. Only for
+  // first questions whose answer doesn't depend on where the visitor is.
+  if (turns.length === 1 && cacheableQuestion(question) && (!location || !needsLocation(question))) {
+    const cached = await within(recentAnswer(db, question), CACHE_LOOKUP_MS, null);
+    if (cached) {
+      emit({ type: "status", text: "Found a recent answer…" });
+      const reply: AssistantReply = { ...cached, cached: true };
+      emit({ type: "reply", reply });
+      return reply;
+    }
+  }
   const aliases = matchAliases(question);
   const words = keywords(question);
   emit({ type: "status", text: "Checking EPE LAWA's map of Epe…" });
+  // Every outside lookup gets a short shared budget: a slow website or map server
+  // can no longer hold the answer back by 6–7 seconds; the model starts with what arrived.
   const [local, osm, web, fresh] = await Promise.all([
-    localPlaces(db, words).catch(() => ({ businesses: [] as BusinessRow[], places: [] as TourismRow[], verified: [] as KnowledgeRow[] })),
-    openStreetMap(question).catch(() => [] as OSMRow[]),
-    wikipedia(question).catch(() => []),
-    webSearch(question).catch(() => []),
+    within(localPlaces(db, words), LOOKUP_BUDGET_MS + 1000, { businesses: [] as BusinessRow[], places: [] as TourismRow[], verified: [] as KnowledgeRow[] }),
+    within(openStreetMap(question), LOOKUP_BUDGET_MS, [] as OSMRow[]),
+    within(wikipedia(question), LOOKUP_BUDGET_MS, []),
+    within(webSearch(question), LOOKUP_BUDGET_MS, []),
   ]);
   const verifiedRecords = [
     ...local.places.flatMap((row) => checkedEvidence(row.name, row.directions_query, row.latitude, row.longitude, "verified")),
@@ -374,6 +390,36 @@ export async function answerMapQuestionStream(
     await db.rpc("map_assistant_answer_record", { p_key: questionKey(question), p_question: question.replace(/\s+/g, " ").trim(), p_reply: reply }).then(() => undefined, () => undefined);
   }
   return reply;
+}
+
+const LOOKUP_BUDGET_MS = 3500;
+const CACHE_LOOKUP_MS = 1200;
+const CACHE_FRESH_MS = 3 * 24 * 3_600_000;
+
+/** Resolve with the promise, or with `fallback` after `ms` (or on any error). Never rejects. */
+export function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(fallback); },
+    );
+  });
+}
+
+/** A cached answer to the same question (asked at least twice, refreshed within 3 days). */
+async function recentAnswer(db: SupabaseClient, question: string): Promise<AssistantReply | null> {
+  const { data } = await db
+    .from("map_assistant_answers")
+    .select("reply,updated_at")
+    .eq("question_key", questionKey(question))
+    .gte("asks", 2)
+    .maybeSingle();
+  const row = data as { reply?: AssistantReply; updated_at?: string } | null;
+  if (!row?.reply || typeof row.reply.answer !== "string" || !row.updated_at) return null;
+  if (Date.now() - new Date(row.updated_at).getTime() > CACHE_FRESH_MS) return null;
+  if (row.reply.offTopic || row.reply.unsure || row.reply.fallback || row.reply.needsLocation) return null;
+  return row.reply;
 }
 
 export type PopularRoute = { question: string; reply: AssistantReply; asks: number };

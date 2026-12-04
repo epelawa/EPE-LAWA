@@ -92,6 +92,8 @@ export function supabase(): SupabaseClient {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
+        // PKCE for "Continue with Google": the redirect's one-time code only works with this phone's verifier.
+        flowType: "pkce",
       },
       global: { fetch: timedFetch, headers: { "x-client-info": "epelawa-mobile" } },
     });

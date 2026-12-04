@@ -30,6 +30,8 @@ test('web apps keep Coming Soon labels limited to explicit unavailable-state dis
     'main/app/guidelines/page.tsx',
     'main/app/terms/page.tsx',
     'main/components/admin-login-form.tsx',
+    // Generated verbatim from the allowed legal pages above (scripts/build-legal.ts).
+    'mobile/src/features/legal/bundled.ts',
   ]);
   for (const file of files) {
     const source = await readFile(file, 'utf8');

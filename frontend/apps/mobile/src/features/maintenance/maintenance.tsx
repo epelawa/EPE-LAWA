@@ -3,13 +3,17 @@
  * Maintenance) drives `public.maintenance_status()`, the RPC the website's
  * proxy reads, so the site and the app pause and reopen together.
  *
- * Light on the server: one tiny RPC every 5 minutes while the app is open
- * (paused in the background), every minute only while the maintenance screen
- * is showing so the app reopens soon after maintenance ends. Offline or a
- * failed check never locks readers out.
+ * Real time, no polling: the database broadcasts every change of the switch
+ * on the public Realtime topic "site-status" (migration
+ * 20261214100000_maintenance_realtime), and the app listens on one socket.
+ * The state is read once at launch and once when the app returns to the
+ * foreground or the socket reconnects (to catch a change missed while
+ * offline). Offline or a failed check never locks readers out.
  */
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { Image, StyleSheet, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,15 +31,49 @@ export async function fetchMaintenanceStatus(): Promise<boolean> {
   return value === true;
 }
 
+export const MAINTENANCE_TOPIC = "site-status";
+
 export function useMaintenance() {
-  return useQuery({
+  const client = useQueryClient();
+  const query = useQuery({
     queryKey: MAINTENANCE_QUERY_KEY,
     queryFn: fetchMaintenanceStatus,
-    staleTime: 60 * 1000,
-    refetchInterval: (query) => (query.state.data ? 60 * 1000 : 5 * 60 * 1000),
-    refetchOnWindowFocus: true,
+    staleTime: Infinity, // Realtime keeps it current; no timer-based refetch.
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
     retry: 1,
   });
+
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof supabase>["channel"]> | null = null;
+    let connectedOnce = false;
+    try {
+      channel = supabase()
+        .channel(MAINTENANCE_TOPIC)
+        .on("broadcast", { event: "maintenance" }, (message) => {
+          const enabled = (message.payload as { enabled?: unknown } | undefined)?.enabled;
+          if (typeof enabled === "boolean") client.setQueryData(MAINTENANCE_QUERY_KEY, enabled);
+        })
+        .subscribe((status) => {
+          // A reconnect may have missed a change while the phone was offline: read the state once.
+          if (status === "SUBSCRIBED") {
+            if (connectedOnce) void client.invalidateQueries({ queryKey: MAINTENANCE_QUERY_KEY });
+            connectedOnce = true;
+          }
+        });
+    } catch {
+      channel = null; // Missing config: the app simply never shows the gate.
+    }
+    const appState = AppState.addEventListener("change", (status) => {
+      if (status === "active") void client.invalidateQueries({ queryKey: MAINTENANCE_QUERY_KEY });
+    });
+    return () => {
+      appState.remove();
+      if (channel) void supabase().removeChannel(channel);
+    };
+  }, [client]);
+
+  return query;
 }
 
 /** Full-screen notice while maintenance is on; renders nothing otherwise. */

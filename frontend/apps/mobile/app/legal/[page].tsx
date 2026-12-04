@@ -12,7 +12,7 @@ import { AppText } from "../../src/components/ui/text";
 import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
 import { openInApp, openSite } from "../../src/lib/browser";
-import { fetchLegalPage, isLegalPage, LEGAL_PAGES, LEGAL_STALE_MS } from "../../src/features/legal/queries";
+import { bundledLegal, fetchLegalNote, fetchLegalPage, isLegalPage, LEGAL_PAGES, LEGAL_STALE_MS } from "../../src/features/legal/queries";
 import type { LegalBlock, LegalInline } from "../../src/features/legal/html";
 
 function openLink(href: string) {
@@ -24,6 +24,11 @@ function openLink(href: string) {
   const page = path.replace(/^\//, "").split(/[?#]/)[0];
   if (isLegalPage(page)) {
     router.push({ pathname: "/legal/[page]", params: { page } });
+    return;
+  }
+  const tabs: Record<string, string> = { news: "/news", radio: "/radio", forum: "/square", "business-directory": "/discover", "who-is-who": "/discover?tab=people", map: "/map-ai" };
+  if (page && tabs[page]) {
+    router.push(tabs[page] as never);
     return;
   }
   if (path.startsWith("/")) openSite(path);
@@ -83,7 +88,13 @@ export default function LegalPage() {
     enabled: Boolean(page),
     staleTime: LEGAL_STALE_MS,
     gcTime: 7 * 24 * 60 * 60 * 1000,
+    // The built-in copy shows instantly (offline too); the live page refreshes it quietly in the background.
+    initialData: page ? bundledLegal(page).blocks : undefined,
+    initialDataUpdatedAt: 0,
+    retry: 1,
   });
+  const note = useQuery({ queryKey: ["legal", "note", page], queryFn: () => fetchLegalNote(page!), enabled: Boolean(page), staleTime: LEGAL_STALE_MS, retry: 1 });
+  const updated = page ? bundledLegal(page).updated : null;
 
   if (!page) {
     return (
@@ -104,7 +115,29 @@ export default function LegalPage() {
         <AppText variant="display" accessibilityRole="header">
           {LEGAL_PAGES[page].title}
         </AppText>
-        {query.isPending ? (
+        {updated ? (
+          <AppText variant="caption" tone="muted">
+            Last updated {updated}
+          </AppText>
+        ) : null}
+        {note.data ? (
+          <View style={[styles.card, styles.note]}>
+            <AppText variant="overline" tone="accent">
+              A note from EPE LAWA
+            </AppText>
+            {note.data
+              .split(/\n\s*\n/)
+              .map((text) => text.trim())
+              .filter(Boolean)
+              .slice(0, 20)
+              .map((text, index) => (
+                <AppText key={index} variant="body" tone="soft">
+                  {text}
+                </AppText>
+              ))}
+          </View>
+        ) : null}
+        {query.isPending && !query.data ? (
           <View style={styles.card}>
             {[0, 1, 2, 3, 4, 5].map((index) => (
               <Skeleton key={index} height={14} width={index % 3 === 2 ? "60%" : "100%"} />
@@ -115,8 +148,8 @@ export default function LegalPage() {
             {query.data.map((block, index) => (
               <Block key={index} block={block} />
             ))}
-            <AppText variant="caption" style={styles.source} onPress={() => openSite(LEGAL_PAGES[page].path)}>
-              Also on epelawa.com{LEGAL_PAGES[page].path}
+            <AppText variant="caption" tone="muted" style={styles.sourceNote}>
+              The same text is published at epelawa.com{LEGAL_PAGES[page].path}. This copy is kept on your phone and refreshes automatically.
             </AppText>
           </View>
         ) : (
@@ -139,5 +172,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   link: { color: colors.royalSteel, textDecorationLine: "underline" },
   strong: { fontWeight: "700", color: colors.ink },
-  source: { marginTop: spacing.sm, color: colors.royalSteel },
+  sourceNote: { marginTop: spacing.sm },
+  note: { borderLeftWidth: 3, borderLeftColor: colors.royalSteel },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

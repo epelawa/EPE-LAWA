@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
+import { publicMediaUrl } from "../lib/media";
 
 /**
  * Guest-first auth: the app opens without an account; `session` is null for
@@ -12,6 +14,7 @@ export type MemberProfile = {
   handle: string | null;
   display_name: string | null;
   avatar_key: string | null;
+  bio?: string | null;
   is_verified: boolean | null;
 };
 
@@ -44,9 +47,16 @@ export const useAuth = create<AuthStore>((set, get) => ({
         if (session && changed) void get().refreshProfile();
       }).data.subscription;
     }
-    const { data } = await db.auth.getSession();
-    set({ session: data.session ?? null, ready: true });
-    if (data.session) void get().refreshProfile();
+    // getSession() refreshes an expired token over the network and can hang
+    // on a weak signal: never hold the launch screen for it. If it is slow the
+    // app opens as a guest and onAuthStateChange signs the member in moments later.
+    const result = await withTimeout(db.auth.getSession().then((r) => r.data.session ?? null), 4000, undefined);
+    if (result === undefined) {
+      set({ ready: true });
+      return;
+    }
+    set({ session: result, ready: true });
+    if (result) void get().refreshProfile();
   },
   refreshProfile: async () => {
     const userId = get().session?.user.id;
@@ -54,7 +64,7 @@ export const useAuth = create<AuthStore>((set, get) => ({
     try {
       const [profile] = await rows<MemberProfile>(
         "member_profile",
-        supabase().from("profiles").select("user_id,handle,display_name,avatar_key,is_verified").eq("user_id", userId).limit(1),
+        supabase().from("profiles").select("user_id,handle,display_name,avatar_key,bio,is_verified").eq("user_id", userId).limit(1),
       );
       if (get().session?.user.id === userId) set({ profile: profile ?? null });
     } catch {
@@ -82,4 +92,16 @@ export function memberEmail(session: Session | null): string | null {
 
 export function memberName(session: Session | null, profile: MemberProfile | null): string {
   return profile?.display_name || profile?.handle || session?.user?.email?.split("@")[0] || "Member";
+}
+
+/**
+ * The member's photo for avatars everywhere (home header, tab bar, account):
+ * the uploaded profile photo first, then the photo from their Google sign-in.
+ */
+export function memberAvatarUrl(session: Session | null, profile: MemberProfile | null): string | null {
+  const uploaded = publicMediaUrl(profile?.avatar_key);
+  if (uploaded) return uploaded;
+  const meta = (session?.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const google = typeof meta.avatar_url === "string" ? meta.avatar_url : typeof meta.picture === "string" ? meta.picture : null;
+  return google && /^https:\/\//.test(google) ? google : null;
 }

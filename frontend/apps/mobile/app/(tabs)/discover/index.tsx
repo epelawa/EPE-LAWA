@@ -13,6 +13,7 @@ import { FilterSheet } from "../../../src/components/ui/filter-sheet";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { BusinessRow, PersonRow } from "../../../src/components/content/directory-cards";
+import { Fab } from "../../../src/components/ui/fab";
 import { DISCOVER_PAGE_SIZE, fetchBusinessCategories, fetchPeopleDirectory, searchBusinesses, searchPeople } from "../../../src/features/discover/queries";
 
 type Segment = "businesses" | "people";
@@ -169,6 +170,7 @@ export default function DiscoverScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
       />
+      {segment === "businesses" ? <Fab icon="add" label="Add business" accessibilityLabel="Add your business to the directory" onPress={() => router.push("/business/submit")} bottom={bottomPadding - spacing.xl + spacing.md} /> : null}
     </View>
   );
 }
@@ -188,3 +190,5 @@ const styles = StyleSheet.create({
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, padding: spacing.md },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

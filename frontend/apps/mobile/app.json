@@ -16,6 +16,7 @@
     },
     "plugins": [
       "./plugins/with-android-size",
+      "./plugins/with-notification-channel-names",
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
@@ -43,6 +44,32 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow EPE LAWA to use your location to find nearby places and routes. Your location is rounded to about 100 m and never saved."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
+          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow EPE LAWA to hear your spoken question for Map AI. Speech is turned into text on your phone and the recording is not kept.",
+          "speechRecognitionPermission": "Allow EPE LAWA to turn your spoken question into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+          ]
         }
       ],
       "expo-font",

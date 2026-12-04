@@ -10,7 +10,7 @@ import { Avatar } from "../src/components/ui/avatar";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
-import { memberEmail, memberName, useAuth } from "../src/stores/auth";
+import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores/auth";
 import { useNotificationStore } from "../src/features/notifications/store";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
 import { signOutEverywhere } from "../src/features/auth/account";
@@ -169,7 +169,9 @@ export default function AccountScreen() {
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
               <View style={styles.profileTop}>
-                <Avatar name={memberName(session, profile)} uri={publicMediaUrl(profile?.avatar_key)} size={64} />
+                <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" accessibilityLabel="Change profile photo">
+                  <Avatar name={memberName(session, profile)} uri={memberAvatarUrl(session, profile)} size={64} />
+                </Pressable>
                 <View style={styles.flex}>
                   <AppText variant="title" tone="inverse" numberOfLines={1}>
                     {memberName(session, profile)}
@@ -192,11 +194,11 @@ export default function AccountScreen() {
                 <View style={styles.statRule} />
                 <Stat value={memberSince ?? "—"} label="Member since" />
               </View>
-              <Pressable onPress={() => open("/dashboard")} accessibilityRole="link" style={styles.publicProfile}>
+              <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" style={styles.publicProfile}>
+                <Ionicons name="create-outline" size={15} color={colors.white} />
                 <AppText variant="small" tone="inverse" style={styles.bold}>
-                  Edit photo and profile on epelawa.com
+                  Edit photo, name and username
                 </AppText>
-                <Ionicons name="open-outline" size={14} color={colors.white} />
               </Pressable>
             </LinearGradient>
           ) : (
@@ -265,8 +267,21 @@ export default function AccountScreen() {
             note={notifications.enabled ? "On for this phone" : "Off"}
             right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} {...toggleColors} accessibilityLabel="Push notifications" />}
           />
-          <Row icon="newspaper-outline" label="News alerts" note="Breaking and important stories" right={<Switch value={notifications.topics.news} onValueChange={(v) => void setTopic("news", v)} {...toggleColors} accessibilityLabel="News alerts" />} />
-          <Row icon="radio-outline" label="Radio reminders" note="When programmes go on air" right={<Switch value={notifications.topics.radio} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />} />
+          {/* Topics only mean something while push is on: show them off and greyed until it is (the saved choice is kept). */}
+          <View style={!notifications.enabled ? styles.topicsOff : undefined}>
+            <Row
+              icon="newspaper-outline"
+              label="News alerts"
+              note={notifications.enabled ? "Breaking and important stories" : "Turn on push notifications first"}
+              right={<Switch value={notifications.enabled && notifications.topics.news} disabled={!notifications.enabled} onValueChange={(v) => void setTopic("news", v)} {...toggleColors} accessibilityLabel="News alerts" />}
+            />
+            <Row
+              icon="radio-outline"
+              label="Radio reminders"
+              note={notifications.enabled ? "When programmes go on air" : "Turn on push notifications first"}
+              right={<Switch value={notifications.enabled && notifications.topics.radio} disabled={!notifications.enabled} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />}
+            />
+          </View>
           <Row icon="flask-outline" label="Send a test alert" note={testNote ?? "Check that this phone shows EPE LAWA alerts"} onPress={() => void testAlert()} />
           <Row icon="settings-outline" label="Phone notification settings" onPress={() => void Linking.openSettings()} />
         </Group>
@@ -306,6 +321,7 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  topicsOff: { opacity: 0.5 },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
@@ -332,3 +348,5 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: colors.navy },
   version: { textAlign: "center", marginTop: spacing.xl },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

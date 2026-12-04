@@ -14,6 +14,16 @@ import { searchAreas } from "../../src/features/map-ai/areas";
 import type { AssistantEvent, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
 import { colors, radius, shadow, spacing, tileGradients } from "../../src/theme";
 import { Sheet } from "../../src/components/ui/sheet";
+import { IconButton } from "../../src/components/ui/icon-button";
+import { confirmDialog, showToast } from "../../src/components/ui/dialog";
+import { openShare } from "../../src/components/ui/share-sheet";
+import { useMapAiHistory } from "../../src/features/map-ai/history";
+import { answerText as plainAnswer, historyBucket, newConversationId, type ChatMessage } from "../../src/features/map-ai/history-core";
+import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
+import { relativeTime } from "../../src/lib/dates";
+import { haptic } from "../../src/lib/haptics";
+import { siteLink } from "../../src/lib/config";
+import * as Clipboard from "expo-clipboard";
 
 /**
  * Map AI — a conversational guide to Epe. Location is permission-first: the
@@ -23,7 +33,7 @@ import { Sheet } from "../../src/components/ui/sheet";
  * website's assistant ("status" → "delta"/"reset" → "reply", or "error").
  */
 
-type Message = { role: "user"; text: string } | { role: "assistant"; text: string; reply: AssistantReply | null };
+type Message = ChatMessage;
 
 const SUGGESTIONS = [
   "How do I get to Epe General Hospital?",
@@ -32,7 +42,8 @@ const SUGGESTIONS = [
   "Where can I eat fresh fish in Epe?",
 ];
 
-const MAX_TURNS = 12;
+// The server reads the last 6 turns; sending more only costs data and time.
+const MAX_TURNS = 6;
 const GPS_TIMEOUT_MS = 12_000;
 
 export default function MapAiScreen() {
@@ -52,6 +63,85 @@ export default function MapAiScreen() {
   const location = useMapLocation((state) => state.location);
   const setGps = useMapLocation((state) => state.setGps);
   const setManual = useMapLocation((state) => state.setManual);
+  const history = useMapAiHistory();
+  const [conversationId, setConversationId] = useState(() => newConversationId());
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const sendRef = useRef<(q: string) => void>(() => undefined);
+  const voice = useVoiceQuestion(
+    (text) => setDraft(text),
+    (text) => sendRef.current(text),
+  );
+
+  useEffect(() => {
+    void history.load();
+    return () => stopSpeaking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the conversation on this phone (questions + answers only, never location).
+  useEffect(() => {
+    if (!streaming && messages.length) history.save(conversationId, messages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, streaming, conversationId]);
+
+  // Auto-location mode: if switched on and already permitted, locate quietly on open —
+  // last known fix first (instant), then a fresh balanced fix in the background.
+  useEffect(() => {
+    if (!history.loaded || !history.autoLocation || location) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (!permission.granted || cancelled) return;
+        const last = await Location.getLastKnownPositionAsync({ maxAge: 15 * 60_000 }).catch(() => null);
+        if (last && !cancelled) setGps(last.coords.latitude, last.coords.longitude);
+        const fresh = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.Balanced }),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), GPS_TIMEOUT_MS)),
+        ]).catch(() => null);
+        if (fresh && !cancelled) setGps(fresh.coords.latitude, fresh.coords.longitude);
+      } catch {
+        // Auto-location is a convenience; the area picker still works.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.loaded, history.autoLocation]);
+
+  const newChat = () => {
+    abortRef.current?.abort();
+    stopSpeaking();
+    setSpeakingIndex(null);
+    setMessages([]);
+    setError("");
+    setDraft("");
+    setConversationId(newConversationId());
+  };
+
+  const openConversation = (id: string) => {
+    const found = history.conversations.find((c) => c.id === id);
+    if (!found) return;
+    abortRef.current?.abort();
+    stopSpeaking();
+    setSpeakingIndex(null);
+    setMessages(found.messages);
+    setConversationId(found.id);
+    setError("");
+    setHistoryOpen(false);
+  };
+
+  const toggleSpeak = (index: number, message: Message) => {
+    if (speakingIndex === index) {
+      stopSpeaking();
+      setSpeakingIndex(null);
+      return;
+    }
+    setSpeakingIndex(index);
+    readAloud(plainAnswer(message), () => setSpeakingIndex((current) => (current === index ? null : current)));
+  };
 
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
@@ -110,7 +200,15 @@ export default function MapAiScreen() {
       } finally {
         abortRef.current = null;
         const reply = finalReply as AssistantReply | null;
-        if (reply) setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
+        if (reply) {
+          setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
+          if (useMapAiHistory.getState().speakAnswers) {
+            // The question was appended above, so the answer lands at messages.length + 1.
+            const index = messages.length + 1;
+            setSpeakingIndex(index);
+            readAloud(plainAnswer({ role: "assistant", text: reply.answer, reply }), () => setSpeakingIndex((current) => (current === index ? null : current)));
+          }
+        }
         else if (answerText) setMessages((prev) => [...prev, { role: "assistant", text: answerText, reply: null }]);
         setStreaming(false);
         setStatusLine("");
@@ -120,7 +218,18 @@ export default function MapAiScreen() {
     [messages, streaming, location],
   );
 
+  sendRef.current = (q: string) => void send(q);
   const stop = () => abortRef.current?.abort();
+  const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
+  const retry = () => {
+    if (!lastQuestion || streaming) return;
+    // Drop the last exchange and ask again.
+    setMessages((prev) => {
+      const at = prev.map((m) => m.role).lastIndexOf("user");
+      return at >= 0 ? prev.slice(0, at) : prev;
+    });
+    setTimeout(() => sendRef.current(lastQuestion), 0);
+  };
 
   const useMyLocation = useCallback(async () => {
     setLocationNote("");
@@ -162,7 +271,15 @@ export default function MapAiScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <DetailHeader title="Map AI" />
+      <DetailHeader
+        title="Map AI"
+        right={
+          <View style={styles.headerActions}>
+            <IconButton icon="time-outline" label="Past conversations" tone="light" dot={false} onPress={() => setHistoryOpen(true)} />
+            {messages.length ? <IconButton icon="create-outline" label="New conversation" tone="light" onPress={newChat} /> : null}
+          </View>
+        }
+      />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.thread, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md }]}
@@ -213,6 +330,45 @@ export default function MapAiScreen() {
                   {message.text}
                 </AppText>
                 {message.reply ? <AnswerBody reply={message.reply} onFollowUp={(q) => void send(q)} /> : null}
+                <View style={styles.answerActions}>
+                  {message.reply?.cached ? (
+                    <View style={styles.instant} accessibilityLabel="Instant answer from recent questions">
+                      <Ionicons name="flash" size={11} color={colors.success} />
+                      <AppText variant="caption" style={styles.instantText}>
+                        Instant
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <View style={styles.flex} />
+                  <Pressable onPress={() => toggleSpeak(index, message)} hitSlop={8} accessibilityRole="button" accessibilityLabel={speakingIndex === index ? "Stop reading" : "Read answer aloud"} style={styles.answerAction}>
+                    <Ionicons name={speakingIndex === index ? "stop-circle-outline" : "volume-high-outline"} size={17} color={colors.royalSteel} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      void Clipboard.setStringAsync(plainAnswer(message)).then(() => showToast("Answer copied", { icon: "copy-outline" }));
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy answer"
+                    style={styles.answerAction}
+                  >
+                    <Ionicons name="copy-outline" size={16} color={colors.royalSteel} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => openShare({ title: "Map AI · EPE LAWA", url: siteLink("/map"), text: plainAnswer(message) })}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share answer"
+                    style={styles.answerAction}
+                  >
+                    <Ionicons name="share-social-outline" size={16} color={colors.royalSteel} />
+                  </Pressable>
+                  {index === messages.length - 1 && !streaming ? (
+                    <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask again" style={styles.answerAction}>
+                      <Ionicons name="refresh" size={16} color={colors.royalSteel} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             </View>
           ),
@@ -244,6 +400,13 @@ export default function MapAiScreen() {
             <AppText variant="small" tone="danger" style={styles.flex}>
               {error}
             </AppText>
+            {lastQuestion && !streaming ? (
+              <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Try again">
+                <AppText variant="small" tone="accent" style={styles.bold}>
+                  Try again
+                </AppText>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -265,6 +428,24 @@ export default function MapAiScreen() {
               {location ? location.label : "Use my location"}
             </AppText>
           </Pressable>
+          <Pressable
+            onPress={() => {
+              const next = !history.autoLocation;
+              haptic.select();
+              history.setPref("autoLocation", next);
+              if (next && !location) void useMyLocation();
+              showToast(next ? "Auto-location on — Map AI will use your approximate area each time" : "Auto-location off", { icon: next ? "locate" : "locate-outline" });
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: history.autoLocation }}
+            accessibilityLabel="Always use my location"
+            style={[styles.locationPill, history.autoLocation && styles.pillOn]}
+          >
+            <Ionicons name={history.autoLocation ? "flash" : "flash-outline"} size={13} color={history.autoLocation ? colors.white : colors.royalSteel} />
+            <AppText variant="caption" tone={history.autoLocation ? "inverse" : "accent"} style={styles.bold}>
+              Auto
+            </AppText>
+          </Pressable>
           <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel="Choose an area" style={styles.locationPill}>
             <Ionicons name="map-outline" size={14} color={colors.royalSteel} />
             <AppText variant="caption" tone="accent" style={styles.bold}>
@@ -272,6 +453,19 @@ export default function MapAiScreen() {
             </AppText>
           </Pressable>
         </View>
+        {voice.error ? (
+          <AppText variant="caption" tone="muted" onPress={voice.clearError}>
+            {voice.error}
+          </AppText>
+        ) : null}
+        {voice.state === "listening" ? (
+          <View style={styles.listening} accessibilityLiveRegion="polite">
+            <View style={styles.recDot} />
+            <AppText variant="caption" tone="danger" style={styles.bold}>
+              Listening… speak your question, it sends when you stop
+            </AppText>
+          </View>
+        ) : null}
         {locationNote ? (
           <AppText variant="caption" tone="muted">
             {locationNote}
@@ -295,9 +489,25 @@ export default function MapAiScreen() {
             <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop answer" style={[styles.send, styles.stop]}>
               <Ionicons name="stop" size={16} color={colors.white} />
             </Pressable>
-          ) : (
-            <Pressable onPress={() => void send(draft)} disabled={!draft.trim()} accessibilityRole="button" accessibilityLabel="Send question" style={[styles.send, !draft.trim() && styles.sendOff]}>
+          ) : voice.state === "listening" ? (
+            <Pressable onPress={voice.stop} accessibilityRole="button" accessibilityLabel="Stop listening" style={[styles.send, styles.stop]}>
+              <Ionicons name="mic" size={20} color={colors.white} />
+            </Pressable>
+          ) : draft.trim() ? (
+            <Pressable onPress={() => void send(draft)} accessibilityRole="button" accessibilityLabel="Send question" style={styles.send}>
               <Ionicons name="arrow-up" size={20} color={colors.white} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => {
+                haptic.tap();
+                void voice.start();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Ask with your voice"
+              style={[styles.send, styles.mic]}
+            >
+              <Ionicons name="mic-outline" size={21} color={colors.white} />
             </Pressable>
           )}
         </View>
@@ -329,6 +539,86 @@ export default function MapAiScreen() {
           </ScrollView>
         </View>
       </Sheet>
+      <Sheet visible={historyOpen} onClose={() => setHistoryOpen(false)} title="Past conversations" subtitle="Saved on this phone only. Your location is never saved.">
+        <View style={styles.sheetBody}>
+          <Pressable
+            onPress={() => {
+              history.setPref("speakAnswers", !history.speakAnswers);
+              haptic.select();
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: history.speakAnswers }}
+            style={styles.prefRow}
+          >
+            <Ionicons name="volume-high-outline" size={18} color={colors.royalSteel} />
+            <AppText variant="body" style={styles.flex}>
+              Read answers aloud automatically
+            </AppText>
+            <Ionicons name={history.speakAnswers ? "toggle" : "toggle-outline"} size={30} color={history.speakAnswers ? colors.royalSteel : colors.silver} />
+          </Pressable>
+          {history.conversations.length === 0 ? (
+            <View style={styles.historyEmpty}>
+              <Ionicons name="chatbubbles-outline" size={28} color={colors.silver} />
+              <AppText variant="subtitle">No past conversations yet</AppText>
+              <AppText variant="small" tone="muted" style={styles.centerText}>
+                Questions you ask Map AI will be kept here so you can pick them up again — even offline.
+              </AppText>
+            </View>
+          ) : (
+            <ScrollView style={styles.areaList} keyboardShouldPersistTaps="handled">
+              {history.conversations.map((c, i) => {
+                const bucket = historyBucket(c.updatedAt);
+                const showBucket = i === 0 || historyBucket(history.conversations[i - 1]!.updatedAt) !== bucket;
+                return (
+                  <View key={c.id}>
+                    {showBucket ? (
+                      <AppText variant="overline" tone="accent" style={styles.bucket}>
+                        {bucket}
+                      </AppText>
+                    ) : null}
+                    <Pressable
+                      onPress={() => openConversation(c.id)}
+                      onLongPress={() => {
+                        haptic.warning();
+                        void confirmDialog({ title: "Delete this conversation?", message: c.title, confirmLabel: "Delete", destructive: true, icon: "trash-outline" }).then((ok) => {
+                          if (ok) history.remove(c.id);
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityHint="Long-press to delete"
+                      style={[styles.area, c.id === conversationId && styles.areaCurrent]}
+                    >
+                      <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.royalSteel} />
+                      <View style={styles.flex}>
+                        <AppText variant="body" numberOfLines={1}>
+                          {c.title}
+                        </AppText>
+                        <AppText variant="caption">
+                          {Math.ceil(c.messages.length / 2)} {c.messages.length > 2 ? "questions" : "question"} · {relativeTime(new Date(c.updatedAt).toISOString())}
+                        </AppText>
+                      </View>
+                      <Ionicons name="chevron-forward" size={16} color={colors.silver} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+              <Pressable
+                onPress={() => {
+                  void confirmDialog({ title: "Clear all conversations?", message: "This removes Map AI history from this phone.", confirmLabel: "Clear all", destructive: true, icon: "trash-outline" }).then((ok) => {
+                    if (ok) history.clear();
+                  });
+                }}
+                accessibilityRole="button"
+                style={styles.clearAll}
+              >
+                <AppText variant="small" tone="danger" style={styles.bold}>
+                  Clear all
+                </AppText>
+              </Pressable>
+            </ScrollView>
+          )}
+        </View>
+      </Sheet>
     </KeyboardAvoidingView>
   );
 }
@@ -358,7 +648,24 @@ const styles = StyleSheet.create({
   send: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   sendOff: { backgroundColor: colors.silver },
   stop: { backgroundColor: colors.danger },
+  mic: { backgroundColor: colors.navy },
+  headerActions: { flexDirection: "row", gap: spacing.xs },
+  answerActions: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: 2 },
+  answerAction: { minWidth: 28, minHeight: 28, alignItems: "center", justifyContent: "center" },
+  instant: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.successSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8 },
+  instantText: { color: colors.success, fontWeight: "800", fontSize: 10 },
+  pillOn: { backgroundColor: colors.royalSteel },
+  listening: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
+  prefRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
+  historyEmpty: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xl },
+  centerText: { textAlign: "center" },
+  bucket: { marginTop: spacing.md },
+  areaCurrent: { backgroundColor: colors.mist },
+  clearAll: { alignItems: "center", paddingVertical: spacing.lg },
   sheetBody: { gap: spacing.md, flexShrink: 1 },
   areaList: { flexGrow: 0 },
   area: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

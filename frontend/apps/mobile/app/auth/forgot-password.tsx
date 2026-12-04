@@ -214,3 +214,5 @@ const styles = StyleSheet.create({
   doneIcon: { alignSelf: "center", width: 72, height: 72, borderRadius: 36, backgroundColor: colors.successSoft, alignItems: "center", justifyContent: "center" },
   web: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36 },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";
