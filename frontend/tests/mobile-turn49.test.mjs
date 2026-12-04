@@ -25,10 +25,14 @@ test("offline mode keeps only successful public reads, throttled and size-capped
   assert.ok(mobile("src/lib/query-client.ts").includes("gcTime: 24 * 60 * 60 * 1000"));
 });
 
-test("maintenance mode follows the website switch with a light poll", () => {
+test("maintenance mode follows the website switch in real time, without polling", () => {
   const gate = mobile("src/features/maintenance/maintenance.tsx");
   assert.ok(gate.includes('rpc("maintenance_status")'));
-  assert.ok(gate.includes("refetchInterval: (query) => (query.state.data ? 60 * 1000 : 5 * 60 * 1000)"));
+  assert.ok(gate.includes('.on("broadcast", { event: "maintenance" }'));
+  assert.ok(gate.includes('MAINTENANCE_TOPIC = "site-status"'));
+  assert.ok(gate.includes("refetchInterval: false"), "no timer-based polling");
+  const sql = repo("backend/supabase/migrations/20261214100000_maintenance_realtime.sql");
+  assert.ok(sql.includes("realtime.send(") && sql.includes("'site-status'") && sql.includes("after insert or update on public.site_maintenance"));
   assert.ok(gate.includes("if (status.data !== true) return null;"), "offline or a failed check never locks readers out");
 });
 
