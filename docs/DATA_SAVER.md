@@ -21,6 +21,13 @@ A saving for an activity is shown only when **this phone** has measured that act
 The figure is `1 − (MB per hour with Saver) / (MB per hour without)`. Until then the screen says "not measured yet".
 Code: `src/features/data/usage-core.ts` (`measuredSaving`, `MIN_RATE_SECONDS`), unit-tested in `frontend/tests/mobile-data.test.mjs`.
 
+## When Data Saver is on
+
+- When the person turns it on (Account › Data usage, or Account › Data saver).
+- **By itself on mobile data** (and on hotspots Android marks as metered), unless the person
+  turns off "Turn on by itself on mobile data". This is on for everyone at first.
+  Code: `effective()` in `src/features/data/saver.ts`; the network type comes from NetInfo.
+
 ## What Data Saver changes
 
 | Area | Normal | Data Saver | Trade-off |
@@ -31,7 +38,8 @@ Code: `src/features/data/usage-core.ts` (`measuredSaving`, `MIN_RATE_SECONDS`), 
 | Other video | — | Never autoplays | One extra tap |
 | Radio | Station stream (128–192 kbit/s MP3) | Our relay, 32 kbit/s mono HE-AAC (`infra/radio-relay`), when configured | Mono, AM-radio-like treble |
 | Caching | 2 min freshness, refresh on focus/reconnect | 15 min freshness, no refresh on focus/reconnect | News appears a few minutes later |
-| Background | Trending refreshes every 5 min | No timed refresh | Pull to refresh instead |
+| Background | Trending and breaking news refresh every 5 min | No timed refresh | Pull to refresh instead |
+| Failed requests | Tried up to 3 more times | Tried once more | Pull to refresh after a bad signal |
 
 ## Measured so far
 

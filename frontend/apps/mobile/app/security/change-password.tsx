@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +13,7 @@ import { PasswordMeter } from "../../src/components/auth/password-meter";
 import { changePassword } from "../../src/features/auth/account";
 import { useAuth } from "../../src/stores/auth";
 import { haptic } from "../../src/lib/haptics";
+import { updateSavedPassword } from "../../src/features/auth/remember";
 
 function Eye({ shown, toggle }: { shown: boolean; toggle: () => void }) {
   return (
@@ -55,6 +57,7 @@ export default function ChangePasswordScreen() {
       return;
     }
     haptic.success();
+    void updateSavedPassword(next);
     setDone(result.message || "Your password has been changed. Your other devices have been signed out.");
   };
 

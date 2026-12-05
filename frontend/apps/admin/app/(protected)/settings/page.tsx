@@ -79,7 +79,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className={styles.pauseArt} aria-hidden="true"><WrenchIcon size={30} /></div>
       <div className={styles.pauseBody}>
         <h2>Website maintenance</h2>
-        <p>Pause the public website while improvements are underway. Staff workspaces stay reachable.</p>
+        <p>Pause the public website while improvements are underway. Staff pages and the Android app keep working. When you turn it on, everyone with the app or alerts switched on gets a push notification.</p>
         <p className="ui-muted" aria-live="polite">
           Current status: <strong>{maintenance ? (maintenance.enabled ? "On" : "Off") : "Unavailable"}</strong>
         </p>
@@ -91,6 +91,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <form action={setMaintenance}>
             <input type="hidden" name="enabled" value={String(!maintenance.enabled)} />
             <input type="hidden" name="revision" value={maintenance.revision} />
+            {maintenance.enabled ? null : (
+              <label className={styles.note}>
+                Message for app users (optional)
+                <input name="note" maxLength={160} placeholder="For example: back by 3pm" autoComplete="off" />
+              </label>
+            )}
             <BusySubmit
               className="btn-primary"
               pendingLabel={maintenance.enabled ? "Turning off…" : "Turning on…"}

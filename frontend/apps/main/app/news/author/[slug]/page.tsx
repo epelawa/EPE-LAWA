@@ -57,7 +57,6 @@ export default async function AuthorPage({ params, searchParams }: Props & { sea
   return <PageFrame className={`${styles.newsPage} ui-stack`}>
     <header className={styles.pageHeader}>
       <div className={styles.headingCopy}>
-        <p className={styles.kicker}>Newsroom byline</p>
         <h1 className={styles.pageTitle}>{authorName}</h1>
         <p className={styles.pageDescription}>Published reporting filed under this byline{stories.length ? ` · ${stories.length} on this page` : ""}.</p>
       </div>

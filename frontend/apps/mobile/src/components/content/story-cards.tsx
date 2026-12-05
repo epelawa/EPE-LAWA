@@ -114,7 +114,7 @@ export function StoryRow({ story, rank }: { story: StoryLike; rank?: number }) {
         {story.is_breaking ? (
           <View style={styles.breakingLine}>
             <View style={styles.liveDot} />
-            <AppText variant="overline" style={{ color: colors.live }}>
+            <AppText variant="label" style={{ color: colors.live }}>
               Breaking
             </AppText>
           </View>

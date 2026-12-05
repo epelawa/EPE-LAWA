@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { GoogleButton } from "../../src/components/auth/google-button";
 import { Ionicons } from "@expo/vector-icons";
-import * as SecureStore from "expo-secure-store";
 import { colors, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { TextField } from "../../src/components/ui/text-field";
@@ -16,8 +15,7 @@ import { siteLink } from "../../src/lib/config";
 import { openInApp } from "../../src/lib/browser";
 import { haptic } from "../../src/lib/haptics";
 
-/** Only the address is remembered (never the password), so returning members just type it. */
-const LAST_EMAIL_KEY = "epelawa.auth.last-email";
+import { forgetSavedLogin, lastEmail, loadSavedLogin, saveLogin } from "../../src/features/auth/remember";
 
 /** A quick side-to-side nudge when sign-in fails. */
 function useShake() {
@@ -45,43 +43,76 @@ export default function SignInScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remember, setRemember] = useState(true);
+  const [auto, setAuto] = useState(false);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const autoTried = useRef(false);
   const { style: shakeStyle, shake } = useShake();
-
-  useEffect(() => {
-    void SecureStore.getItemAsync(LAST_EMAIL_KEY)
-      .then((saved) => {
-        if (saved) setEmail((current) => current || saved);
-      })
-      .catch(() => undefined);
-  }, []);
 
   const emailOk = /\S+@\S+\.\S+/.test(email.trim());
   const valid = emailOk && password.length > 0;
 
-  const submit = async () => {
-    if (!valid || busy) return;
+  const submit = async (override?: { email: string; password: string }) => {
+    const useEmail = override?.email ?? email;
+    const usePassword = override?.password ?? password;
+    if (busy || !/\S+@\S+\.\S+/.test(useEmail.trim()) || !usePassword) return;
     setBusy(true);
     setError(null);
-    const result = await signIn(email, password);
+    const result = await signIn(useEmail, usePassword);
     setBusy(false);
+    setAuto(false);
     if (!result.ok) {
       haptic.error();
       shake();
-      setError(result.message);
+      // A saved password that no longer works is removed, so it is never retried.
+      if (override) await forgetSavedLogin();
+      setError(override ? `${result.message} Type your password to sign in again.` : result.message);
+      if (override) setPassword("");
       return;
     }
     haptic.success();
-    void SecureStore.setItemAsync(LAST_EMAIL_KEY, email.trim().toLowerCase()).catch(() => undefined);
+    if (remember) void saveLogin(useEmail, usePassword);
+    else void forgetSavedLogin();
     const intent = consumePendingIntent();
     if (intent) router.replace(intent);
     else if (router.canGoBack()) router.back();
     else router.replace("/(tabs)/home");
   };
 
+  // Remember me: fill in the saved email and password and sign in on our own.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const saved = await loadSavedLogin();
+      if (!alive) return;
+      if (!saved) {
+        const known = await lastEmail();
+        if (alive && known) setEmail((current) => current || known);
+        return;
+      }
+      setEmail(saved.email);
+      setPassword(saved.password);
+      if (autoTried.current) return;
+      autoTried.current = true;
+      setAuto(true);
+      await submit(saved);
+    })();
+    return () => {
+      alive = false;
+    };
+    // Runs once when the screen opens.
+  }, []);
+
+  const useAnotherAccount = () => {
+    void forgetSavedLogin();
+    setAuto(false);
+    setEmail("");
+    setPassword("");
+    setError(null);
+  };
+
   return (
     <AuthShell
-      eyebrow="EPE LAWA account"
       title="Welcome back"
       subtitle="Sign in to post in the Village Square, react to stories and get alerts on your account."
       onClose={goBack}
@@ -146,6 +177,22 @@ export default function SignInScreen() {
             </Pressable>
           }
         />
+        <Pressable
+          onPress={() => setRemember((v) => !v)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember }}
+          accessibilityLabel="Remember me on this phone"
+          style={styles.remember}
+        >
+          <Ionicons name={remember ? "checkbox" : "square-outline"} size={20} color={remember ? colors.royalSteel : colors.inkMuted} />
+          <AppText variant="small" style={styles.flex}>Remember me on this phone</AppText>
+        </Pressable>
+        {auto ? (
+          <View style={styles.autoNote} accessibilityLiveRegion="polite">
+            <Ionicons name="finger-print-outline" size={18} color={colors.royalSteel} />
+            <AppText variant="small" style={styles.flex}>Signing you in as {email}…</AppText>
+          </View>
+        ) : null}
         <Pressable onPress={() => router.push({ pathname: "/auth/forgot-password", params: emailOk ? { email: email.trim() } : {} })} accessibilityRole="link" style={styles.forgot}>
           <AppText variant="small" tone="accent" style={styles.bold}>
             Forgot password?
@@ -188,6 +235,14 @@ export default function SignInScreen() {
             Create a free account
           </AppText>
         </Pressable>
+
+        {email || password ? (
+          <Pressable onPress={useAnotherAccount} accessibilityRole="button" style={styles.forgot}>
+            <AppText variant="small" tone="accent" style={styles.bold}>
+              Use another account
+            </AppText>
+          </Pressable>
+        ) : null}
       </Animated.View>
     </AuthShell>
   );
@@ -198,6 +253,8 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   pressed: { opacity: 0.9 },
   form: { gap: spacing.md },
+  remember: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 40 },
+  autoNote: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.mist },
   forgot: { alignSelf: "flex-end", minHeight: 32, justifyContent: "center" },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
   submitWrap: { borderRadius: 26, overflow: "hidden" },

@@ -30,7 +30,7 @@ a.badgeCategory:hover { border-color: var(--ep-primary); color: var(--ep-link); 
 .cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cardBadges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .cardBody { display: grid; gap: 6px; min-width: 0; }
-.cardCategory { margin: 0; color: var(--ep-link); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.cardCategory { margin: 0; color: var(--ep-link); font-size: 12px; font-weight: 700; letter-spacing: normal; text-transform: none; }
 .cardName { margin: 0; font-size: clamp(1.0625rem, 1.2vw + .7rem, 1.1875rem); line-height: 1.3; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .cardName a { color: var(--ep-text); text-decoration: none; }
 .cardName a:focus-visible { outline: none; }

@@ -6,23 +6,16 @@ import { AppText } from "./text";
 /** Section title with an optional "See all" action. */
 export function SectionHeader({
   title,
-  overline,
   actionLabel = "See all",
   onAction,
 }: {
   title: string;
-  overline?: string;
   actionLabel?: string;
   onAction?: () => void;
 }) {
   return (
     <View style={styles.row}>
       <View style={styles.copy}>
-        {overline ? (
-          <AppText variant="overline" tone="accent">
-            {overline}
-          </AppText>
-        ) : null}
         <AppText variant="headline" accessibilityRole="header">
           {title}
         </AppText>

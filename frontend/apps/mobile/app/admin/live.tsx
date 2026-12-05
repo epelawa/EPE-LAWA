@@ -38,7 +38,7 @@ const StudioWebView = WebView as unknown as ComponentType<WebViewProps & { ref?:
 
 export default function AdminLive() {
   return (
-    <AdminGate capability="article.publish">
+    <AdminGate capability="admin.access">
       <Studio />
     </AdminGate>
   );
@@ -282,7 +282,7 @@ function Studio() {
   return (
     <AdminScreen title="Live studio" subtitle="Back camera · straight to the website and the app" onRefresh={refresh}>
       {notice ? <Banner tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} /> : null}
-      {!state.data.configured ? <Banner tone="warning" text="Cloudflare Stream is not connected on the server yet, so going live is unavailable. The owner can finish the setup on the website." /> : null}
+      {!state.data.configured ? <Banner tone="warning" text="The video service is not set up yet, so going live is not possible. The owner can finish the setup on the website." /> : null}
 
       <View style={[styles.monitor, status === "live" && styles.monitorLive]}>
         {broadcast || pending ? (
@@ -348,7 +348,7 @@ function Studio() {
             <>
               <ToggleRow label="Push alert “EPE LAWA is live”" note="Sent to everyone with news alerts on" value={alert} onChange={setAlert} />
               <Button label={busy === "live" ? "Going live…" : "Go live"} icon="radio" loading={busy === "live"} disabled={!canGoLive || busy !== null} onPress={() => void goLive()} fullWidth />
-              {!canGoLive && cameraOn ? <Meta>Waiting for Cloudflare to receive your camera…</Meta> : null}
+              {!canGoLive && cameraOn ? <Meta>Connecting your camera…</Meta> : null}
             </>
           ) : null}
 

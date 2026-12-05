@@ -4,7 +4,8 @@
  * nearest hospital or police station. Nothing is sent to EPE LAWA.
  */
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
@@ -111,7 +112,7 @@ export default function EmergencyScreen() {
         </Pressable>
 
         <View style={styles.group}>
-          <AppText variant="overline" tone="muted">Find help nearby with Map AI</AppText>
+          <AppText variant="label" tone="muted">Find help nearby with Map AI</AppText>
           {NEARBY.map((item) => (
             <Pressable
               key={item.label}

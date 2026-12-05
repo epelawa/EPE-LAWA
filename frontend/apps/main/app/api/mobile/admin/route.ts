@@ -10,10 +10,13 @@ import { cronDatabase } from "../../../../lib/cron-database";
 import { fanoutPush } from "../../../../lib/push-fanout";
 import { sendTicketEmail } from "../../../../lib/support/tickets";
 import { SUPPORT_STATUSES } from "../../../../lib/support/rules";
-import { MOBILE_ADMIN_ACTIONS, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
+import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
+import { runDanger, type DangerAction } from "../../../../../admin/lib/danger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The danger zone may take up to 45 seconds on a big bucket.
+export const maxDuration = 60;
 
 /**
  * Admin mode of the Android app. Only the actions that need a server secret live
@@ -159,6 +162,20 @@ async function supportReply(body: Record<string, unknown>) {
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 
+async function allowedFor(action: MobileAdminAction): Promise<boolean> {
+  const db = await createStaffClient();
+  const needed = capabilityFor(action);
+  const { data, error } = needed === "owner"
+    ? await db.rpc("staff_roles_authorized")
+    : await db.rpc("has_capability", { p_capability: needed });
+  if (!error && data === true) return true;
+  if (needed === "moderation.review") {
+    const full = await db.rpc("has_capability", { p_capability: "admin.access" });
+    return !full.error && full.data === true;
+  }
+  return false;
+}
+
 async function run(action: MobileAdminAction, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const id = str(body, "id", 40);
   switch (action) {
@@ -189,6 +206,11 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "live.recording-delete": return result((await deleteRecording(form({ uid: str(body, "uid", 40) }))).status);
     case "alerts.send": return await sendAlert(body);
     case "support.reply": return await supportReply(body);
+    case "danger.files":
+    case "danger.backups":
+    case "danger.news":
+    case "danger.data":
+      return await runDanger(await createStaffClient(), action.slice("danger.".length) as DangerAction, body.confirm);
   }
 }
 
@@ -212,7 +234,11 @@ export async function POST(request: Request): Promise<Response> {
   const access = await getAdminAccessForToken(token);
   if (!access.allowed) return reply(403, { ok: false, message: "This account does not have admin access." });
   try {
-    return reply(200, await runWithStaffToken(token, () => run(action as MobileAdminAction, body)));
+    return reply(200, await runWithStaffToken(token, async () => {
+      // Each role sees only its own tools; the server checks the same thing.
+      if (!(await allowedFor(action as MobileAdminAction))) return { ok: false, message: "Your role does not allow this." };
+      return await run(action as MobileAdminAction, body);
+    }));
   } catch {
     return reply(500, { ok: false, message: "Something went wrong on the server. Try again in a moment." });
   }

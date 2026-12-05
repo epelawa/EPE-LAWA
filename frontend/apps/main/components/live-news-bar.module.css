@@ -66,8 +66,8 @@
   padding: 0 0.8rem;
   background: #ffd24a;
   color: #0b0b0d;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: normal;
   font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;

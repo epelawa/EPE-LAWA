@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { clock, formatBytes, linkText, nearCutOff } from "../apps/mobile/src/features/admin/live/studio-core.ts";
 import { parseWhepEvent, whepHtml, whepUrlFromIframe } from "../apps/mobile/src/features/live/whep-page.ts";
 import { commandScript, parseStudioEvent, studioHtml } from "../apps/mobile/src/features/admin/live/studio-page.ts";
-import { MOBILE_ADMIN_ACTIONS, cleanAppLink } from "../apps/main/lib/mobile-admin.ts";
+import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink } from "../apps/main/lib/mobile-admin.ts";
 
 const root = fileURLToPath(new URL("../apps/", import.meta.url));
 const read = (path) => readFileSync(root + path, "utf8");
@@ -54,7 +54,7 @@ test("the in-app studio uses only the back camera and talks to React Native thro
   assert.match(screen, /PermissionsAndroid\.PERMISSIONS\.RECORD_AUDIO/);
   assert.match(screen, /usePreventRemove/);
   assert.match(screen, /activateKeepAwakeAsync/);
-  assert.match(screen, /AdminGate capability="article\.publish"/);
+  assert.match(screen, /AdminGate capability="admin\.access"/);
 });
 
 test("admin mode starts on the member side and is switched from Account", () => {
@@ -76,7 +76,7 @@ test("every admin screen is gated, has an error boundary and the dashboard's rou
   for (const file of files) {
     const source = readFileSync(dir + file, "utf8");
     assert.match(source, /ErrorBoundary/, file);
-    if (file !== "_layout.tsx") assert.match(source, /<AdminGate capability=/, file);
+    if (file !== "_layout.tsx") assert.match(source, /<AdminGate( capability="[a-z.]+")?>/, file);
   }
   const home = read("mobile/app/admin/index.tsx");
   for (const [, route] of home.matchAll(/go\("\/admin\/([a-z-]+)"\)/g)) {
@@ -96,6 +96,30 @@ test("mobile admin API: bearer token, admin access re-checked, unchanged website
   assert.match(route, /getAdminAccessForToken\(token\)/);
   assert.match(route, /runWithStaffToken\(token/);
   assert.match(route, /"cache-control": "no-store"/);
+  assert.match(route, /allowedFor\(action as MobileAdminAction\)/);
+  assert.equal(capabilityFor("danger.data"), "owner");
+  assert.equal(capabilityFor("alerts.send"), "owner");
+  assert.equal(capabilityFor("support.reply"), "moderation.review");
+  assert.equal(capabilityFor("live.go"), "admin.access");
+});
+
+test("roles: each staff member sees only their own admin tools, in the app and on the website", () => {
+  const mode = read("mobile/src/features/admin/mode.ts");
+  assert.match(mode, /staff_my_capabilities/);
+  assert.match(mode, /capabilities\["admin\.access"\] === true \|\| capabilities\[capability\] === true/);
+  for (const file of ["members.tsx", "staff.tsx", "alerts.tsx", "danger.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="staff\.roles\.manage"/, file);
+  assert.match(read("mobile/app/admin/members.tsx"), /staff_member_elevate/);
+  assert.match(read("mobile/app/admin/staff.tsx"), /staff_member_demote/);
+  assert.match(read("admin/proxy.ts"), /x-epe-lawa-admin-route/);
+});
+
+test("admin decisions made offline are kept on the phone and sent when back online", () => {
+  const queue = read("mobile/src/features/admin/offline-queue.ts");
+  assert.match(queue, /onlineManager\.subscribe/);
+  assert.match(queue, /readJson|writeJson/);
+  assert.doesNotMatch(queue, /admin_danger|staff_member_|admin_member_delete|alerts\.send|live\./);
+  const api = read("mobile/src/features/admin/api.ts");
+  assert.match(api, /QUEUEABLE_RPCS\.has\(name\)/);
 });
 
 test("the website studio has no encoder option and opens the back camera by default", () => {

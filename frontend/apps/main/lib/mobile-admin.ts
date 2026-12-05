@@ -22,6 +22,10 @@ export const MOBILE_ADMIN_ACTIONS = [
   "live.recording-delete",
   "alerts.send",
   "support.reply",
+  "danger.files",
+  "danger.backups",
+  "danger.news",
+  "danger.data",
 ] as const;
 
 export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];
@@ -38,4 +42,14 @@ export function cleanAppLink(raw: string): string | undefined {
     // not a URL
   }
   return undefined;
+}
+
+/**
+ * What each action needs, checked on the server before it runs (the database and
+ * the website actions check again). Owner-only actions check staff_roles_authorized.
+ */
+export function capabilityFor(action: MobileAdminAction): "owner" | "admin.access" | "moderation.review" {
+  if (action.startsWith("danger.") || action === "alerts.send") return "owner";
+  if (action === "support.reply") return "moderation.review";
+  return "admin.access";
 }

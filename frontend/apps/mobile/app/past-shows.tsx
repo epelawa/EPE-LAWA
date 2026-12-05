@@ -32,7 +32,7 @@ function NowPlaying() {
     <View style={styles.player}>
       <View style={styles.playerTop}>
         <View style={{ flex: 1 }}>
-          <AppText variant="overline" tone="inverseMuted">Playing offline · no data</AppText>
+          <AppText variant="label" tone="inverseMuted">Playing offline · no data</AppText>
           <AppText variant="subtitle" tone="inverse" numberOfLines={1}>{saved.title}</AppText>
         </View>
         <Pressable onPress={() => { haptic.select(); stop(); }} accessibilityRole="button" accessibilityLabel="Stop" hitSlop={10} style={styles.playerClose}>

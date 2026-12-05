@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,6 +14,7 @@ import { disablePushDevice } from "../../src/features/notifications/service";
 import { useNotificationStore } from "../../src/features/notifications/store";
 import { memberEmail, useAuth } from "../../src/stores/auth";
 import { haptic } from "../../src/lib/haptics";
+import { forgetSavedLogin } from "../../src/features/auth/remember";
 
 const GONE = [
   "Your sign-in, profile, handle and photo",
@@ -57,6 +59,7 @@ export default function DeleteAccountScreen() {
       return;
     }
     haptic.warning();
+    await forgetSavedLogin();
     await useNotificationStore.getState().save({ enabled: false });
     await signOut();
     setDeleted(true);

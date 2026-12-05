@@ -1,4 +1,5 @@
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
@@ -82,7 +83,7 @@ export default function PersonScreen() {
         <View style={styles.body}>
           {p.biography ? (
             <View style={styles.card}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 Biography
               </AppText>
               <AppText variant="body" tone="soft" selectable>
@@ -98,7 +99,7 @@ export default function PersonScreen() {
 
           {p.offices.length > 0 ? (
             <View style={styles.card}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 Public offices
               </AppText>
               {p.offices.map((office, index) => (
@@ -119,7 +120,7 @@ export default function PersonScreen() {
 
           {p.sources.length > 0 ? (
             <View style={styles.card}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 Sources
               </AppText>
               {p.sources.map((source) => {

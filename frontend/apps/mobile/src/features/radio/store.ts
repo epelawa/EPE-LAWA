@@ -28,7 +28,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { create } from "zustand";
 import { STATIONS, lowDataUrl, stationById, stationLabel, type RadioStation, type StationId } from "./stations";
 import { RADIO_LOW_DATA_BASE } from "../../lib/config";
-import { usePrefs } from "../library/prefs";
+import { dataSaverOn } from "../data/saver";
 import { readJson, writeJson } from "../../lib/storage";
 
 export type PlaybackStatus = "idle" | "connecting" | "playing" | "paused" | "slow" | "error" | "offline";
@@ -99,7 +99,7 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
     try {
       const player = ensurePlayer(set, get);
       // Data Saver: our 32 kbit/s relay when this build has one (see infra/radio-relay).
-      const low = usePrefs.getState().dataSaver ? lowDataUrl(station, RADIO_LOW_DATA_BASE) : null;
+      const low = dataSaverOn() ? lowDataUrl(station, RADIO_LOW_DATA_BASE) : null;
       set({ lowData: Boolean(low) });
       player.replace({ uri: low ?? station.streamUrl });
       activateLockScreen(player, station);

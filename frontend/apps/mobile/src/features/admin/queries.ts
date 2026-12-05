@@ -4,6 +4,7 @@
  */
 import { supabase } from "../../lib/supabase";
 import { can, type Capabilities } from "./mode";
+import { AdminError, refusal } from "./api";
 
 export type AdminCounts = {
   forumReports: number | null;
@@ -57,4 +58,40 @@ export async function fetchOnAir(): Promise<OnAir> {
   if (error || !Array.isArray(data)) return null;
   const list = data as Array<NonNullable<OnAir>>;
   return list.find((row) => row.status === "live" || row.status === "paused") ?? list[0] ?? null;
+}
+
+export type StaffRole = { id: string; name: string; description: string | null };
+
+/** The preset and custom staff roles, for "Make staff" and "Change role". */
+export async function fetchStaffRoles(): Promise<StaffRole[]> {
+  const { data, error } = await supabase().from("staff_roles").select("id,name,description").order("name").limit(100);
+  if (error) throw new AdminError(refusal(error));
+  const rows = (data ?? []) as StaffRole[];
+  // Full access first, then the limited roles alphabetically.
+  return [...rows].sort((a, b) => (a.name === "Super admin" ? -1 : b.name === "Super admin" ? 1 : a.name.localeCompare(b.name)));
+}
+
+/** Plain words for the database's refusals when changing someone's role or deleting them. */
+export function roleChangeError(message: string | undefined): string {
+  switch (message) {
+    case "role_management_forbidden":
+    case "forbidden":
+      return "Only the owner can change roles or delete accounts.";
+    case "self_assignment_forbidden":
+      return "You cannot change your own role.";
+    case "primary_admin_immutable":
+      return "The owner accounts cannot be changed.";
+    case "member_not_verified":
+      return "This person has not confirmed their email yet. Ask them to confirm it first.";
+    case "role_not_found":
+      return "That role no longer exists. Pull down to refresh.";
+    case "staff_profile_required":
+      return "This person is not staff any more.";
+    case "member_delete_forbidden":
+      return "This account cannot be deleted (it is you or an owner account).";
+    case "member_not_found":
+      return "Already deleted, or the email did not match.";
+    default:
+      return "That did not save. Check your connection and try again.";
+  }
 }

@@ -26,11 +26,11 @@
 .top { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .icon { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .18); }
 .greeting { min-width: 0; flex: 1; overflow: hidden; margin: 0; font-size: .95rem; font-weight: 750; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
-.chip { flex: none; padding: 3px 9px; border: 1px solid rgb(255 255 255 / .35); border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.chip { flex: none; padding: 3px 9px; border: 1px solid rgb(255 255 255 / .35); border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .time { display: flex; align-items: baseline; gap: 2px; margin-top: 4px; font-variant-numeric: tabular-nums; line-height: 1; }
 .hm { font-size: clamp(2.3rem, 5vw, 2.9rem); font-weight: 800; letter-spacing: -.04em; }
 .sec { min-width: 2.3ch; font-size: clamp(1.25rem, 2.6vw, 1.5rem); font-weight: 700; opacity: .82; }
-.ampm { margin-left: 6px; padding: 3px 7px; border-radius: 6px; background: rgb(255 255 255 / .2); font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; align-self: center; }
+.ampm { margin-left: 6px; padding: 3px 7px; border-radius: 6px; background: rgb(255 255 255 / .2); font-size: .8rem; font-weight: 800; letter-spacing: normal; text-transform: none; align-self: center; }
 .date { margin: 2px 0 0; color: rgb(255 255 255 / .88); font-size: .82rem; line-height: 1.4; }
 .zone { white-space: nowrap; }
 .progress { height: 3px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / .2); }

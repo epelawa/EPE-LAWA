@@ -4,7 +4,8 @@
  * around — only "Show results" applies them (one request, not one per tap).
  */
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { ScrollView } from "./scroll";
 import { colors, spacing } from "../../theme";
 import { Sheet } from "./sheet";
 import { Chip } from "./chip";
@@ -42,7 +43,7 @@ export function FilterSheet({
       <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {groups.map((group) => (
           <View key={group.key} style={styles.group}>
-            <AppText variant="overline" tone="muted">
+            <AppText variant="label" tone="muted">
               {group.label}
             </AppText>
             <View style={styles.chips}>

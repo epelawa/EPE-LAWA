@@ -19,7 +19,7 @@ type Listing = ActionResult & { configured?: boolean; recordings?: Recording[] }
 
 export default function AdminRecordings() {
   return (
-    <AdminGate capability="article.publish">
+    <AdminGate capability="admin.access">
       <List />
     </AdminGate>
   );
@@ -40,7 +40,7 @@ function List() {
     <AdminScreen title="Recordings" subtitle="Replays for “Watch again” · kept 30 days" onRefresh={() => list.refetch()}>
       {list.isLoading ? <Loading /> : list.error || (list.data && !list.data.ok) ? <Failed error={list.error ?? new Error(list.data?.message)} onRetry={() => void list.refetch()} /> : (
         <Section title="Last 30 days" count={rows.length}>
-          {list.data?.configured === false ? <Empty icon="cloud-offline-outline" title="Cloudflare Stream is not connected" note="Recordings appear once the owner finishes the setup." /> : null}
+          {list.data?.configured === false ? <Empty icon="cloud-offline-outline" title="Video service not set up yet" note="Recordings appear once the owner finishes the setup on the website." /> : null}
           {list.data?.configured !== false && !rows.length ? <Empty icon="film-outline" title="No recordings yet" note="Broadcasts with “Keep a recording” on are uploaded from the studio after the show." /> : null}
           {rows.map((rec) => (
             <Card key={rec.uid}>
@@ -66,7 +66,7 @@ function List() {
                   size="sm"
                   variant="ghost"
                   disabled={change.isPending}
-                  onPress={() => void confirmDialog({ title: "Delete this recording?", message: "It is removed from Cloudflare and any replay is taken down. This cannot be undone.", confirmLabel: "Delete", destructive: true, icon: "trash-outline" }).then((ok) => { if (ok) change.mutate({ action: "live.recording-delete", body: { uid: rec.uid } }); })}
+                  onPress={() => void confirmDialog({ title: "Delete this recording?", message: "The video is deleted and any replay is taken down. This cannot be undone.", confirmLabel: "Delete", destructive: true, icon: "trash-outline" }).then((ok) => { if (ok) change.mutate({ action: "live.recording-delete", body: { uid: rec.uid } }); })}
                 />
               </Actions>
             </Card>

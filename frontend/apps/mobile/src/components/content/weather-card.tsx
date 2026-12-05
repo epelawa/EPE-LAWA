@@ -25,7 +25,7 @@ export function WeatherCard() {
         <Ionicons name={sky.icon as keyof typeof Ionicons.glyphMap} size={28} color={data.isDay ? colors.warning : colors.royalSteel} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="overline" tone="accent">
+        <AppText variant="label" tone="accent">
           Weather in Epe
         </AppText>
         <AppText variant="subtitle">

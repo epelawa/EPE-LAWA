@@ -50,7 +50,7 @@
 .drawer-heading p:last-child { color:hsl(var(--foreground)); font-size:17px; font-weight:650; }
 .drawer-nav { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; margin:12px -10px; padding:0 10px; scrollbar-width:thin; }
 .drawer-group { padding:12px 0 10px; border-bottom:1px solid hsl(var(--border)); }
-.drawer-group h2,.drawer-account h2 { margin:0 0 6px; color:hsl(var(--muted-foreground)); font-size:11px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+.drawer-group h2,.drawer-account h2 { margin:0 0 6px; color:hsl(var(--muted-foreground)); font-size:11px; font-weight:750; letter-spacing: normal; text-transform: none; }
 .drawer-group__toggle { display:flex; width:100%; min-height:44px; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:0 2px; border:0; background:none; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; text-align:left; cursor:pointer; }
 .drawer-group__toggle svg { flex:0 0 auto; opacity:.8; transition:transform var(--dur-base) var(--ease-out); }
 .drawer-group__toggle[aria-expanded="true"] svg { transform:rotate(180deg); }

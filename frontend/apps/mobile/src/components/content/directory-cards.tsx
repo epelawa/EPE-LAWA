@@ -143,7 +143,7 @@ export function ThreadRow({ thread, unread = false, saved = false }: { thread: T
       <View style={styles.copy}>
         <View style={styles.titleLine}>
           {thread.category_label ? (
-            <AppText variant="overline" tone="accent" numberOfLines={1} style={styles.flexShrink}>
+            <AppText variant="label" tone="accent" numberOfLines={1} style={styles.flexShrink}>
               {thread.category_label}
             </AppText>
           ) : null}

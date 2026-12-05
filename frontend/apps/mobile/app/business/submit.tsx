@@ -8,7 +8,8 @@
  * never loses it.
  */
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Image } from "expo-image";
@@ -270,7 +271,7 @@ export default function SubmitBusiness() {
 function Section({ title, note }: { title: string; note?: string }) {
   return (
     <View style={styles.section}>
-      <AppText variant="overline" tone="accent">
+      <AppText variant="label" tone="accent">
         {title}
       </AppText>
       {note ? (

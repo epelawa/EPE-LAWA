@@ -41,7 +41,7 @@ export function LiveReplays({ active }: { active: boolean }) {
 
   return (
     <View style={styles.box}>
-      <AppText variant="overline" tone="muted">Watch again</AppText>
+      <AppText variant="label" tone="muted">Watch again</AppText>
       <AppText variant="caption" tone="muted">Recent broadcasts. Video uses data — it starts only when you tap.</AppText>
       {list.map((replay) => (
         <RowBoundary key={replay.id} name="live-replay">

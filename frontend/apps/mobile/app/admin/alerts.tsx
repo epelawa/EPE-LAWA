@@ -15,7 +15,7 @@ import { AdminGate, AdminScreen, Banner, Card, Meta, Section, ToggleRow, type To
 
 export default function AdminAlerts() {
   return (
-    <AdminGate capability="staff.manage">
+    <AdminGate capability="staff.roles.manage">
       <Alerts />
     </AdminGate>
   );

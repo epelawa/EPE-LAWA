@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useAuth } from "../../stores/auth";
 import { navigateWhenReady } from "../../lib/pending-navigation";
 import { useAdminMode } from "./mode";
+import { wireOfflineQueue } from "./offline-queue";
 
 /**
  * Opens admin mode on launch when the admin chose "Open in admin mode" in Account.
@@ -29,6 +30,8 @@ export function AdminLaunch() {
     const startInAdmin = useAdminMode.getState().startInAdmin;
     // Always learn (quietly) whether this account is an admin, for the Account switch.
     void useAdminMode.getState().check(userId).then((allowed) => {
+      // Staff only: send any decisions made offline as soon as there is signal.
+      if (allowed) wireOfflineQueue();
       if (allowed && startInAdmin) navigateWhenReady("/admin", `admin-launch:${userId}`);
     });
   }, [userId, loaded]);

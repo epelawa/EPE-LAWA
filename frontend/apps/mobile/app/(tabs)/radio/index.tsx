@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -112,11 +113,11 @@ export default function RadioScreen() {
         <View style={styles.liveRow}>
           <View style={[styles.liveBadge, snapshot.status === "playing" && styles.liveBadgeOn]}>
             <View style={styles.liveDot} />
-            <AppText variant="overline" tone="inverse">
+            <AppText variant="label" tone="inverse">
               {snapshot.status === "playing" ? "Live" : "Radio"}
             </AppText>
           </View>
-          <AppText variant="overline" tone="inverseMuted">
+          <AppText variant="label" tone="inverseMuted">
             EPE LAWA Radio
           </AppText>
         </View>
@@ -194,7 +195,7 @@ export default function RadioScreen() {
       </View>
 
       <View style={styles.body}>
-        <AppText variant="overline" tone="accent">
+        <AppText variant="label" tone="accent">
           Stations
         </AppText>
         <View style={styles.stations}>
@@ -266,7 +267,7 @@ export default function RadioScreen() {
                   </View>
                   {live ? (
                     <View style={styles.onAirTag}>
-                      <AppText variant="overline" tone="inverse">
+                      <AppText variant="label" tone="inverse">
                         On air
                       </AppText>
                     </View>

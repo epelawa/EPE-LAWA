@@ -31,7 +31,7 @@
 }
 .copy { display: grid; gap: var(--ep-space-2, 8px); min-width: 0; font-size: var(--ep-type-sm, 14px); line-height: var(--ep-leading-sm, 20px); }
 .copy strong { font-size: var(--ep-type-base, 16px); overflow-wrap: anywhere; }
-.label { color: var(--ep-link); font-size: var(--ep-hint-min, 12px); font-weight: var(--ep-weight-bold); text-transform: uppercase; letter-spacing: .08em; }
+.label { color: var(--ep-link); font-size: var(--ep-hint-min, 12px); font-weight: var(--ep-weight-bold); text-transform: none; letter-spacing: normal; }
 .copy a {
   display: inline-flex;
   min-height: var(--ep-touch-min, 44px);

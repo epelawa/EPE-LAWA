@@ -1,7 +1,7 @@
 /**
  * Admin mode → Members. Search member accounts by email or handle, send one a
- * private in-app message, or permanently delete an account (owner only; typing
- * the member's email confirms). Staff accounts are excluded by the database.
+ * private message, make them staff with one of the preset roles, or delete the
+ * account for good (owner only; typing the member's email confirms).
  */
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -13,13 +13,14 @@ import { showToast } from "../../src/components/ui/dialog";
 import { haptic } from "../../src/lib/haptics";
 import { supabase } from "../../src/lib/supabase";
 import { adminErrorText, staffRpc } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Section, adminStyles } from "../../src/features/admin/ui";
+import { fetchStaffRoles, roleChangeError, type StaffRole } from "../../src/features/admin/queries";
+import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, RolePicker, Section, adminStyles } from "../../src/features/admin/ui";
 
 type Member = { user_id: string; email: string; handle: string; display_name: string };
 
 export default function AdminMembers() {
   return (
-    <AdminGate capability="staff.manage">
+    <AdminGate capability="staff.roles.manage">
       <Members />
     </AdminGate>
   );
@@ -35,13 +36,14 @@ function Members() {
   }, [query]);
   const list = useQuery({ queryKey: ["admin", "members", search, page], queryFn: () => staffRpc<Member[]>("admin_member_list", { p_search: search, p_offset: page * 50 }) });
   const rows = Array.isArray(list.data) ? list.data : [];
+  const roles = useQuery({ queryKey: ["admin", "staff-roles"], queryFn: fetchStaffRoles, staleTime: 60_000 });
   return (
-    <AdminScreen title="Members" subtitle="Find, message or remove accounts" onRefresh={() => list.refetch()}>
+    <AdminScreen title="Members" subtitle="Find, message, make staff or delete" onRefresh={() => list.refetch()}>
       <TextField label="Search email or handle" value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} placeholder="name@example.com or @handle" maxLength={100} />
       {list.isLoading ? <Loading /> : list.error ? <Failed error={list.error} onRetry={() => void list.refetch()} /> : (
         <Section title={search ? `Results for “${search}”` : "Newest members"} count={rows.length}>
           {!rows.length ? <Empty icon="people-outline" title="No members found" /> : null}
-          {rows.map((member) => <MemberCard key={member.user_id} member={member} onChanged={() => void list.refetch()} />)}
+          {rows.map((member) => <MemberCard key={member.user_id} member={member} roles={roles.data ?? []} onChanged={() => void list.refetch()} />)}
           {page > 0 || rows.length === 50 ? (
             <Actions>
               {page > 0 ? <Button label="Previous" size="sm" variant="secondary" icon="chevron-back" onPress={() => setPage(page - 1)} /> : null}
@@ -54,8 +56,9 @@ function Members() {
   );
 }
 
-function MemberCard({ member, onChanged }: { member: Member; onChanged: () => void }) {
-  const [mode, setMode] = useState<"none" | "message" | "delete">("none");
+function MemberCard({ member, roles, onChanged }: { member: Member; roles: StaffRole[]; onChanged: () => void }) {
+  const [mode, setMode] = useState<"none" | "message" | "staff" | "delete">("none");
+  const [roleId, setRoleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -85,15 +88,27 @@ function MemberCard({ member, onChanged }: { member: Member; onChanged: () => vo
     const { error: failure } = await supabase().rpc("admin_member_delete", { p_user_id: member.user_id, p_confirm_email: confirm.trim() });
     setBusy(false);
     if (failure) {
-      const text = failure.message === "forbidden" ? "Only the verified primary administrator can delete members."
-        : failure.message === "member_delete_forbidden" || failure.message === "member_not_found" ? "That is a staff account, already deleted, or the email did not match."
-        : failure.message === "member_has_orders" ? "This member has purchase records that must be kept. Block the account instead."
-        : "Deletion failed. Try again shortly.";
-      setError(text);
+      setError(roleChangeError(failure.message));
       return;
     }
     haptic.success();
     showToast("Account deleted", { icon: "checkmark-circle-outline" });
+    onChanged();
+  }
+
+  async function makeStaff() {
+    if (!roleId) return;
+    setBusy(true);
+    setError(null);
+    const { error: failure } = await supabase().rpc("staff_member_elevate", { p_user_id: member.user_id, p_role_id: roleId });
+    setBusy(false);
+    if (failure) {
+      setError(roleChangeError(failure.message));
+      return;
+    }
+    haptic.success();
+    showToast(`${member.display_name || member.email} is now staff`, { icon: "checkmark-circle-outline" });
+    setMode("none");
     onChanged();
   }
 
@@ -104,6 +119,7 @@ function MemberCard({ member, onChanged }: { member: Member; onChanged: () => vo
       {mode === "none" ? (
         <Actions>
           <Button label="Message" size="sm" variant="secondary" icon="mail-outline" onPress={() => setMode("message")} />
+          <Button label="Make staff" size="sm" variant="secondary" icon="shield-checkmark-outline" onPress={() => setMode("staff")} />
           <Button label="Delete account" size="sm" variant="ghost" icon="trash-outline" onPress={() => setMode("delete")} />
         </Actions>
       ) : null}
@@ -117,9 +133,20 @@ function MemberCard({ member, onChanged }: { member: Member; onChanged: () => vo
           </Actions>
         </View>
       ) : null}
+      {mode === "staff" ? (
+        <View style={adminStyles.gap}>
+          <AppText variant="small" tone="muted">Choose what they can do. They see only those parts of admin, on the website and in the app. You can change or remove it any time under Staff.</AppText>
+          {roles.length ? <RolePicker roles={roles} value={roleId} onChange={setRoleId} /> : <AppText variant="small" tone="muted">Loading roles…</AppText>}
+          {error ? <AppText variant="small" tone="danger">{error}</AppText> : null}
+          <Actions>
+            <Button label="Make staff" size="sm" icon="shield-checkmark-outline" loading={busy} disabled={!roleId} onPress={() => void makeStaff()} />
+            <Button label="Cancel" size="sm" variant="ghost" onPress={() => { setMode("none"); setError(null); }} />
+          </Actions>
+        </View>
+      ) : null}
       {mode === "delete" ? (
         <View style={adminStyles.gap}>
-          <AppText variant="small" tone="muted">This permanently deletes the account and its data where the rules allow. It cannot be undone.</AppText>
+          <AppText variant="small" tone="muted">This deletes the account for good. Their posts and comments stay without their name; stories and records they made for the site move to you. This cannot be undone.</AppText>
           <TextField label="Type the member's email to confirm" value={confirm} onChangeText={setConfirm} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" error={error} />
           <Actions>
             <Button label="Delete permanently" size="sm" variant="danger" loading={busy} disabled={confirm.trim().toLowerCase() !== member.email.toLowerCase()} onPress={() => void remove()} />

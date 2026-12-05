@@ -15,14 +15,15 @@ import { openInApp } from "../../src/lib/browser";
 import { siteLink } from "../../src/lib/config";
 import { haptic } from "../../src/lib/haptics";
 import { memberName, useAuth } from "../../src/stores/auth";
-import { can, useAdminMode } from "../../src/features/admin/mode";
+import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
 import { WEB_TOOLS } from "../../src/features/admin/web-tools";
+import { useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
   return (
-    <AdminGate capability="admin.access">
+    <AdminGate>
       <Dashboard />
     </AdminGate>
   );
@@ -36,7 +37,7 @@ function Dashboard() {
   const startInAdmin = useAdminMode((s) => s.startInAdmin);
   const setStartInAdmin = useAdminMode((s) => s.setStartInAdmin);
   const counts = useQuery({ queryKey: [...ADMIN_KEY, "counts", capabilities], queryFn: () => fetchCounts(capabilities), staleTime: 30_000 });
-  const onAir = useQuery({ queryKey: [...ADMIN_KEY, "on-air"], queryFn: fetchOnAir, staleTime: 15_000, enabled: can(capabilities, "article.publish") });
+  const onAir = useQuery({ queryKey: [...ADMIN_KEY, "on-air"], queryFn: fetchOnAir, staleTime: 15_000, enabled: can(capabilities, "admin.access") });
   const refresh = useCallback(async () => {
     await Promise.all([counts.refetch(), onAir.refetch()]);
   }, [counts, onAir]);
@@ -46,16 +47,25 @@ function Dashboard() {
   const go = (path: string) => router.push(path as never);
   const moderation = can(capabilities, "moderation.review");
   const business = can(capabilities, "business.review");
-  const staff = can(capabilities, "staff.manage");
+  const owner = can(capabilities, "staff.roles.manage");
+  const fullAdmin = can(capabilities, "admin.access");
+  const offline = useOfflineQueue((q) => q.items.length);
 
   return (
     <AdminScreen
       home
       title={`Hello, ${memberName(session, profile).split(" ")[0]}`}
-      subtitle={waiting === null ? "Loading what needs you…" : waiting ? `${waiting} item${waiting === 1 ? "" : "s"} waiting for a decision` : "Nothing is waiting. All caught up."}
+      subtitle={`${roleLabel(capabilities)} · ${waiting === null ? "Loading what needs you…" : waiting ? `${waiting} item${waiting === 1 ? "" : "s"} waiting for a decision` : "Nothing is waiting. All caught up."}`}
       onRefresh={refresh}
     >
-      {can(capabilities, "article.publish") ? (
+      {offline ? (
+        <Card>
+          <AppText variant="subtitle">{offline} change{offline === 1 ? "" : "s"} waiting for internet</AppText>
+          <AppText variant="small" tone="muted">You made these while offline. They are sent on their own as soon as the phone is back online.</AppText>
+        </Card>
+      ) : null}
+
+      {fullAdmin ? (
         <Pressable onPress={() => { haptic.select(); go("/admin/live"); }} accessibilityRole="button" accessibilityLabel={live?.status === "live" ? `On air: ${live.title}. Open the studio` : "Open the live studio"} style={({ pressed }) => [styles.onAir, live?.status === "live" && styles.onAirLive, pressed && styles.pressed]}>
           <View style={[styles.onAirIcon, live?.status === "live" && styles.onAirIconLive]}>
             <Ionicons name="videocam" size={24} color={colors.white} />
@@ -82,34 +92,36 @@ function Dashboard() {
         </Section>
       ) : null}
 
-      <Section title="Broadcast">
-        <View style={adminStyles.wrap}>
-          {can(capabilities, "article.publish") ? <Tile icon="radio-outline" label="Live studio" hint="Go live, pause, end, breaking ticker" tone="live" onPress={() => go("/admin/live")} /> : null}
-          {can(capabilities, "article.publish") ? <Tile icon="film-outline" label="Recordings" hint="Replays for “Watch again”" tone="info" onPress={() => go("/admin/recordings")} /> : null}
-          {staff ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} wide={!can(capabilities, "article.publish")} /> : null}
-        </View>
-      </Section>
-
-      {staff ? (
-        <Section title="People">
+      {fullAdmin || owner ? (
+        <Section title="Broadcast">
           <View style={adminStyles.wrap}>
-            <Tile icon="people-outline" label="Members" hint="Find, message or remove accounts" tone="info" onPress={() => go("/admin/members")} />
-            <Tile icon="id-card-outline" label="Staff" hint="Turn staff accounts on or off" tone="neutral" onPress={() => go("/admin/staff")} />
+            {fullAdmin ? <Tile icon="radio-outline" label="Live studio" hint="Go live, pause, end, breaking ticker" tone="live" onPress={() => go("/admin/live")} /> : null}
+            {fullAdmin ? <Tile icon="film-outline" label="Recordings" hint="Replays for “Watch again”" tone="info" onPress={() => go("/admin/recordings")} /> : null}
+            {owner ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} wide={!fullAdmin} /> : null}
           </View>
         </Section>
       ) : null}
 
-      {staff ? (
-        <Section title="Site">
+      {owner ? (
+        <Section title="People">
           <View style={adminStyles.wrap}>
-            <Tile icon="construct-outline" label="Maintenance" hint="Take the website offline for a moment" tone="warning" onPress={() => go("/admin/settings")} wide />
+            <Tile icon="people-outline" label="Members" hint="Find, message, make staff or delete" tone="info" onPress={() => go("/admin/members")} />
+            <Tile icon="id-card-outline" label="Staff" hint="Roles, turn on or off, make a member again" tone="neutral" onPress={() => go("/admin/staff")} />
+          </View>
+        </Section>
+      ) : null}
+
+      {owner ? (
+        <Section title="Danger zone" note="Owner only. Deletes things for good.">
+          <View style={adminStyles.wrap}>
+            <Tile icon="warning-outline" label="Danger zone" hint="Delete files, backups, all news or all data" tone="danger" onPress={() => go("/admin/danger")} wide />
           </View>
         </Section>
       ) : null}
 
       <Section title="More tools on the website" note="Opens the full admin site. Sign in there once with the same account.">
         <Card>
-          {WEB_TOOLS.map((tool, index) => (
+          {WEB_TOOLS.filter((tool) => can(capabilities, tool.capability)).map((tool, index) => (
             <Pressable
               key={tool.href}
               onPress={() => { haptic.select(); void openInApp(siteLink(`/admin${tool.href}`)); }}

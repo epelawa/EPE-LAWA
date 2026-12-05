@@ -27,7 +27,7 @@
 .categoryLink:hover { border-color:#A7C5F5; color:#17264A; background:#F1F4FA; }
 .categoryLink[aria-current="page"] { border-color:var(--news-blue); color:#fff; background:var(--news-blue); }
 .breakingBanner { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; padding:10px 14px; border:1px solid #A7C5F5; border-radius:999px; color:#17264A; background:#E9EFF9; }
-.breakingLabel { padding:6px 10px; border-radius:999px; color:#fff; background:#b43f2a; font-size:.6875rem; font-weight:850; letter-spacing:.08em; text-transform:uppercase; }
+.breakingLabel { padding:6px 10px; border-radius:999px; color:#fff; background:#b43f2a; font-size:.6875rem; font-weight:850; letter-spacing: normal; text-transform: none; }
 .breakingBanner a { min-width:0; overflow:hidden; color:#17264A; font-size:.8125rem; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
 .breakingBanner a:hover { color:#294B91; text-decoration:underline; text-underline-offset:3px; }
 .breakingMeta { color:#5C677C; font-size:.6875rem; white-space:nowrap; }
@@ -93,7 +93,7 @@
 .pageNumber { color:#5C677C; font-size:.8125rem; font-variant-numeric:tabular-nums; }
 .newsAside { display:grid; align-content:start; gap:16px; min-width:0; }
 .newsletterCard,.popularCard { display:grid; gap:12px; padding:17px; border:1px solid var(--news-border); border-radius:16px; background:#E9EFF9; box-shadow:0 8px 20px rgb(10 16 35 / .04); }
-.asideEyebrow { margin:0; color:#294B91; font-size:.625rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.asideEyebrow { margin:0; color:#294B91; font-size:.625rem; font-weight:800; letter-spacing: normal; text-transform: none; }
 .newsletterCard h2,.popularCard h2 { margin:0; color:#17264A; font-size:1.1875rem; line-height:1.2; letter-spacing:-.025em; }
 .asideCopy { margin:0; color:#5C677C; font-size:.75rem; line-height:1.55; }
 .discoverCard { display:grid; overflow:hidden; border:1px solid var(--news-border); border-radius:16px; color:inherit; background:#fff; text-decoration:none; }
@@ -338,7 +338,7 @@
 .publicArticlePage .articleHeroTop > :last-child { margin-left: auto; }
 .publicArticlePage .articleHeroCopy { max-width: 860px; gap: 15px; padding-block: 8px; }
 .publicArticlePage .articleHeroCopy h1 { max-width: 23ch; color: #0a1023; font-size: clamp(2.15rem, 4.6vw, 4.25rem); line-height: 1.08; letter-spacing: -.045em; }
-.articleCategory { width: fit-content; margin: 0; color: #294b91; font-size: .75rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+.articleCategory { width: fit-content; margin: 0; color: #294b91; font-size: .75rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .articleStandfirst { max-width: 68ch; margin: 0; color: #4b5b72; font-size: clamp(1.0625rem, 1.7vw, 1.25rem); line-height: 1.55; }
 .publicStoryMeta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: #435573; font-size: .875rem; font-weight: 650; }
 .publicArticlePage .articleCoverFrame { border-radius: 16px; }
@@ -373,7 +373,7 @@
 .commentVoteButton:active { transform: scale(.97); }
 .commentVoteButtonActive { color: var(--ep-primary, #477fe0); font-weight: 600; background: color-mix(in srgb, var(--ep-primary, #477fe0) 10%, transparent); }
 .tagRow { display: flex; align-items: baseline; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-.tagRowLabel { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ep-text-muted, #40516F); }
+.tagRowLabel { font-size: 0.75rem; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--ep-text-muted, #40516F); }
 .tagList { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .tagChip { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 14px; border-radius: 12px; background: var(--ep-surface-soft, #E7EDF8); color: var(--ep-text, #1F2A44); font-size: 0.8125rem; font-weight: 500; transition: background 150ms ease, transform 150ms ease; }
 .tagChip:hover { background: color-mix(in srgb, var(--ep-primary, #477fe0) 14%, transparent); }

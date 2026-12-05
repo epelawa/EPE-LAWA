@@ -8,7 +8,9 @@
  * A route-level ErrorBoundary means a bad record can never blank the screen.
  */
 import { useMemo, useRef, useState } from "react";
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Linking, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
+import { SCROLL_FEEL } from "../../src/lib/scroll-feel";
 import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
@@ -156,6 +158,7 @@ export default function BusinessScreen() {
     <View style={styles.screen}>
       <DetailHeader title={b.name} scrollY={scrollY} fadeAt={200} right={<IconButton icon="share-social-outline" label="Share this business" tone="scrim" onPress={share} />} />
       <Animated.ScrollView
+        {...SCROLL_FEEL}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
@@ -191,7 +194,7 @@ export default function BusinessScreen() {
 
           {b.description ? (
             <View style={styles.card}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 About
               </AppText>
               <AppText variant="body" tone="soft" selectable>
@@ -203,7 +206,7 @@ export default function BusinessScreen() {
           {Object.keys(hours).length ? (
             <View style={styles.card}>
               <View style={styles.cardHead}>
-                <AppText variant="overline" tone="accent">
+                <AppText variant="label" tone="accent">
                   Opening hours
                 </AppText>
                 {openNow !== null ? (
@@ -228,7 +231,7 @@ export default function BusinessScreen() {
 
           {gallery.length ? (
             <View style={styles.card}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 Photos
               </AppText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
@@ -240,7 +243,7 @@ export default function BusinessScreen() {
           ) : null}
 
           <View style={styles.card}>
-            <AppText variant="overline" tone="accent">
+            <AppText variant="label" tone="accent">
               Details
             </AppText>
             {b.address ? <InfoRow icon="location-outline" label="Address" value={b.address} onPress={directions ? () => open(directions) : undefined} /> : null}
@@ -264,7 +267,7 @@ export default function BusinessScreen() {
 
           {related.data?.length ? (
             <View style={styles.related}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 More in {b.category_label}
               </AppText>
               {related.data.map((r) => (

@@ -158,8 +158,8 @@
   color: var(--palette-silver);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .topbarActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; }
 .topbarForm { display: inline-flex; }
@@ -226,7 +226,7 @@
 .menuFooter :global(.btn-secondary),
 .menuFooter :global(.btn-primary) { width: 100%; padding-inline: 12px; font-size: 13px; }
 
-.menuSectionLabel { margin: 5px 10px 0; color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.menuSectionLabel { margin: 5px 10px 0; color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 700; letter-spacing: normal; text-transform: none; }
 
 /* Notifications view. */
 .notificationsPanel { display: grid; gap: 18px; }
@@ -297,7 +297,7 @@
 .savedGrid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .savedItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--palette-border); border-radius: 12px; background: hsl(var(--card)); }
 .savedCopy { display: grid; gap: 4px; min-width: 0; }
-.savedCategory { color: var(--palette-royal-steel, #294b91); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.savedCategory { color: var(--palette-royal-steel, #294b91); font-size: 11px; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .savedTitle { color: hsl(var(--foreground)); font-size: 15px; font-weight: 750; line-height: 1.35; text-decoration: none; }
 .savedTitle:hover { color: hsl(var(--link)); text-decoration: underline; text-underline-offset: 3px; }
 .savedMeta { color: hsl(var(--muted-foreground)); font-size: 12px; }
@@ -357,7 +357,7 @@
 .prefsPanel .helper { margin: 0; }
 .prefsPanel form { display: grid; gap: 12px; }
 .prefsGroup { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.prefsGroup legend { padding: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ep-color-muted, #52617a); }
+.prefsGroup legend { padding: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--ep-color-muted, #52617a); }
 .prefRow {
   display: flex;
   align-items: center;

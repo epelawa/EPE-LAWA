@@ -2,7 +2,7 @@ import {  PageFrame, PageIntro, Panel, SubmitButton } from "@epelawa/ui";
 import CapabilityPicker from "../../../components/roles-capability-picker";
 import { CAPABILITY_GROUPS, type CapabilityGroup } from "../../../lib/capability-groups";
 import { createStaffClient } from "../../../lib/supabase";
-import { assignRole, deleteRole, saveRole } from "./actions";
+import { assignRole, deleteRole, demoteStaff, saveRole } from "./actions";
 import styles from "./roles.module.css";
 
 import ConfirmSubmit from "../../../components/confirm-submit";
@@ -139,6 +139,22 @@ export default async function RolesPage() {
         );
       })}
       </section>
+
+      <Panel>
+        <h2>Make a staff member a normal member again</h2>
+        <p className="ui-muted">They lose all admin access straight away. Their account, posts and comments stay. To add new staff, go to Members and choose Make staff.</p>
+        {directory.length === 0 ? <p className="ui-muted">No staff yet.</p> : (
+          <div className={styles.assignmentList}>
+            {directory.map((person) => (
+              <form key={`demote-${person.user_id}`} action={demoteStaff} className={styles.assignment}>
+                <input type="hidden" name="user_id" value={person.user_id} />
+                <span>{person.email}</span>
+                <ConfirmSubmit className="btn-secondary" message={`Make ${person.email} a normal member again? They lose admin access straight away.`}>Make member again</ConfirmSubmit>
+              </form>
+            ))}
+          </div>
+        )}
+      </Panel>
     </PageFrame>
   );
 }

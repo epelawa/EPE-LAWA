@@ -34,8 +34,8 @@
 /* Header */
 .header { display: grid; gap: 14px; }
 .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-.category { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--blue); background: #E9EFF9; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-decoration: none; text-transform: uppercase; }
-.breaking { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: #fff; background: #B42318; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.category { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--blue); background: #E9EFF9; font-size: .75rem; font-weight: 800; letter-spacing: normal; text-decoration: none; text-transform: none; }
+.breaking { display: inline-flex; min-height: 30px; align-items: center; padding: 0 12px; border-radius: 8px; color: #fff; background: #B42318; font-size: .75rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .title { max-width: 26ch; margin: 0; color: var(--navy); font-size: clamp(1.9rem, 1.1rem + 3.4vw, 3.1rem); line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
 .standfirst { max-width: 60ch; margin: 0; color: #293650; font-size: clamp(1.05rem, .98rem + .35vw, 1.25rem); line-height: 1.55; }
 /* Byline: initials, "By Author", dot and time on one centred line (wraps cleanly on phones). */
@@ -77,7 +77,7 @@
 .relatedGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .relatedLink { display: grid; align-content: start; gap: 8px; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; color: inherit; background: #fff; text-decoration: none; }
 .relatedImage { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--wash); object-fit: cover; }
-.relatedCategory { padding: 0 12px; color: var(--blue); font-size: .6875rem; font-weight: 800; text-transform: uppercase; }
+.relatedCategory { padding: 0 12px; color: var(--blue); font-size: .6875rem; font-weight: 800; text-transform: none; }
 .relatedTitle { padding: 0 12px; color: var(--ink); font-size: .9375rem; font-weight: 750; line-height: 1.4; text-wrap: balance; }
 .relatedTime { padding: 0 12px 12px; color: var(--muted-ink); font-size: .75rem; }
 .relatedLink:hover .relatedTitle { text-decoration: underline; text-underline-offset: 3px; }

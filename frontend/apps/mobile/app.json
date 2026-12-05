@@ -30,6 +30,11 @@
             {
               "scheme": "https",
               "host": "epelawa.com",
+              "path": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
               "pathPrefix": "/news/"
             },
             {
@@ -66,6 +71,26 @@
               "scheme": "https",
               "host": "epelawa.com",
               "path": "/map"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/news"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/forum"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/business-directory"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "path": "/who-is-who"
             }
           ],
           "category": [

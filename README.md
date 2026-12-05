@@ -42,6 +42,7 @@ Verified 2026-11-21 against `https://epelawa.vercel.app` (read-only HTTP checks,
 
 | Document | Purpose |
 | --- | --- |
+| [Owner guide](docs/OWNER_GUIDE.md) | Plain-language guide to admin, staff roles, the danger zone, offline admin, app sign-in, app links and Data Saver |
 | [00 — Master plan](docs/00-master-plan.md) | The single consolidated project document: scope, architecture, database conventions, security, design system, integrations, roadmap and changelog |
 
 Historical snapshots live in `docs/archive/` and in git history.

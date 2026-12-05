@@ -205,7 +205,7 @@ function PollCard({ poll, open, signedIn, onVote, voting, onSignIn }: { poll: Sq
     <View style={styles.poll}>
       <View style={styles.pollHead}>
         <Ionicons name="stats-chart" size={16} color={colors.royalSteel} />
-        <AppText variant="overline" tone="accent">
+        <AppText variant="label" tone="accent">
           Poll
         </AppText>
       </View>
@@ -486,7 +486,7 @@ export default function ThreadScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             {detail.category_label ? (
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 {detail.category_label}
               </AppText>
             ) : null}

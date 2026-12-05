@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -102,9 +103,6 @@ export default function SavedScreen() {
             <View style={styles.continue}>
               <View style={styles.continueHead}>
                 <View>
-                  <AppText variant="overline" tone="accent">
-                    Pick up where you left off
-                  </AppText>
                   <AppText variant="title">Continue reading</AppText>
                 </View>
                 <Pressable onPress={() => setTab("recent")} accessibilityRole="button" hitSlop={8}>

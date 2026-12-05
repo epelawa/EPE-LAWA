@@ -20,7 +20,7 @@ type Suggestion = { id: string; place_name: string; details: string | null; dire
 
 export default function AdminReports() {
   return (
-    <AdminGate capability="admin.access">
+    <AdminGate>
       <Reports />
     </AdminGate>
   );

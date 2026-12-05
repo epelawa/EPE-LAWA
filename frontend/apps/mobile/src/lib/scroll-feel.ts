@@ -1,0 +1,36 @@
+import { FlatList, Platform, SectionList } from "react-native";
+
+/**
+ * One scroll feel for the whole app.
+ *
+ * Android's stock fling glides a long way from a small flick and then stretches
+ * at the edges, which feels "too light". These defaults give every list the
+ * weight people expect: the page follows the finger while dragging, momentum
+ * settles sooner, and the ends stop without a rubbery stretch. A screen can
+ * still override any of these by passing the prop itself.
+ */
+export const SCROLL_FEEL = {
+  // More friction than the stock Android fling (≈0.985); iOS keeps "normal".
+  decelerationRate: Platform.OS === "android" ? 0.978 : ("normal" as const),
+  overScrollMode: "never" as const,
+  bounces: Platform.OS === "ios",
+  keyboardShouldPersistTaps: "handled" as const,
+  scrollEventThrottle: 16,
+};
+
+type WithDefaults = { defaultProps?: Record<string, unknown> };
+
+let applied = false;
+
+/**
+ * FlatList and SectionList are class components, so their defaults can be set
+ * once here. ScrollView is a function component in this React Native version;
+ * screens import the wrapper from components/ui/scroll instead.
+ */
+export function applyScrollFeel(): void {
+  if (applied) return;
+  applied = true;
+  for (const component of [FlatList, SectionList] as unknown as WithDefaults[]) {
+    component.defaultProps = { ...SCROLL_FEEL, ...(component.defaultProps ?? {}) };
+  }
+}

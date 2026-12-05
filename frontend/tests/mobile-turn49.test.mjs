@@ -5,11 +5,12 @@ import assert from "node:assert/strict";
 const mobile = (p) => readFileSync(new URL(`../apps/mobile/${p}`, import.meta.url), "utf8");
 const repo = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
-test("the root layout mounts the branded dialog/share hosts, maintenance gate and offline cache", () => {
+test("the root layout mounts the branded dialog/share hosts and offline cache (no maintenance screen in the app)", () => {
   const layout = mobile("app/_layout.tsx");
-  for (const piece of ["<DialogHost />", "<ShareSheetHost />", "<MaintenanceGate />", "restoreOfflineCache(queryClient)", "persistOfflineCache(queryClient)", "initialMetrics={initialWindowMetrics}", 'animation: "ios_from_right"', '<Stack.Screen name="legal/[page]" />']) {
+  for (const piece of ["<DialogHost />", "<ShareSheetHost />", "restoreOfflineCache(queryClient)", "persistOfflineCache(queryClient)", "initialMetrics={initialWindowMetrics}", 'animation: "ios_from_right"', '<Stack.Screen name="legal/[page]" />']) {
     assert.ok(layout.includes(piece), `layout is missing ${piece}`);
   }
+  assert.ok(!layout.includes("MaintenanceGate"), "maintenance is website-only; the app never shows it");
   const splash = mobile("src/components/ui/animated-splash.tsx");
   assert.ok(!/Animated\.loop/.test(splash), "the launch splash no longer pulses");
 });
@@ -25,15 +26,14 @@ test("offline mode keeps only successful public reads, throttled and size-capped
   assert.ok(mobile("src/lib/query-client.ts").includes("gcTime: 24 * 60 * 60 * 1000"));
 });
 
-test("maintenance mode follows the website switch in real time, without polling", () => {
-  const gate = mobile("src/features/maintenance/maintenance.tsx");
-  assert.ok(gate.includes('rpc("maintenance_status")'));
-  assert.ok(gate.includes('.on("broadcast", { event: "maintenance" }'));
-  assert.ok(gate.includes('MAINTENANCE_TOPIC = "site-status"'));
-  assert.ok(gate.includes("refetchInterval: false"), "no timer-based polling");
-  const sql = repo("backend/supabase/migrations/20261214100000_maintenance_realtime.sql");
-  assert.ok(sql.includes("realtime.send(") && sql.includes("'site-status'") && sql.includes("after insert or update on public.site_maintenance"));
-  assert.ok(gate.includes("if (status.data !== true) return null;"), "offline or a failed check never locks readers out");
+test("maintenance is website-only: the app keeps working and users get a push alert", () => {
+  assert.throws(() => mobile("src/features/maintenance/maintenance.tsx"));
+  assert.throws(() => mobile("app/admin/settings.tsx"));
+  const gate = repo("frontend/apps/main/lib/maintenance.ts");
+  assert.ok(gate.includes('headers.get("x-epelawa-app") === "mobile"'), "app API calls skip the website pause");
+  assert.ok(repo("frontend/apps/main/proxy.ts").includes("isAppRequest(pathname, request.headers)"));
+  const action = repo("frontend/apps/admin/app/(protected)/settings/maintenance-actions.ts");
+  assert.ok(action.includes("announceMaintenance") && action.includes('fanoutPush(cronDatabase(), "news"'), "turning maintenance on sends a push alert");
 });
 
 test("legal pages render natively from the live website text", async () => {

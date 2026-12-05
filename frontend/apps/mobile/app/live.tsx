@@ -7,7 +7,8 @@
  * arrive over Realtime (see features/live/live.ts) — no polling.
  */
 import { useCallback, useEffect, useState } from "react";
-import { AppState, RefreshControl, ScrollView, StyleSheet, View, Pressable } from "react-native";
+import { AppState, RefreshControl, StyleSheet, View, Pressable } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -152,7 +153,7 @@ export default function LiveScreen() {
         </Pressable>
 
         <View style={styles.headlines}>
-          <AppText variant="overline" tone="muted">Headlines</AppText>
+          <AppText variant="label" tone="muted">Headlines</AppText>
           {ticker.length ? ticker.map((line) => {
             const route = tickerRoute(line.url);
             return (

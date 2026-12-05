@@ -19,7 +19,22 @@ export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
-export const APP_LINK_PATHS = ["/news/*", "/forum/thread/*", "/business-directory/*", "/who-is-who/*", "/events", "/live", "/radio", "/map"] as const;
+export const APP_LINK_PATHS = ["/", "/news", "/news/*", "/forum", "/forum/thread/*", "/business-directory", "/business-directory/*", "/who-is-who", "/who-is-who/*", "/events", "/live", "/radio", "/map"] as const;
+
+/** Whether the app can show this website page (drives the "Open in app" banner). */
+export function appHandlesPath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return APP_LINK_PATHS.some((pattern) => pattern.endsWith("/*")
+    ? new RegExp(`^${pattern.slice(0, -2).replace(/[-/]/g, (c) => `\\${c}`)}/[a-z0-9-]{1,120}$`, "i").test(path)
+    : path === pattern);
+}
+
+/** Chrome on Android: open this page in the app; when the app is missing, come back with #no-app. */
+export function appIntentUrl(pathname: string, search: string, origin: string): string {
+  const target = `epelawa.com${pathname}${search}`;
+  const fallback = encodeURIComponent(`${origin}${pathname}${search}#no-app`);
+  return `intent://${target}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${fallback};end`;
+}
 
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 

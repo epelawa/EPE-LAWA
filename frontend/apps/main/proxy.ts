@@ -1,5 +1,5 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { isGateExempt, maintenanceHtml, maintenanceState } from "./lib/maintenance";
+import { isGateExempt, isAppRequest, maintenanceHtml, maintenanceState } from "./lib/maintenance";
 import { contentSecurityPolicy, newCspNonce } from "./lib/csp";
 import { adminRequestEvent, requestMeta, staffIdentity, writeAdminLog } from "./lib/admin-activity";
 import { readAdminSessionFromCookies } from "../admin/lib/supabase-access";
@@ -68,7 +68,7 @@ export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
     }
     return pass();
   }
-  if (isGateExempt(pathname) || await maintenanceState(process.env) === "off") return pass();
+  if (isGateExempt(pathname) || isAppRequest(pathname, request.headers) || await maintenanceState(process.env) === "off") return pass();
   const headers = {"Cache-Control":"no-store, private, max-age=0", "Retry-After":"300", "X-Robots-Tag":"noindex, nofollow", "Vary":"Accept", "Content-Security-Policy": contentSecurityPolicy(null)};
   if (pathname.startsWith("/api/") || !["GET", "HEAD"].includes(request.method)) {
     return NextResponse.json({error:"temporarily_unavailable"}, {status:503,headers});

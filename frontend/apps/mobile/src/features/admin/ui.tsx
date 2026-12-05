@@ -4,7 +4,8 @@
  * every admin screen lines up the same way: header, sections, cards, actions.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView } from "../../components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -64,7 +65,7 @@ export function AdminScreen({ title, subtitle, children, onRefresh, home = false
         {home ? (
           <View style={styles.barBadge}>
             <Ionicons name="shield-checkmark" size={14} color={colors.focus} />
-            <AppText variant="overline" style={styles.barBadgeText}>Admin mode</AppText>
+            <AppText variant="label" style={styles.barBadgeText}>Admin mode</AppText>
           </View>
         ) : (
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={styles.barBack}>
@@ -105,7 +106,8 @@ export function AdminScreen({ title, subtitle, children, onRefresh, home = false
 }
 
 /** Checks the admin capability for a screen; shows a calm explanation instead of the content when missing. */
-export function AdminGate({ capability, children }: { capability: AdminCapability; children: ReactNode }) {
+/** Without a capability, any staff member may open the screen (their dashboard). */
+export function AdminGate({ capability, children }: { capability?: AdminCapability; children: ReactNode }) {
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const access = useAdminMode((s) => s.access);
   const capabilities = useAdminMode((s) => s.capabilities);
@@ -125,7 +127,7 @@ export function AdminGate({ capability, children }: { capability: AdminCapabilit
       </View>
     );
   }
-  if (!userId || !can(capabilities, capability)) {
+  if (!userId || access !== "yes" || (capability && !can(capabilities, capability))) {
     return (
       <View style={styles.denied}>
         <View style={styles.deniedIcon}><Ionicons name="lock-closed-outline" size={26} color={colors.royalSteel} /></View>
@@ -146,7 +148,7 @@ export function Section({ title, note, count, children, action }: { title: strin
       <View style={styles.sectionHead}>
         <View style={styles.flex}>
           <View style={styles.sectionTitleRow}>
-            <AppText variant="overline" tone="accent">{title}</AppText>
+            <AppText variant="label" tone="accent">{title}</AppText>
             {typeof count === "number" ? <Pill label={String(count)} tone={count ? "info" : "neutral"} /> : null}
           </View>
           {note ? <AppText variant="caption">{note}</AppText> : null}
@@ -340,6 +342,10 @@ export const adminStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  roles: { gap: spacing.sm },
+  role: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, minHeight: touch.min, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.white },
+  roleOn: { borderColor: colors.royalSteel, backgroundColor: colors.mist },
+  roleText: { flex: 1, gap: 2 },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   bar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.xs, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
@@ -379,3 +385,29 @@ const styles = StyleSheet.create({
   loading: { padding: spacing.xl, alignItems: "center" },
   reason: { gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
 });
+
+/** Pick one staff role. Each option says in plain words what that person will be able to do. */
+export function RolePicker({ roles, value, onChange }: { roles: Array<{ id: string; name: string; description: string | null }>; value: string | null; onChange: (id: string) => void }) {
+  return (
+    <View style={styles.roles} accessibilityRole="radiogroup">
+      {roles.map((role) => {
+        const selected = role.id === value;
+        return (
+          <Pressable
+            key={role.id}
+            onPress={() => { haptic.select(); onChange(role.id); }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            style={[styles.role, selected && styles.roleOn]}
+          >
+            <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={20} color={selected ? colors.royalSteel : colors.inkMuted} />
+            <View style={styles.roleText}>
+              <AppText variant="subtitle">{role.name}</AppText>
+              {role.description ? <AppText variant="small" tone="muted">{role.description}</AppText> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

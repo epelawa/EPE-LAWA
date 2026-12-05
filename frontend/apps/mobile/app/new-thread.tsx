@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -92,7 +93,7 @@ export default function NewThreadScreen() {
           Be clear and kind. Posts follow the Village Square community rules.
         </AppText>
 
-        <AppText variant="overline" tone="accent" style={styles.label}>
+        <AppText variant="label" tone="accent" style={styles.label}>
           Topic
         </AppText>
         {categories.isPending ? (

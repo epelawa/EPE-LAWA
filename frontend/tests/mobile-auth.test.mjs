@@ -80,7 +80,9 @@ test("Google OAuth rejects incomplete callbacks and keeps failed exchanges retry
   assert.match(google, /if \(!code\) throw new AppError/);
   assert.match(google, /exchangeError[\s\S]*?usedCodes\.add\(code\)/);
   assert.match(google, /Platform\.OS === "android"/);
-  assert.match(google, /Never send Android users to a website login page/);
+  // Native first; when the Google sheet cannot finish, the secure browser tab takes over.
+  assert.match(google, /return signInWithGoogleInBrowser\(\);/);
+  assert.match(google, /waitForSession\(/);
   const callback = mobile("app/auth/callback.tsx");
   assert.match(callback, /if \(!success\) throw/);
   assert.match(callback, /router\.replace\(\(intent \?\? "\/\(tabs\)\/home"\)/);

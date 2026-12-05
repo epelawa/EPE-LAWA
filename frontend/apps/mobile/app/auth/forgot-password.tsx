@@ -105,7 +105,7 @@ export default function ForgotPasswordScreen() {
           : "Your new password is saved. Sign in with it now.";
 
   return (
-    <AuthShell eyebrow="Reset password" title={title} subtitle={subtitle} onClose={step === "reset" ? () => setStep("email") : goBack} closeIcon="chevron-back">
+    <AuthShell title={title} subtitle={subtitle} onClose={step === "reset" ? () => setStep("email") : goBack} closeIcon="chevron-back">
       {step === "email" ? (
         <>
           <TextField
