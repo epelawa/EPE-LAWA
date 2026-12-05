@@ -29,8 +29,10 @@ export default async function SameOriginAdminLayout({ children }: Readonly<{ chi
   const navigation = await navigationForRequest();
   return (
     <div className="admin-shell">
+      {/* The staff menu has ~40 links; keyboard users can jump straight past it. */}
+      <a className="skip-link" href="#admin-content">Skip the staff menu</a>
       <StaffSiteHeader items={navigation} basePath="/admin" />
-      <div className="admin-shell__content">{children}</div>
+      <div className="admin-shell__content" id="admin-content" tabIndex={-1}>{children}</div>
     </div>
   );
 }

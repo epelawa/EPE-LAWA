@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase";
-import { toBroadcast, LIVE_COLUMNS, type LiveRow, type LiveSnapshot, type TickerLine } from "./live-news-shared";
+import { toBroadcast, toReplay, LIVE_COLUMNS, REPLAY_COLUMNS, type LiveReplay, type LiveRow, type LiveSnapshot, type ReplayRow, type TickerLine } from "./live-news-shared";
 
 export * from "./live-news-shared";
 
@@ -31,5 +31,17 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
     };
   } catch {
     return { state: "error", broadcast: null, ticker: [] };
+  }
+}
+
+/** "Watch again": the latest published replays (RLS hides unpublished and expired ones). One small read. */
+export async function getLiveReplays(limit = 12): Promise<LiveReplay[]> {
+  try {
+    const { data, error } = await anonClient().from("live_recordings").select(REPLAY_COLUMNS).eq("replay", true)
+      .gt("expires_at", new Date().toISOString()).order("recorded_at", { ascending: false }).limit(limit);
+    if (error || !data) return [];
+    return (data as ReplayRow[]).flatMap((row) => toReplay(row) ?? []);
+  } catch {
+    return [];
   }
 }

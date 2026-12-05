@@ -45,7 +45,7 @@ html[data-theme="light"] body {
 .ui-empty__art { margin:0 auto 14px; color:hsl(var(--muted-foreground)); opacity:.75; }
 .ui-empty__art svg { display:block; margin:auto; }
 .ui-empty h2 { font-size:20px; margin:0 0 10px; }
-.ui-empty .ui-muted { font-size:14px; max-width:55ch; margin:auto; }
+.ui-empty .ui-muted { font-size:14px; max-width:min(55ch,100%); margin:auto; overflow-wrap:anywhere; }
 .ui-empty .ui-actions { justify-content:center; }
 .ui-row,.ui-actions,.ui-meta { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .ui-actions { margin-top:20px; }

@@ -17,8 +17,8 @@ import { AppText } from "../../components/ui/text";
 import { openShare } from "../../components/ui/share-sheet";
 import { haptic } from "../../lib/haptics";
 import { siteLink } from "../../lib/config";
-import { isOverdue, useLiveNews } from "./live";
-import { LivePlayer } from "./live-player";
+import { isOverdue, playableAs, useLiveNews } from "./live";
+import { CameraPlayer, LivePlayer } from "./live-player";
 
 const pausedBroadcasts = new Set<string>();
 
@@ -80,7 +80,8 @@ export function HomeLive() {
   if (!broadcast) return null;
   const status = isOverdue(broadcast.startedAt, broadcast.maxMinutes, now) ? "ended" : broadcast.status;
   if (status === "ended") return null;
-  const canPlay = status === "live" && Boolean(broadcast.hls);
+  const playable = playableAs(broadcast);
+  const canPlay = status === "live" && playable !== null;
   const mounted = canPlay && focused && foreground;
 
   const togglePause = () => {
@@ -93,8 +94,10 @@ export function HomeLive() {
   return (
     <View style={styles.card} accessibilityLabel={`${status === "live" ? "Live now" : "Live broadcast paused"}: ${broadcast.title}`}>
       <View style={styles.stage}>
-        {mounted && broadcast.hls ? (
+        {mounted && playable === "hls" && broadcast.hls ? (
           <LivePlayer hls={broadcast.hls} muted={muted} paused={userPaused} nativeControls={false} style={styles.video} onQuality={setLowest} />
+        ) : mounted && playable === "webrtc" && broadcast.iframe ? (
+          <CameraPlayer iframe={broadcast.iframe} muted={muted} paused={userPaused} style={styles.video} />
         ) : (
           <View style={styles.poster}>
             <Ionicons name={status === "paused" ? "pause-circle" : "videocam"} size={30} color={colors.iceBlue} />

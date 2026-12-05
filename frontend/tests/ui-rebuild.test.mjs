@@ -60,8 +60,9 @@ test('map location remains explicit and its security policy allows only self on 
   const map=read('frontend/apps/main/app/map/map-search.tsx');assert.match(map,/onClick=\{requestLocation\}/);assert.match(map,/getCurrentPosition/);assert.match(map,/EPE LAWA does not store/);const config=read('frontend/apps/main/next.config.ts');
   // Turn 5: Permissions-Policy is fixed per document, so a /map-only allowance never applied after
   // in-app navigation and the button failed without a prompt. Geolocation is now allowed for our own
-  // origin site-wide (still click-only and still prompting); camera and microphone stay denied.
-  assert.match(config,/key: "Permissions-Policy", value: "camera=\(\), microphone=\(self\), geolocation=\(self\)"/);assert.doesNotMatch(config,/geolocation=\(\)"/);assert.doesNotMatch(config,/geolocation=\*/);
+  // origin site-wide (still click-only and still prompting). Turn 70: the admin Live studio goes live
+  // from the browser camera, so camera is allowed for our own origin too (never for embedded frames).
+  assert.match(config,/key: "Permissions-Policy", value: "camera=\(self\), microphone=\(self\), geolocation=\(self\)"/);assert.doesNotMatch(config,/camera=\*/);assert.doesNotMatch(config,/geolocation=\(\)"/);assert.doesNotMatch(config,/geolocation=\*/);
 });
 test('every admin page has actual rebuilt markup and complete workflow navigation',()=>{
   for(const file of files('frontend/apps/admin/app').filter(f=>f.endsWith('/page.tsx')))assert.match(read(file),/PageIntro|export \{ default \} from/,file);

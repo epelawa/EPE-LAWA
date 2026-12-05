@@ -226,3 +226,19 @@
 @media (prefers-reduced-motion: reduce) {
   .dot, .burst { animation: none; }
 }
+
+/* ---- Watch again ---- */
+.replays { display: grid; gap: 0.5rem; padding-top: 0.5rem; }
+.replays h2 { margin: 0; font-size: clamp(1.2rem, 3vw, 1.5rem); }
+.replaysLede { margin: 0; color: var(--ui-muted, #555); font-size: 0.92rem; }
+.replayGrid { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.replay { display: grid; gap: 0.35rem; min-width: 0; }
+.replay h3 { margin: 0; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.replayMeta { margin: 0; color: var(--ui-muted, #555); font-size: 0.85rem; }
+.replayMedia { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 30% 20%, #2a2a33, #0b0b0d 70%); }
+.replayPlay { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; }
+.replayPlay img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.replayIcon { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgb(0 0 0 / 0.6); font-size: 1.2rem; transition: background 0.15s; }
+.replayPlay:hover .replayIcon, .replayPlay:focus-visible .replayIcon { background: #d4141c; }
+.replayPlay:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.replayLength { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: rgb(0 0 0 / 0.75); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }

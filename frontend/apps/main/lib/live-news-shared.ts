@@ -47,3 +47,22 @@ export function toBroadcast(row: LiveRow, now = Date.now()): LiveBroadcast | nul
 }
 
 export const LIVE_COLUMNS = "id,title,summary,status,playback_iframe,playback_hls,likes,started_at,max_minutes";
+
+/** A published video replay ("Watch again"). Public only while Cloudflare keeps the video. */
+export type LiveReplay = { id: string; title: string; summary: string | null; iframe: string; thumbnail: string; durationSeconds: number | null; recordedAt: string };
+export type ReplayRow = { id: string; title: string; summary: string | null; replay_iframe: string | null; duration_seconds: number | null; recorded_at: string };
+export const REPLAY_COLUMNS = "id,title,summary,replay_iframe,duration_seconds,recorded_at";
+const REPLAY_IFRAME = /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\/[0-9a-f]{32}\/iframe$/;
+
+export function toReplay(row: ReplayRow): LiveReplay | null {
+  if (!row.replay_iframe || !REPLAY_IFRAME.test(row.replay_iframe)) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    iframe: row.replay_iframe,
+    thumbnail: row.replay_iframe.replace(/\/iframe$/, "/thumbnails/thumbnail.jpg?time=8s&height=270"),
+    durationSeconds: row.duration_seconds && row.duration_seconds > 0 ? Math.round(row.duration_seconds) : null,
+    recordedAt: row.recorded_at,
+  };
+}

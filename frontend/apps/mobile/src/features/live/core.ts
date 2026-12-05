@@ -9,7 +9,12 @@ export type LiveBroadcast = {
   title: string;
   summary: string | null;
   status: LiveStatus;
+  /** HLS playlist — encoder broadcasts only (played natively by expo-video). */
   hls: string | null;
+  /** How the broadcast reaches Cloudflare. Camera (WebRTC) broadcasts have no HLS; they play in the Stream Player frame. */
+  source: "encoder" | "camera";
+  /** Cloudflare Stream Player page; plays camera broadcasts over WebRTC (WHEP). */
+  iframe: string | null;
   likes: number;
   startedAt: string | null;
   maxMinutes: number;
@@ -24,16 +29,19 @@ export type LiveRow = {
   summary: string | null;
   status: string;
   playback_hls: string | null;
+  source?: string | null;
+  playback_iframe?: string | null;
   likes: number | null;
   started_at: string | null;
   max_minutes: number | null;
 };
 
-export const LIVE_COLUMNS = "id,title,summary,status,playback_hls,likes,started_at,max_minutes";
+export const LIVE_COLUMNS = "id,title,summary,status,playback_hls,source,playback_iframe,likes,started_at,max_minutes";
 export const LIVE_TOPIC = "live-news";
 export const LIVE_QUERY_KEY = ["live-news"] as const;
 
 const HLS = /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\//;
+const IFRAME = /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\/[0-9a-f]{32}\/iframe$/;
 
 /** A broadcast past its automatic cut-off counts as ended, even before staff press End. */
 export function isOverdue(startedAt: string | null, maxMinutes: number, now = Date.now()): boolean {
@@ -52,7 +60,9 @@ export function toBroadcast(row: LiveRow | null | undefined, now = Date.now()): 
     title: String(row.title ?? "EPE LAWA Live"),
     summary: row.summary ?? null,
     status,
-    hls: row.playback_hls && HLS.test(row.playback_hls) ? row.playback_hls : null,
+    hls: row.source !== "camera" && row.playback_hls && HLS.test(row.playback_hls) ? row.playback_hls : null,
+    source: row.source === "camera" ? "camera" : "encoder",
+    iframe: row.playback_iframe && IFRAME.test(row.playback_iframe) ? row.playback_iframe : null,
     likes: Math.max(0, Number(row.likes) || 0),
     startedAt: row.started_at,
     maxMinutes,
@@ -87,4 +97,51 @@ export function tickerRoute(url: string | null): string | null {
   const thread = /^\/forum\/(?:thread\/)?([A-Za-z0-9-]+)\/?$/.exec(url);
   if (thread) return `/thread/${thread[1]}`;
   return null;
+}
+
+/** How this broadcast can be played in the app: native HLS, the WebRTC Stream Player frame, or not at all. */
+export function playableAs(broadcast: Pick<LiveBroadcast, "source" | "hls" | "iframe"> | null | undefined): "hls" | "webrtc" | null {
+  if (!broadcast) return null;
+  if (broadcast.source === "camera") return broadcast.iframe ? "webrtc" : null;
+  return broadcast.hls ? "hls" : null;
+}
+
+/**
+ * Stream Player address for the in-app WebView: autoplay, optional mute, no letterbox,
+ * and our brand colour. Only Cloudflare player pages are accepted.
+ */
+export function playerUrl(iframe: string, muted: boolean): string | null {
+  if (!IFRAME.test(iframe)) return null;
+  return `${iframe}?autoplay=true&muted=${muted ? "true" : "false"}&letterboxColor=transparent&preload=none`;
+}
+
+/** A published video replay ("Watch again"); public only while Cloudflare keeps the video. */
+export type LiveReplay = { id: string; title: string; iframe: string; thumbnail: string; durationSeconds: number | null; recordedAt: string };
+export const REPLAY_COLUMNS = "id,title,replay_iframe,duration_seconds,recorded_at";
+export const REPLAYS_QUERY_KEY = ["live-replays"] as const;
+
+export function toReplays(rows: unknown): LiveReplay[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const r = row as { id?: unknown; title?: unknown; replay_iframe?: unknown; duration_seconds?: unknown; recorded_at?: unknown };
+    if (typeof r.id !== "string" || typeof r.replay_iframe !== "string" || !IFRAME.test(r.replay_iframe)) return [];
+    const seconds = Number(r.duration_seconds);
+    return [{
+      id: r.id,
+      title: typeof r.title === "string" && r.title.trim() ? r.title.trim() : "EPE LAWA Live",
+      iframe: r.replay_iframe,
+      thumbnail: r.replay_iframe.replace(/\/iframe$/, "/thumbnails/thumbnail.jpg?time=8s&height=270"),
+      durationSeconds: Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : null,
+      recordedAt: typeof r.recorded_at === "string" ? r.recorded_at : "",
+    }];
+  }).slice(0, 12);
+}
+
+export function replayLength(seconds: number | null): string {
+  if (!seconds) return "";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }

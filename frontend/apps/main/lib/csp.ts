@@ -19,8 +19,12 @@ const DIRECTIVES = [
 // Live News plays in Cloudflare Stream's own player frame (customer-*.cloudflarestream.com).
 const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com https://*.cloudflarestream.com";
 
+// The admin Live studio (served under /admin by this app too) goes live over WebRTC
+// (WHIP POST to customer-*.cloudflarestream.com) and uploads its recording via tus.
+const STREAM_CONNECT = ["https://*.cloudflarestream.com", "https://upload.videodelivery.net"];
+
 function connectOrigins(): string[] {
-  const origins = ["'self'"];
+  const origins = ["'self'", ...STREAM_CONNECT];
   try {
     const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (raw && new URL(raw).protocol === "https:") origins.push(new URL(raw).origin);

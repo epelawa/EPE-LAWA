@@ -9,8 +9,10 @@ import { AI_REPLY_DISCLOSURE, scrubReply } from "../apps/main/lib/ai/jobs/enquir
 import { adminRequestEvent, adminSection, parseUserAgent } from "../apps/main/lib/admin-activity";
 import { lagosDay, lagosDayRange, lagosExact, lagosHour, lagosInputValue } from "../apps/admin/lib/lagos-time";
 
-const punch = NEWS_OUTLETS.find((outlet) => outlet.id === "punch")!;
-const vanguard = NEWS_OUTLETS.find((outlet) => outlet.id === "vanguard")!;
+// Outlets are per newsroom search term since the Epe-only feeds (ids like "punch-epe").
+const outletOf = (room: string) => NEWS_OUTLETS.find((outlet) => outlet.id === room || outlet.id.startsWith(`${room}-`))!;
+const punch = outletOf("punch");
+const vanguard = outletOf("vanguard");
 
 describe("trusted outlets", () => {
   it("accepts only listed newsrooms and their subdomains", () => {
@@ -82,7 +84,7 @@ describe("newsworthiness and de-duplication", () => {
     const ranked = rankCandidates([
       item("Brazil holds national election run-off", "https://www.vanguardngr.com/news/brazil", vanguard),
       item("Epe fish market traders relocate after fire", "https://punchng.com/epe-fire/"),
-      item("Fire: Epe fish market traders relocate", "https://www.vanguardngr.com/epe-fire/", NEWS_OUTLETS.find((o) => o.id === "vanguard")!),
+      item("Fire: Epe fish market traders relocate", "https://www.vanguardngr.com/epe-fire/", vanguard),
       item("Old story about Lagos traffic from last week", "https://punchng.com/old/", punch, 200),
       item("Senate passes 2027 appropriation budget", "https://punchng.com/budget/"),
     ], ["Senate passes 2027 appropriation budget"], now);
