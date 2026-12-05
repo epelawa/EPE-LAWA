@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import sitemap from "../apps/main/app/sitemap";
-import { createClient } from "../apps/main/lib/supabase";
+import { publicDb } from "../apps/main/lib/supabase-public";
 
-vi.mock("../apps/main/lib/supabase", () => ({ createClient: vi.fn() }));
+// The sitemap reads published rows through the cookie-free public client, so it can be cached.
+vi.mock("../apps/main/lib/supabase-public", () => ({ publicDb: vi.fn() }));
 afterEach(() => vi.unstubAllEnvs());
 
 it("uses the most recent published story for the news index last modification", async () => {
@@ -15,7 +16,7 @@ it("uses the most recent published story for the news index last modification", 
       { slug: "older", published_at: "2026-11-12T10:00:00Z" },
     ] }),
   };
-  vi.mocked(createClient).mockResolvedValue({ from: () => query } as unknown as Awaited<ReturnType<typeof createClient>>);
+  vi.mocked(publicDb).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof publicDb>);
   const result = await sitemap();
   expect(result.find(({ url }) => new URL(url).pathname === "/news")?.lastModified).toEqual(new Date(latest));
 });

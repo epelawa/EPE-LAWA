@@ -1,0 +1,134 @@
+// Vercel CPU, CDN caching, polling, rate limits and upload compression (PR "2+3").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { cdnListCacheHeader, CDN_LIST_CACHE } from "../apps/main/lib/cdn-cache.ts";
+import { readWebpHeader, storableWebpAsIs, MAX_STORED_SIDE } from "../packages/image-optimizer/src/optimize.ts";
+
+const root = new URL("../../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+
+/** A minimal single-chunk lossy WebP header of the given size (frame data padded with zeros). */
+function lossyWebp(width, height, payload = 200) {
+  const vp8 = new Uint8Array(payload);
+  vp8.set([0x00, 0x00, 0x00, 0x9d, 0x01, 0x2a, width & 0xff, (width >> 8) & 0x3f, height & 0xff, (height >> 8) & 0x3f]);
+  const bytes = new Uint8Array(20 + payload);
+  const view = new DataView(bytes.buffer);
+  bytes.set([..."RIFF"].map((c) => c.charCodeAt(0)), 0);
+  view.setUint32(4, bytes.byteLength - 8, true);
+  bytes.set([..."WEBPVP8 "].map((c) => c.charCodeAt(0)), 8);
+  view.setUint32(16, payload, true);
+  bytes.set(vp8, 20);
+  return bytes;
+}
+
+test("public list pages get a short CDN cache; navigations, actions and other paths do not", () => {
+  const plain = new Headers();
+  for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada"]) {
+    assert.equal(cdnListCacheHeader("GET", path, plain), CDN_LIST_CACHE, path);
+  }
+  assert.equal(CDN_LIST_CACHE, "s-maxage=60, stale-while-revalidate=300");
+  for (const path of ["/dashboard", "/login", "/forum", "/admin", "/news/some-story", "/search"]) {
+    assert.equal(cdnListCacheHeader("GET", path, plain), null, path);
+  }
+  assert.equal(cdnListCacheHeader("POST", "/news", plain), null);
+  for (const header of ["rsc", "next-router-prefetch", "next-action"]) {
+    assert.equal(cdnListCacheHeader("GET", "/news", new Headers({ [header]: "1" })), null, header);
+  }
+  assert.match(read("frontend/apps/main/proxy.ts"), /Vercel-CDN-Cache-Control/);
+});
+
+test("public pages read the database without the visitor session", () => {
+  const publicDb = read("frontend/apps/main/lib/supabase-public.ts");
+  assert.match(publicDb, /persistSession: false/);
+  assert.doesNotMatch(publicDb, /cookies\(\)|SERVICE_ROLE/);
+  for (const page of ["news/page.tsx", "business-directory/page.tsx", "who-is-who/page.tsx", "tourism/page.tsx", "itan-ilu-mi/page.tsx", "news/[slug]/page.tsx"]) {
+    const source = read(`frontend/apps/main/app/${page}`);
+    assert.match(source, /publicDb\(\)/, page);
+    assert.doesNotMatch(source, /auth\.getUser\(\)|from "next\/headers"/, page);
+  }
+  assert.match(read("frontend/apps/main/app/news/[slug]/page.tsx"), /export const revalidate = 600;/);
+});
+
+test("staff changes refresh exactly the public pages that show them", () => {
+  const refresh = read("frontend/apps/admin/lib/public-refresh.ts");
+  assert.match(refresh, /news: \["\/", "\/news", "\/news\/\[slug\]"/);
+  assert.match(refresh, /revalidatePath\("\/", "layout"\)/, "a restore drops every cached page");
+  assert.match(read("frontend/apps/main/lib/public-refresh.ts"), /export \{[^}]*refreshPublic[^}]*\} from/);
+  assert.match(read("frontend/apps/admin/lib/actions.ts"), /refreshPublic\("news"\)/);
+  assert.match(read("frontend/apps/admin/app/(protected)/danger/actions.ts"), /refreshPublic\("everything"\)/);
+  assert.match(read("frontend/apps/main/app/api/mobile/admin/route.ts"), /refreshPublic\("everything"\)/);
+});
+
+test("search and article views are rate limited per network and search answers are CDN cached", () => {
+  const search = read("frontend/apps/main/app/api/search/route.ts");
+  assert.match(search, /status: 429/);
+  assert.match(search, /"retry-after": "600"/i);
+  assert.match(search, /public, max-age=60, s-maxage=300, stale-while-revalidate=600/);
+  assert.doesNotMatch(search, /private, max-age=60/);
+  const view = read("frontend/apps/main/app/api/news/view/route.ts");
+  assert.match(view, /publicDb\(\)/);
+  assert.doesNotMatch(view, /createClient\(\)/);
+  const scopes = read("frontend/apps/main/lib/form-server.ts");
+  for (const scope of ["site_search", "article_view", "member_comment", "notification_update"]) assert.match(scopes, new RegExp(`${scope}:`), scope);
+});
+
+test("live polling is shared, slower and pauses in background tabs", () => {
+  const feed = read("frontend/apps/main/lib/live-home-feed.ts");
+  assert.match(feed, /export function subscribeLiveHome/);
+  assert.match(feed, /visibilityState/);
+  assert.match(feed, /60_000|60000/);
+  for (const component of ["home-live-pill.tsx", "home-breaking-ticker.tsx"]) {
+    const source = read(`frontend/apps/main/components/${component}`);
+    assert.match(source, /subscribeLiveHome\(/, component);
+    assert.doesNotMatch(source, /setInterval|setTimeout\(poll|fetch\("\/api\/live\/home/, component);
+  }
+  const forum = read("frontend/apps/main/app/api/live/forum/route.ts");
+  assert.match(forum, /publicDb\(\)/);
+  assert.match(forum, /s-maxage=30, stale-while-revalidate=60/);
+  const count = read("frontend/apps/main/app/forum/live-count.tsx");
+  assert.doesNotMatch(count, /no-store/);
+  assert.match(count, /visibilityState/);
+  const notifications = read("frontend/apps/main/components/notification-live-refresh.tsx");
+  assert.match(notifications, /const CHECK_MS = 60_000;/);
+  assert.match(notifications, /\.limit\(1\)/);
+});
+
+test("browser-compressed WebP uploads are stored as they are; anything else is re-encoded", () => {
+  const ok = lossyWebp(1200, 800);
+  assert.deepEqual(readWebpHeader(ok), { width: 1200, height: 800, animated: false, metadata: false, alpha: false });
+  const kept = storableWebpAsIs(ok);
+  assert.ok(kept, "a clean, small WebP is kept");
+  assert.equal(kept.mimeType, "image/webp");
+  assert.equal(Buffer.compare(kept.bytes, Buffer.from(ok)), 0, "kept byte for byte");
+
+  assert.equal(storableWebpAsIs(lossyWebp(MAX_STORED_SIDE + 1, 600)), null, "too large: re-encoded");
+  const truncated = ok.subarray(0, ok.byteLength - 10);
+  assert.equal(readWebpHeader(truncated), null, "declared length must match");
+  const appended = new Uint8Array(ok.byteLength + 12);
+  appended.set(ok);
+  new DataView(appended.buffer).setUint32(4, appended.byteLength - 8, true);
+  assert.equal(readWebpHeader(appended), null, "nothing may follow the single image chunk");
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, ...new Array(80).fill(0)]);
+  assert.equal(readWebpHeader(jpeg), null, "a JPEG labelled as WebP is not trusted");
+});
+
+test("admin and member image pickers shrink photos in the browser before upload", () => {
+  const browser = read("frontend/packages/image-optimizer/src/browser.ts");
+  assert.match(browser, /image\/webp/);
+  assert.match(browser, /export async function compressFileInput/);
+  assert.match(browser, /new DataTransfer\(\)/);
+  assert.match(read("frontend/packages/image-optimizer/package.json"), /"\.\/browser"/);
+  assert.match(read("frontend/apps/main/lib/client-image.ts"), /from "@epelawa\/image-optimizer\/browser"/);
+  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /compressFileInput\(/);
+  assert.match(read("frontend/apps/admin/components/news-cover-url-fields.tsx"), /compressFileInput\(/);
+});
+
+test("the storage desk lists uploaded photos that no page uses", () => {
+  const jobs = read("frontend/apps/admin/lib/storage-jobs.ts");
+  assert.match(jobs, /export const UNPLACED_LIMIT = 200;/);
+  assert.match(jobs, /unplaced_images: plan[\s\S]*?entry\.bucket === "public" && isImageObject\(entry\.object\)/);
+  const page = read("frontend/apps/admin/app/(protected)/storage/page.tsx");
+  assert.match(page, /<UnplacedImages job=\{latestCheck \?\? null\} \/>/);
+  assert.match(page, /\/api\/media\/thumb\?key=\$\{encodeURIComponent\(item\.key\)\}&w=320/);
+});

@@ -33,8 +33,11 @@ test('business submit form collects opening hours and the action serialises them
 
 test('public business profile renders per-day hours with an open-now badge', () => {
   const page = mainApp('app/business-directory/[slug]/page.tsx');
-  assert.match(page, /Open now/);
-  assert.match(page, /Closed now/);
+  // The open/closed badge depends on the current time, so it is worked out in the browser on the cached page.
+  const badge = mainApp('components/open-now-badge.tsx');
+  assert.match(page, /<OpenNowBadge hours=/);
+  assert.match(badge, /Open now/);
+  assert.match(badge, /Closed now/);
   assert.match(page, /hourRows/);
   assert.match(page, /Closed/);
 });

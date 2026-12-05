@@ -60,7 +60,10 @@ test("member auth routes use a centered branded shell without appearance control
   assert.match(globalStyles, /body:has\(\.auth-page\) \.site-main[\s\S]*?min-height:\s*calc\(100dvh - 72px\)/);
   assert.match(globalStyles, /body:has\(\.auth-page\) \.site-footer/);
   assert.match(rootLayout, /themeScript/);
-  assert.match(rootLayout, /<script nonce=\{nonce\}/);
+  // The layout is shared by cached public pages, so the theme script carries no per-request nonce:
+  // private pages allow it by its hash, public pages by their own policy (lib/csp.ts).
+  assert.match(rootLayout, /<script dangerouslySetInnerHTML=\{\{ __html: themeScript \}\} \/>/);
+  assert.doesNotMatch(rootLayout, /headers\(\)|cookies\(\)/);
   assert.match(rootLayout, /export const viewport: Viewport = \{ themeColor: "#F1F4FA" \}/);
   assert.match(theme, /dataset\.theme="light"/);
   assert.match(theme, /style\.colorScheme="light"/);

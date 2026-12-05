@@ -9,7 +9,7 @@ test("the newsroom can publish every pending draft in one confirmed pass", async
   assert.match(actions, /export async function publishAllDrafts/);
   assert.match(actions, /has_capability[\s\S]{0,60}article\.publish/);
   assert.match(actions, /published_version_id !== article\.current_version_id/);
-  assert.match(actions, /revalidatePath\("\/news"\)/);
+  assert.match(actions, /refreshPublic\("news"\)/);
   const page = await read("frontend/apps/admin/app/(protected)/newsroom/page.tsx");
   assert.match(page, /publishAllDrafts/);
   assert.match(page, /ConfirmSubmit/);

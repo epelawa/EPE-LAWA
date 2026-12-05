@@ -4,12 +4,14 @@ import {renderToStaticMarkup} from "react-dom/server";
 // filters (search across name/description/category/area/address, verified filter, sorting, exact count)
 // instead of the fixed-order RPC. Same truthfulness contract: failure ≠ empty, real categories only,
 // badges only for real verification/featured rows.
-const m=vi.hoisted(()=>({create:vi.fn(),calls:[] as Array<[string,string,unknown[]]>,result:{data:[] as unknown[],error:null as unknown,count:0 as number|null},cats:{data:[] as unknown[],error:null as unknown},featured:{data:[] as unknown[],error:null as unknown}}));
-vi.mock("../apps/main/lib/supabase",()=>({createClient:m.create}));
+const m=vi.hoisted(()=>({create:vi.fn(),client:null as unknown,calls:[] as Array<[string,string,unknown[]]>,result:{data:[] as unknown[],error:null as unknown,count:0 as number|null},cats:{data:[] as unknown[],error:null as unknown},featured:{data:[] as unknown[],error:null as unknown}}));
+vi.mock("../apps/main/lib/supabase",()=>({createClient:m.create,SupabaseConfigurationError:class extends Error{}}));
+// Public pages read through the cookie-free client (lib/supabase-public.ts).
+vi.mock("../apps/main/lib/supabase-public",()=>({publicDb:()=>m.client}));
 vi.mock("next/link",()=>({default:({children,href,...rest}:{children:React.ReactNode;href:string})=><a href={href} {...rest}>{children}</a>}));
 vi.mock("next/navigation",()=>({useRouter:()=>({push:()=>{}})}));
 import Page from "../apps/main/app/business-directory/page";
-beforeEach(()=>{m.calls=[];m.result={data:[],error:null,count:0};m.cats={data:[],error:null};m.featured={data:[],error:null};m.create.mockResolvedValue({from:(table:string)=>{const q:Record<string,unknown>={};for(const k of ["select","order","range","ilike","eq","neq","or","limit","gt","lt","not","in"])q[k]=(...args:unknown[])=>{m.calls.push([table,k,args]);return q;};q.then=(resolve:(v:unknown)=>void)=>resolve(table==='published_businesses'?m.result:table==='business_featured'?m.featured:m.cats);return q;}});});
+beforeEach(()=>{m.calls=[];m.result={data:[],error:null,count:0};m.cats={data:[],error:null};m.featured={data:[],error:null};m.client={from:(table:string)=>{const q:Record<string,unknown>={};for(const k of ["select","order","range","ilike","eq","neq","or","limit","gt","lt","not","in"])q[k]=(...args:unknown[])=>{m.calls.push([table,k,args]);return q;};q.then=(resolve:(v:unknown)=>void)=>resolve(table==='published_businesses'?m.result:table==='business_featured'?m.featured:m.cats);return q;}};m.create.mockResolvedValue(m.client);});
 const articles=(html:string)=>html.match(/<article[\s\S]*?<\/article>/g)??[];
 // The page streams its listing inside <Suspense fallback={<DirectoryLoading />}> (#279); static
 // markup only renders the fallback, so resolve the async child the boundary wraps.

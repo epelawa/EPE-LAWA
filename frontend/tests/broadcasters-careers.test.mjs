@@ -80,13 +80,14 @@ test('the public careers page lists open jobs and applications submit through th
   assert.match(page, /pageMetadata\(\{\s*\n\s*title: "Careers"/);
   assert.match(page, /from\("open_job_postings"\)/);
   assert.match(page, /\.order\("published_at", \{ ascending: false \}\)/);
-  assert.match(page, /currentSubmitterHint\(\)/);
+  // Cached page: no per-visitor session read; the form reads sign-in in the browser.
+  assert.doesNotMatch(page, /currentSubmitterHint|getUser|cookies\(\)/);
   assert.match(page, /<ApplicationForm jobId=\{job\.id\}/);
 
   assert.match(form, /useActionState\(submitJobApplication/);
   assert.match(form, /<input type="hidden" name="job_id" value=\{jobId\} \/>/);
   assert.doesNotMatch(form, /HumanCheck/);
-  assert.match(form, /<GuestContactFields signedIn=\{signedIn\} accountEmail=\{accountEmail\} \/>/);
+  assert.match(form, /<GuestContactFields \/>/);
   assert.match(form, /<SubmitButton pendingLabel="Sending\u2026"/);
 
   assert.match(actions, /"use server";/);

@@ -28,12 +28,11 @@ describe("i18n dictionaries", () => {
     expect(messages).toMatch(/return value \?\? fallback/);
   });
 
-  // Turn 4 owner brief: Yoruba is now complete enough to switch on, so the server wrapper reads
-  // the ep_lang cookie and still falls back to English for anything but an explicit "yo".
-  it("server wrapper reads the language cookie and defaults to English", () => {
-    expect(wrapper).toMatch(/export async function readSiteLanguage\(\)/);
-    expect(wrapper).toMatch(/cookies\(/);
+  // Pages are cached for everyone, so the server never reads the language cookie: it renders
+  // English and the browser applies the visitor's saved choice (components/site-text.tsx).
+  it("server wrapper re-exports the dictionaries without reading cookies", () => {
     expect(wrapper).toMatch(/SITE_LANG_COOKIE/);
-    expect(wrapper).toMatch(/"en"/);
+    expect(wrapper).toMatch(/from "\.\/i18n-messages"/);
+    expect(wrapper).not.toMatch(/cookies\(|readSiteLanguage/);
   });
 });

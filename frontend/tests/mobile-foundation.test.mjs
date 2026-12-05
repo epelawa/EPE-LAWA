@@ -83,8 +83,10 @@ test("brand assets exist and app.json wires icon, splash and adaptive icon", () 
   assert.ok(splashPlugin, "expo-splash-screen plugin must be configured");
   const splashConfig = Array.isArray(splashPlugin) ? splashPlugin[1] : {};
   assert.equal(splashConfig.image, "./assets/splash-icon.png");
-  assert.equal(splashConfig.backgroundColor, "#F1F4FA");
+  assert.equal(splashConfig.backgroundColor, "#0A1C3D", "dark-blue system splash, matching the launch video");
+  assert.equal(splashConfig.dark?.backgroundColor, "#0A1C3D", "same dark blue when the phone is in dark mode");
   assert.equal(appJson.expo.android.adaptiveIcon.foregroundImage, "./assets/adaptive-icon.png");
+  assert.equal(appJson.expo.android.adaptiveIcon.backgroundColor, "#0A1C3D");
   for (const file of ["assets/icon.png", "assets/adaptive-icon.png", "assets/splash-icon.png"]) {
     const stat = statSync(fileURLToPath(mobileUrl(file)));
     assert.ok(stat.size > 10_000, `${file} looks empty`);
