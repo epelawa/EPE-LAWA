@@ -66,6 +66,7 @@ function Studio() {
   const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState<Pending | null>(null);
   const [upload, setUpload] = useState<{ part: number; of: number; fraction: number } | null>(null);
+  const uploadedParts = useRef(0);
   const waiters = useRef(new Map<number, { resolve: () => void; reject: (error: Error) => void }>());
   const recordedWaiter = useRef<((parts: number[]) => void) | null>(null);
   const autoEnding = useRef(false);
@@ -142,6 +143,8 @@ function Studio() {
         setStarting(false);
         if (message.error) setNotice({ tone: "danger", text: message.error });
         if (message.on && broadcast) void connect(broadcast.id);
+        // Camera restarted during a show that keeps a recording: carry on recording.
+        if (message.on && broadcast?.record && (status === "live" || status === "paused")) send({ type: "record", on: true, fresh: false });
         break;
       case "link":
         setLink(message.state);
@@ -194,7 +197,7 @@ function Studio() {
     if (resuming) send({ type: "resume" });
     else if (broadcast.record) {
       setRecBytes(0);
-      send({ type: "record", on: true });
+      send({ type: "record", on: true, fresh: true });
     }
   }
 
@@ -239,7 +242,8 @@ function Studio() {
     if (!pending || upload) return;
     const total = pending.parts.length;
     try {
-      for (let index = 0; index < total; index += 1) {
+      // A retry carries on from the first part that is not uploaded yet.
+      for (let index = uploadedParts.current; index < total; index += 1) {
         setUpload({ part: index + 1, of: total, fraction: 0 });
         const start = await adminAction<ActionResult & { uploadUrl?: string; uid?: string }>("live.upload-start", { id: pending.broadcastId, bytes: pending.parts[index], part: index + 1, parts: total }, 30_000);
         if (!start.ok || !start.uploadUrl || !start.uid) throw new Error(start.message ?? "Cloudflare refused the upload.");
@@ -252,10 +256,13 @@ function Studio() {
           await adminAction("live.upload-cancel", { uid: start.uid }).catch(() => undefined);
           throw error;
         }
-        await adminAction("live.upload-finish", { id: pending.broadcastId, uid: start.uid });
+        const finished = await adminAction("live.upload-finish", { id: pending.broadcastId, uid: start.uid });
+        if (!finished.ok) throw new Error(finished.message ?? "The recording could not be finished.");
+        uploadedParts.current = index + 1;
       }
       send({ type: "discard" });
       setPending(null);
+      uploadedParts.current = 0;
       setNotice({ tone: "success", text: "Recording uploaded. Publish it as a replay under Recordings when it says Ready." });
       haptic.success();
     } catch (error) {
@@ -270,6 +277,7 @@ function Studio() {
     if (!ok) return;
     send({ type: "discard" });
     setPending(null);
+    uploadedParts.current = 0;
   }
 
   const canGoLive = status === "ready" && cameraOn && link === "connected";
@@ -277,11 +285,14 @@ function Studio() {
   const linkLabel = linkText(link, kbps);
 
   if (state.isLoading) return <AdminScreen title="Live studio"><Loading /></AdminScreen>;
-  if (state.error || !state.data) return <AdminScreen title="Live studio"><Failed error={state.error} onRetry={() => void state.refetch()} /></AdminScreen>;
+  // Only when there is nothing to show: a failed background refresh must never remove
+  // the camera page, which holds the only copy of the recording.
+  if (!state.data) return <AdminScreen title="Live studio"><Failed error={state.error} onRetry={() => void state.refetch()} /></AdminScreen>;
 
   return (
     <AdminScreen title="Live studio" subtitle="Back camera · straight to the website and the app" onRefresh={refresh}>
       {notice ? <Banner tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} /> : null}
+      {state.error ? <Banner tone="warning" text="Could not refresh just now. Your camera and recording are fine; it tries again by itself." /> : null}
       {!state.data.configured ? <Banner tone="warning" text="The video service is not set up yet, so going live is not possible. The owner can finish the setup on the website." /> : null}
 
       <View style={[styles.monitor, status === "live" && styles.monitorLive]}>
@@ -405,7 +416,8 @@ function Studio() {
         </Section>
       ) : null}
 
-      {!broadcast ? <PrepareForm configured={state.data.configured} onCreate={(body) => act("create", "live.create", body)} busy={busy === "create"} /> : null}
+      {!broadcast && pending ? <Banner tone="info" text="Upload or delete the recording above before you prepare a new show." /> : null}
+      {!broadcast && !pending ? <PrepareForm configured={state.data.configured} onCreate={(body) => act("create", "live.create", body)} busy={busy === "create"} /> : null}
 
       <TickerSection lines={state.data.ticker} act={act} busy={busy} />
     </AdminScreen>

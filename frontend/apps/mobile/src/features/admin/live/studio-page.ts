@@ -22,7 +22,7 @@ export type StudioCommand =
   | { type: "connect"; url: string }
   | { type: "pause" }
   | { type: "resume" }
-  | { type: "record"; on: boolean }
+  | { type: "record"; on: boolean; fresh?: boolean }
   | { type: "mic"; on: boolean }
   | { type: "stop" }
   | { type: "finish-recording" }
@@ -68,7 +68,9 @@ const SCRIPT = String.raw`
   var note = document.getElementById("n");
   var stream = null, pc = null, resource = null, whipUrl = null, quality = "standard";
   var wanted = false, attempts = 0, paused = false, micOn = true, statsTimer = null;
-  var recorder = null, recordOn = false, chunks = [], parts = [], recBytes = 0;
+  var recorder = null, recordOn = false, chunks = [], parts = [], recBytes = 0, stopWaiters = [];
+  // Each connect, stop and start gets a new number; a late answer from an older one is thrown away.
+  var session = 0;
   var DELAYS = [1500, 3000, 6000, 10000, 15000];
 
   function send(message) {
@@ -176,6 +178,7 @@ const SCRIPT = String.raw`
 
   function connect() {
     if (!stream || !whipUrl) return Promise.resolve();
+    var mine = ++session;
     var peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" });
     stream.getTracks().forEach(function (track) {
       var t = peer.addTransceiver(track, track.kind === "video" ? { direction: "sendonly", streams: [stream], sendEncodings: [{ maxBitrate: QUALITY[quality].send }] } : { direction: "sendonly", streams: [stream] });
@@ -192,6 +195,12 @@ const SCRIPT = String.raw`
         var location = response.headers.get("location");
         return response.text().then(function (sdp) {
           return peer.setRemoteDescription({ type: "answer", sdp: sdp }).then(function () {
+            if (mine !== session || !wanted) {
+              // Stopped or restarted while this answer was on its way: drop it.
+              peer.close();
+              if (location) fetch(new URL(location, whipUrl).href, { method: "DELETE" }).catch(function () {});
+              return;
+            }
             closeSession();
             pc = peer;
             resource = location ? new URL(location, whipUrl).href : null;
@@ -215,7 +224,7 @@ const SCRIPT = String.raw`
       })
       .catch(function () {
         peer.close();
-        if (wanted) reconnect();
+        if (wanted && mine === session) reconnect();
       });
   }
 
@@ -242,6 +251,16 @@ const SCRIPT = String.raw`
     try {
       recorder = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: QUALITY[quality].rec, audioBitsPerSecond: 96000 } : { videoBitsPerSecond: QUALITY[quality].rec });
     } catch (e) { recorder = null; return; }
+    var me = recorder;
+    // Runs once however the recorder stops: when asked to, or by itself when the camera ends.
+    me.onstop = function () {
+      if (chunks.length) parts.push(new Blob(chunks, { type: me.mimeType || (chunks[0] && chunks[0].type) || "video/webm" }));
+      chunks = [];
+      if (recorder === me) recorder = null;
+      var waiting = stopWaiters;
+      stopWaiters = [];
+      waiting.forEach(function (done) { done(); });
+    };
     recorder.ondataavailable = function (event) {
       if (event.data && event.data.size) { chunks.push(event.data); recBytes += event.data.size; send({ type: "recording", bytes: recBytes }); }
     };
@@ -249,23 +268,14 @@ const SCRIPT = String.raw`
     if (paused) recorder.pause();
   }
 
-  var stopping = null;
   function stopRecording() {
-    // Shared while in flight, so "stop" then "finish-recording" both wait for the last part.
-    if (stopping) return stopping;
+    // "stop" then "finish-recording" both wait for the same last part.
     var active = recorder;
-    recorder = null;
-    if (!active || active.state === "inactive") return Promise.resolve();
-    stopping = new Promise(function (resolve) {
-      active.onstop = function () {
-        if (chunks.length) parts.push(new Blob(chunks, { type: active.mimeType || (chunks[0] && chunks[0].type) || "video/webm" }));
-        chunks = [];
-        stopping = null;
-        resolve();
-      };
-      active.stop();
+    if (!active) return Promise.resolve();
+    return new Promise(function (resolve) {
+      stopWaiters.push(resolve);
+      if (active.state !== "inactive") active.stop();
     });
-    return stopping;
   }
 
   var CHUNK = 8 * 1024 * 1024;
@@ -313,9 +323,14 @@ const SCRIPT = String.raw`
       case "pause": paused = true; applyEnabled(); if (recorder && recorder.state === "recording") recorder.pause(); break;
       case "resume": paused = false; applyEnabled(); if (recorder && recorder.state === "paused") recorder.resume(); break;
       case "mic": micOn = command.on !== false; applyEnabled(); break;
-      case "record": recordOn = command.on === true; if (recordOn) { parts = []; recBytes = 0; startRecording(); } break;
+      case "record":
+        recordOn = command.on === true;
+        // A fresh show starts an empty recording; a restarted camera adds to it.
+        if (recordOn) { if (command.fresh !== false) { parts = []; recBytes = 0; } startRecording(); }
+        break;
       case "stop":
         wanted = false;
+        session++;
         stopRecording().then(function () {
           closeSession(); stopTracks(); say("Camera is off.");
           send({ type: "link", state: "idle" }); send({ type: "camera", on: false });

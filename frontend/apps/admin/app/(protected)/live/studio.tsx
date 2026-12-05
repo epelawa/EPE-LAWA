@@ -90,6 +90,9 @@ export default function Studio({ broadcast, configured, side }: {
   const [quality, setQuality] = useState<Quality>("standard");
   const [camError, setCamError] = useState<{ message: string; reload: boolean } | null>(null);
   const [starting, setStarting] = useState(false);
+  // One camera/microphone change at a time; the controls are off while it runs.
+  const [switching, setSwitching] = useState(false);
+  const switchingRef = useRef(false);
   const [micOn, setMicOn] = useState(true);
 
   const session = useRef<WhipSession | null>(null);
@@ -270,6 +273,18 @@ export default function Studio({ broadcast, configured, side }: {
    * flip never happened. If the new camera fails, the previous one is reopened.
    */
   async function switchDevice(next: Choice) {
+    if (switchingRef.current) return;
+    switchingRef.current = true;
+    setSwitching(true);
+    try {
+      await doSwitchDevice(next);
+    } finally {
+      switchingRef.current = false;
+      setSwitching(false);
+    }
+  }
+
+  async function doSwitchDevice(next: Choice) {
     const current = streamRef.current;
     if (!current) return;
     setCamError(null);
@@ -291,13 +306,41 @@ export default function Studio({ broadcast, configured, side }: {
         fresh = await acquire(kind, kind === "video" ? { cameraId, facing, quality } : { micId });
         if (kind === "video") { setFacing(facing); setCameraId(cameraId); } else setMicId(micId);
       } catch {
+        // Neither the new nor the old device opened. Stop cleanly so "Start camera"
+        // shows again; recording parts made so far are kept.
+        keep.forEach((track) => track.stop());
+        wanted.current = false;
+        await closeSession();
+        streamRef.current = null;
+        setStream(null);
+        setLink("idle");
+        setKbps(null);
+        setCamError({ message: `${kind === "video" ? "The camera" : "The microphone"} stopped and could not be reopened. Press Start camera to try again.`, reload: false });
         return;
       }
     }
     const media = new MediaStream([...keep, ...fresh.getTracks()]);
-    if (session.current) for (const track of fresh.getTracks()) await session.current.replace(track).catch(() => undefined);
     streamRef.current = media;
     setStream(media);
+    if (session.current) {
+      let replaced = true;
+      for (const track of fresh.getTracks()) {
+        try {
+          await session.current.replace(track);
+        } catch {
+          replaced = false;
+        }
+      }
+      // Some changes cannot be swapped in place: connect again with the new picture/sound.
+      if (!replaced && whip.current && wanted.current) {
+        setLink("reconnecting");
+        try {
+          await connect(media, whip.current.id);
+        } catch {
+          void reconnect();
+        }
+      }
+    }
     if ((status === "live" || status === "paused") && broadcast?.record) {
       recorder.current = startRecorder(media, quality, (n) => setRecBytes((b) => b + n));
       if (status === "paused") recorder.current.pause();
@@ -598,13 +641,13 @@ export default function Studio({ broadcast, configured, side }: {
           {camera && broadcast ? (
             <div className={styles.devices}>
               <label>Camera
-                <select value={cameraId ?? ""} onChange={(e) => { const id = e.target.value || null; setCameraId(id); void switchDevice({ cameraId: id }); }} disabled={!cameraLive}>
+                <select value={cameraId ?? ""} onChange={(e) => { const id = e.target.value || null; setCameraId(id); void switchDevice({ cameraId: id }); }} disabled={!cameraLive || switching}>
                   <option value="">{facing === "user" ? "Front camera" : "Back camera"} (recommended)</option>
                   {cameras.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
                 </select>
               </label>
               <label>Microphone
-                <select value={micId ?? ""} onChange={(e) => { const id = e.target.value || null; setMicId(id); void switchDevice({ micId: id }); }} disabled={!cameraLive}>
+                <select value={micId ?? ""} onChange={(e) => { const id = e.target.value || null; setMicId(id); void switchDevice({ micId: id }); }} disabled={!cameraLive || switching}>
                   <option value="">Default microphone</option>
                   {mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
                 </select>
@@ -613,14 +656,14 @@ export default function Studio({ broadcast, configured, side }: {
                 <select
                   value={quality}
                   onChange={(e) => { const q = e.target.value as Quality; setQuality(q); try { localStorage.setItem(QUALITY_KEY, q); } catch { /* private */ } if (cameraLive) void switchDevice({ quality: q }); }}
-                  disabled={onAir && cameraLive}
+                  disabled={(onAir && cameraLive) || switching}
                   title={onAir ? "Quality is fixed while on air." : undefined}
                 >
                   {(Object.keys(QUALITY) as Quality[]).map((q) => <option key={q} value={q}>{QUALITY[q].label}</option>)}
                 </select>
               </label>
               <div className={styles.deviceButtons}>
-                <button type="button" className="btn-secondary" disabled={!cameraLive} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
+                <button type="button" className="btn-secondary" disabled={!cameraLive || switching} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
                   {facing === "user" ? "Use back camera" : "Use front camera"}
                 </button>
                 <button type="button" className="btn-secondary" aria-pressed={!micOn} disabled={!cameraLive} onClick={() => { const next = !micOn; setMicOn(next); streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = next && status !== "paused"; }); }}>

@@ -85,18 +85,25 @@ export async function deleteAllFiles(): Promise<DangerResult> {
   }
 
   // Supabase Storage is empty today, but anything put there later goes too.
+  let supabaseReached = false;
+  let supabaseFailed = false;
   try {
     const db = cronDatabase();
-    const { data: buckets } = await db.storage.listBuckets();
-    for (const bucket of buckets ?? []) {
-      const { error } = await db.storage.emptyBucket(bucket.id);
-      if (error) failed += 1;
+    const { data: buckets, error: listError } = await db.storage.listBuckets();
+    if (listError) supabaseFailed = true;
+    else {
+      supabaseReached = true;
+      for (const bucket of buckets ?? []) {
+        const { error } = await db.storage.emptyBucket(bucket.id);
+        if (error) failed += 1;
+      }
     }
   } catch {
     // Not configured on this deployment: nothing stored there.
   }
 
-  if (!reached) return { ok: false, message: "File storage is not set up on this website, so there was nothing to delete." };
+  if (supabaseFailed) return { ok: false, message: `Deleted ${count(removed, "file")}, but the second file store did not answer. Press again to finish.` };
+  if (!reached && !supabaseReached) return { ok: false, message: "File storage is not set up on this website, so there was nothing to delete." };
   if (left > 0) return { ok: true, message: `Deleted ${count(removed, "file")}. More are left. Press the button again to carry on.` };
   if (failed > 0) return { ok: false, message: `Deleted ${count(removed, "file")}, but ${count(failed, "file")} could not be deleted. Press again to retry.` };
   return { ok: true, message: removed ? `Done. Deleted ${count(removed, "file")}. Backups were not touched.` : "There were no files to delete." };

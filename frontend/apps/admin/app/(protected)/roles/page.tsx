@@ -26,7 +26,16 @@ function mergeGroups(catalogue: Capability[]): CapabilityGroup[] {
   return CAPABILITY_GROUPS;
 }
 
-export default async function RolesPage() {
+const DEMOTED: Record<string, { tone: "success" | "danger"; text: string }> = {
+  done: { tone: "success", text: "Done. They are a normal member again." },
+  self: { tone: "danger", text: "You cannot change your own role." },
+  owner: { tone: "danger", text: "The owner accounts always keep full access." },
+  invalid: { tone: "danger", text: "That person could not be found. Refresh and try again." },
+  failed: { tone: "danger", text: "That did not work. Try again in a minute." },
+};
+
+export default async function RolesPage({ searchParams }: { searchParams?: Promise<{ demoted?: string }> }) {
+  const demoted = DEMOTED[(await searchParams)?.demoted ?? ""];
   const denied = (
     <PageFrame>
       <PageIntro
@@ -62,6 +71,7 @@ export default async function RolesPage() {
         title="Roles"
         description="Choose a role to edit permissions or manage staff access. Changes take effect on protected requests."
       />
+      {demoted ? <Panel role={demoted.tone === "danger" ? "alert" : "status"}><p>{demoted.text}</p></Panel> : null}
       {rolesResult.error || capsResult.error ? (
         <Panel role="alert"><p>Role data is unavailable until the reviewed database migration is applied.</p></Panel>
       ) : null}
