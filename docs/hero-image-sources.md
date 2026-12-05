@@ -2,6 +2,8 @@
 
 The homepage carousel preserves all **52 credited Commons photographs** and restores the **two original homepage photographs** (54 slides total). The 52 gallery photos use responsive 640px/1280px AVIF or WebP variants, while both original homepage photos retain their optimized local variants. Photos are not traced into SVG. No image is cropped during encoding; the editorial landscape hero uses CSS `object-fit: cover`.
 
+Only the optimized 640px/1280px variants ship with the website. The full-size camera originals are not deployed (they only cost hosting storage); each one can be downloaded again from the Commons source link listed below.
+
 The Photo Credits page identifies each photo author and links to both the original Commons file page and its license. Adapted CC BY-SA images remain attributed and are distributed under the same license. Visitors can change photos manually, and automatic rotation respects motion and connection preferences. The selected image loads eagerly and only a small nearby window is prefetched when connection settings allow; the carousel does not request all 54 images at once and skips prefetching on Save-Data and constrained 2G connections.
 
 The owner reports separate image/media rights from Lagos State Government; that claim is owner-provided and was not independently verified in this asset audit. Every image below is included under the individual Wikimedia Commons license shown.

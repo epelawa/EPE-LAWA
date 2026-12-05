@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
       "**/node_modules/@esbuild/**",
       "**/node_modules/@turbo/**",
     ],
+    // The text-only share card renders with the built-in WASM renderer; the
+    // optional native image library (about 19 MB) is not needed there.
+    // Patterns resolve from this app folder; pnpm keeps packages in the
+    // repository-root node_modules/.pnpm store, hence the ../../../ prefix.
+    "/map/opengraph-image*": [
+      "../../../node_modules/.pnpm/**/node_modules/sharp",
+      "../../../node_modules/.pnpm/**/node_modules/sharp/**",
+      "../../../node_modules/.pnpm/**/node_modules/@img/**",
+    ],
   },
   env: { NEXT_PUBLIC_ADMIN_BASE_PATH: "/admin" },
   allowedDevOrigins: ["*.e2b.app"],

@@ -3,7 +3,7 @@ import { createStaffClient } from "../../../lib/supabase";
 import { EmptyPanel, Notice, PageFrame, PageIntro, Panel } from "@epelawa/ui";
 import { assignAds, removeAd, updateAdSlot } from "./actions";
 import ConfirmSubmit from "../../../components/confirm-submit";
-import { logoDisplayUrl } from "../../../../main/lib/media-r2";
+import { logoDisplayUrl } from "../../../../main/lib/media";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";

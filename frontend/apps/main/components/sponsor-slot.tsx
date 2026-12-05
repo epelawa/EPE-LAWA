@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "../lib/supabase";
-import { logoDisplayUrl } from "../lib/media-r2";
+import { logoDisplayUrl } from "../lib/media";
 import styles from "./sponsor-slot.module.css";
 import SponsorLogo from "./sponsor-logo";
 import SponsorCarousel, { type SponsorCard } from "./sponsor-carousel";
