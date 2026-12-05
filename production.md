@@ -23,7 +23,8 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them |
 | Upload key | ❌ **Yours to create** with `eas credentials` (section 2). None is stored in the repo or workspace |
 | Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
-| Live on Home, past-show downloads, Data usage + Data Saver, native Google sign-in, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
+| Live on Home, past-show downloads, Data usage + Data Saver, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
+| Android native Google sign-in | ⚠️ Native flow is implemented; this Firebase config has only the web OAuth client. Add upload-key and Play App Signing SHA-1 Android OAuth clients, refresh `google-services.json`, then install a new preview build (§§2, 16) |
 | Push notifications on Android (FCM V1) | ⚠️ Code is ready; **you must upload the FCM V1 key to EAS** (section 10) |
 | Website Firebase web-push vars | ⚠️ The 7 `NEXT_PUBLIC_FIREBASE_*` Vercel vars are still `REPLACE_ME` (section 11) |
 | Crash reporting | ⚠️ None (only an on-device crash guard). Optional; see section 14 |
@@ -67,7 +68,8 @@ No keystore, password or fingerprint is stored in this repository or the workspa
   (they only exist after the first AAB upload). They are needed for:
   1. **Google sign-in (native):** Google Cloud → APIs & Services → Credentials → *Create OAuth client ID* → **Android**,
      package `com.epelawa.mobile`: one client with the **App signing** SHA-1, one with your **upload key** SHA-1 (internal/preview builds).
-     No secret is involved; the app keeps using the existing web client ID. Until these exist, the app falls back to browser sign-in.
+     Add both SHA-1 fingerprints to the Android app in Firebase, then download the refreshed `google-services.json` into `frontend/apps/mobile/` so it contains the Android OAuth client(s) as well as the existing web client.
+     No secret is involved; the app keeps using the existing web client ID. Until these exist, native Google sign-in cannot complete.
   2. **App Links:** Vercel → env `ANDROID_CERT_SHA256` = `<upload SHA-256>,<App signing SHA-256>` (comma-separated) → redeploy.
      `https://epelawa.com/.well-known/assetlinks.json` then lists both. Until it is set, links open the website.
 - [ ] If the upload key is ever lost or leaked: Play Console → App integrity → **Request upload key reset**. The app signing key stays safe with Google.
@@ -351,8 +353,10 @@ Final permission list in the release manifest:
 
 ## 16. Google sign-in and sessions
 
-- Android: **native Google account sheet** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. No browser.
-  Until the Android OAuth clients exist (§2), the sheet reports a developer error and the app **automatically falls back** to the secure browser tab, so sign-in always works.
+- Android: **native Google account sheet** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. Android never falls back to a website login.
+- Current blocker: the committed `google-services.json` has only the web client (`client_type: 3`), not an Android OAuth client. Add the upload-key SHA-1 and (after enrolling in Play App Signing) the Play App Signing SHA-1 as in §2, create/confirm the Android OAuth clients for package `com.epelawa.mobile`, and refresh the Firebase config file.
+- The app config now registers the package’s Expo config plugin so Android Google Services Gradle configuration is applied. After credentials are set, a **new preview APK** is needed to verify the Android sheet end to end; no build is started automatically.
+- On Android, Google configuration failures now explain that OAuth setup is incomplete rather than incorrectly saying the native feature is absent from the build. Use email sign-in until the OAuth setup and preview APK are ready.
 - iOS / Expo Go: the secure browser tab (PKCE), as before.
 - Sessions: members stay signed in until **7 days without opening the app** (same rule as the website's member session). Each launch renews it.
   Signing out because of inactivity only affects that phone.

@@ -6,10 +6,10 @@
  *    our web client, which Supabase verifies (signInWithIdToken). No browser,
  *    no password typed. Needs an Android OAuth client in Google Cloud with the
  *    app's SHA-1 fingerprints (upload key + Play App Signing key, production.md §2).
- * 2. Fallback: a secure system browser tab (Custom Tabs / ASWebAuthenticationSession)
+ * 2. Fallback on non-Android platforms: a secure system browser tab (Custom Tabs / ASWebAuthenticationSession)
  *    with PKCE, so the app never sees the Google password and a stolen redirect
- *    is useless without this phone's code verifier. Used on iOS, in Expo Go,
- *    and whenever the native sheet is not configured (DEVELOPER_ERROR).
+ *    is useless without this phone's code verifier. Android stays in the app
+ *    and reports configuration errors instead of silently switching to a website.
  *
  * After sign-in the database gives new members a profile with an automatic
  * username (ensure_my_profile, migration 20261214110000) which they can
@@ -72,8 +72,10 @@ function loadNativeGoogle(): NativeGoogle | null {
   return nativeModule;
 }
 
-/** "unavailable" means: fall back to the browser flow (never shown as an error). */
-async function signInNatively(): Promise<"signed_in" | "cancelled" | "unavailable"> {
+type NativeSignInResult = "signed_in" | "cancelled" | "unavailable" | "configuration_error" | "auth_error";
+
+/** "unavailable" means the native module is absent; browser fallback is for non-Android only. */
+async function signInNatively(): Promise<NativeSignInResult> {
   const google = loadNativeGoogle();
   if (!google) return "unavailable";
   try {
@@ -84,30 +86,33 @@ async function signInNatively(): Promise<"signed_in" | "cancelled" | "unavailabl
     const response = await google.GoogleSignin.signIn();
     if (!google.isSuccessResponse(response)) return "cancelled";
     const idToken = response.data.idToken;
-    if (!idToken) return "unavailable";
+    if (!idToken) return "configuration_error";
     const db = supabase();
     const { error } = await db.auth.signInWithIdToken({ provider: "google", token: idToken });
-    if (error) return "unavailable";
+    if (error) return "auth_error";
     await db.rpc("ensure_my_profile").then(() => undefined, () => undefined);
     await useAuth.getState().refreshProfile();
     return "signed_in";
   } catch (error) {
     if (google.isErrorWithCode(error) && error.code === google.statusCodes.SIGN_IN_CANCELLED) return "cancelled";
     if (google.isErrorWithCode(error) && error.code === google.statusCodes.IN_PROGRESS) return "cancelled";
+    const code = google.isErrorWithCode(error) ? String(error.code).toUpperCase() : "";
+    if (code === "10" || code === "DEVELOPER_ERROR") return "configuration_error";
     return "unavailable";
   }
 }
 
 export async function signInWithGoogle(): Promise<"signed_in" | "cancelled"> {
-  // On Android use the native Google account chooser and exchange its ID token
-  // directly with Supabase. Never send Android users to a website login page.
-  if (Platform.OS === "android") {
-    const native = await signInNatively();
-    if (native === "unavailable") throw new AppError("server", "google_sign_in", { serverMessage: "In-app Google sign-in is unavailable on this build. Please update the app or use email sign-in." });
-    return native;
-  }
   const native = await signInNatively();
-  if (native !== "unavailable") return native;
+  if (native === "configuration_error") throw new AppError("server", "google_sign_in", { serverMessage: "Google sign-in setup is incomplete for this Android app. Please use email sign-in for now; the Android OAuth setup must be completed before Google sign-in can work." });
+  if (native === "auth_error") throw new AppError("auth", "google_sign_in", { serverMessage: "Google could not verify your sign-in. Please try again or use email sign-in." });
+  if (native === "signed_in" || native === "cancelled") return native;
+
+  // Android must stay in the app; only platforms without this native module use
+  // the secure browser flow. Never send Android users to a website login page.
+  if (Platform.OS === "android") {
+    throw new AppError("server", "google_sign_in", { serverMessage: "Google sign-in could not start on this app. Please update EPE LAWA and Google Play services, or use email sign-in." });
+  }
   return signInWithGoogleInBrowser();
 }
 
