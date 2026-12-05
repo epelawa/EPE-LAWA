@@ -521,7 +521,7 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
               {showViewer ? <span className={styles.tag}>Viewer view</span> : cameraLive ? <span className={styles.tag}>Your camera</span> : null}
             </div>
             <div className={styles.overlayBottom}>
-              {onAir ? <span className={`${styles.timer} ${nearLimit ? styles.timerWarn : ""}`}>{clock(elapsed)} / {clock(limit)}</span> : null}
+              {onAir ? <span className={`${styles.timer} ${nearLimit ? styles.timerWarn : ""}`} suppressHydrationWarning>{clock(elapsed)} / {clock(limit)}</span> : null}
               {onAir ? <span className={styles.tag}>♥ {broadcast?.likes ?? 0}</span> : null}
               {cameraLive && !showViewer ? <MicMeter stream={stream} /> : null}
             </div>

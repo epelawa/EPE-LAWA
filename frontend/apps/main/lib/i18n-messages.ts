@@ -9,6 +9,7 @@ const en: Strings = {
   "footer.newsletterNote": "Stories and updates from Epe, straight to your inbox.",
   "footer.photoCredits": "Photo credits",
   "footer.privacy": "Privacy",
+  "footer.deleteAccount": "Delete account",
   "switch.language": "Switch to Yoruba",
 
   "nav:/news": "News",
@@ -70,6 +71,7 @@ const yo: Strings = {
   "footer.newsletterNote": "Ìròyìn àti àwọn ohun tuntun láti Epe, tààrà sí àpótè ìmélì rẹ.",
   "footer.photoCredits": "Ọlá fún àwọn oníṣé òwò àwòrán",
   "footer.privacy": "Àṣírí",
+  "footer.deleteAccount": "Pa àkántì rẹ́",
   "switch.language": "Kí a máa sọ̀rọ̀ ní Gẹ̀ésì",
 
   "nav:/news": "Ìròyìn",

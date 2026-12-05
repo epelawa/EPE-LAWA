@@ -38,7 +38,7 @@ export async function fetchSquareFeed(page = 0, categoryId: string | null = null
   if (options.ids && options.ids.length === 0) return [];
   let threads = supabase()
     .from("forum_threads")
-    .select("id,slug,title,post_count,last_activity_at,state,is_pinned,category_id,created_at")
+    .select("id,slug,title,post_count,last_activity_at,state,is_pinned,category_id,created_at,author_id")
     .in("state", ["open", "locked"])
     .is("deleted_at", null);
   if (categoryId) threads = threads.eq("category_id", categoryId);

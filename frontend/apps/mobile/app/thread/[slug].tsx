@@ -31,6 +31,7 @@ import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
+import { BLOCKS_QUERY_KEY, blockMember, markBlocked, useBlockedIds } from "../../src/features/community/blocks";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
@@ -118,6 +119,17 @@ function Message({
   onLongPress: () => void;
   onMention: (handle: string) => void;
 }) {
+  if (post.blocked) {
+    return (
+      <View style={[styles.row, first && styles.blockedFirst]}>
+        <View style={[styles.bubble, styles.bubbleRemoved]}>
+          <AppText variant="small" tone="muted" style={styles.italic}>
+            {first ? "This discussion was started by a member you blocked." : "Message from a member you blocked"}
+          </AppText>
+        </View>
+      </View>
+    );
+  }
   if (first) {
     return (
       <Pressable onLongPress={onLongPress} delayLongPress={350} style={[styles.post, styles.opening]} accessibilityHint="Long-press for more actions">
@@ -394,7 +406,8 @@ export default function ThreadScreen() {
   };
 
   // Shape-checked: a malformed post from an old cache or the server is skipped, never a crash.
-  const posts = useMemo(() => safePosts(thread.data?.posts), [thread.data?.posts]);
+  const blocked = useBlockedIds();
+  const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked), [thread.data?.posts, blocked]);
   const items = useMemo(() => withDaySeparators(posts.slice(1)), [posts]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -708,6 +721,38 @@ export default function ThreadScreen() {
               }}
             />
           ) : null}
+          {actionsFor && actionsFor.author_id && actionsFor.author_id !== userId ? (
+            <Button
+              label={`Block ${actionsFor.author.name}`}
+              icon="ban-outline"
+              variant="ghost"
+              fullWidth
+              onPress={() => {
+                const post = actionsFor;
+                setActionsFor(null);
+                if (!post?.author_id || !gate(intent) || !userId) return;
+                const memberId = post.author_id;
+                void (async () => {
+                  const ok = await confirmDialog({
+                    title: `Block ${post.author.name}?`,
+                    message: "You won't see their discussions or messages in the Village Square. They aren't told. You can unblock them any time in Account → Blocked members. To flag a harmful post to moderators, use Report too.",
+                    confirmLabel: "Block",
+                    destructive: true,
+                    icon: "ban-outline",
+                  });
+                  if (!ok) return;
+                  try {
+                    await blockMember(userId, memberId);
+                    await client.invalidateQueries({ queryKey: BLOCKS_QUERY_KEY });
+                    haptic.success();
+                    showToast(`${post.author.name} is blocked`, { icon: "ban-outline" });
+                  } catch (error) {
+                    showToast(errorMessage(error), { icon: "alert-circle-outline" });
+                  }
+                })();
+              }}
+            />
+          ) : null}
         </View>
       </Sheet>
       <ReportSheet postId={reporting} onClose={() => setReporting(null)} />
@@ -723,6 +768,7 @@ const styles = StyleSheet.create({
   italic: { fontStyle: "italic" },
   center: { textAlign: "center" },
   pressed: { opacity: 0.85 },
+  blockedFirst: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   headerActions: { flexDirection: "row", gap: spacing.xs },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
   header: { gap: spacing.sm, marginBottom: spacing.md, paddingHorizontal: spacing.xs },

@@ -74,6 +74,7 @@ export default async function NewsFooter(_props: { listing?: boolean }) {
       <nav className={styles.legalLinks} aria-label="Legal and site information">
         <Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link>
         <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
+        <Link href="/delete-account">{t(lang, "footer.deleteAccount")}</Link>
         <Link href="/contact">Contact</Link>
       </nav>
     </div>

@@ -3,6 +3,7 @@ import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
 import { publicMediaUrl } from "../lib/media";
+import { releaseMemberDevice } from "../features/notifications/service";
 import { sessionExpiredByInactivity, touchActive, watchActivity } from "../features/auth/session-policy";
 
 /**
@@ -80,6 +81,8 @@ export const useAuth = create<AuthStore>((set, get) => ({
   },
   signOut: async () => {
     try {
+      // Personal alerts must stop reaching this phone once the member signs out.
+      await releaseMemberDevice(get().session);
       await supabase().auth.signOut({ scope: "local" });
     } finally {
       set({ session: null, profile: null });

@@ -333,6 +333,7 @@ export default function AccountScreen() {
         {session ? (
           <Group label="Security">
             <Row icon="key-outline" label="Change password" note="Signs out your other devices" onPress={() => router.push("/security/change-password")} />
+            <Row icon="ban-outline" label="Blocked members" note="People you blocked in the Village Square" onPress={() => router.push("/security/blocked-members")} />
             <Row icon="phone-portrait-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
             <Row icon="trash-outline" label="Delete account" note="Permanently remove your account" tone="danger" onPress={() => router.push("/security/delete-account")} />
           </Group>

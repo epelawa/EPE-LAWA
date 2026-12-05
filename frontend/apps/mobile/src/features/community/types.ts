@@ -19,6 +19,8 @@ export type SquareThread = {
   category_id: string | null;
   category_label: string | null;
   created_at?: string | null;
+  /** Who started it (used to hide discussions from members you blocked). */
+  author_id?: string | null;
 };
 
 export type SquareAuthor = {
@@ -36,6 +38,8 @@ export type SquarePost = {
   removed: boolean;
   author: SquareAuthor;
   reactions: number;
+  /** Set on the client when the author is someone this member blocked. */
+  blocked?: boolean;
 };
 
 export type SquareThreadDetail = {
