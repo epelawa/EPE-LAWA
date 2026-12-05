@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../lib/supabase.client";
 import { LIVE_COLUMNS, toBroadcast, type LiveBroadcast, type TickerLine } from "../../lib/live-news-shared";
 import styles from "./live.module.css";
+import WhepPlayer from "../../components/whep-player";
 
 const LIKER_KEY = "epelawa-live-liker";
 const LIKED_KEY = "epelawa-live-liked";
@@ -118,7 +119,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
 
   const overdue = broadcast?.startedAt && now - Date.parse(broadcast.startedAt) > broadcast.maxMinutes * 60_000;
   const status = broadcast ? (overdue ? "ended" : broadcast.status) : null;
-  const playing = watching && status === "live" && Boolean(broadcast?.iframe);
+  const playing = watching && status === "live" && Boolean(broadcast?.whep || broadcast?.iframe);
 
   async function like() {
     if (!broadcast || liked) return;
@@ -148,7 +149,10 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
       </header>
 
       <section className={styles.stage} aria-label="Live video">
-        {playing && broadcast?.iframe ? (
+        {playing && broadcast?.whep ? (
+          // Camera broadcast: WebRTC playback (Cloudflare makes no HLS for these, so the Stream Player would wait forever).
+          <WhepPlayer className={styles.frame} url={broadcast.whep} title={broadcast.title} />
+        ) : playing && broadcast?.iframe ? (
           <iframe
             className={styles.frame}
             src={`${broadcast.iframe}?autoplay=true&letterboxColor=transparent`}

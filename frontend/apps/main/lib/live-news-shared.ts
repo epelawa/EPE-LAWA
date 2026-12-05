@@ -4,6 +4,7 @@
  * cut-off is reported as ended even before staff press End, so viewers never
  * keep pulling minutes from an abandoned stream.
  */
+import { whepUrlFromIframe } from "./whep";
 
 export type LiveBroadcast = {
   id: string;
@@ -12,6 +13,8 @@ export type LiveBroadcast = {
   status: "live" | "paused" | "ended";
   iframe: string | null;
   hls: string | null;
+  /** Camera broadcasts (WebRTC) play over WHEP; Cloudflare makes no HLS for them. */
+  whep: string | null;
   likes: number;
   startedAt: string | null;
   maxMinutes: number;
@@ -20,7 +23,7 @@ export type TickerLine = { id: string; text: string; url: string | null; tone: "
 export type LiveSnapshot = { state: "ok" | "error"; broadcast: LiveBroadcast | null; ticker: TickerLine[] };
 
 export type LiveRow = {
-  id: string; title: string; summary: string | null; status: string; playback_iframe: string | null; playback_hls: string | null;
+  id: string; title: string; summary: string | null; status: string; playback_iframe: string | null; playback_hls: string | null; source?: string | null;
   likes: number; started_at: string | null; max_minutes: number;
 };
 
@@ -40,13 +43,14 @@ export function toBroadcast(row: LiveRow, now = Date.now()): LiveBroadcast | nul
     status,
     iframe: row.playback_iframe,
     hls: row.playback_hls,
+    whep: row.source === "camera" ? whepUrlFromIframe(row.playback_iframe) : null,
     likes: Math.max(0, Number(row.likes) || 0),
     startedAt: row.started_at,
     maxMinutes: row.max_minutes,
   };
 }
 
-export const LIVE_COLUMNS = "id,title,summary,status,playback_iframe,playback_hls,likes,started_at,max_minutes";
+export const LIVE_COLUMNS = "id,title,summary,status,playback_iframe,playback_hls,source,likes,started_at,max_minutes";
 
 /** A published video replay ("Watch again"). Public only while Cloudflare keeps the video. */
 export type LiveReplay = { id: string; title: string; summary: string | null; iframe: string; thumbnail: string; durationSeconds: number | null; recordedAt: string };

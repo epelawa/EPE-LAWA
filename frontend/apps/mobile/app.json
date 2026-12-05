@@ -118,7 +118,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
-          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing."
+          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, and to broadcast live from the admin studio."
         }
       ],
       [

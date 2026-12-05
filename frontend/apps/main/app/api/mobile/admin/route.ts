@@ -1,0 +1,219 @@
+import { createStaffClient, runWithStaffToken } from "../../../../../admin/lib/supabase";
+import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
+import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
+import {
+  addTicker, cameraWhip, cancelCameraUpload, clearTicker, createBroadcast, deleteBroadcast, deleteRecording, endBroadcast,
+  finishCameraUploadAction, goLive, pauseBroadcast, publishReplay, startCameraUpload, switchOffIngest, unpublishReplay,
+} from "../../../../../admin/app/(protected)/live/actions";
+import { statusLine } from "../../../../../admin/app/(protected)/live/live-status";
+import { cronDatabase } from "../../../../lib/cron-database";
+import { fanoutPush } from "../../../../lib/push-fanout";
+import { sendTicketEmail } from "../../../../lib/support/tickets";
+import { SUPPORT_STATUSES } from "../../../../lib/support/rules";
+import { MOBILE_ADMIN_ACTIONS, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Admin mode of the Android app. Only the actions that need a server secret live
+ * here (Cloudflare Stream for Live, push fan-out, support email); everything else
+ * the app does straight against Supabase with the member's own session, where RLS
+ * and the staff RPCs are the authority — exactly like the website admin.
+ *
+ * Every call carries the member's Supabase access token as a bearer token. It must
+ * belong to a verified, active staff member with admin.access; the website's admin
+ * actions then run unchanged with that token (runWithStaffToken), so the app and the
+ * website can never drift apart in what they allow.
+ */
+const NO_STORE = { "cache-control": "no-store" };
+const MAX_BYTES = 16_000;
+const UUID = /^[0-9a-f-]{36}$/i;
+
+function reply(status: number, body: Record<string, unknown>) {
+  return Response.json(body, { status, headers: NO_STORE });
+}
+
+function str(body: Record<string, unknown>, key: string, max = 2000): string {
+  const value = body[key];
+  return typeof value === "string" ? value.slice(0, max) : typeof value === "number" ? String(value) : "";
+}
+
+function form(entries: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(entries)) if (value !== "") data.set(key, value);
+  return data;
+}
+
+/** A status key from the live desk, with the same sentence the website shows. */
+function result(status: string) {
+  const line = statusLine(status);
+  return { ok: line?.tone !== "danger", status, message: line?.text ?? "Done." };
+}
+
+async function liveState() {
+  const db = await createStaffClient();
+  const [{ data: rows }, { data: tickers }] = await Promise.all([
+    db.from("live_broadcasts").select("id,title,summary,status,cf_input_uid,playback_iframe,max_minutes,record,likes,started_at,created_at")
+      .in("status", ["ready", "live", "paused"]).order("created_at", { ascending: false }).limit(5),
+    db.from("news_ticker").select("id,text,url,tone,expires_at").eq("active", true).order("created_at", { ascending: false }).limit(20),
+  ]);
+  type Row = { id: string; title: string; summary: string | null; status: string; playback_iframe: string | null; max_minutes: number; record: boolean; likes: number; started_at: string | null };
+  const list = (rows ?? []) as Row[];
+  const current = list.find((row) => row.status === "live" || row.status === "paused") ?? list.find((row) => row.status === "ready") ?? null;
+  const now = Date.now();
+  return {
+    ok: true,
+    configured: !("state" in streamConfig()),
+    broadcast: current ? {
+      id: current.id, title: current.title, summary: current.summary, status: current.status, iframe: current.playback_iframe,
+      maxMinutes: current.max_minutes, record: current.record, likes: current.likes, startedAt: current.started_at,
+    } : null,
+    ticker: ((tickers ?? []) as Array<{ id: string; text: string; url: string | null; tone: string; expires_at: string | null }>)
+      .filter((row) => !row.expires_at || Date.parse(row.expires_at) > now)
+      .map((row) => ({ id: row.id, text: row.text, url: row.url, tone: row.tone, expiresAt: row.expires_at })),
+  };
+}
+
+async function recordings() {
+  const db = await createStaffClient();
+  const [{ data: rows }, { data: recs }] = await Promise.all([
+    db.from("live_broadcasts").select("id,title,cf_input_uid").order("created_at", { ascending: false }).limit(30),
+    db.from("live_recordings").select("broadcast_id,video_uid,replay").gt("expires_at", new Date().toISOString()).limit(100),
+  ]);
+  const broadcasts = (rows ?? []) as Array<{ id: string; title: string; cf_input_uid: string | null }>;
+  const known = (recs ?? []) as Array<{ broadcast_id: string | null; video_uid: string; replay: boolean }>;
+  if ("state" in streamConfig()) return { ok: true, configured: false, recordings: [] };
+  const inputs = [...new Set(broadcasts.map((row) => row.cf_input_uid).filter((uid): uid is string => Boolean(uid)))];
+  const library = await listLibrary(inputs, known.map((row) => row.video_uid));
+  if (library.state !== "ready") return { ok: false, message: "Cloudflare did not answer in time. Try again in a moment." };
+  const byUid = new Map(known.map((row) => [row.video_uid, row]));
+  return {
+    ok: true,
+    configured: true,
+    recordings: library.videos.map((video) => {
+      const row = byUid.get(video.uid);
+      const broadcastId = row?.broadcast_id ?? video.broadcastId ?? null;
+      const owner = broadcasts.find((entry) => entry.id === broadcastId);
+      return {
+        uid: video.uid,
+        title: video.name ?? owner?.title ?? "Live recording",
+        created: video.created,
+        duration: video.duration,
+        state: video.state,
+        broadcastId,
+        replay: row?.replay === true,
+        sizeBytes: video.sizeBytes,
+        deletesAt: video.deletesAt,
+        thumbnail: videoPlayback(video.uid)?.thumbnail ?? null,
+      };
+    }),
+  };
+}
+
+async function sendAlert(body: Record<string, unknown>) {
+  const db = await createStaffClient();
+  const title = str(body, "title", 200).trim();
+  const text = str(body, "body", 1200).trim();
+  const inApp = body.inApp === true;
+  const push = body.push === true;
+  if (!title || title.length > 140 || !text || text.length > 1000) return { ok: false, message: "Write a title (up to 140 characters) and a message (up to 1,000)." };
+  if (!inApp && !push) return { ok: false, message: "Choose at least one way to send it." };
+  const authorized = await db.rpc("staff_roles_authorized");
+  if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a role administrator can message everyone." };
+  const link = cleanAppLink(str(body, "url", 400));
+  let members = -1;
+  if (inApp) {
+    const { data, error } = await db.rpc("admin_member_message", { p_user_id: null, p_title: title, p_body: text });
+    if (error) return { ok: false, message: "Nothing was sent: the database refused the message. Try again in a moment." };
+    members = typeof data === "number" ? data : 0;
+  }
+  let devices = -1;
+  if (push) {
+    try {
+      const outcome = await fanoutPush(cronDatabase(), "news", { title, body: text, kind: "broadcast", url: link ?? "/", tag: `broadcast-${Date.now()}` });
+      devices = outcome ? outcome.sent : -2;
+    } catch {
+      devices = -2;
+    }
+  }
+  const parts = [members >= 0 ? `${members.toLocaleString("en-NG")} members got an in-app message` : "", devices >= 0 ? `${devices.toLocaleString("en-NG")} phones and browsers got a push alert` : ""].filter(Boolean);
+  if (devices === -2) parts.push("the push alert could not be sent");
+  return { ok: devices !== -2 || members >= 0, message: `Sent: ${parts.join(", ")}.`, members, devices };
+}
+
+async function supportReply(body: Record<string, unknown>) {
+  const id = str(body, "id", 40);
+  const text = str(body, "body", 8000).trim();
+  const internal = body.internal === true;
+  const status = str(body, "status", 40);
+  if (!UUID.test(id)) return { ok: false, message: "Unknown ticket." };
+  if (text.length < 2 || text.length > 8000) return { ok: false, message: "Write a reply of at least 2 characters." };
+  const db = await createStaffClient();
+  const known = SUPPORT_STATUSES.some((entry) => entry.key === status);
+  const { data, error } = await db.rpc("staff_support_reply", { p_id: id, p_body: text, p_internal: internal, p_status: known ? status : null });
+  if (error || !data) return { ok: false, message: "The reply could not be saved. Try again." };
+  if (internal) return { ok: true, message: "Internal note saved. The requester does not see it." };
+  const ticket = data as { reference: string; requester_name: string; requester_email: string; subject: string; status: string };
+  const emailed = await sendTicketEmail({ id, ...ticket }, ticket.status === "resolved" ? "resolved" : "staff", text, `${id}/staff/${Date.now()}`);
+  return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
+}
+
+async function run(action: MobileAdminAction, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const id = str(body, "id", 40);
+  switch (action) {
+    case "live.state": return await liveState();
+    case "live.create": return result((await createBroadcast(form({ title: str(body, "title", 200), summary: str(body, "summary", 700), max_minutes: str(body, "maxMinutes", 4) || "90", record: body.record === false ? "" : "yes" }))).status);
+    case "live.go": return result((await goLive(form({ id, alert: body.alert === true ? "yes" : "" }))).status);
+    case "live.pause": return result((await pauseBroadcast(form({ id }))).status);
+    case "live.end": return result((await endBroadcast(form({ id }))).status);
+    case "live.discard": return result((await deleteBroadcast(form({ id }))).status);
+    case "live.ingest-off": return result((await switchOffIngest(form({ id }))).status);
+    case "live.whip": {
+      const view = await cameraWhip(id);
+      return view.ok ? { ok: true, url: view.url } : { ok: false, message: view.message };
+    }
+    case "live.ticker-add": return result((await addTicker(form({ text: str(body, "text", 300), url: str(body, "url", 400), tone: str(body, "tone", 20) || "breaking", hours: str(body, "hours", 4) || "6" }))).status);
+    case "live.ticker-clear": return result((await clearTicker(form(body.all === true ? { all: "yes" } : { id }))).status);
+    case "live.upload-start": {
+      const view = await startCameraUpload(id, Number(body.bytes), Number(body.part), Number(body.parts));
+      return view.ok ? { ok: true, uploadUrl: view.uploadUrl, uid: view.uid } : { ok: false, message: view.message };
+    }
+    case "live.upload-finish": return result((await finishCameraUploadAction(id, str(body, "uid", 40))).status);
+    case "live.upload-cancel": return result((await cancelCameraUpload(str(body, "uid", 40))).status);
+    case "live.recordings": return await recordings();
+    case "live.replay": {
+      const fields = form({ uid: str(body, "uid", 40), broadcast: str(body, "broadcastId", 40) });
+      return result((await (body.on === true ? publishReplay(fields) : unpublishReplay(fields))).status);
+    }
+    case "live.recording-delete": return result((await deleteRecording(form({ uid: str(body, "uid", 40) }))).status);
+    case "alerts.send": return await sendAlert(body);
+    case "support.reply": return await supportReply(body);
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const match = /^Bearer\s+(\S+)$/i.exec((request.headers.get("authorization") ?? "").trim());
+  const token = match?.[1];
+  if (!token || token.length < 20 || token.length > 4096) return reply(401, { ok: false, message: "Sign in again to use admin mode." });
+  if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES) return reply(413, { ok: false, message: "That request is too large." });
+  let body: Record<string, unknown>;
+  try {
+    const raw = await request.text();
+    if (raw.length > MAX_BYTES) return reply(413, { ok: false, message: "That request is too large." });
+    body = JSON.parse(raw) as Record<string, unknown>;
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("shape");
+  } catch {
+    return reply(400, { ok: false, message: "The request could not be read." });
+  }
+  const action = body.action;
+  if (typeof action !== "string" || !(MOBILE_ADMIN_ACTIONS as readonly string[]).includes(action)) return reply(400, { ok: false, message: "Unknown admin action." });
+
+  const access = await getAdminAccessForToken(token);
+  if (!access.allowed) return reply(403, { ok: false, message: "This account does not have admin access." });
+  try {
+    return reply(200, await runWithStaffToken(token, () => run(action as MobileAdminAction, body)));
+  } catch {
+    return reply(500, { ok: false, message: "Something went wrong on the server. Try again in a moment." });
+  }
+}

@@ -5,16 +5,17 @@ import { useRouter } from "next/navigation";
 import { cameraWhip, cancelCameraUpload, endBroadcast, finishCameraUploadAction, goLive, pauseBroadcast, startCameraUpload } from "./actions";
 import { useLiveNotice } from "./live-ui";
 import {
-  cameraConstraints, cameraError, clock, fileExtension, formatBytes, QUALITY, sentBytes, startRecorder, tusUpload, whipPublish,
-  type Quality, type RecordingPart, type WhipSession,
+  cameraError, clock, fileExtension, formatBytes, openMedia, QUALITY, sentBytes, startRecorder, tusUpload, whipPublish,
+  type Facing, type Quality, type RecordingPart, type WhipSession,
 } from "./studio-media";
+import WhepPlayer from "../../../../main/components/whep-player";
+import { whepUrlFromIframe } from "../../../../main/lib/whep";
 import styles from "./studio.module.css";
 
 export type StudioBroadcast = {
   id: string;
   title: string;
   status: "ready" | "live" | "paused";
-  source: "camera" | "encoder";
   startedAt: string | null;
   maxMinutes: number;
   likes: number;
@@ -63,17 +64,16 @@ function MicMeter({ stream }: { stream: MediaStream | null }) {
 /**
  * The Live studio: monitor, camera, Go live / Pause / End, and the camera recording.
  *
- * Camera broadcasts go straight from this page to Cloudflare over WebRTC (WHIP) — no
- * encoder app. Cloudflare does not record WebRTC, so when "Keep a recording" is on the
+ * Broadcasts go straight from this page to Cloudflare over WebRTC (WHIP) — no app to
+ * install. The back camera is used by default. Cloudflare does not record WebRTC, so when "Keep a recording" is on the
  * page records its own copy and, after the show, uploads it (resumable) to the library.
  *
  * This component must never remount during a broadcast: it sits at a fixed place on the
  * page without a key, and every action refreshes in place (no navigation).
  */
-export default function Studio({ broadcast, configured, encoderConnected, side }: {
+export default function Studio({ broadcast, configured, side }: {
   broadcast: StudioBroadcast | null;
   configured: boolean;
-  encoderConnected: boolean | null;
   side: ReactNode;
 }) {
   const router = useRouter();
@@ -85,7 +85,8 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [micId, setMicId] = useState<string | null>(null);
-  const [facing, setFacing] = useState<"user" | "environment">("user");
+  // Back camera by default: the presenter films the scene, not themselves.
+  const [facing, setFacing] = useState<Facing>("environment");
   const [quality, setQuality] = useState<Quality>("standard");
   const [camError, setCamError] = useState<{ message: string; reload: boolean } | null>(null);
   const [starting, setStarting] = useState(false);
@@ -114,7 +115,7 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
   const wakeLock = useRef<{ release: () => Promise<void> } | null>(null);
   const ending = useRef(false);
 
-  const camera = broadcast?.source === "camera";
+  const camera = Boolean(broadcast);
   const status = broadcast?.status ?? null;
   const elapsed = now && broadcast?.startedAt ? Math.max(0, (now - Date.parse(broadcast.startedAt)) / 1000) : 0;
   const limit = (broadcast?.maxMinutes ?? 90) * 60;
@@ -150,9 +151,10 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
     target?.getTracks().forEach((track) => track.stop());
   }, []);
 
-  const acquire = useCallback(async (next: { cameraId?: string | null; micId?: string | null; facing?: "user" | "environment"; quality?: Quality } = {}) => {
-    const constraints = cameraConstraints(next.quality ?? quality, next.cameraId === undefined ? cameraId : next.cameraId, next.facing ?? facing, next.micId === undefined ? micId : next.micId);
-    const fresh = await navigator.mediaDevices.getUserMedia(constraints);
+  type Choice = { cameraId?: string | null; micId?: string | null; facing?: Facing; quality?: Quality };
+
+  const acquire = useCallback(async (kind: "both" | "video" | "audio", next: Choice = {}) => {
+    const fresh = await openMedia(kind, next.quality ?? quality, next.cameraId === undefined ? cameraId : next.cameraId, next.facing ?? facing, next.micId === undefined ? micId : next.micId);
     fresh.getAudioTracks().forEach((track) => { track.enabled = micOn && status !== "paused"; });
     fresh.getVideoTracks().forEach((track) => { track.enabled = status !== "paused"; });
     return fresh;
@@ -217,7 +219,9 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
     setStarting(true);
     setCamError(null);
     try {
-      const media = await acquire();
+      // A camera left open by an earlier attempt would make the phone refuse a second one.
+      stopTracks(streamRef.current);
+      const media = await acquire("both");
       streamRef.current = media;
       setStream(media);
       void refreshDevices();
@@ -257,27 +261,48 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
     wakeLock.current = null;
   }, [closeSession, stopTracks]);
 
-  /** Camera or mic changed mid-show: swap tracks in place; the recording starts a new part. */
-  async function switchDevice(next: { cameraId?: string | null; micId?: string | null; facing?: "user" | "environment"; quality?: Quality }) {
-    if (!streamRef.current) return;
+  /**
+   * Camera or mic changed mid-show: swap only that track in place (viewers see no
+   * reconnect); the recording starts a new part.
+   *
+   * Phones can open only one camera at a time, so the old camera is released BEFORE the
+   * new one is requested — asking first made the phone answer "camera in use" and the
+   * flip never happened. If the new camera fails, the previous one is reopened.
+   */
+  async function switchDevice(next: Choice) {
+    const current = streamRef.current;
+    if (!current) return;
     setCamError(null);
+    const kind: "video" | "audio" = next.micId !== undefined && next.cameraId === undefined && next.facing === undefined && next.quality === undefined ? "audio" : "video";
+    if (recorder.current) {
+      const part = await recorder.current.stop();
+      if (part) parts.current.push(part);
+      recorder.current = null;
+    }
+    const keep = current.getTracks().filter((track) => track.kind !== kind);
+    current.getTracks().filter((track) => track.kind === kind).forEach((track) => track.stop());
+    let fresh: MediaStream;
     try {
-      const fresh = await acquire(next);
-      const old = streamRef.current;
-      if (session.current) for (const track of fresh.getTracks()) await session.current.replace(track);
-      streamRef.current = fresh;
-      setStream(fresh);
-      stopTracks(old);
-      if (recorder.current) {
-        const part = await recorder.current.stop();
-        if (part) parts.current.push(part);
-        recorder.current = status === "live" || status === "paused" ? startRecorder(fresh, quality, (n) => setRecBytes((b) => b + n)) : null;
-        if (status === "paused") recorder.current?.pause();
-      }
-      void refreshDevices();
+      fresh = await acquire(kind, next);
     } catch (error) {
       setCamError(cameraError(error));
+      // Put the previous camera / microphone back so the show carries on.
+      try {
+        fresh = await acquire(kind, kind === "video" ? { cameraId, facing, quality } : { micId });
+        if (kind === "video") { setFacing(facing); setCameraId(cameraId); } else setMicId(micId);
+      } catch {
+        return;
+      }
     }
+    const media = new MediaStream([...keep, ...fresh.getTracks()]);
+    if (session.current) for (const track of fresh.getTracks()) await session.current.replace(track).catch(() => undefined);
+    streamRef.current = media;
+    setStream(media);
+    if ((status === "live" || status === "paused") && broadcast?.record) {
+      recorder.current = startRecorder(media, quality, (n) => setRecBytes((b) => b + n));
+      if (status === "paused") recorder.current.pause();
+    }
+    void refreshDevices();
   }
 
   // ---- broadcast commands ----
@@ -446,11 +471,12 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
   // ---- view model ----
   const step = !broadcast ? (pending ? 4 : 1) : status === "ready" ? 2 : 3;
   const cameraLive = Boolean(stream);
-  const showViewer = viewer && Boolean(broadcast?.iframe);
-  const canGoLive = broadcast && status === "ready" && (camera ? link === "connected" : true);
+  const whep = whepUrlFromIframe(broadcast?.iframe);
+  const showViewer = viewer && Boolean(whep);
+  const canGoLive = broadcast && status === "ready" && link === "connected";
   const nearLimit = onAir && limit - elapsed < 5 * 60;
   const linkLabel = useMemo(() => {
-    if (!camera) return encoderConnected === true ? "Encoder connected" : encoderConnected === false ? "No video arriving" : null;
+    if (!camera) return null;
     switch (link) {
       case "connecting": return "Connecting to Cloudflare…";
       case "connected": return `Sending to Cloudflare${kbps ? ` · ${kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${kbps} kbps`}` : ""}`;
@@ -458,8 +484,8 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
       case "failed": return "Not connected — press Reconnect";
       default: return null;
     }
-  }, [camera, encoderConnected, link, kbps]);
-  const linkTone = camera ? (link === "connected" ? "ok" : link === "idle" ? "" : "warn") : encoderConnected ? "ok" : encoderConnected === false ? "warn" : "";
+  }, [camera, link, kbps]);
+  const linkTone = link === "connected" ? "ok" : link === "idle" ? "" : "warn";
 
   return (
     <section className={styles.studio} aria-label="Live studio">
@@ -474,14 +500,10 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
       <div className={styles.grid}>
         <div className={styles.main}>
           <div className={`${styles.monitor} ${status === "live" ? styles.monitorLive : ""}`}>
-            {showViewer && broadcast?.iframe ? (
-              <iframe
-                className={styles.frame}
-                src={`${broadcast.iframe}?autoplay=true&muted=true&letterboxColor=transparent`}
-                title={`Viewer view: ${broadcast.title}`}
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
+            {showViewer && whep && broadcast ? (
+              // WebRTC playback (WHEP), exactly what viewers get. The HLS Stream Player only ever
+              // said "Stream has not started yet" for camera broadcasts.
+              <WhepPlayer className={styles.frame} url={whep} title={`Viewer view: ${broadcast.title}`} />
             ) : null}
             <video
               ref={video}
@@ -495,19 +517,13 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
               <div className={styles.placeholder}>
                 {!broadcast ? (
                   <><strong>Studio is idle</strong><span>Prepare a broadcast on the right to begin.</span></>
-                ) : camera ? (
+                ) : (
                   <>
                     <strong>{onAir ? "Camera is off" : "Camera check"}</strong>
-                    <span>{onAir ? "Viewers see a frozen or empty player. Start the camera again to continue." : "Start the camera to see yourself here. Nothing reaches viewers until you press Go live."}</span>
+                    <span>{onAir ? "Viewers are told the broadcast will resume. Start the camera again to continue." : "Start the camera (the back camera opens first). Nothing reaches viewers until you press Go live."}</span>
                     <button type="button" className={styles.bigButton} onClick={() => void startCamera()} disabled={starting || !configured}>
                       {starting ? "Starting camera…" : "● Start camera"}
                     </button>
-                  </>
-                ) : (
-                  <>
-                    <strong>Encoder broadcast</strong>
-                    <span>Start your encoder app with the settings on the right, then open the viewer view to check the picture.</span>
-                    <button type="button" className={styles.bigButton} onClick={() => setViewer(true)} disabled={!broadcast.iframe}>Open viewer view</button>
                   </>
                 )}
               </div>
@@ -550,13 +566,12 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
                     {busy === "live" ? "Going live…" : "Go live"}
                   </button>
                   <label className={styles.check}><input type="checkbox" checked={alert} onChange={(e) => setAlert(e.target.checked)} /> Push alert “EPE LAWA is live”</label>
-                  {camera && !canGoLive ? <span className={styles.hint}>{cameraLive ? "Waiting for Cloudflare to receive your camera…" : "Start the camera first."}</span> : null}
-                  {!camera && encoderConnected === false ? <span className={styles.hint}>Cloudflare is not receiving your encoder yet.</span> : null}
+                  {!canGoLive ? <span className={styles.hint}>{cameraLive ? "Waiting for Cloudflare to receive your camera…" : "Start the camera first."}</span> : null}
                 </>
               ) : null}
               {status === "live" ? <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void doPause()}>{busy === "pause" ? "Pausing…" : "❚❚ Pause"}</button> : null}
               {status === "paused" ? (
-                <button type="button" className={styles.goLive} disabled={busy !== null || (camera && link !== "connected")} onClick={() => void doGoLive()}>
+                <button type="button" className={styles.goLive} disabled={busy !== null || link !== "connected"} onClick={() => void doGoLive()}>
                   {busy === "resume" ? "Resuming…" : "▶ Resume"}
                 </button>
               ) : null}
@@ -572,8 +587,8 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
                 )
               ) : null}
               <span className={styles.spacer} />
-              {broadcast.iframe ? (
-                <button type="button" className="btn-secondary" aria-pressed={viewer} onClick={() => setViewer((v) => !v)} title="Watch what viewers see. Uses Cloudflare minutes while open.">
+              {whep ? (
+                <button type="button" className="btn-secondary" aria-pressed={viewer} disabled={!viewer && link !== "connected"} onClick={() => setViewer((v) => !v)} title={link === "connected" ? "Watch what viewers see. Uses Cloudflare minutes while open." : "Start the camera first: there is nothing to watch until it is sending."}>
                   {viewer ? (cameraLive ? "Show my camera" : "Close viewer view") : "Viewer view"}
                 </button>
               ) : null}
@@ -584,7 +599,7 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
             <div className={styles.devices}>
               <label>Camera
                 <select value={cameraId ?? ""} onChange={(e) => { const id = e.target.value || null; setCameraId(id); void switchDevice({ cameraId: id }); }} disabled={!cameraLive}>
-                  <option value="">{facing === "user" ? "Front camera" : "Back camera"} (automatic)</option>
+                  <option value="">{facing === "user" ? "Front camera" : "Back camera"} (recommended)</option>
                   {cameras.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
                 </select>
               </label>
@@ -605,7 +620,9 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
                 </select>
               </label>
               <div className={styles.deviceButtons}>
-                <button type="button" className="btn-secondary" disabled={!cameraLive} onClick={() => { const next = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>Flip camera</button>
+                <button type="button" className="btn-secondary" disabled={!cameraLive} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
+                  {facing === "user" ? "Use back camera" : "Use front camera"}
+                </button>
                 <button type="button" className="btn-secondary" aria-pressed={!micOn} disabled={!cameraLive} onClick={() => { const next = !micOn; setMicOn(next); streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = next && status !== "paused"; }); }}>
                   {micOn ? "Mute mic" : "Unmute mic"}
                 </button>

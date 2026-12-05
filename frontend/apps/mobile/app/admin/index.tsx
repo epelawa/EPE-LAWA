@@ -1,0 +1,157 @@
+/**
+ * Admin mode home. Sectioned by what an admin does in a day: what is on air, what
+ * needs a decision (with live counts), broadcasting, people, and the site itself.
+ * Sections the person's role does not cover are not shown at all.
+ */
+import { useCallback } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, radius, spacing } from "../../src/theme";
+import { AppText } from "../../src/components/ui/text";
+import { Button } from "../../src/components/ui/button";
+import { openInApp } from "../../src/lib/browser";
+import { siteLink } from "../../src/lib/config";
+import { haptic } from "../../src/lib/haptics";
+import { memberName, useAuth } from "../../src/stores/auth";
+import { can, useAdminMode } from "../../src/features/admin/mode";
+import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
+import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
+import { WEB_TOOLS } from "../../src/features/admin/web-tools";
+
+export default function AdminHome() {
+  return (
+    <AdminGate capability="admin.access">
+      <Dashboard />
+    </AdminGate>
+  );
+}
+
+function Dashboard() {
+  const router = useRouter();
+  const session = useAuth((s) => s.session);
+  const profile = useAuth((s) => s.profile);
+  const capabilities = useAdminMode((s) => s.capabilities);
+  const startInAdmin = useAdminMode((s) => s.startInAdmin);
+  const setStartInAdmin = useAdminMode((s) => s.setStartInAdmin);
+  const counts = useQuery({ queryKey: [...ADMIN_KEY, "counts", capabilities], queryFn: () => fetchCounts(capabilities), staleTime: 30_000 });
+  const onAir = useQuery({ queryKey: [...ADMIN_KEY, "on-air"], queryFn: fetchOnAir, staleTime: 15_000, enabled: can(capabilities, "article.publish") });
+  const refresh = useCallback(async () => {
+    await Promise.all([counts.refetch(), onAir.refetch()]);
+  }, [counts, onAir]);
+  const c = counts.data;
+  const waiting = c ? [c.forumReports, c.appeals, c.support, c.corrections, c.mapSuggestions, c.businesses, c.reviews, c.claims].reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
+  const live = onAir.data;
+  const go = (path: string) => router.push(path as never);
+  const moderation = can(capabilities, "moderation.review");
+  const business = can(capabilities, "business.review");
+  const staff = can(capabilities, "staff.manage");
+
+  return (
+    <AdminScreen
+      home
+      title={`Hello, ${memberName(session, profile).split(" ")[0]}`}
+      subtitle={waiting === null ? "Loading what needs you…" : waiting ? `${waiting} item${waiting === 1 ? "" : "s"} waiting for a decision` : "Nothing is waiting. All caught up."}
+      onRefresh={refresh}
+    >
+      {can(capabilities, "article.publish") ? (
+        <Pressable onPress={() => { haptic.select(); go("/admin/live"); }} accessibilityRole="button" accessibilityLabel={live?.status === "live" ? `On air: ${live.title}. Open the studio` : "Open the live studio"} style={({ pressed }) => [styles.onAir, live?.status === "live" && styles.onAirLive, pressed && styles.pressed]}>
+          <View style={[styles.onAirIcon, live?.status === "live" && styles.onAirIconLive]}>
+            <Ionicons name="videocam" size={24} color={colors.white} />
+          </View>
+          <View style={[adminStyles.gap, styles.flex]}>
+            <View style={adminStyles.row}>
+              <Pill label={live?.status === "live" ? "● ON AIR" : live?.status === "paused" ? "PAUSED" : live?.status === "ready" ? "PREPARED" : "OFF AIR"} tone={live?.status === "live" ? "live" : live?.status === "paused" ? "warning" : "neutral"} />
+            </View>
+            <AppText variant="title" tone="inverse" numberOfLines={2}>{live ? live.title : "Go live from this phone"}</AppText>
+            <AppText variant="caption" tone="inverseMuted">{live ? "Open the studio to manage the broadcast" : "Back camera, one tap, viewers see it in under a second"}</AppText>
+          </View>
+        </Pressable>
+      ) : null}
+
+      {moderation || business || can(capabilities, "article.review") || can(capabilities, "map.review") ? (
+        <Section title="Needs a decision" note="Counts refresh when you pull down.">
+          <View style={adminStyles.wrap}>
+            {moderation ? <Tile icon="flag-outline" label="Square reports" hint="Reported posts in the Village Square" count={c?.forumReports} tone="danger" onPress={() => go("/admin/moderation")} /> : null}
+            {moderation ? <Tile icon="help-buoy-outline" label="Support" hint="Help requests from readers" count={c?.support} tone="info" onPress={() => go("/admin/support")} /> : null}
+            {moderation ? <Tile icon="hand-left-outline" label="Appeals" hint="Members asking to undo a decision" count={c?.appeals} tone="warning" onPress={() => go("/admin/appeals")} /> : null}
+            {business ? <Tile icon="storefront-outline" label="Businesses" hint="New listings, claims and reviews" count={(c?.businesses ?? 0) + (c?.claims ?? 0) + (c?.reviews ?? 0)} tone="success" onPress={() => go("/admin/businesses")} /> : null}
+            {can(capabilities, "article.review") || can(capabilities, "map.review") ? <Tile icon="create-outline" label="Reader reports" hint="Story corrections and map suggestions" count={(c?.corrections ?? 0) + (c?.mapSuggestions ?? 0)} tone="info" onPress={() => go("/admin/reports")} /> : null}
+          </View>
+        </Section>
+      ) : null}
+
+      <Section title="Broadcast">
+        <View style={adminStyles.wrap}>
+          {can(capabilities, "article.publish") ? <Tile icon="radio-outline" label="Live studio" hint="Go live, pause, end, breaking ticker" tone="live" onPress={() => go("/admin/live")} /> : null}
+          {can(capabilities, "article.publish") ? <Tile icon="film-outline" label="Recordings" hint="Replays for “Watch again”" tone="info" onPress={() => go("/admin/recordings")} /> : null}
+          {staff ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} wide={!can(capabilities, "article.publish")} /> : null}
+        </View>
+      </Section>
+
+      {staff ? (
+        <Section title="People">
+          <View style={adminStyles.wrap}>
+            <Tile icon="people-outline" label="Members" hint="Find, message or remove accounts" tone="info" onPress={() => go("/admin/members")} />
+            <Tile icon="id-card-outline" label="Staff" hint="Turn staff accounts on or off" tone="neutral" onPress={() => go("/admin/staff")} />
+          </View>
+        </Section>
+      ) : null}
+
+      {staff ? (
+        <Section title="Site">
+          <View style={adminStyles.wrap}>
+            <Tile icon="construct-outline" label="Maintenance" hint="Take the website offline for a moment" tone="warning" onPress={() => go("/admin/settings")} wide />
+          </View>
+        </Section>
+      ) : null}
+
+      <Section title="More tools on the website" note="Opens the full admin site. Sign in there once with the same account.">
+        <Card>
+          {WEB_TOOLS.map((tool, index) => (
+            <Pressable
+              key={tool.href}
+              onPress={() => { haptic.select(); void openInApp(siteLink(`/admin${tool.href}`)); }}
+              accessibilityRole="link"
+              accessibilityLabel={`${tool.label}. ${tool.hint}. Opens the website`}
+              style={({ pressed }) => [styles.webRow, index > 0 && styles.webRule, pressed && styles.pressed]}
+            >
+              <Ionicons name={tool.icon} size={18} color={colors.royalSteel} />
+              <View style={styles.flex}>
+                <AppText variant="body">{tool.label}</AppText>
+                <AppText variant="caption" numberOfLines={1}>{tool.hint}</AppText>
+              </View>
+              <Ionicons name="open-outline" size={16} color={colors.silver} />
+            </Pressable>
+          ))}
+        </Card>
+      </Section>
+
+      <Section title="This phone">
+        <Card>
+          <ToggleRow
+            label="Open in admin mode"
+            note={startInAdmin ? "The app opens here, in admin mode." : "Off: the app opens on the member side (recommended)."}
+            value={startInAdmin}
+            onChange={setStartInAdmin}
+          />
+          <Button label="Switch to the member app" variant="secondary" icon="swap-horizontal" onPress={toMemberApp} fullWidth />
+        </Card>
+      </Section>
+    </AdminScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  onAir: { flexDirection: "row", gap: spacing.lg, alignItems: "center", padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.navy },
+  onAirLive: { backgroundColor: "#5A1620" },
+  onAirIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.royalSteel },
+  onAirIconLive: { backgroundColor: colors.live },
+  pressed: { opacity: 0.88 },
+  webRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, paddingVertical: spacing.xs },
+  webRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+});
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

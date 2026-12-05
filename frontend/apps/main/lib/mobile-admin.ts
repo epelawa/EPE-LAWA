@@ -1,0 +1,41 @@
+/**
+ * The Android app's admin-mode server actions (POST /api/mobile/admin). Only work
+ * that needs a server secret is listed; everything else the app does with the
+ * member's own Supabase session under RLS.
+ */
+export const MOBILE_ADMIN_ACTIONS = [
+  "live.state",
+  "live.create",
+  "live.go",
+  "live.pause",
+  "live.end",
+  "live.discard",
+  "live.ingest-off",
+  "live.whip",
+  "live.ticker-add",
+  "live.ticker-clear",
+  "live.upload-start",
+  "live.upload-finish",
+  "live.upload-cancel",
+  "live.recordings",
+  "live.replay",
+  "live.recording-delete",
+  "alerts.send",
+  "support.reply",
+] as const;
+
+export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];
+
+/** Optional tap target of an alert: a path on epelawa.com (or a full https://epelawa.com link). */
+export function cleanAppLink(raw: string): string | undefined {
+  const value = raw.trim();
+  if (!value) return undefined;
+  if (value.startsWith("/") && !value.startsWith("//")) return value.slice(0, 300);
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && (url.hostname === "epelawa.com" || url.hostname === "www.epelawa.com")) return `${url.pathname}${url.search}`.slice(0, 300);
+  } catch {
+    // not a URL
+  }
+  return undefined;
+}

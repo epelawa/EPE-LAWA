@@ -5,7 +5,7 @@ import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import {
   audioDownloadStatus, createAudioDownload, createCameraUpload, deleteRecordings, deleteVideo, ensureLiveInput, finishCameraUpload,
-  ingestDetails, KEEP_DAYS, setInputEnabled, videoDetails, videoPlayback, whipUrl,
+  KEEP_DAYS, setInputEnabled, videoDetails, videoPlayback, whipUrl,
 } from "../../../lib/cloudflare-stream";
 import type { LiveResult } from "./live-status";
 import { cronDatabase } from "../../../../main/lib/cron-database";
@@ -80,7 +80,8 @@ export async function createBroadcast(form: FormData): Promise<LiveResult> {
   const summary = String(form.get("summary") ?? "").trim();
   const minutes = Math.round(Number(form.get("max_minutes") ?? 90));
   const record = form.get("record") === "yes";
-  const source = form.get("source") === "encoder" ? "encoder" : "camera";
+  // Camera only: the owner broadcasts from a phone or laptop; the encoder (RTMPS) option was removed.
+  const source = "camera";
   if (title.length < 3 || title.length > 140 || summary.length > 600 || !Number.isFinite(minutes) || minutes < 5 || minutes > 360) return await finish("invalid");
   const db = await createStaffClient();
   if (!(await allowed(db))) return await finish("denied");
@@ -230,21 +231,6 @@ export async function clearTicker(form: FormData): Promise<LiveResult> {
   const query = db.from("news_ticker").update({ active: false });
   const { error } = all ? await query.eq("active", true) : await query.eq("id", id);
   return await finish(error ? "failed" : "ticker-cleared");
-}
-
-export type IngestView = { ok: true; rtmpsUrl: string; streamKey: string; srtUrl: string | null; connected: boolean | null } | { ok: false; message: string };
-
-/** Reveals the encoder settings to an authorized staff member; never stored or logged. */
-export async function revealIngest(id: string): Promise<IngestView> {
-  if (!UUID_RE.test(id)) return { ok: false, message: "Unknown broadcast." };
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return { ok: false, message: "You need publishing rights to see the stream key." };
-  const row = await load(db, id);
-  if (!row?.cf_input_uid) return { ok: false, message: "This broadcast has no Cloudflare input yet." };
-  const details = await ingestDetails(row.cf_input_uid);
-  if (details.state === "unconfigured") return { ok: false, message: "Cloudflare Stream is not configured on the server." };
-  if (details.state !== "ready") return { ok: false, message: "Cloudflare did not return the ingest details. Try again in a moment." };
-  return { ok: true, rtmpsUrl: details.rtmpsUrl, streamKey: details.streamKey, srtUrl: details.srtUrl, connected: details.connected };
 }
 
 // ---- Camera broadcasts (WebRTC from the studio page) ----------------------------------

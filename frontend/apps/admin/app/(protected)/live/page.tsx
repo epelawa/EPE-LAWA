@@ -1,8 +1,7 @@
 import { Notice, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, SubmitButton } from "@epelawa/ui";
 import { createStaffClient } from "../../../lib/supabase";
-import { inputConnected, listLibrary, streamConfig, videoPlayback, type LibraryVideo } from "../../../lib/cloudflare-stream";
+import { listLibrary, streamConfig, videoPlayback, type LibraryVideo } from "../../../lib/cloudflare-stream";
 import ConfirmSubmit from "../../../components/confirm-submit";
-import IngestReveal from "./ingest-reveal";
 import { addTicker, clearTicker, createBroadcast, deleteBroadcast, refreshDownloadStatuses, switchOffIngest } from "./actions";
 import { LiveForm, LiveNoticeProvider } from "./live-ui";
 import Studio, { type StudioBroadcast } from "./studio";
@@ -65,11 +64,8 @@ export default async function LivePage() {
   const configured = !("state" in streamConfig());
   const inputs = [...new Set(list.map((row) => row.cf_input_uid).filter((uid): uid is string => Boolean(uid)))];
 
-  // One Cloudflare call each, only when useful: encoder status for an encoder broadcast, and the library list.
-  const [encoderConnected, library] = await Promise.all([
-    current?.source === "encoder" && current.cf_input_uid ? inputConnected(current.cf_input_uid) : Promise.resolve(null),
-    configured ? listLibrary(inputs, recordings.map((row) => row.video_uid)) : Promise.resolve(null),
-  ]);
+  // One Cloudflare call, only when useful: the recordings library.
+  const library = configured ? await listLibrary(inputs, recordings.map((row) => row.video_uid)) : null;
   const byUid = new Map(recordings.map((row) => [row.video_uid, row]));
   const cards: RecordingCard[] = library?.state === "ready" ? library.videos.map((video) => {
     const row = byUid.get(video.uid);
@@ -98,7 +94,6 @@ export default async function LivePage() {
     id: current.id,
     title: current.title,
     status: current.status,
-    source: current.source === "encoder" ? "encoder" : "camera",
     startedAt: current.started_at,
     maxMinutes: current.max_minutes,
     likes: current.likes,
@@ -116,21 +111,15 @@ export default async function LivePage() {
           <p className={styles.sideTitle}><strong>{current.title}</strong></p>
           {current.summary ? <p className="ui-muted">{current.summary}</p> : null}
           <dl className={styles.facts}>
-            <div><dt>Source</dt><dd>{current.source === "encoder" ? "Encoder app" : "This device's camera"}</dd></div>
+            <div><dt>Camera</dt><dd>Back camera of this phone or laptop</dd></div>
             <div><dt>Cut-off</dt><dd>{current.max_minutes} min</dd></div>
-            <div><dt>Recording</dt><dd>{current.record ? (current.source === "camera" ? "Kept on this device, uploaded after" : "Kept by Cloudflare 30 days") : "Off"}</dd></div>
+            <div><dt>Recording</dt><dd>{current.record ? "Kept on this device, uploaded after" : "Off"}</dd></div>
           </dl>
           {current.status === "ready" ? (
             <LiveForm action={deleteBroadcast}>
               <input type="hidden" name="id" value={current.id} />
               <ConfirmSubmit message="Discard this prepared broadcast? Ingest is switched off; nothing has gone out to viewers." confirmLabel="Discard" className="btn-secondary">Discard</ConfirmSubmit>
             </LiveForm>
-          ) : null}
-          {current.source === "encoder" ? (
-            <details className={styles.details}>
-              <summary>Encoder settings (OBS, Larix…)</summary>
-              <IngestReveal id={current.id} />
-            </details>
           ) : null}
         </Panel>
       ) : null}
@@ -141,11 +130,7 @@ export default async function LivePage() {
           <LiveForm action={createBroadcast} className="ui-stack">
             <label>Title<input name="title" required minLength={3} maxLength={140} placeholder="Live: Ojude Oba procession" /></label>
             <label>What viewers will see (optional)<textarea name="summary" maxLength={600} rows={2} /></label>
-            <fieldset className={styles.choice}>
-              <legend>Broadcast from</legend>
-              <label><input type="radio" name="source" value="camera" defaultChecked /> <span><strong>This phone or laptop camera</strong><small>No app needed. Live in under a second.</small></span></label>
-              <label><input type="radio" name="source" value="encoder" /> <span><strong>Encoder app (advanced)</strong><small>OBS, Larix or a hardware encoder over RTMPS.</small></span></label>
-            </fieldset>
+            <p className="ui-muted">You broadcast from this phone or laptop camera (the back camera opens first). No app needed — live in under a second.</p>
             <label>Automatic cut-off (minutes)<input name="max_minutes" type="number" min={5} max={360} defaultValue={90} required inputMode="numeric" /></label>
             <label className={styles.check}><input type="checkbox" name="record" value="yes" defaultChecked /> Keep a recording for “Watch again” (kept 30 days)</label>
             <SubmitButton pendingLabel="Preparing…" className="btn-primary" useLegacyClasses disabled={!configured}>Prepare broadcast</SubmitButton>
@@ -200,7 +185,7 @@ export default async function LivePage() {
         ) : null}
         {overdue ? <Notice tone="warning" role="alert">This broadcast has passed its {current.max_minutes}-minute limit. Viewers already see it as ended; press End broadcast to stop.</Notice> : null}
 
-        <Studio broadcast={studio} configured={configured} encoderConnected={encoderConnected} side={side} />
+        <Studio broadcast={studio} configured={configured} side={side} />
 
         <Panel>
           <SectionHeading
@@ -210,7 +195,7 @@ export default async function LivePage() {
           {!configured ? <p className="ui-muted">Connect Cloudflare Stream to see recordings.</p>
             : library?.state !== "ready" ? <p className="ui-muted" role="status">Cloudflare did not answer in time, so recordings are not shown. Reload the page in a moment.</p>
             : cards.length ? <Recordings cards={cards} />
-            : <p className="ui-muted">No recordings yet. Camera broadcasts with “Keep a recording” on are uploaded from this page after the show.</p>}
+            : <p className="ui-muted">No recordings yet. Broadcasts with “Keep a recording” on are uploaded from this page after the show.</p>}
         </Panel>
 
         <Panel>
@@ -225,7 +210,7 @@ export default async function LivePage() {
                       <strong>{row.title}</strong>
                       <span className="ui-muted">
                         {row.started_at ? new Date(row.started_at).toLocaleString("en-GB", LAGOS) : "Never went live"}
-                        {length !== null ? ` · ${length} min` : ""} · {row.likes} like{row.likes === 1 ? "" : "s"} · {row.source === "encoder" ? "encoder" : "camera"}
+                        {length !== null ? ` · ${length} min` : ""} · {row.likes} like{row.likes === 1 ? "" : "s"}
                       </span>
                     </div>
                     <div className={styles.historyActions}>

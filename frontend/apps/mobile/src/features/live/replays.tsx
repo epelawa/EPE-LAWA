@@ -15,7 +15,7 @@ import { CoverImage } from "../../components/ui/cover-image";
 import { RowBoundary } from "../../components/ui/row-boundary";
 import { haptic } from "../../lib/haptics";
 import { supabase } from "../../lib/supabase";
-import { CameraPlayer } from "./live-player";
+import { ReplayPlayer } from "./live-player";
 import { REPLAY_COLUMNS, REPLAYS_QUERY_KEY, replayLength, toReplays, type LiveReplay } from "./core";
 
 async function fetchReplays(): Promise<LiveReplay[]> {
@@ -48,7 +48,7 @@ export function LiveReplays({ active }: { active: boolean }) {
           <View style={styles.item}>
             <View style={styles.media}>
               {playing === replay.id && active ? (
-                <CameraPlayer iframe={replay.iframe} style={styles.fill} />
+                <ReplayPlayer iframe={replay.iframe} style={styles.fill} />
               ) : (
                 <Pressable
                   onPress={() => { haptic.tap(); setPlaying(replay.id); }}

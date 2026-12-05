@@ -25,6 +25,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePrefs } from "../src/features/library/prefs";
 import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
 import { clearOfflineData, offlineCacheBytes } from "../src/lib/offline-cache";
+import { useAdminMode } from "../src/features/admin/mode";
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
@@ -100,6 +101,13 @@ export default function AccountScreen() {
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
   const signOut = useAuth((s) => s.signOut);
+  const adminAccess = useAdminMode((s) => (s.userId === (session?.user.id ?? null) ? s.access : "unknown"));
+  const startInAdmin = useAdminMode((s) => s.startInAdmin);
+  const setStartInAdmin = useAdminMode((s) => s.setStartInAdmin);
+  // Staff only: re-check if launch could not (offline). Members never see the admin rows.
+  useEffect(() => {
+    if (session?.user.id) void useAdminMode.getState().check(session.user.id);
+  }, [session?.user.id]);
   const notifications = useNotificationStore();
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);
@@ -239,6 +247,18 @@ export default function AccountScreen() {
             </View>
           )}
         </View>
+
+        {session && adminAccess === "yes" ? (
+          <Group label="Admin">
+            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" onPress={() => router.push("/admin")} />
+            <Row
+              icon="swap-horizontal-outline"
+              label="Open in admin mode"
+              note={startInAdmin ? "The app opens on the admin dashboard" : "The app opens on the member side (default)"}
+              right={<Switch value={startInAdmin} onValueChange={(v) => { haptic.select(); setStartInAdmin(v); }} {...toggleColors} accessibilityLabel="Open in admin mode" />}
+            />
+          </Group>
+        ) : null}
 
         <Group label="Your library">
           <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
