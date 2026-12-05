@@ -68,6 +68,7 @@ const systemPages: NavItem[] = [
   { label: "AI processes", href: "/ai-processes", hint: "Everything the AI did, skipped or escalated", group: "SYSTEM" },
   { label: "Emails", href: "/emails", hint: "Sent, delivered, bounced, failed and queued account emails", group: "SYSTEM" },
   { label: "Logs", href: "/logs", hint: "Admin sign-ins, actions, devices and locations", group: "SYSTEM" },
+  { label: "Danger zone", href: "/danger", hint: "Owner only: delete files, backups, all news or all content", group: "SYSTEM" },
 ];
 
 // Combine all pages in order
@@ -96,7 +97,7 @@ const itemCapabilities: Record<string, string[]> = {
   "/analytics": ["audit.read"],
   "/newsroom": ["article.create", "article.review", "article.publish"],
   "/newsroom/new": ["article.create"],
-  "/itan-ilu-mi/review": ["article.create"],
+  "/itan-ilu-mi/review": ["history.review", "article.create"],
   "/radio": ["radio.manage"],
   "/broadcasters": ["radio.manage"],
   "/careers": ["careers.manage"],
@@ -105,11 +106,11 @@ const itemCapabilities: Record<string, string[]> = {
   "/moderation/comments": ["moderation.review"],
   "/business-review": ["business.review"],
   "/business-review/moderation": ["business.review"],
-  "/tourism": ["article.publish"],
+  "/tourism": ["tourism.review", "article.publish"],
   "/map-corrections": ["map.review"],
   "/events": ["events.review", "article.publish"],
   "/people": ["people.manage"],
-  "/ads": ["article.publish"],
+  "/ads": ["advertising.manage", "article.publish"],
   "/live": ["admin.access"],
   "/appeals": ["moderation.review"],
   "/support": ["moderation.review"],
@@ -117,15 +118,39 @@ const itemCapabilities: Record<string, string[]> = {
   "/users": ["staff.manage"],
   "/roles": ["staff.roles.manage"],
   "/broadcast": ["staff.manage"],
-  "/site-pages": ["staff.manage"],
-  "/legal-pages": ["staff.manage"],
+  "/site-pages": ["staff.manage", "site.content"],
+  "/legal-pages": ["staff.manage", "site.content"],
   "/media": ["staff.manage"],
   "/backups": ["staff.manage"],
   "/storage": ["staff.manage"],
   "/settings": ["staff.manage"],
   "/settings/cron": ["staff.manage"],
   "/emails": ["audit.read"],
+  "/dashboard": [],
+  "/danger": ["staff.roles.manage"],
 };
+
+/**
+ * Whether a staff member may open an admin page. Super admins and the owner
+ * (admin.access) open everything. Everyone else opens the pages their role
+ * covers; a page that is not in the map above is for full admins only. The
+ * database still checks every read and change on its own.
+ */
+export function routeAllowed(route: string | null | undefined, capabilities: string[]): boolean {
+  if (capabilities.includes("admin.access")) return true;
+  if (!route) return false;
+  let path = route.split(/[?#]/)[0] || "/";
+  if (path === "/admin") path = "/";
+  else if (path.startsWith("/admin/")) path = path.slice("/admin".length);
+  if (path.length > 1) path = path.replace(/\/+$/, "");
+  if (path === "/") return true;
+  const match = Object.keys(itemCapabilities)
+    .filter((key) => key !== "/" && (path === key || path.startsWith(`${key}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  if (!match) return false;
+  const needed = itemCapabilities[match];
+  return needed.length === 0 || needed.some((capability) => capabilities.includes(capability));
+}
 
 export function filterNavigationByCapabilities(
   items: NavItem[],

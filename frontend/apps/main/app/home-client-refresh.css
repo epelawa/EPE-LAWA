@@ -103,7 +103,7 @@
 .home-story-copy { gap: 8px; padding: 16px 18px 18px; }
 .home-story-card h3, .home-story-item--lead .home-story-card h3 { font-size: clamp(1.05rem, 1.7vw, 1.35rem); line-height: 1.32; }
 .home-story-summary { font-size: 13px; }
-.home-story-meta { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.home-story-meta { font-size: 11px; text-transform: none; letter-spacing: normal; }
 .home-story-read { min-height: 36px; }
 .home-story-cover figcaption { padding: 8px 14px 0; font-size: 10px; }
 @media (max-width: 700px) {

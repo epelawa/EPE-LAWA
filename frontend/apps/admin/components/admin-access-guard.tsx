@@ -3,6 +3,9 @@ import { adminRedirect as redirect } from "../lib/admin-redirect";
 import { adminLoginHref } from "../lib/admin-path";
 import { clearAdminSessionCookies, getAdminAccessForSession } from "../lib/supabase-access";
 import { ACTIVITY_COOKIE, STAFF_INACTIVITY_MS, isInactiveSince } from "../lib/session-policy";
+import { adminHref } from "../lib/admin-path";
+import { routeAllowed } from "../lib/navigation";
+import { createClient } from "../lib/supabase";
 
 export async function AdminAccessGuard({
   children,
@@ -53,6 +56,21 @@ export async function AdminAccessGuard({
   // when the tab was suspended before the guard could run.
   if (isInactiveSince(cookieStore.get(ACTIVITY_COOKIE.staff)?.value, STAFF_INACTIVITY_MS)) {
     return await redirect(`${loginPath}?reason=inactivity`);
+  }
+  // Role dashboards: an Editor, Support or Business admin only opens the pages
+  // their role covers. Anything else sends them back to their dashboard.
+  const route = requestHeaders.get("x-epe-lawa-admin-route");
+  let capabilities: string[] = [];
+  try {
+    const { data } = await (await createClient()).rpc("staff_my_capabilities");
+    capabilities = Array.isArray(data) ? data.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    capabilities = [];
+  }
+  // No route header (standalone dev server) or no answer: the access check above
+  // already passed and the database still guards every read and change.
+  if (route && capabilities.length > 0 && !routeAllowed(route, capabilities)) {
+    return await redirect(adminHref("/?denied=role"));
   }
   return children;
 }

@@ -32,5 +32,6 @@ test('the article-create server action remains database-RPC-only and the RPC enf
   assert.match(foundation, /create policy staff_read_own_active_capability[\s\S]*?\(select auth\.uid\(\)\) = user_id[\s\S]*?profile\.is_active = true/);
   assert.match(sessionGuard, /fetch\(`\$\{url\}\/rest\/v1\/rpc\/has_capability`,\s*\{\s*cache: "no-store"/);
   assert.match(staffClient, /getAdminAccessForSession/);
-  assert.match(staffClient, /Authorization: `Bearer \$\{session\.access_token\}`/);
+  assert.match(staffClient, /Authorization: `Bearer \$\{token\}`/);
+  assert.match(staffClient, /return tokenClient\(session\.access_token\);/);
 });

@@ -19,7 +19,7 @@ import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
 import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
-import { MaintenanceGate } from "../src/features/maintenance/maintenance";
+import { AdminLaunch } from "../src/features/admin/launch";
 import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cache";
 import { usePrefs } from "../src/features/library/prefs";
 import { wireDataSaver } from "../src/features/data/saver";
@@ -31,6 +31,9 @@ import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
 import { setNavigationReady } from "../src/lib/pending-navigation";
 import { installCrashGuard, markAppStarted } from "../src/lib/crash-guard";
+import { applyScrollFeel } from "../src/lib/scroll-feel";
+
+applyScrollFeel();
 
 /**
  * Offline mode: restore the last snapshot before the first screen renders, so
@@ -134,7 +137,7 @@ function AppShell({ children }: { children: ReactNode }) {
   return (
     <View style={styles.root}>
       {sessionReady ? children : null}
-      {sessionReady ? <MaintenanceGate /> : null}
+      {sessionReady ? <AdminLaunch /> : null}
       {splashDone ? <NotificationPrompt /> : null}
       <DialogHost />
       <ShareSheetHost />
@@ -194,6 +197,7 @@ export default function RootLayout() {
                   <Stack.Screen name="past-shows" />
                   <Stack.Screen name="data-usage" />
                   <Stack.Screen name="emergency" />
+                  <Stack.Screen name="admin" />
                   <Stack.Screen name="+not-found" />
                 </Stack>
               </BlurTargetView>

@@ -5,7 +5,7 @@ import { createClient, createStaffClient } from "../../lib/supabase";
 import { combineCapabilityStates, resolveDashboardMetric, type DashboardMetricState } from "../../lib/dashboard-data";
 import styles from "../admin-dashboard.module.css";
 
-type Capability = "article.create" | "article.review" | "article.publish" | "moderation.review" | "business.review" | "radio.manage" | "people.manage" | "backup.read";
+type Capability = "article.create" | "article.review" | "article.publish" | "moderation.review" | "business.review" | "radio.manage" | "people.manage" | "backup.read" | "advertising.manage" | "events.review" | "map.review" | "history.review" | "tourism.review" | "site.content" | "staff.manage" | "admin.access";
 type CountResult = { count: number | null; error: { code?: string } | null };
 
 function errorCode(error: unknown): string {
@@ -83,9 +83,10 @@ function MetricCard({ label, detail, state, href, icon }: { label: string; detai
 
 type Workflow = { label: string; detail: string; category: string; href: string; icon: IconName; allowed: boolean };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  const denied = (await searchParams)?.denied === "role";
   const supabase = await createStaffClient();
-  const capabilityNames: Capability[] = ["article.create", "article.review", "article.publish", "moderation.review", "business.review", "radio.manage", "people.manage", "backup.read"];
+  const capabilityNames: Capability[] = ["article.create", "article.review", "article.publish", "moderation.review", "business.review", "radio.manage", "people.manage", "backup.read", "advertising.manage", "events.review", "map.review", "history.review", "tourism.review", "site.content", "staff.manage", "admin.access"];
   const capabilityEntries = await Promise.all(capabilityNames.map(async (name) => [name, await hasCapability(supabase, name)] as const));
   const capabilities = Object.fromEntries(capabilityEntries) as Record<Capability, boolean | null>;
   const articleRead = combineCapabilityStates(capabilities["article.review"], capabilities["article.publish"]);
@@ -107,6 +108,17 @@ export default async function DashboardPage() {
     { label: "Business review", detail: "Approve businesses sent in by owners.", category: "Community", href: "/business-review", icon: "people", allowed: capabilities["business.review"] === true },
     { label: "Radio studio", detail: "Manage programmes and the schedule.", category: "Radio", href: "/radio", icon: "radio", allowed: capabilities["radio.manage"] === true },
     { label: "Who is Who", detail: "Curate people records and verification.", category: "People", href: "/people", icon: "people", allowed: capabilities["people.manage"] === true },
+    { label: "Corrections", detail: "Fix mistakes readers found in stories.", category: "News", href: "/corrections", icon: "history", allowed: capabilities["article.review"] === true },
+    { label: "Help requests", detail: "Answer readers who asked for help.", category: "Support", href: "/support", icon: "shield", allowed: capabilities["moderation.review"] === true },
+    { label: "Appeals", detail: "People asking to have a decision looked at again.", category: "Support", href: "/appeals", icon: "shield", allowed: capabilities["moderation.review"] === true },
+    { label: "Ads", detail: "Businesses shown in the ad carousel.", category: "Business", href: "/ads", icon: "people", allowed: capabilities["advertising.manage"] === true },
+    { label: "Events", detail: "Approve community events.", category: "Community", href: "/events", icon: "people", allowed: capabilities["events.review"] === true },
+    { label: "Map suggestions", detail: "Check fixes people sent for the map.", category: "Community", href: "/map-corrections", icon: "people", allowed: capabilities["map.review"] === true },
+    { label: "History", detail: "Stories people shared about the town's past.", category: "Community", href: "/itan-ilu-mi/review", icon: "history", allowed: capabilities["history.review"] === true },
+    { label: "Tourism", detail: "Places to visit sent in by readers.", category: "Community", href: "/tourism", icon: "people", allowed: capabilities["tourism.review"] === true },
+    { label: "Broadcasters", detail: "Radio presenters and their shows.", category: "Radio", href: "/broadcasters", icon: "radio", allowed: capabilities["radio.manage"] === true },
+    { label: "Site pages", detail: "About, contact and other page text.", category: "Website", href: "/site-pages", icon: "news", allowed: capabilities["site.content"] === true || capabilities["staff.manage"] === true },
+    { label: "Members", detail: "Find members, make staff or delete accounts.", category: "People", href: "/members", icon: "people", allowed: capabilities["staff.manage"] === true },
     { label: "Backups", detail: "Save or restore a copy of the website data.", category: "System", href: "/backups", icon: "database", allowed: capabilities["backup.read"] === true },
   ];
   const visibleWorkflows = workflows.filter((workflow) => workflow.allowed);
@@ -126,6 +138,13 @@ export default async function DashboardPage() {
       }
     />
 
+    {denied ? (
+      <p className={styles.noWorkflows} role="status">
+        <strong>That page is not part of your role</strong>
+        <span>You are back on your desk. Ask the owner if you need more access.</span>
+      </p>
+    ) : null}
+
     <section className={styles.overview} aria-label="Dashboard counts">
       <div className={styles.metricGrid}>
         {metrics.map((item) => <MetricCard key={item.label} {...item} />)}
@@ -135,8 +154,7 @@ export default async function DashboardPage() {
     <section className={styles.workflows} aria-label="Workspace shortcuts">
       <div className={styles.sectionIntro}>
         <div>
-          <p className={styles.sectionEyebrow}>Your workspaces</p>
-          <h2>Quick access</h2>
+          <h2>Your work</h2>
           <p>Only areas open to your role are shown.</p>
         </div>
       </div>
@@ -152,8 +170,7 @@ export default async function DashboardPage() {
               <Link className={styles.workflowCard} href={adminHref(workflow.href)}>
                 <span className={styles.workflowIcon}><Icon name={workflow.icon} /></span>
                 <span className={styles.workflowText}>
-                  <span className={styles.workflowCategory}>{workflow.category}</span>
-                  <strong>{workflow.label}</strong>
+                                    <strong>{workflow.label}</strong>
                   <span className={styles.workflowDetail}>{workflow.detail}</span>
                 </span>
                 <span className={styles.workflowArrow} aria-hidden="true"><Icon name="arrow" /></span>

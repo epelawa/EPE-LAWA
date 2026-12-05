@@ -34,5 +34,5 @@ const styles = StyleSheet.create({
   body: { ...typeScale.body },
   small: { ...typeScale.small },
   caption: { ...typeScale.caption },
-  overline: { ...typeScale.overline },
+  label: { ...typeScale.label },
 });

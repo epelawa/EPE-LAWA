@@ -324,7 +324,8 @@ test('the security definer form_rate_limit stays callable by service_role only a
 });
 
 test('configurable roles allow delegated admin entry and granular access while management stays primary-only', async () => {
-  assert.equal((await rows("select count(*)::int n from public.staff_roles"))[0].n, 0, 'no role seeds');
+  // The six standard roles plus Super admin are seeded; nobody is assigned to them.
+  assert.deepEqual((await rows("select name from public.staff_roles order by name")).map((r) => r.name), ['Business admin', 'Community manager', 'Editor', 'News reviewer', 'Radio manager', 'Super admin', 'Support']);
   assert.equal((await rows("select count(*)::int n from public.staff_role_assignments"))[0].n, 0, 'no assignment seeds');
   assert.equal((await as(U.editor, () => rows('select public.staff_roles_authorized() as ok')))[0].ok, false);
   const adminAuthorized=await as(U.admin,()=>rows('select public.staff_roles_authorized() as ok'));
@@ -1254,4 +1255,58 @@ test('Newsroom RPC privileges are restricted to verified authenticated staff act
   const anonymousCreate = await asFails(null,
     `select public.article_create('Anon fixture', null, '{"type":"doc"}'::jsonb, '${U.editor}', '${U.editor}', null, null)`);
   assert.match(anonymousCreate ?? '', /permission denied/i);
+});
+
+// --------------------------------------------------------------------------- staff roles and danger zone
+// These run last: the final test empties all content on purpose.
+
+test('the owner makes a member staff with one preset role, changes it, and makes them a member again', async () => {
+  const person = '88888888-8888-4888-8888-888888888881';
+  await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, 'helper@example.invalid', now())", [person]);
+  const support = (await rows("select id from public.staff_roles where name = 'Support'"))[0].id;
+  const editorRole = (await rows("select id from public.staff_roles where name = 'Editor'"))[0].id;
+  assert.match(await asFails(U.editor, `select public.staff_member_elevate('${person}', '${support}')`) ?? '', /role_management_forbidden/);
+  assert.match(await asFails(U.admin, `select public.staff_member_elevate('${U.unverified}', '${support}')`) ?? '', /member_not_verified/);
+  assert.match(await asFails(U.admin, `select public.staff_member_elevate('${U.admin}', '${support}')`) ?? '', /self_assignment_forbidden/);
+  assert.equal(await asFails(U.admin, `select public.staff_member_elevate('${person}', '${support}')`), null);
+  const caps = async () => (await as(person, () => rows('select public.staff_my_capabilities() c')))[0].c;
+  assert.deepEqual(await caps(), ['moderation.review'], 'Support sees only support tools');
+  assert.equal((await as(person, () => rows("select public.has_capability('admin.access') ok")))[0].ok, false);
+  assert.equal(await asFails(U.admin, `select public.staff_member_elevate('${person}', '${editorRole}')`), null);
+  assert.deepEqual([...(await caps())].sort(), ['article.create', 'article.publish', 'article.review', 'article.unpublish', 'site.content'], 'a new role replaces the old one');
+  assert.ok((await as(U.admin, () => rows('select public.staff_my_capabilities() c')))[0].c.includes('staff.roles.manage'), 'the owner can manage roles');
+  assert.match(await asFails(U.editor, `select public.staff_member_demote('${person}')`) ?? '', /role_management_forbidden/);
+  assert.equal(await asFails(U.admin, `select public.staff_member_demote('${person}')`), null);
+  assert.deepEqual(await caps(), []);
+  assert.equal((await rows('select count(*)::int n from public.staff_profiles where user_id = $1', [person]))[0].n, 0);
+});
+
+test('the owner deletes any account except their own; records the person made stay with the owner', async () => {
+  const leaver = '88888888-8888-4888-8888-888888888882';
+  await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, 'leaver@example.invalid', now())", [leaver]);
+  // A ban the leaver issued would block the delete without the hand-over to the owner.
+  await db.query("insert into public.member_bans (user_id, issued_by, reason, expires_at) values ($1, $2, 'fixture', now() + interval '1 minute')", [U.m2, leaver]);
+  assert.match(await asFails(U.editor, `select public.admin_member_delete('${leaver}', 'leaver@example.invalid')`) ?? '', /forbidden/);
+  assert.match(await asFails(U.admin, `select public.admin_member_delete('${leaver}', 'wrong@example.invalid')`) ?? '', /member_delete_forbidden/);
+  assert.match(await asFails(U.admin, `select public.admin_member_delete('${U.admin}', 'info.epelawa@gmail.com')`) ?? '', /member_delete_forbidden/);
+  assert.equal(await asFails(U.admin, `select public.admin_member_delete('${leaver}', 'LEAVER@example.invalid')`), null);
+  assert.equal((await rows('select count(*)::int n from auth.users where id = $1', [leaver]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.member_bans where issued_by = $1', [leaver]))[0].n, 0, 'nothing points at the deleted account');
+  assert.equal((await rows("select count(*)::int n from public.member_bans where issued_by = $1 and reason = 'fixture'", [U.admin]))[0].n, 1, 'the record stays, handed to the owner');
+});
+
+test('danger zone: owner only, exact phrase, and "delete everything" keeps accounts, staff, roles and settings', async () => {
+  for (const fn of ['admin_danger_delete_all_news', 'admin_danger_wipe_content']) {
+    assert.match(await asFails(U.editor, `select public.${fn}('DELETE ALL DATA')`) ?? '', /forbidden/, fn);
+    assert.match(await asFails(U.m1, `select public.${fn}('DELETE ALL NEWS')`) ?? '', /forbidden/, fn);
+    assert.match(await asFails(U.admin, `select public.${fn}('delete')`) ?? '', /confirmation_mismatch/, fn);
+  }
+  const before = (await rows('select (select count(*) from public.profiles)::int p, (select count(*) from public.staff_profiles)::int s, (select count(*) from public.staff_roles)::int r, (select count(*) from auth.users)::int u'))[0];
+  assert.equal(await asFails(U.admin, "select public.admin_danger_delete_all_news('DELETE ALL NEWS')"), null);
+  assert.equal((await rows('select count(*)::int n from public.articles'))[0].n, 0);
+  assert.equal(await asFails(U.admin, "select public.admin_danger_wipe_content('DELETE ALL DATA')"), null);
+  assert.equal((await rows('select count(*)::int n from public.forum_threads'))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.businesses'))[0].n, 0);
+  const after = (await rows('select (select count(*) from public.profiles)::int p, (select count(*) from public.staff_profiles)::int s, (select count(*) from public.staff_roles)::int r, (select count(*) from auth.users)::int u'))[0];
+  assert.deepEqual(after, before, 'accounts, profiles, staff and roles are untouched');
 });

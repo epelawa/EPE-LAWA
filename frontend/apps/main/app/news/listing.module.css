@@ -28,7 +28,7 @@
 .featureImage,.storyImage { display: block; width: 100%; height: 100%; object-fit: cover; }
 .imageFallback { display: grid; width: 100%; height: 100%; min-height: 150px; place-items: center; background: #e9f0fb; color: #526f9c; }
 .featureCopy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: clamp(24px, 4vw, 42px); }
-.categoryLabel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--news-blue); font-size: .75rem; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+.categoryLabel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--news-blue); font-size: .75rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .featureTitle,.storyTitle { margin: 0; text-wrap: balance; }
 .featureTitle { font-size: clamp(1.7rem, 2.7vw, 2.5rem); line-height: 1.15; letter-spacing: -.04em; }
 .featureTitle a,.storyTitle a { color: var(--news-ink); text-decoration: none; }
@@ -78,7 +78,7 @@
 .categoryDropdown { position:relative; width:min(250px, 100%); min-width:220px; }
 .categorySummary { display:flex; min-height:54px; justify-content:space-between; align-items:center; gap:20px; padding:8px 15px; border:1px solid #bfcfe5; border-radius:12px; background:#fff; color:#17264a; font-size:.9rem; font-weight:750; cursor:pointer; list-style:none; }
 .categorySummary::-webkit-details-marker { display:none; }
-.categorySummary small { display:block; color:#536684; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; }
+.categorySummary small { display:block; color:#536684; font-size:.68rem; font-weight:700; text-transform: none; letter-spacing: normal; }
 .categorySummary > span:last-child { font-size:1.3rem; transition:transform .2s; }
 .categoryDropdown[open] .categorySummary > span:last-child { transform:rotate(180deg); }
 .categoryList { position:absolute; top:calc(100% + 8px); right:0; display:block; width:100%; max-height:300px; overflow:auto; padding:6px; border:1px solid #cedaeb; border-radius:14px; background:rgb(255 255 255 / .97); box-shadow:0 18px 40px rgb(23 38 74 / .18); }

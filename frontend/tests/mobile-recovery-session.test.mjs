@@ -87,16 +87,18 @@ test("the auth store applies the inactivity rule before restoring a session", ()
   assert.match(auth, /watchActivity\(\);/);
 });
 
-test("Google sign-in is native on Android, with OAuth setup diagnostics and no Android browser fallback", () => {
+test("Google sign-in is native on Android first, then falls back to the secure browser tab with a full callback", () => {
   const google = mobile("src/features/auth/google.ts");
   assert.match(google, /signInWithIdToken\(\{ provider: "google", token: idToken \}\)/);
   assert.match(google, /Platform\.OS === "android" \? \(require\("@react-native-google-signin\/google-signin"\)/);
   assert.match(google, /if \(native === "signed_in" \|\| native === "cancelled"\) return native;/);
-  assert.match(google, /if \(Platform\.OS === "android"\) \{\s+throw new AppError/);
   assert.match(google, /code === "10" \|\| code === "DEVELOPER_ERROR"/);
-  assert.match(google, /Google sign-in setup is incomplete for this Android app/);
-  assert.doesNotMatch(google, /In-app Google sign-in is unavailable on this build/);
-  assert.ok(google.indexOf('if (Platform.OS === "android")') < google.indexOf("return signInWithGoogleInBrowser()"), "Android errors must be raised before browser fallback");
+  // Setup problems, a refused token or a missing module never strand the person: the browser flow finishes it.
+  assert.ok(google.indexOf('if (native === "signed_in" || native === "cancelled") return native;') < google.indexOf("return signInWithGoogleInBrowser();"));
+  assert.doesNotMatch(google, /if \(Platform\.OS === "android"\) \{\s+throw new AppError/);
+  assert.match(google, /redirectTo: GOOGLE_REDIRECT, skipBrowserRedirect: true/);
+  assert.match(google, /GOOGLE_REDIRECT = "epelawa:\/\/auth\/callback"/);
+  assert.match(mobile("app/auth/callback.tsx"), /completeGoogleRedirect/);
   assert.match(google, /statusCodes\.SIGN_IN_CANCELLED/);
   assert.doesNotMatch(google, /client_secret|GOCSPX-/i, "no OAuth client secret in the app");
   const pkg = JSON.parse(mobile("package.json"));

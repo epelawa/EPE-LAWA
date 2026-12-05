@@ -8,12 +8,13 @@ import { readJson, writeJson } from "../../lib/storage";
 
 const FILE = "app-prefs.v1";
 
-type Prefs = { dataSaver: boolean; whatsNewSeen: string | null };
+type Prefs = { dataSaver: boolean; saverOnMobileData: boolean; whatsNewSeen: string | null };
 type PrefsStore = Prefs & {
   loaded: boolean;
   cellular: boolean;
   load: () => Promise<void>;
   setDataSaver: (on: boolean) => void;
+  setSaverOnMobileData: (on: boolean) => void;
   markWhatsNewSeen: (version: string) => void;
 };
 
@@ -21,6 +22,8 @@ let netStarted = false;
 
 export const usePrefs = create<PrefsStore>((set, get) => ({
   dataSaver: false,
+  // On by default: mobile data costs money, Wi-Fi usually does not.
+  saverOnMobileData: true,
   whatsNewSeen: null,
   loaded: false,
   cellular: false,
@@ -29,7 +32,9 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
       netStarted = true;
       try {
         NetInfo.addEventListener((state) => {
-          const cellular = state.type === "cellular";
+          // Mobile data, or a hotspot Android marks as metered.
+          const details = state.details as { isConnectionExpensive?: boolean } | null;
+          const cellular = state.type === "cellular" || details?.isConnectionExpensive === true;
           if (cellular !== get().cellular) set({ cellular });
         });
       } catch {
@@ -41,16 +46,21 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
     set({
       loaded: true,
       dataSaver: saved?.dataSaver === true,
+      saverOnMobileData: saved?.saverOnMobileData !== false,
       whatsNewSeen: typeof saved?.whatsNewSeen === "string" ? saved.whatsNewSeen : null,
     });
   },
   setDataSaver: (on) => {
     set({ dataSaver: on });
-    void writeJson(FILE, { dataSaver: on, whatsNewSeen: get().whatsNewSeen });
+    void writeJson(FILE, { dataSaver: on, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: get().whatsNewSeen });
+  },
+  setSaverOnMobileData: (on) => {
+    set({ saverOnMobileData: on });
+    void writeJson(FILE, { dataSaver: get().dataSaver, saverOnMobileData: on, whatsNewSeen: get().whatsNewSeen });
   },
   markWhatsNewSeen: (version) => {
     set({ whatsNewSeen: version });
-    void writeJson(FILE, { dataSaver: get().dataSaver, whatsNewSeen: version });
+    void writeJson(FILE, { dataSaver: get().dataSaver, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: version });
   },
 }));
 

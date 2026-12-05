@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../../src/components/ui/scroll";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { colors, radius, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
@@ -14,6 +15,7 @@ import { NEWS_PAGE_SIZE, NEWS_PERIODS, fetchArticleCategories, fetchBreakingNews
 import type { NewsListItem } from "../../../src/features/news/types";
 import { clearSearches, loadSearches, saveSearch } from "../../../src/features/library/habits";
 import { haptic } from "../../../src/lib/haptics";
+import { useDataSaverEnabled } from "../../../src/features/data/saver";
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -35,7 +37,8 @@ export default function NewsScreen() {
   const searching = search.length >= 2;
 
   const categories = useQuery({ queryKey: ["news", "categories"], queryFn: fetchArticleCategories, staleTime: 30 * 60 * 1000 });
-  const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: 5 * 60 * 1000 });
+  const saver = useDataSaverEnabled();
+  const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: saver ? false : 5 * 60 * 1000 });
 
   const feed = useInfiniteQuery({
     queryKey: ["news", "feed", category, period, searching ? search : ""],
@@ -84,7 +87,7 @@ export default function NewsScreen() {
         <View style={styles.breaking} accessibilityRole="alert">
           <View style={styles.livePill}>
             <View style={styles.liveDot} />
-            <AppText variant="overline" tone="inverse">
+            <AppText variant="label" tone="inverse">
               Breaking
             </AppText>
           </View>

@@ -169,7 +169,7 @@
 .suggestion:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
 .suggestionIcon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgb(71 127 224 / .12); color: #2f5fc4; }
 .recent { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: min(100%, 560px); margin-top: 6px; }
-.recentLabel { width: 100%; color: #5a6a87; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.recentLabel { width: 100%; color: #5a6a87; font-size: .7rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .chip {
   min-height: 40px;
   max-width: 100%;
@@ -190,7 +190,7 @@
 .chip:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
 
 .message { display: grid; gap: 8px; max-width: 720px; }
-.message .speaker { color: #5a6a87; font-size: .64rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.message .speaker { color: #5a6a87; font-size: .64rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .message > p { margin: 0; padding: 13px 16px; border-radius: 18px; background: #f2f6fc; border: 1px solid #e3e9f2; color: #1c2a45; font-size: .94rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
 .message > p[data-streaming="true"]::after { content: ""; display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -.15em; border-radius: 2px; background: #7ea3e0; animation: caret 1s steps(2) infinite; }
 @keyframes caret { 50% { opacity: 0; } }

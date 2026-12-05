@@ -6,7 +6,8 @@
  * here comes from the server's reply — nothing is invented on-device.
  */
 
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../components/ui/scroll";
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { openShare } from "../../components/ui/share-sheet";

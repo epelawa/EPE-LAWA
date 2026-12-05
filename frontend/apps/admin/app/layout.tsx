@@ -51,7 +51,14 @@ async function loadIdentity(): Promise<AdminIdentity> {
     } catch {
       role = "Staff";
     }
-    return { email, role };
+    let capabilities: string[] | undefined;
+    try {
+      const { data } = await db.rpc("staff_my_capabilities");
+      if (Array.isArray(data)) capabilities = data.filter((entry): entry is string => typeof entry === "string");
+    } catch {
+      capabilities = undefined;
+    }
+    return { email, role, capabilities };
   } catch {
     return { email: null, role: "Staff" };
   }

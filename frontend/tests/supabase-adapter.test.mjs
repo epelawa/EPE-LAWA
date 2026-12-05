@@ -21,7 +21,8 @@ test('server adapter verifies identity before RLS-scoped profile and effective c
     if (url.pathname === '/auth/v1/user' && mode === 'invalid-token') return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
     if (url.pathname === '/auth/v1/user') body = { id: 'staff-a', aud: 'authenticated', email_confirmed_at: mode === 'unverified' ? null : '2026-01-01T00:00:00Z' };
     else if (url.pathname === '/rest/v1/staff_profiles') body = [{ user_id: 'staff-a', is_active: mode !== 'inactive' }];
-    else if (url.pathname === '/rest/v1/rpc/has_capability') body = mode !== 'missing-grant';
+    else if (url.pathname === '/rest/v1/rpc/has_capability') body = mode !== 'missing-grant' && mode !== 'role-staff';
+    else if (url.pathname === '/rest/v1/rpc/staff_my_capabilities') body = mode === 'role-staff' ? ['moderation.review'] : [];
     else throw new Error(`Unexpected request to ${url.pathname}`);
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -32,7 +33,7 @@ test('server adapter verifies identity before RLS-scoped profile and effective c
       ['invalid-token', ['/auth/v1/user']],
       ['unverified', ['/auth/v1/user']],
       ['inactive', ['/auth/v1/user', '/rest/v1/staff_profiles']],
-      ['missing-grant', ['/auth/v1/user', '/rest/v1/staff_profiles', '/rest/v1/rpc/has_capability']],
+      ['missing-grant', ['/auth/v1/user', '/rest/v1/staff_profiles', '/rest/v1/rpc/has_capability', '/rest/v1/rpc/staff_my_capabilities']],
       ['network-error', ['/auth/v1/user']],
     ]) {
       mode = scenario;
@@ -40,6 +41,10 @@ test('server adapter verifies identity before RLS-scoped profile and effective c
       assert.deepEqual(await getAdminAccessForToken('test-token'), scenario === 'missing-grant' ? { allowed: false, userId: 'staff-a' } : { allowed: false, userId: null }, scenario);
       assert.deepEqual(calls, expectedCalls, scenario);
     }
+    // A preset role (for example Support) opens admin with only its own tools.
+    mode = 'role-staff';
+    calls.length = 0;
+    assert.deepEqual(await getAdminAccessForToken('test-token'), { allowed: true, userId: 'staff-a' }, 'role staff');
     mode = 'success';
     calls.length = 0;
     process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_secret_not_allowed';

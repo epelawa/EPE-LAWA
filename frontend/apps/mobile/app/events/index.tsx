@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { colors, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { DetailHeader, DETAIL_BAR_HEIGHT } from "../../src/components/ui/detail-header";
@@ -43,7 +44,7 @@ export default function EventsScreen() {
           : <View style={styles.list}>
               {query.data.map((event) => (
                 <View key={event.id} nativeID={`event-${event.slug}`} style={styles.card}>
-                  <AppText variant="overline" tone="accent">{event.category?.replace(/[-_]/g, " ") || "Community"}</AppText>
+                  <AppText variant="label" tone="accent">{event.category?.replace(/[-_]/g, " ") || "Community"}</AppText>
                   <AppText variant="title">{event.title}</AppText>
                   <AppText variant="small" tone="soft">{eventDate(event.starts_at)}{event.ends_at ? ` · until ${eventDate(event.ends_at)}` : ""}</AppText>
                   {event.venue ? <AppText variant="small" tone="soft">{event.venue}</AppText> : null}

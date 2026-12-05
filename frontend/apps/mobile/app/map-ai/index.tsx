@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
@@ -59,7 +60,7 @@ export default function MapAiScreen() {
   const [areaQuery, setAreaQuery] = useState("");
   const [locating, setLocating] = useState(false);
   const [locationNote, setLocationNote] = useState("");
-  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const location = useMapLocation((state) => state.location);
   const setGps = useMapLocation((state) => state.setGps);
@@ -323,7 +324,7 @@ export default function MapAiScreen() {
                 Ask for routes, fares, opening hours or places anywhere in Epe Division. English, Yorùbá and Pidgin all work.
               </AppText>
             </LinearGradient>
-            <AppText variant="overline" tone="accent">
+            <AppText variant="label" tone="accent">
               Try asking
             </AppText>
             {SUGGESTIONS.map((suggestion) => (
@@ -606,7 +607,7 @@ export default function MapAiScreen() {
                 return (
                   <View key={c.id}>
                     {showBucket ? (
-                      <AppText variant="overline" tone="accent" style={styles.bucket}>
+                      <AppText variant="label" tone="accent" style={styles.bucket}>
                         {bucket}
                       </AppText>
                     ) : null}

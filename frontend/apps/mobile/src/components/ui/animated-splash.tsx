@@ -91,7 +91,7 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
       </View>
       <Animated.View style={[styles.footer, { opacity: tagline, transform: [{ translateY: taglineShift }] }]}>
         <View style={styles.liveDot} />
-        <AppText variant="overline" tone="accent">
+        <AppText variant="label" tone="accent">
           The voice of Epe Division
         </AppText>
       </Animated.View>

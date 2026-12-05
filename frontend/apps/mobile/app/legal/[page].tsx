@@ -3,7 +3,8 @@
  * live website (see src/features/legal/queries.ts), so edits made on
  * epelawa.com show here too; it is cached for 12 hours and kept offline.
  */
-import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,7 +123,7 @@ export default function LegalPage() {
         ) : null}
         {note.data ? (
           <View style={[styles.card, styles.note]}>
-            <AppText variant="overline" tone="accent">
+            <AppText variant="label" tone="accent">
               A note from EPE LAWA
             </AppText>
             {note.data

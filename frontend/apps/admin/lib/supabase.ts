@@ -2,12 +2,40 @@
  * and the current user's access token. Authorization is revalidated on every
  * protected request before this client is constructed.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { getAdminAccessForSession, readAdminSessionFromCookies } from "./supabase-access";
 
+function tokenClient(token: string) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key?.startsWith("sb_publishable_")) {
+    throw new Error("Supabase is unavailable");
+  }
+  return createSupabaseClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+/**
+ * The Android app's admin mode signs requests with the member's bearer token instead
+ * of the admin cookies. Its API route verifies that token (active staff profile plus
+ * admin.access) and then runs the very same admin actions inside this scope, so the
+ * app and the website share one implementation and RLS stays the authority.
+ * Only server code can enter the scope; a browser can never set it.
+ */
+const bearerScope = new AsyncLocalStorage<ReturnType<typeof tokenClient>>();
+
+export async function runWithStaffToken<T>(token: string, task: () => Promise<T>): Promise<T> {
+  return await bearerScope.run(tokenClient(token), task);
+}
+
 export async function createClient() {
+  const scoped = bearerScope.getStore();
+  if (scoped) return scoped;
   const cookieStore = await cookies();
   const access = await getAdminAccessForSession({
     getAll: () => cookieStore.getAll().map(({ name, value }) => ({ name, value })),
@@ -25,15 +53,7 @@ export async function createClient() {
     cookieStore.getAll().map(({ name, value }) => ({ name, value })),
   );
   if (!session?.access_token) throw new Error("Unauthorized");
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key?.startsWith("sb_publishable_")) {
-    throw new Error("Supabase is unavailable");
-  }
-  return createSupabaseClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: `Bearer ${session.access_token}` } },
-  });
+  return tokenClient(session.access_token);
 }
 
 /**

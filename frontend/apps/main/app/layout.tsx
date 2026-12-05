@@ -34,6 +34,7 @@ import PushOnboarding from "../components/push-onboarding";
 import VisitPing from "../components/visit-ping";
 import RadioMiniPlayer from "../components/radio-mini-player";
 import LiveNewsBar from "../components/live-news-bar";
+import OpenInAppBanner from "../components/open-in-app";
 
 const description =
   "News, community history, local discussion, maps, local business, tourism, radio and Who is Who for Epe Division.";
@@ -134,6 +135,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <FloatingSupport enabled={process.env.ENQUIRY_INTAKE_ENABLED === "true"} />
         <PushOnboarding smokeTest={process.env.BROWSER_SMOKE_TEST === "true"} />
         <RadioMiniPlayer />
+        <OpenInAppBanner />
         <YorubaTranslator lang={siteLanguage} />
 
       </body>

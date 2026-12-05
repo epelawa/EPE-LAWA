@@ -20,7 +20,7 @@ export function Badge({ label, tone = "neutral", icon }: { label: string; tone?:
   return (
     <View style={[styles.badge, { backgroundColor: palette.bg }]}>
       {icon ? <Ionicons name={icon} size={11} color={palette.fg} /> : null}
-      <AppText variant="overline" style={{ color: palette.fg }} numberOfLines={1}>
+      <AppText variant="label" style={{ color: palette.fg }} numberOfLines={1}>
         {label}
       </AppText>
     </View>

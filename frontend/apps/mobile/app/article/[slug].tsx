@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ScrollView } from "../../src/components/ui/scroll";
+import { SCROLL_FEEL } from "../../src/lib/scroll-feel";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
@@ -33,7 +35,7 @@ export default function ArticleScreen() {
   const { width } = useWindowDimensions();
   const heroHeight = Math.round(width * 0.78);
   const scrollY = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -181,6 +183,7 @@ export default function ArticleScreen() {
         <Animated.View style={[styles.progressFill, { transform: [{ translateX: -width / 2 }, { scaleX: progress }, { translateX: width / 2 }] }]} />
       </View>
       <Animated.ScrollView
+        {...SCROLL_FEEL}
         ref={scrollRef}
         onContentSizeChange={(_w, h) => setContentHeight(h)}
         onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
@@ -278,7 +281,7 @@ export default function ArticleScreen() {
 
           {related.data && related.data.length > 0 ? (
             <View style={styles.related}>
-              <AppText variant="overline" tone="accent">
+              <AppText variant="label" tone="accent">
                 Keep reading
               </AppText>
               {related.data.map((item) => (

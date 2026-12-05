@@ -1,106 +1,66 @@
-# Live News (Cloudflare Stream) — setup and use
+# Live News: how to go live
 
-Staff go live from **Admin → Live News** (`/admin/live`). Viewers watch on
-**epelawa.com/live** and in the Android app (home screen LIVE card → Live
-screen). The same page runs the **breaking ticker** that scrolls TV-style at the
-top of every website page and on the app's home screen.
+You can go live from the website (Admin → Live studio) or from the app (Account →
+Switch to admin → Live studio). People watch on **epelawa.com/live** and in the app.
+The same page also runs the **breaking news line** that scrolls along the top of
+every page and the app's home screen.
 
-## 1. One-time setup (about 5 minutes)
+You only need a phone or a laptop with a camera. No other app or equipment.
 
-1. **Cloudflare dashboard → Stream.** Turn Stream on for the same account that
-   holds the R2 buckets. On the free trial / starter bundle you get a fixed
-   number of minutes stored and delivered each month — the design below keeps
-   use low.
-2. **Find your customer subdomain.** Stream → any video or live input → the
-   embed/HLS URL looks like `https://customer-XXXXXXXX.cloudflarestream.com/...`.
-   Copy `customer-XXXXXXXX.cloudflarestream.com`.
-3. **API token permission.** Cloudflare → My Profile → API Tokens → edit the
-   token already used as `CLOUDFLARE_API_TOKEN` and add **Account → Stream →
-   Edit**. (Or create a separate token and set `CLOUDFLARE_STREAM_API_TOKEN`.)
-4. **Vercel → admin project → Environment Variables** (Production):
+## Going live
 
-   | Name | Value | Required |
-   | --- | --- | --- |
-   | `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` | `customer-XXXXXXXX.cloudflarestream.com` | yes |
-   | `CLOUDFLARE_STREAM_API_TOKEN` | token with Stream:Edit | only if not reusing `CLOUDFLARE_API_TOKEN` |
-   | `CLOUDFLARE_STREAM_ACCOUNT_ID` | account id | only if different from `R2_ACCOUNT_ID` |
-   | `CLOUDFLARE_STREAM_LIVE_INPUT_UID` | an existing live input id | optional — pin one input |
+1. **Prepare.** Give the show a title. You can add a short summary and change how
+   long it may run before it stops by itself (90 minutes unless you change it).
+   Leave "Keep a recording" ticked if you want people to watch it again later.
+2. **Start camera.** Your phone or laptop asks for the camera and microphone.
+   The back camera is used unless you switch it (on the website). In the app it is
+   always the back camera. You see your picture, but nobody else does yet.
+3. **Go live.** Viewers see you within a second or two. Tick "Send an alert" to tell
+   everyone with alerts turned on.
+4. **Pause** shows viewers "We'll be right back" with a dark screen and no sound.
+   **Resume** carries on.
+5. **End** stops the show.
 
-   Redeploy the admin. The yellow "not connected" notice on the Live News page
-   disappears when the server sees the configuration.
+**Keep the page or the app open while you are live.** If you switch to another app
+or lock the phone, the camera stops. If the internet drops, it reconnects by itself.
 
-Nothing secret is stored in the database or sent to browsers/phones: the
-stream key is fetched from Cloudflare only when a staff member presses
-"Show encoder settings".
+## After the show
 
-## 2. Going live (Admin → Live studio)
+Your phone or laptop keeps its own recording of the show. Press **Upload to
+recordings**. If the internet drops, the upload carries on when it comes back.
+On the website you can also press **Save to this device**.
 
-The studio has four steps: **Prepare → Camera check → On air → After the show**.
+Then open **Recordings** and choose **Publish replay**. It then shows under "Watch
+again" on the Live page and in the app.
 
-### From this phone or laptop camera (default, no app needed)
+Recordings are kept for 30 days and then deleted. You can delete one sooner. Deleting
+a recording also takes down its replay.
 
-1. **Prepare a broadcast**: title, optional summary, automatic cut-off
-   (default 90 minutes), "Broadcast from: This phone or laptop camera", and
-   "Keep a recording for Watch again".
-2. **Start camera**. The browser asks for camera and microphone. The monitor
-   shows your picture; pick the camera, microphone and quality (Data saver 360p,
-   Standard 720p, High 1080p), flip front/back, mute the mic. The page connects
-   to Cloudflare over WebRTC (WHIP) and shows "Sending to Cloudflare · 1.2 Mbps".
-   Viewers still see nothing.
-3. **Go live** (optionally tick the push alert). Viewers see the broadcast in
-   under a second — the website's Stream Player and the app play it over WebRTC.
-4. **Pause** sends black and silence (nothing private goes out), shows viewers
-   "We'll be right back" and pauses the recording. **Resume** continues.
-5. **End broadcast** closes the camera connection and switches ingest off.
-   Keep the page open while live: switching apps or locking the phone pauses
-   the camera. Dropped connections reconnect by themselves (5 tries).
-6. **After the show**: Cloudflare does not record WebRTC broadcasts, so the
-   studio recorded its own copy. Press **Upload to recordings** (resumable; it
-   continues after a network drop) or **Save to this device**. Then publish it
-   from **Recordings**.
+## Things to know
 
-### From an encoder app (advanced)
+- Nothing plays until a viewer taps Watch, so nobody spends data by accident.
+- The number of viewers is not shown.
+- If a show runs past its time limit, it ends for viewers even if nobody pressed End.
 
-Choose "Encoder app (advanced)" when preparing, open **Encoder settings** and
-paste the RTMPS URL + stream key into OBS, Larix or vMix. Cloudflare records
-these itself when "Keep a recording" is on.
+## Breaking news line
 
-### Recordings, replays and past shows
+Write a headline (up to 200 characters). You can add a link to a page on
+epelawa.com, choose a label (Breaking, Update or Live) and say how long it stays up.
+Remove lines one at a time or clear them all. When it is empty, the line is hidden.
 
-**Recordings** lists every recording from the last 30 days (Cloudflare
-deletes them after that). For each one: **Play**, **Publish replay** (shows
-under "Watch again" on /live and in the app's Live screen), **Offer audio
-download** (a past show the app can save offline), or **Delete** (stops the
-storage charge at once). Nothing plays until someone taps it.
+---
 
-## 3. How it stays inside the free minutes
+## For whoever sets up the website
 
-- **One live input, reused.** Created only the first time it's needed.
-- **Ingest disabled when off air.** A forgotten encoder can't keep streaming.
-- **Recordings deleted on End** unless kept; a 30-day auto-delete is the
-  backstop.
-- **Hard cut-off.** Past the max length, viewers' apps and the website treat
-  the broadcast as ended even if nobody presses End.
-- **Click-to-watch.** Video never autoplays; it loads only when someone taps
-  Watch, stops when the app goes to the background and after 2 minutes in a
-  hidden browser tab.
-- **No polling.** Status, likes and the ticker arrive via the Realtime topic
-  `live-news`; the site-wide strip reads an edge-cached `/api/live/now` once per
-  page view.
+Live video uses Cloudflare Stream. In Vercel (admin and main projects, Production) set:
 
-## 4. Breaking ticker
+| Name | Value |
+| --- | --- |
+| `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` | `customer-XXXXXXXX.cloudflarestream.com` |
+| `CLOUDFLARE_STREAM_API_TOKEN` | a token with Stream: Edit (only if `CLOUDFLARE_API_TOKEN` lacks it) |
+| `CLOUDFLARE_STREAM_ACCOUNT_ID` | only if different from `R2_ACCOUNT_ID` |
 
-Add a headline (max 200 characters), an optional link on epelawa.com
-(e.g. `/news/your-story` — the app opens articles and forum threads natively),
-a label (Breaking / Update / Live) and how long it shows. Remove lines one by
-one or clear the whole ticker. When it's empty, the strip is hidden.
-
-## 5. Data model
-
-Migrations `20261216090000_live_news.sql` and `20261216091000_live_news_audit.sql`:
-
-- `live_broadcasts` — one row per broadcast; only one can be live/paused at a time.
-- `live_broadcast_likes` — one like per phone/account per broadcast (`live_like` RPC).
-- `news_ticker` — ticker lines with optional expiry.
-- Triggers send Realtime events and write `audit_events` (`live.*`, `ticker.*`),
-  visible on Admin → Logs. Writes require the `article.publish` capability.
+Then redeploy. The camera sends video with WebRTC (WHIP); viewers play it with
+WebRTC (WHEP). Cloudflare does not record camera shows, which is why the studio
+records its own copy. Tables: `live_broadcasts`, `live_broadcast_likes`,
+`news_ticker`, `live_recordings` (see `backend/supabase/migrations`).

@@ -27,7 +27,7 @@
 .section { display: grid; gap: 10px; padding: 14px 18px; }
 .section + .section { border-top: 1px solid #e6ecf5; }
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
-.sectionTitle { margin: 0; color: #294b91; font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.sectionTitle { margin: 0; color: #294b91; font-size: .72rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .muted { margin: 0; color: #4a5872; font-size: .9rem; line-height: 1.5; }
 .inlineLink { display: inline-flex; align-items: center; min-height: 44px; color: #294b91; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .muted .inlineLink { min-height: 0; }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,6 +15,7 @@ import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores
 import { useNotificationStore } from "../src/features/notifications/store";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
 import { signOutEverywhere } from "../src/features/auth/account";
+import { forgetSavedLogin } from "../src/features/auth/remember";
 import { TEXT_SCALES, textScaleLabel, useLibrary } from "../src/features/library/store";
 import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
@@ -25,6 +27,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePrefs } from "../src/features/library/prefs";
 import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
 import { clearOfflineData, offlineCacheBytes } from "../src/lib/offline-cache";
+import { useAdminMode } from "../src/features/admin/mode";
+import { useDataSaverEnabled } from "../src/features/data/saver";
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
@@ -65,7 +69,7 @@ function Row({ icon, label, note, onPress, right, tone = "default" }: { icon: Ic
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <AppText variant="overline" tone="accent" style={styles.groupLabel}>
+      <AppText variant="label" tone="accent" style={styles.groupLabel}>
         {label}
       </AppText>
       <View style={styles.group}>{children}</View>
@@ -100,12 +104,20 @@ export default function AccountScreen() {
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
   const signOut = useAuth((s) => s.signOut);
+  const adminAccess = useAdminMode((s) => (s.userId === (session?.user.id ?? null) ? s.access : "unknown"));
+  const startInAdmin = useAdminMode((s) => s.startInAdmin);
+  const setStartInAdmin = useAdminMode((s) => s.setStartInAdmin);
+  // Staff only: re-check if launch could not (offline). Members never see the admin rows.
+  useEffect(() => {
+    if (session?.user.id) void useAdminMode.getState().check(session.user.id);
+  }, [session?.user.id]);
   const notifications = useNotificationStore();
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const dataSaver = usePrefs((s) => s.dataSaver);
   const setDataSaver = usePrefs((s) => s.setDataSaver);
+  const saverNow = useDataSaverEnabled();
   const [readingDays, setReadingDays] = useState<string[]>([]);
   const [cacheBytes, setCacheBytes] = useState(0);
   useEffect(() => {
@@ -163,7 +175,14 @@ export default function AccountScreen() {
 
   const confirmSignOutEverywhere = async () => {
     const ok = await confirmDialog({ title: "Sign out everywhere?", message: "This signs your account out of every phone and browser, including this one. Use it if you've lost a device or shared your password.", confirmLabel: "Sign out everywhere", destructive: true, icon: "shield-checkmark-outline" });
-    if (ok) void signOutEverywhere().then(() => signOut().then(() => router.replace("/(tabs)/home")));
+    if (ok) void signOutEverywhere().then(() => forgetSavedLogin()).then(() => signOut().then(() => router.replace("/(tabs)/home")));
+  };
+
+  const confirmForgetLogin = async () => {
+    const ok = await confirmDialog({ title: "Forget saved sign-in?", message: "This phone stops filling in your email and password. You stay signed in until you sign out.", confirmLabel: "Forget", icon: "key-outline" });
+    if (!ok) return;
+    await forgetSavedLogin();
+    showToast("Saved sign-in removed from this phone.", { icon: "checkmark-circle-outline" });
   };
 
   const shareApp = () => openShare({ title: "EPE LAWA", url: PLAY_STORE, text: "News, radio and community for Epe, Lagos. Get the app:" });
@@ -240,6 +259,18 @@ export default function AccountScreen() {
           )}
         </View>
 
+        {session && adminAccess === "yes" ? (
+          <Group label="Admin">
+            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" onPress={() => router.push("/admin")} />
+            <Row
+              icon="swap-horizontal-outline"
+              label="Open in admin mode"
+              note={startInAdmin ? "The app opens on the admin dashboard" : "The app opens on the member side (default)"}
+              right={<Switch value={startInAdmin} onValueChange={(v) => { haptic.select(); setStartInAdmin(v); }} {...toggleColors} accessibilityLabel="Open in admin mode" />}
+            />
+          </Group>
+        ) : null}
+
         <Group label="Your library">
           <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
           <Row icon="time-outline" label="Reading history" note={library.recent.length ? `${library.recent.length} recent stories` : "Stories you open appear here"} onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
@@ -291,7 +322,7 @@ export default function AccountScreen() {
           <Row
             icon="cellular-outline"
             label="Data saver"
-            note={dataSaver ? "On: smaller pictures, no video autoplay, lowest live quality, less background refresh" : "Off: full-quality pictures and video"}
+            note={dataSaver ? "On: smaller pictures, no video playing by itself, lower radio and live quality" : saverNow ? "On by itself while you use mobile data" : "Off: full-quality pictures and video"}
             right={<Switch value={dataSaver} onValueChange={(v) => { haptic.select(); setDataSaver(v); }} {...toggleColors} accessibilityLabel="Data saver" />}
           />
           <Row icon="stats-chart-outline" label="Data usage" note="News, live video, radio and downloads — by day and month" onPress={() => router.push("/data-usage")} />
@@ -333,6 +364,7 @@ export default function AccountScreen() {
         {session ? (
           <Group label="Security">
             <Row icon="key-outline" label="Change password" note="Signs out your other devices" onPress={() => router.push("/security/change-password")} />
+            <Row icon="finger-print-outline" label="Forget saved sign-in" note="Stop filling in your email and password on this phone" onPress={() => void confirmForgetLogin()} />
             <Row icon="ban-outline" label="Blocked members" note="People you blocked in the Village Square" onPress={() => router.push("/security/blocked-members")} />
             <Row icon="phone-portrait-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
             <Row icon="trash-outline" label="Delete account" note="Permanently remove your account" tone="danger" onPress={() => router.push("/security/delete-account")} />

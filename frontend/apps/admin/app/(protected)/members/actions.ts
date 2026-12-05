@@ -25,11 +25,27 @@ export async function deleteMember(form: FormData) {
   if (error) {
     const reason = error.message === "forbidden" ? "delete-denied"
       : error.message === "member_delete_forbidden" || error.message === "member_not_found" ? "delete-mismatch"
-      : error.message === "member_has_orders" ? "delete-orders"
       : "delete-failed";
     if (reason === "delete-failed") console.error("admin_member_delete failed", { code: error.code, message: error.message?.slice(0, 80) });
     return await redirect(adminHref(`/members?status=${reason}`));
   }
   revalidatePath("/admin/members"); revalidatePath("/members");
   return await redirect(adminHref("/members?status=deleted"));
+}
+
+/** Make a member staff with one role (owner only; the database checks again). */
+export async function makeStaff(form: FormData) {
+  const db = await createStaffClient();
+  const id = String(form.get("user_id") ?? "");
+  const role = String(form.get("role_id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(role)) return await redirect(adminHref("/members?status=staff-pick"));
+  const { error } = await db.rpc("staff_member_elevate", { p_user_id: id, p_role_id: role });
+  if (error) {
+    const reason = error.message === "member_not_verified" ? "staff-unverified"
+      : error.message === "role_management_forbidden" ? "delete-denied"
+      : "staff-failed";
+    return await redirect(adminHref(`/members?status=${reason}`));
+  }
+  revalidatePath("/admin/members"); revalidatePath("/members"); revalidatePath("/admin/roles"); revalidatePath("/roles");
+  return await redirect(adminHref("/members?status=staff-made"));
 }

@@ -23,8 +23,8 @@
 .ep-live-field__required {
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
   border-radius: 999px;
   padding: 2px 8px;
 }

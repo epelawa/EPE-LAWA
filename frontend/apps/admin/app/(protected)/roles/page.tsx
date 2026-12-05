@@ -2,7 +2,7 @@ import {  PageFrame, PageIntro, Panel, SubmitButton } from "@epelawa/ui";
 import CapabilityPicker from "../../../components/roles-capability-picker";
 import { CAPABILITY_GROUPS, type CapabilityGroup } from "../../../lib/capability-groups";
 import { createStaffClient } from "../../../lib/supabase";
-import { assignRole, deleteRole, saveRole } from "./actions";
+import { assignRole, deleteRole, demoteStaff, saveRole } from "./actions";
 import styles from "./roles.module.css";
 
 import ConfirmSubmit from "../../../components/confirm-submit";
@@ -26,7 +26,16 @@ function mergeGroups(catalogue: Capability[]): CapabilityGroup[] {
   return CAPABILITY_GROUPS;
 }
 
-export default async function RolesPage() {
+const DEMOTED: Record<string, { tone: "success" | "danger"; text: string }> = {
+  done: { tone: "success", text: "Done. They are a normal member again." },
+  self: { tone: "danger", text: "You cannot change your own role." },
+  owner: { tone: "danger", text: "The owner accounts always keep full access." },
+  invalid: { tone: "danger", text: "That person could not be found. Refresh and try again." },
+  failed: { tone: "danger", text: "That did not work. Try again in a minute." },
+};
+
+export default async function RolesPage({ searchParams }: { searchParams?: Promise<{ demoted?: string }> }) {
+  const demoted = DEMOTED[(await searchParams)?.demoted ?? ""];
   const denied = (
     <PageFrame>
       <PageIntro
@@ -62,6 +71,7 @@ export default async function RolesPage() {
         title="Roles"
         description="Choose a role to edit permissions or manage staff access. Changes take effect on protected requests."
       />
+      {demoted ? <Panel role={demoted.tone === "danger" ? "alert" : "status"}><p>{demoted.text}</p></Panel> : null}
       {rolesResult.error || capsResult.error ? (
         <Panel role="alert"><p>Role data is unavailable until the reviewed database migration is applied.</p></Panel>
       ) : null}
@@ -139,6 +149,22 @@ export default async function RolesPage() {
         );
       })}
       </section>
+
+      <Panel>
+        <h2>Make a staff member a normal member again</h2>
+        <p className="ui-muted">They lose all admin access straight away. Their account, posts and comments stay. To add new staff, go to Members and choose Make staff.</p>
+        {directory.length === 0 ? <p className="ui-muted">No staff yet.</p> : (
+          <div className={styles.assignmentList}>
+            {directory.map((person) => (
+              <form key={`demote-${person.user_id}`} action={demoteStaff} className={styles.assignment}>
+                <input type="hidden" name="user_id" value={person.user_id} />
+                <span>{person.email}</span>
+                <ConfirmSubmit className="btn-secondary" message={`Make ${person.email} a normal member again? They lose admin access straight away.`}>Make member again</ConfirmSubmit>
+              </form>
+            ))}
+          </div>
+        )}
+      </Panel>
     </PageFrame>
   );
 }

@@ -77,7 +77,8 @@ export const type = {
   body: { fontSize: 15, lineHeight: 22, fontWeight: "400" },
   small: { fontSize: 13, lineHeight: 19, fontWeight: "500" },
   caption: { fontSize: 12, lineHeight: 17, fontWeight: "500" },
-  overline: { fontSize: 11, lineHeight: 14, fontWeight: "800", letterSpacing: 1.1, textTransform: "uppercase" },
+  /** Small bold label in normal sentence case (badges, short section names). */
+  label: { fontSize: 12, lineHeight: 16, fontWeight: "700" },
 } as const;
 
 export const shadow = {

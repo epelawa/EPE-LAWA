@@ -19,6 +19,28 @@ function sessionCookieName(index: number | undefined): string {
   return index === undefined ? ADMIN_COOKIE : `${ADMIN_COOKIE}.${index}`;
 }
 
+/**
+ * Every capability the staff member holds, for staff without admin.access
+ * (Editor, Support, Business admin…). They get into the admin with a dashboard
+ * limited to their role; each page and database call still checks its own
+ * capability. Fails closed: any error means "no capabilities".
+ */
+export async function fetchStaffCapabilities(url: string, key: string, token: string): Promise<string[]> {
+  try {
+    const resp = await fetch(`${url}/rest/v1/rpc/staff_my_capabilities`, {
+      cache: "no-store",
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, apikey: key, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!resp.ok) return [];
+    const data: unknown = await resp.json();
+    return Array.isArray(data) ? data.filter((entry): entry is string => typeof entry === "string" && /^[a-z][a-z.]{1,60}$/.test(entry)) : [];
+  } catch {
+    return [];
+  }
+}
+
 const SESSION_COOKIE_CHUNK_SIZE = 4000;
 const MAX_SESSION_COOKIE_CHUNKS = 8;
 
@@ -191,7 +213,8 @@ export async function getAdminAccessForToken(
     });
     if (!capabilityResp.ok) return { allowed: false, userId: null };
     const hasAccess = (await capabilityResp.json()) === true;
-    return { allowed: hasAccess, userId };
+    if (hasAccess) return { allowed: true, userId };
+    return { allowed: (await fetchStaffCapabilities(url, key, token)).length > 0, userId };
   } catch {
     return { allowed: false, userId: null };
   }
@@ -271,7 +294,7 @@ async function stageVerifiedAdminSession(
     await fetch(`${url}/auth/v1/logout`, { cache: "no-store", method: "POST", headers: { Authorization: `Bearer ${accessToken}`, apikey: key } });
     return false;
   }
-  const hasAccess = (await capabilityResp.json()) === true;
+  const hasAccess = (await capabilityResp.json()) === true || (await fetchStaffCapabilities(url, key, accessToken)).length > 0;
   if (!hasAccess) {
     await fetch(`${url}/auth/v1/logout`, {
       cache: "no-store",
@@ -573,7 +596,7 @@ export async function getAdminAccessForSession(
       body: JSON.stringify({ p_capability: "admin.access" }),
     });
     if (!capabilityResp.ok) return { allowed: false, userId: null };
-    const hasAccess = (await capabilityResp.json()) === true;
+    const hasAccess = (await capabilityResp.json()) === true || (await fetchStaffCapabilities(url, key, accessToken)).length > 0;
     if (!hasAccess) return { allowed: false, userId: null };
   } catch {
     return { allowed: false, userId: null };

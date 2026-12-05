@@ -109,7 +109,7 @@ export default function SignUpScreen() {
 
   return (
     <AuthShell
-      eyebrow={step === "details" ? "Step 1 of 2 · Your details" : "Step 2 of 2 · Verify"}
+      step={step === "details" ? "Step 1 of 2" : "Step 2 of 2"}
       title={step === "details" ? "Join EPE LAWA" : "Check your email"}
       subtitle={step === "details" ? "One free account for the app and epelawa.com — post, react and follow your community." : notice || `We sent a 6-digit code to ${email.trim()}.`}
       onClose={() => (step === "verify" ? setStep("details") : goBack())}

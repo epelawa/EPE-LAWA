@@ -6,15 +6,15 @@ export type LiveTone = "success" | "danger" | "warning";
 export type LiveResult = { status: string };
 
 export const LIVE_STATUS: Record<string, { tone: LiveTone; text: string }> = {
-  created: { tone: "success", text: "Broadcast prepared. Start your camera (or encoder), check the monitor, then press Go live. Viewers see nothing until then." },
+  created: { tone: "success", text: "Broadcast prepared. Start the camera, check the monitor, then press Go live. Viewers see nothing until then." },
   live: { tone: "success", text: "You are live. Viewers on the website and the app see the broadcast now." },
   resumed: { tone: "success", text: "Broadcast resumed." },
   paused: { tone: "warning", text: "Paused. Viewers see a “we'll be right back” card and their players stop downloading video." },
   ended: { tone: "success", text: "Broadcast ended. Ingest is switched off so no more minutes are used." },
   deleted: { tone: "success", text: "Broadcast removed." },
   "created-old-draft": { tone: "warning", text: "Broadcast prepared, but an older unused draft could not be removed. It is cleaned up the next time you prepare a broadcast and never keeps ingest on." },
-  "discard-ingest-on": { tone: "danger", text: "Cloudflare did not confirm ingest is off, so the draft was kept. Stop your camera or encoder and press Discard again." },
-  "ingest-on": { tone: "danger", text: "The broadcast ended for viewers, but Cloudflare did not confirm ingest is off. Stop your camera or encoder and press “Switch off ingest” under Recent broadcasts." },
+  "discard-ingest-on": { tone: "danger", text: "Cloudflare did not confirm ingest is off, so the draft was kept. Stop the camera and press Discard again." },
+  "ingest-on": { tone: "danger", text: "The broadcast ended for viewers, but Cloudflare did not confirm ingest is off. Stop the camera and press “Switch off ingest” under Recent broadcasts." },
   "ingest-off": { tone: "success", text: "Ingest is switched off at Cloudflare." },
   "ticker-added": { tone: "success", text: "Ticker line published. It scrolls on the website and in the app right away." },
   "ticker-cleared": { tone: "success", text: "Ticker updated." },

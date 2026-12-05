@@ -6,7 +6,8 @@
  * available offline — the EPE LAWA server is never touched.
  */
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -124,7 +125,7 @@ function ForecastView({ data }: { data: Forecast }) {
       <LinearGradient colors={now.isDay ? ["#1D4ED8", "#3B82F6", "#60A5FA"] : ["#0B1023", "#1E293B", "#334155"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={styles.flex}>
-            <AppText variant="overline" tone="inverseMuted">
+            <AppText variant="label" tone="inverseMuted">
               {data.place.name}
             </AppText>
             <AppText style={styles.bigTemp} tone="inverse" accessibilityLabel={`${Math.round(now.temperature)} degrees`}>
@@ -155,7 +156,7 @@ function ForecastView({ data }: { data: Forecast }) {
         ))}
       </View>
 
-      <AppText variant="overline" tone="accent" style={styles.section}>
+      <AppText variant="label" tone="accent" style={styles.section}>
         Next 24 hours
       </AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
@@ -178,7 +179,7 @@ function ForecastView({ data }: { data: Forecast }) {
         })}
       </ScrollView>
 
-      <AppText variant="overline" tone="accent" style={styles.section}>
+      <AppText variant="label" tone="accent" style={styles.section}>
         7-day forecast
       </AppText>
       <View style={styles.card}>
@@ -213,7 +214,7 @@ function ForecastView({ data }: { data: Forecast }) {
         })}
       </View>
 
-      <AppText variant="overline" tone="accent" style={styles.section}>
+      <AppText variant="label" tone="accent" style={styles.section}>
         Details
       </AppText>
       <View style={styles.grid}>

@@ -159,18 +159,6 @@
 .facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed hsl(var(--border)); padding-bottom: 6px; }
 .facts dt { color: hsl(var(--muted-foreground)); }
 .facts dd { margin: 0; text-align: right; font-weight: 600; }
-.details { margin-top: 10px; }
-.details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 14px; }
-.choice { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.choice legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
-.choice label {
-  display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 10px;
-  padding: 10px 12px; border: 1px solid hsl(var(--border)); border-radius: 12px; cursor: pointer;
-}
-.choice label:has(input:checked) { border-color: hsl(var(--primary)); background: hsl(var(--primary) / .07); }
-.choice input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; flex: none; }
-.choice span { display: grid; gap: 2px; min-width: 0; }
-.choice small { color: hsl(var(--muted-foreground)); font-weight: 400; font-size: 12.5px; }
 .twoUp { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
 .twoUp label { display: grid; gap: 4px; min-width: 0; }
 .tickerList { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }

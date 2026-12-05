@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "../ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -84,7 +85,8 @@ type Props = {
   title: string;
   subtitle?: string;
   /** Optional little label above the title. */
-  eyebrow?: string;
+  /** Where the person is in a short flow, e.g. "Step 1 of 2". Shown under the title. */
+  step?: string;
   onClose?: () => void;
   closeIcon?: "close" | "chevron-back";
   children: ReactNode;
@@ -100,7 +102,7 @@ type Props = {
  * Epe lagoon motif strip at the bottom. On tall phones the card sits in the
  * middle; on short ones (or with the keyboard up) everything scrolls.
  */
-export function AuthShell({ title, subtitle, eyebrow, onClose, closeIcon = "close", children, footer, backdrop = [colors.cloud, colors.mist] }: Props) {
+export function AuthShell({ title, subtitle, step, onClose, closeIcon = "close", children, footer, backdrop = [colors.cloud, colors.mist] }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={backdrop} style={styles.screen}>
@@ -121,17 +123,17 @@ export function AuthShell({ title, subtitle, eyebrow, onClose, closeIcon = "clos
             <View style={styles.logoChip}>
               <Image source={LOGO} style={styles.logo} contentFit="contain" accessibilityLabel="EPE LAWA" />
             </View>
-            {eyebrow ? (
-              <AppText variant="overline" tone="inverseMuted" style={styles.center}>
-                {eyebrow}
-              </AppText>
-            ) : null}
             <AppText variant="headline" tone="inverse" style={styles.center} accessibilityRole="header">
               {title}
             </AppText>
             {subtitle ? (
               <AppText variant="small" tone="inverseMuted" style={[styles.center, styles.subtitle]}>
                 {subtitle}
+              </AppText>
+            ) : null}
+            {step ? (
+              <AppText variant="small" tone="inverseMuted" style={styles.center}>
+                {step}
               </AppText>
             ) : null}
           </LinearGradient>

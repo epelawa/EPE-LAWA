@@ -7,7 +7,8 @@
  * Data Saver off and on for long enough. No measurement, no saving figure.
  */
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { ScrollView } from "../src/components/ui/scroll";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../src/theme";
@@ -86,6 +87,9 @@ export default function DataUsageScreen() {
   const reset = useDataUsage((s) => s.reset);
   const dataSaver = usePrefs((s) => s.dataSaver);
   const setDataSaver = usePrefs((s) => s.setDataSaver);
+  const onMobileData = usePrefs((s) => s.saverOnMobileData);
+  const setOnMobileData = usePrefs((s) => s.setSaverOnMobileData);
+  const cellular = usePrefs((s) => s.cellular);
   const [period, setPeriod] = useState<"day" | "month">("day");
   const now = Date.now();
   const today = dayKey(now);
@@ -120,8 +124,19 @@ export default function DataUsageScreen() {
             />
           </View>
           <AppText variant="caption" tone="soft">
-            Smaller, compressed pictures · no video autoplay (Live on Home plays at the lowest quality) · low-bitrate radio where available · stories kept longer instead of re-downloaded · no refreshing in the background.
+            Smaller pictures, no video playing by itself (Live on Home plays at the lowest quality), lower-quality radio where we have it, stories kept longer instead of downloaded again, and no refreshing in the background.
           </AppText>
+          <View style={styles.saverRow}>
+            <AppText variant="body" style={{ flex: 1 }}>Turn on by itself on mobile data</AppText>
+            <Switch
+              value={onMobileData}
+              onValueChange={(v) => { haptic.select(); sample(); setOnMobileData(v); }}
+              trackColor={{ true: colors.cobalt, false: colors.hairline }}
+              thumbColor={colors.white}
+              accessibilityLabel="Turn on Data Saver by itself on mobile data"
+            />
+          </View>
+          {!dataSaver && onMobileData && cellular ? <AppText variant="caption" tone="success">On now, because this phone is using mobile data.</AppText> : null}
         </View>
 
         <View style={styles.tabs}>
@@ -134,7 +149,7 @@ export default function DataUsageScreen() {
         ) : null}
 
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="overline" tone="muted">Measured Data Saver results</AppText>
+          <AppText variant="label" tone="muted">Measured Data Saver results</AppText>
           <View style={styles.card}>
             {savings.map(({ category, saving }) => {
               const normal = measuredRate(usage, category, "normal");
@@ -160,14 +175,14 @@ export default function DataUsageScreen() {
             })}
           </View>
           {!measured ? (
-            <AppText variant="caption" tone="muted">This phone does not report per-app data, so figures come from what the app downloads itself, and radio and live times are estimated from the stream bitrate. Savings are never shown from estimates.</AppText>
+            <AppText variant="caption" tone="muted">This phone does not report per-app data, so figures come from what the app downloads itself, and radio and live video are estimated from how long you listened or watched. Savings are never shown from estimates.</AppText>
           ) : (
             <AppText variant="caption" tone="muted">Counted by Android for EPE LAWA only. Usage before this version, and data used by other apps, is not included.</AppText>
           )}
         </View>
 
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="overline" tone="muted">Last 7 days</AppText>
+          <AppText variant="label" tone="muted">Last 7 days</AppText>
           <View style={styles.card}>
             {days.map((day) => (
               <View key={day.key} style={styles.line}>
@@ -180,7 +195,7 @@ export default function DataUsageScreen() {
 
         {months.length ? (
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="overline" tone="muted">By month</AppText>
+            <AppText variant="label" tone="muted">By month</AppText>
             <View style={styles.card}>
               {months.map((month) => (
                 <View key={month.key} style={styles.line}>

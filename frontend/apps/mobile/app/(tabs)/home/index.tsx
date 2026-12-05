@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ScrollView } from "../../../src/components/ui/scroll";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -138,7 +139,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <View style={styles.greeting}>
-          <AppText variant="overline" tone="inverseMuted">
+          <AppText variant="label" tone="inverseMuted">
             {todayLabel()}
           </AppText>
           <AppText variant="display" tone="inverse">
@@ -181,7 +182,7 @@ export default function HomeScreen() {
 
         {/* Latest stories */}
         <View style={styles.section}>
-          <SectionHeader overline="Fresh" title="Latest stories" actionLabel="All news" onAction={() => router.navigate("/(tabs)/news")} />
+          <SectionHeader title="Latest stories" actionLabel="All news" onAction={() => router.navigate("/(tabs)/news")} />
           <Section state={latest} isEmpty={(items) => items.length === 0} empty={{ icon: "newspaper-outline", title: "No stories published yet", note: "New stories from Epe will appear here as soon as the newsroom publishes them.", actionLabel: "Listen to the radio", onAction: () => router.navigate("/(tabs)/radio") }}>
             {(items) => (
               <View style={styles.stack}>
@@ -200,7 +201,7 @@ export default function HomeScreen() {
 
         {/* Trending now */}
         <View style={styles.section}>
-          <SectionHeader overline="Hot in Epe" title="Trending now" />
+          <SectionHeader title="Trending now" />
           <Section state={trending} isEmpty={(items) => items.length === 0} empty={{ icon: "flame-outline", title: "Nothing trending yet", note: "The stories readers open, like and discuss most this week will rank here." }}>
             {(items) => (
               <View style={styles.panel}>
@@ -216,7 +217,7 @@ export default function HomeScreen() {
         <Pressable onPress={() => router.navigate("/(tabs)/radio")} accessibilityRole="button" accessibilityLabel="Open EPE LAWA Radio" style={({ pressed }) => [styles.section, pressed && styles.pressed]}>
           <LinearGradient colors={[...tileGradients.orange]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.radioCard}>
             <View style={styles.flex}>
-              <AppText variant="overline" tone="inverse" style={styles.dim}>
+              <AppText variant="label" tone="inverse" style={styles.dim}>
                 {radioPlaying ? "On air now" : "Listen live"}
               </AppText>
               <AppText variant="title" tone="inverse">
@@ -243,7 +244,7 @@ export default function HomeScreen() {
 
         {/* Village Square */}
         <View style={styles.section}>
-          <SectionHeader overline="Community" title="Village Square" actionLabel="Open" onAction={() => router.navigate("/(tabs)/square")} />
+          <SectionHeader title="Village Square" actionLabel="Open" onAction={() => router.navigate("/(tabs)/square")} />
           <Section state={square} isEmpty={(items) => items.length === 0} empty={{ icon: "chatbubbles-outline", title: "The Square is quiet", note: "No one has started a conversation yet. Ask a question or share news from your street.", actionLabel: "Open the Square", onAction: () => router.navigate("/(tabs)/square") }}>
             {(items) => (
               <View style={styles.list}>
@@ -275,7 +276,7 @@ export default function HomeScreen() {
 
         {/* Featured businesses */}
         <View style={styles.section}>
-          <SectionHeader overline="Directory" title="Featured businesses" actionLabel="See all" onAction={() => router.navigate("/(tabs)/discover")} />
+          <SectionHeader title="Featured businesses" actionLabel="See all" onAction={() => router.navigate("/(tabs)/discover")} />
           <Section state={businesses} isEmpty={(items) => items.length === 0} empty={{ icon: "storefront-outline", title: "No featured businesses yet", note: "Verified local businesses will be featured here. Own one? List it free.", actionLabel: "List a business", onAction: () => router.push("/business/submit") }}>
             {(items) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>
@@ -289,7 +290,7 @@ export default function HomeScreen() {
 
         {/* Who is who */}
         <View style={styles.section}>
-          <SectionHeader overline="People" title="Who is who" actionLabel="Directory" onAction={() => router.navigate({ pathname: "/(tabs)/discover", params: { tab: "people" } })} />
+          <SectionHeader title="Who is who" actionLabel="Directory" onAction={() => router.navigate({ pathname: "/(tabs)/discover", params: { tab: "people" } })} />
           <Section state={people} isEmpty={(items) => items.length === 0} empty={{ icon: "people-outline", title: "No profiles published yet", note: "Profiles of notable people from Epe are being researched and verified before they appear here." }}>
             {(items) => (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} style={styles.bleed}>

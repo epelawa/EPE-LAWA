@@ -18,8 +18,8 @@
   gap: 0.45rem;
   color: #d4141c;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: normal;
   font-size: 0.8rem;
 }
 
@@ -195,10 +195,10 @@
 .tone_update,
 .tone_live {
   flex: none;
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: normal;
   padding: 0.1rem 0.45rem;
   border-radius: 4px;
   background: #d4141c;

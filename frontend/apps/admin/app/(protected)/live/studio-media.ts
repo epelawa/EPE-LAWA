@@ -12,22 +12,55 @@ export const QUALITY: Record<Quality, { label: string; width: number; height: nu
   high: { label: "High · 1080p", width: 1920, height: 1080, fps: 30, sendBps: 3_500_000, recordBps: 2_000_000 },
 };
 
-export function cameraConstraints(quality: Quality, cameraId: string | null, facing: "user" | "environment", micId: string | null): MediaStreamConstraints {
+export type Facing = "user" | "environment";
+
+/**
+ * Video constraints. `strict` asks for exactly the chosen side (phones then never hand
+ * back the front camera when the back one was asked for); laptops with a single camera
+ * have no "environment" camera, so callers retry with strict = false.
+ */
+export function videoConstraints(quality: Quality, cameraId: string | null, facing: Facing, strict = true): MediaTrackConstraints {
   const q = QUALITY[quality];
   return {
-    video: {
-      ...(cameraId ? { deviceId: { exact: cameraId } } : { facingMode: facing }),
-      width: { ideal: q.width },
-      height: { ideal: q.height },
-      frameRate: { ideal: q.fps, max: 30 },
-    },
-    audio: {
-      ...(micId ? { deviceId: { exact: micId } } : {}),
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
+    ...(cameraId ? { deviceId: { exact: cameraId } } : { facingMode: strict ? { exact: facing } : { ideal: facing } }),
+    width: { ideal: q.width },
+    height: { ideal: q.height },
+    frameRate: { ideal: q.fps, max: 30 },
   };
+}
+
+export function audioConstraints(micId: string | null): MediaTrackConstraints {
+  return {
+    ...(micId ? { deviceId: { exact: micId } } : {}),
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+}
+
+export function cameraConstraints(quality: Quality, cameraId: string | null, facing: Facing, micId: string | null, strict = true): MediaStreamConstraints {
+  return { video: videoConstraints(quality, cameraId, facing, strict), audio: audioConstraints(micId) };
+}
+
+function noSuchCamera(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === "OverconstrainedError" || error.name === "NotFoundError");
+}
+
+/**
+ * Opens camera (and microphone when asked). The back camera is the default; a device
+ * without one (most laptops) falls back to its only camera instead of failing.
+ */
+export async function openMedia(kind: "both" | "video" | "audio", quality: Quality, cameraId: string | null, facing: Facing, micId: string | null): Promise<MediaStream> {
+  const ask = (strict: boolean): MediaStreamConstraints => ({
+    video: kind === "audio" ? false : videoConstraints(quality, cameraId, facing, strict),
+    audio: kind === "video" ? false : audioConstraints(micId),
+  });
+  try {
+    return await navigator.mediaDevices.getUserMedia(ask(true));
+  } catch (error) {
+    if (kind === "audio" || cameraId || !noSuchCamera(error)) throw error;
+    return await navigator.mediaDevices.getUserMedia(ask(false));
+  }
 }
 
 /** Plain-language reason for a getUserMedia failure. */
@@ -38,7 +71,7 @@ export function cameraError(error: unknown): { message: string; reload: boolean 
   if (blockedByPolicy) return { message: "This page was opened before the camera was allowed. Reload it once to use the camera.", reload: true };
   if (name === "NotAllowedError" || name === "SecurityError") return { message: "Camera or microphone permission was refused. Allow both in the browser’s site settings (the lock icon), then try again.", reload: false };
   if (name === "NotFoundError" || name === "OverconstrainedError") return { message: "No camera or microphone was found. Plug one in, or pick another device below.", reload: false };
-  if (name === "NotReadableError" || name === "AbortError") return { message: "Another app is using the camera. Close it (video calls, other tabs) and try again.", reload: false };
+  if (name === "NotReadableError" || name === "AbortError") return { message: "The camera did not start. Press Start camera again; if it keeps failing, close other apps that film (video calls, the camera app) and try once more.", reload: false };
   if (typeof navigator !== "undefined" && !navigator.mediaDevices?.getUserMedia) return { message: "This browser cannot use the camera here. Use Chrome, Edge, Firefox or Safari over https.", reload: false };
   return { message: "The camera could not start. Try again, or pick another device.", reload: false };
 }
@@ -93,8 +126,8 @@ function preferSupportedCodecs(transceiver: RTCRtpTransceiver): void {
 }
 
 /**
- * Publishes a camera stream to a Cloudflare live input over WHIP. Cloudflare's own
- * Stream Player (used by the website) plays it to viewers over WHEP automatically.
+ * Publishes a camera stream to a Cloudflare live input over WHIP. Viewers (website,
+ * app and the studio's Viewer view) play it over WHEP.
  */
 export async function whipPublish(url: string, stream: MediaStream, maxVideoBps: number): Promise<WhipSession> {
   const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" });

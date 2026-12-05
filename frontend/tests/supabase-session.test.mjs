@@ -49,6 +49,7 @@ test('server session gate verifies Auth before checking current RLS grants and f
     if (path === '/auth/v1/user') data = { id: 'staff-a', aud: 'authenticated', email_confirmed_at: scenario === 'unverified' ? null : '2026-01-01T00:00:00Z' };
     else if (path === '/rest/v1/staff_profiles') data = [{ user_id: 'staff-a', is_active: scenario !== 'inactive' }];
     else if (path === '/rest/v1/rpc/has_capability') data = scenario !== 'revoked';
+    else if (path === '/rest/v1/rpc/staff_my_capabilities') data = [];
     else throw new Error(`Unexpected request: ${path}`);
     assert.equal(req.headers.get('authorization'), 'Bearer test-access-token');
     return Response.json(data);
@@ -63,7 +64,7 @@ test('server session gate verifies Auth before checking current RLS grants and f
       ['stale_recovered', ['/auth/v1/user', '/auth/v1/token', '/auth/v1/user', '/rest/v1/staff_profiles', '/rest/v1/rpc/has_capability'], { allowed: true, userId: 'staff-a' }],
       ['unverified', ['/auth/v1/user'], { allowed: false, userId: null }],
       ['inactive', ['/auth/v1/user', '/rest/v1/staff_profiles'], { allowed: false, userId: null }],
-      ['revoked', ['/auth/v1/user', '/rest/v1/staff_profiles', '/rest/v1/rpc/has_capability'], { allowed: false, userId: null }],
+      ['revoked', ['/auth/v1/user', '/rest/v1/staff_profiles', '/rest/v1/rpc/has_capability', '/rest/v1/rpc/staff_my_capabilities'], { allowed: false, userId: null }],
       ['offline', ['/auth/v1/user'], { allowed: false, userId: null }],
     ]) {
       scenario = mode; calls.length = 0;
