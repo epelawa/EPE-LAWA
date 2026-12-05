@@ -1,13 +1,20 @@
-import sys, os
-sys.path.insert(0, "/tmp/pylib")
-sys.path.insert(0, "/tmp")
-from report_content import TITLE, SUBTITLE, DATE, PREPARED_FOR, SECTIONS
+"""Builds the client report (Word + PDF) from report_content.py.
 
-OUT = "/home/user/EPE-LAWA/docs/client-report"
+Needs python-docx and reportlab:  pip install python-docx reportlab
+Run from anywhere:  python3 docs/client-report/source/build_report.py
+"""
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from report_content import TITLE, SUBTITLE, DATE, PREPARED_FOR, SECTIONS  # noqa: E402
+
+OUT = str(HERE.parent)
 os.makedirs(OUT, exist_ok=True)
 NAVY = (0x17, 0x26, 0x4A)
 STEEL = (0x29, 0x4B, 0x91)
-LOGO = "/home/user/EPE-LAWA/frontend/apps/main/public/brand-logo.webp"
 
 # ---------------------------------------------------------------- Word
 from docx import Document
@@ -125,4 +132,19 @@ def footer_cb(canvas, d):
 
 SimpleDocTemplate(f"{OUT}/EPE-LAWA-Project-Report.pdf", pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
                   title="EPE LAWA project report", author="EPE LAWA").build(story, onFirstPage=footer_cb, onLaterPages=footer_cb)
+# ---------------------------------------------------------------- Markdown
+md = [f"# {TITLE}: {SUBTITLE}", "", f"Date: {DATE}<br>", f"Prepared for: {PREPARED_FOR}", ""]
+for heading, blocks in SECTIONS:
+    md += [f"## {heading}", ""]
+    for block in blocks:
+        if block[0] == "p":
+            md += [block[1], ""]
+        elif block[0] == "h3":
+            md += [f"### {block[1]}", ""]
+        elif block[0] == "bullets":
+            md += [f"- {item}" for item in block[1]] + [""]
+        elif block[0] == "table":
+            md += ["| " + " | ".join(block[1]) + " |", "|" + "---|" * len(block[1])]
+            md += ["| " + " | ".join(cell.replace("|", "/") for cell in row) + " |" for row in block[2]] + [""]
+Path(OUT, "EPE-LAWA-Project-Report.md").write_text("\n".join(md))
 print("built")

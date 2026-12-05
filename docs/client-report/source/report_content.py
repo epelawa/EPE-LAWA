@@ -153,8 +153,8 @@ SECTIONS = [
     ("7. Quality checks", [
         ("p", "Every change is checked automatically before it goes live:"),
         ("table", ["Check", "Result"], [
-            ["Automated tests for the website, admin and app", "Over 1,100 tests, all passing"],
-            ["Database tests (permissions, roles, deletion, danger zone, live time limit, error reports)", "37 of 37 passing"],
+            ["Automated tests for the website, admin and app", "Over 1,100 tests, all passing in the automatic checks that run on every change"],
+            ["Database tests (permissions, roles, deletion, danger zone, live time limit, error reports)", "38 of 38 passing"],
             ["Code correctness checks for website, admin and app", "Clean"],
             ["Security scan of the code", "Passing"],
             ["Browser test of the public website", "Passing"],

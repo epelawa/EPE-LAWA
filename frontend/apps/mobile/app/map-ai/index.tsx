@@ -71,7 +71,8 @@ export default function MapAiScreen() {
   const [conversationId, setConversationId] = useState(() => newConversationId());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
-  const sendRef = useRef<(q: string) => void>(() => undefined);
+  // `auto` = sent by itself after reconnecting: whatever is typed in the box is left alone.
+  const sendRef = useRef<(q: string, auto?: boolean) => void>(() => undefined);
   // Offline: the question waits here and is asked by itself when the phone is back online.
   const offline = useOffline();
   // It belongs to the conversation it was asked in; switching conversation cancels it.
@@ -190,11 +191,11 @@ export default function MapAiScreen() {
     const { question, conversationId: askedIn } = waiting;
     setWaiting(null);
     // Only ever sent into the conversation it was asked in.
-    if (askedIn === conversationId) sendRef.current(question);
+    if (askedIn === conversationId) sendRef.current(question, true);
   }, [offline, waiting, streaming, conversationId]);
 
   const send = useCallback(
-    async (question: string) => {
+    async (question: string, auto = false) => {
       const text = question.replace(/\s+/g, " ").trim().slice(0, 500);
       if (!text || streaming) return;
       if (!onlineManager.isOnline()) {
@@ -214,7 +215,7 @@ export default function MapAiScreen() {
         { role: "user" as const, text },
       ].slice(-MAX_TURNS);
       setMessages((prev) => [...prev, { role: "user", text }]);
-      setDraft("");
+      if (!auto) setDraft("");
       setError("");
       setStreaming(true);
       setStatusLine("Thinking…");
@@ -274,7 +275,7 @@ export default function MapAiScreen() {
     [messages, streaming, location, waiting, conversationId],
   );
 
-  sendRef.current = (q: string) => void send(q);
+  sendRef.current = (q: string, auto?: boolean) => void send(q, auto);
   const stop = () => abortRef.current?.abort();
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
   const retry = () => {

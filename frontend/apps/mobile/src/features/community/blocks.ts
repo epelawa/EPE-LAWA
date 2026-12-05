@@ -114,6 +114,8 @@ export function useBlockList(): { ids: ReadonlySet<string>; ready: boolean } {
     // Runs even with no connection, so the copy saved on the phone is read at once
     // (a failed lookup with no copy still ends as an error, and the screen opens).
     networkMode: "always",
+    // Always looked up again when the connection returns, even with Data Saver on.
+    refetchOnReconnect: true,
     select: (ids: string[]) => new Set(ids),
   });
   return { ids: userId && query.data ? query.data : EMPTY, ready: !userId || query.data !== undefined || query.isError };

@@ -79,7 +79,12 @@ export async function POST(request: Request) {
       continue;
     }
     if (before) {
-      // A newer show owns this input now; it must keep working.
+      // A newer show owns this input now; it must keep working. After an earlier try
+      // (which may have switched it off and failed to switch it back on), make sure it is on.
+      if ((row.ingest_off_attempts ?? 0) > 0 && !(await setInputEnabled(row.cf_input_uid, true))) {
+        await retryLater(row);
+        continue;
+      }
       skipped += 1;
       await handled(row.id);
       continue;
