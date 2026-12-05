@@ -65,6 +65,8 @@ const NON_MAIL_SHARED_HOURLY_LIMIT: Readonly<Record<string, number>> = {
   article_view: 50000,
   // Member comments and notification settings: signed-in, email-confirmed members only, no email.
   member_comment: 2000, notification_update: 5000,
+  // The private part of a story page (sign-in state, own comments): read-only, no email.
+  article_viewer: 60000,
 };
 /** The database function's own default; kept for every email-sending or unlisted scope. */
 const MAIL_SAFE_SHARED_HOURLY_LIMIT = 100;

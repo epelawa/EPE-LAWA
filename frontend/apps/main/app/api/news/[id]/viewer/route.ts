@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "../../../../../lib/supabase";
-import { formAdminClient } from "../../../../../lib/form-server";
+import { formAdminClient, formRateAllowance } from "../../../../../lib/form-server";
 import { memberVoterKey, readGuestKey } from "../../../../../lib/guest-identity";
 import type { ArticleReport, ArticleViewer, HiddenComment } from "../../../../../lib/article-viewer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" } as const;
+/** Story pages opened per network per hour. Generous: many readers share one mobile-network address. */
+const VIEWER_READS_PER_NETWORK = 600;
 
 /**
  * GET /api/news/<article id>/viewer — what the current reader needs on a story
@@ -17,6 +19,11 @@ const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" } as const;
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400, headers: PRIVATE });
+  // A script hammering this route would cost several database reads per call; when the
+  // limit is hit the page simply keeps its signed-out view.
+  if (!(await formRateAllowance("article_viewer", VIEWER_READS_PER_NETWORK))) {
+    return NextResponse.json({ error: "busy" }, { status: 429, headers: { ...PRIVATE, "Retry-After": "600" } });
+  }
   try {
     const db = await createClient();
     const [{ data: { user } }, commentRows] = await Promise.all([
