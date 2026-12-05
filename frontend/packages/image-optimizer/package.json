@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./optimize": "./src/optimize.ts"
+    "./optimize": "./src/optimize.ts",
+    "./browser": "./src/browser.ts"
   },
   "dependencies": {
     "sharp": "^0.35.5"

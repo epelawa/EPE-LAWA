@@ -33,6 +33,68 @@ export function toExactArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return exact.buffer;
 }
 
+/** Largest side an upload may have to be stored without re-encoding (matches the first encode step). */
+export const MAX_STORED_SIDE = 2048;
+
+export type WebpHeader = { width: number; height: number; animated: boolean; metadata: boolean; alpha: boolean };
+
+/**
+ * Read a WebP file's header without decoding it: RIFF/WEBP signature, the
+ * declared length (must match the bytes received), and the canvas size from the
+ * VP8 / VP8L / VP8X chunk. Returns null for anything that is not a well-formed
+ * single-image WebP header.
+ */
+export function readWebpHeader(bytes: Uint8Array): WebpHeader | null {
+  if (bytes.byteLength < 30) return null;
+  const ascii = (offset: number, length: number) => String.fromCharCode(...bytes.subarray(offset, offset + length));
+  const u32 = (offset: number) => (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+  const u24 = (offset: number) => bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+  if (ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WEBP") return null;
+  // The RIFF size counts everything after the first 8 bytes; a padded odd size is allowed.
+  const riffSize = u32(4);
+  if (riffSize + 8 !== bytes.byteLength && riffSize + 9 !== bytes.byteLength) return null;
+  const chunk = ascii(12, 4);
+  // The simple formats hold exactly one image chunk: nothing may follow it.
+  const single = () => { const size = u32(16); return 20 + size + (size & 1) === bytes.byteLength; };
+  if ((chunk === "VP8 " || chunk === "VP8L") && !single()) return null;
+  if (chunk === "VP8 ") {
+    // Lossy: frame tag (3 bytes), start code 9d 01 2a, then 14-bit width and height.
+    if (bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+    const width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+    const height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+    return width && height ? { width, height, animated: false, metadata: false, alpha: false } : null;
+  }
+  if (chunk === "VP8L") {
+    // Lossless: signature 0x2f, then 14-bit width-1 and height-1.
+    if (bytes[20] !== 0x2f) return null;
+    const bits = u32(21);
+    const width = (bits & 0x3fff) + 1;
+    const height = ((bits >>> 14) & 0x3fff) + 1;
+    return { width, height, animated: false, metadata: false, alpha: Boolean((bits >>> 28) & 1) };
+  }
+  if (chunk === "VP8X") {
+    const flags = bytes[20];
+    const width = u24(24) + 1;
+    const height = u24(27) + 1;
+    return { width, height, animated: Boolean(flags & 0x02), metadata: Boolean(flags & 0x0c), alpha: Boolean(flags & 0x10) };
+  }
+  return null;
+}
+
+/**
+ * A browser-compressed WebP that already meets the storage limits is kept
+ * byte-for-byte: no sharp decode or re-encode, which is most of an upload's
+ * server time. Anything animated, carrying EXIF/XMP data (which could hold a
+ * location or rotation), oversized or malformed takes the full path below.
+ */
+export function storableWebpAsIs(bytes: Uint8Array): OptimizedImage | null {
+  if (bytes.byteLength < 64 || bytes.byteLength > MAX_COMPRESSED_IMAGE_BYTES) return null;
+  const header = readWebpHeader(bytes);
+  if (!header || header.animated || header.metadata) return null;
+  if (header.width > MAX_STORED_SIDE || header.height > MAX_STORED_SIDE) return null;
+  return { bytes: Buffer.from(bytes), mimeType: "image/webp", extension: ".webp", width: header.width, height: header.height };
+}
+
 /**
  * Validate and re-encode a raster image for R2. Output is WebP, auto-oriented,
  * dimension-capped, stripped of source metadata, and at most 900 KiB. This is
@@ -49,6 +111,11 @@ export async function optimizeUploadedImage(
   const source = Buffer.from(input instanceof ArrayBuffer ? new Uint8Array(input) : input);
   if (source.byteLength < 64 || source.byteLength > MAX_IMAGE_INPUT_BYTES) {
     throw new Error("invalid_image_size");
+  }
+
+  if (mime === "image/webp") {
+    const asIs = storableWebpAsIs(source);
+    if (asIs) return asIs;
   }
 
   const base = sharp(source, { failOn: "error", limitInputPixels: 50_000_000 });
