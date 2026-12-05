@@ -58,6 +58,13 @@ const NON_MAIL_SHARED_HOURLY_LIMIT: Readonly<Record<string, number>> = {
   engagement_like: 5000,
   // Crash reports: no email, short text, grouped per day in the database.
   app_error: 3000,
+  // Header search: read-only (stores nothing, sends nothing); only uncached queries are counted.
+  site_search: 20000,
+  // Story views: no email, at most one row per story, reader and day (the database de-duplicates),
+  // so the per-network limit is the cost guard. The ceiling is high so a busy news day still counts.
+  article_view: 50000,
+  // Member comments and notification settings: signed-in, email-confirmed members only, no email.
+  member_comment: 2000, notification_update: 5000,
 };
 /** The database function's own default; kept for every email-sending or unlisted scope. */
 const MAIL_SAFE_SHARED_HOURLY_LIMIT = 100;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "../../../../lib/supabase";
+import { publicDb } from "../../../../lib/supabase-public";
+import { formRateAllowance } from "../../../../lib/form-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VIEWER_KEY = /^[a-f0-9]{32}$/;
@@ -22,8 +23,14 @@ export async function POST(request: Request) {
   if (!UUID.test(articleId) || !VIEWER_KEY.test(viewerKey)) {
     return NextResponse.json({ recorded: false }, { status: 400 });
   }
+  // Views per network per hour. The database already counts each reader once a day;
+  // this stops a script from writing view rows for made-up readers.
+  if (!(await formRateAllowance("article_view", 300))) {
+    return NextResponse.json({ recorded: false }, { status: 429, headers: { "Retry-After": "600" } });
+  }
   try {
-    const supabase = await createClient();
+    // The view function needs no account (it is open to signed-out readers), so no session is read.
+    const supabase = publicDb();
     const { error } = await supabase.rpc("record_article_view", {
       p_article_id: articleId,
       p_viewer_key: viewerKey,

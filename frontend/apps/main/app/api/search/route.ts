@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cleanSearchQuery, parseSearchCategory, searchSite, type SearchOutcome } from "../../../lib/site-search";
+import { formRateAllowance } from "../../../lib/form-server";
 
 export const dynamic = "force-dynamic";
 
@@ -25,16 +26,29 @@ function remember(key: string, outcome: SearchOutcome) {
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
 }
 
-/** JSON search used by the header search dialog. Read-only; published content only. */
+/** Searches per network per hour that miss both caches (a busy shared mobile network stays well inside this). */
+const SEARCHES_PER_NETWORK = 240;
+
+/**
+ * JSON search used by the header search dialog. Read-only; published content only,
+ * so answers are cached on the CDN for a few minutes (the same query from anyone
+ * is one database search). Only searches that reach the database are rate limited.
+ */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const query = cleanSearchQuery(url.searchParams.get("q"));
   const category = parseSearchCategory(url.searchParams.get("type"));
   const key = `${category}:${query.toLowerCase()}`;
-  const outcome = cached(key) ?? (await searchSite(query, category));
+  let outcome = cached(key);
+  if (!outcome) {
+    if (query && !(await formRateAllowance("site_search", SEARCHES_PER_NETWORK))) {
+      return NextResponse.json({ state: "error", query, reason: "busy" }, { status: 429, headers: { "cache-control": "no-store", "retry-after": "600" } });
+    }
+    outcome = await searchSite(query, category);
+  }
   if (outcome.state === "ok") remember(key, outcome);
   return NextResponse.json(outcome, {
     status: outcome.state === "error" ? 503 : 200,
-    headers: { "cache-control": outcome.state === "ok" ? "private, max-age=60" : "no-store" },
+    headers: { "cache-control": outcome.state === "ok" ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "no-store" },
   });
 }

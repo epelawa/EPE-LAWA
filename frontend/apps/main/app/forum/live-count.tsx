@@ -12,8 +12,10 @@ export default function ForumLiveCount({ initialActive }: { initialActive: numbe
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
+      // Hidden tabs do not ask; the count catches up when the tab is shown again.
+      if (document.visibilityState !== "visible") { if (alive) timer = setTimeout(poll, 60000); return; }
       try {
-        const response = await fetch("/api/live/forum", { cache: "no-store" });
+        const response = await fetch("/api/live/forum");
         if (!response.ok) throw new Error("unavailable");
         const data: { active?: number } = await response.json();
         if (alive && typeof data?.active === "number") setActive(data.active);

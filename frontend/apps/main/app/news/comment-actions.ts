@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase";
+import { formRateAllowance } from "../../lib/form-server";
 
 const value = (form: FormData, key: string) => {
   const raw = form.get(key);
@@ -26,6 +27,8 @@ export async function postArticleComment(form: FormData) {
   const body = value(form, "body");
   if (!slug || !uuid.test(articleId) || (parentId && !uuid.test(parentId)) || body.length < 1 || body.length > 4000) back(slug || "", "invalid");
   const { db, user } = await member(slug);
+  // Comments and replies per network per hour (members share mobile networks, so this is generous).
+  if (!(await formRateAllowance("member_comment", 30))) back(slug, "busy");
   const { error } = await db.from("comments").insert({ article_id: articleId, parent_id: parentId || null, author_id: user.id, body });
   if (error) back(slug, error.code === "23505" ? "unavailable" : "unavailable");
   revalidatePath(`/news/${slug}`);
