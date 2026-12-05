@@ -8,7 +8,7 @@ const { proxy } = await import("../apps/main/proxy");
 const env = {MAINTENANCE_GATE_ENABLED:"true",NEXT_PUBLIC_SUPABASE_URL:"https://example.supabase.co",NEXT_PUBLIC_SUPABASE_ANON_KEY:"public-key"};
 describe("maintenance gate",()=>{
  it("exempts admin and only the assets needed by the maintenance page",()=>{
-  for (const path of ["/admin","/admin/login","/admin/settings","/_next/static/a.js","/brand-logo.webp"]) expect(isGateExempt(path)).toBe(true);
+  for (const path of ["/admin","/admin/login","/admin/settings","/_next/static/a.js","/brand-logo.webp","/api/live/sweep"]) expect(isGateExempt(path)).toBe(true);
   for (const path of ["/administer","/news","/api/radio/guts","/maintenance/refresh.webp","/_next/data/x.json"]) expect(isGateExempt(path)).toBe(false);
  });
  it("reads fresh state and fails closed on invalid results or errors",async()=>{

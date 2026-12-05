@@ -42,6 +42,40 @@ export function sanitizeConversations(value: unknown): Conversation[] {
   return out.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CONVERSATIONS);
 }
 
+const STOP_WORDS = new Set(["the", "a", "an", "is", "are", "to", "of", "in", "on", "at", "for", "and", "or", "me", "my", "i", "you", "it", "what", "where", "how", "which", "who", "can", "do", "does", "there", "near", "please", "tell", "show", "find", "get", "go", "from", "with", "any", "some", "best", "good"]);
+
+function words(text: string): Set<string> {
+  return new Set(text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w)));
+}
+
+export type SavedAnswer = { question: string; answer: ChatMessage & { role: "assistant" }; conversationId: string; updatedAt: number };
+
+/**
+ * Offline help: earlier answers saved on this phone whose question shares the most
+ * words with the new one. Only answers the assistant actually gave are returned.
+ */
+export function findSavedAnswers(list: Conversation[], question: string, limit = 2): SavedAnswer[] {
+  const wanted = words(question);
+  if (!wanted.size) return [];
+  const scored: Array<SavedAnswer & { score: number }> = [];
+  for (const conversation of list) {
+    for (let i = 0; i < conversation.messages.length - 1; i += 1) {
+      const asked = conversation.messages[i];
+      const answer = conversation.messages[i + 1];
+      if (asked?.role !== "user" || answer?.role !== "assistant") continue;
+      const have = words(asked.text);
+      let score = 0;
+      for (const w of wanted) if (have.has(w)) score += 1;
+      if (score > 0) scored.push({ question: asked.text, answer, conversationId: conversation.id, updatedAt: conversation.updatedAt, score: score / wanted.size });
+    }
+  }
+  return scored
+    .filter((s) => s.score >= 0.3)
+    .sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt)
+    .slice(0, limit)
+    .map(({ score: _score, ...rest }) => rest);
+}
+
 /** "Today" / "Yesterday" / "Earlier" buckets for the history list. */
 export function historyBucket(updatedAt: number, now = Date.now()): "Today" | "Yesterday" | "This week" | "Earlier" {
   const day = 86_400_000;

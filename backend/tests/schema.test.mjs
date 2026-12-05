@@ -1257,6 +1257,60 @@ test('Newsroom RPC privileges are restricted to verified authenticated staff act
   assert.match(anonymousCreate ?? '', /permission denied/i);
 });
 
+// --------------------------------------------------------------------------- live time limit
+test('live shows past their time limit are ended by the server; others are left alone', async () => {
+  // Only one show can be on air at once, so the fixtures take turns.
+  await db.query(`insert into public.live_broadcasts (id, title, status, max_minutes, started_at, cf_input_uid) values
+    ('77777777-7777-4777-8777-777777777771', 'Overdue fixture', 'live', 5, now() - interval '6 minutes', '${'a'.repeat(32)}')`);
+  assert.equal((await rows('select public.live_end_overdue() n'))[0].n, 1);
+  await db.query(`insert into public.live_broadcasts (id, title, status, max_minutes, started_at) values
+    ('77777777-7777-4777-8777-777777777772', 'Paused overdue fixture', 'paused', 5, now() - interval '10 minutes')`);
+  assert.equal((await rows('select public.live_end_overdue() n'))[0].n, 1);
+  await db.query(`insert into public.live_broadcasts (id, title, status, max_minutes, started_at) values
+    ('77777777-7777-4777-8777-777777777773', 'On time fixture', 'live', 90, now() - interval '6 minutes')`);
+  const states = Object.fromEntries((await rows("select title, status, auto_ended_at is not null auto, ingest_off_at from public.live_broadcasts where title like '%fixture'")).map((r) => [r.title, r]));
+  assert.equal(states['Overdue fixture'].status, 'ended');
+  assert.equal(states['Overdue fixture'].auto, true);
+  assert.equal(states['Overdue fixture'].ingest_off_at, null, 'the website still has to switch its input off');
+  assert.equal(states['Paused overdue fixture'].status, 'ended');
+  assert.equal(states['On time fixture'].status, 'live');
+  assert.equal((await rows('select public.live_end_overdue() n'))[0].n, 0, 'running again changes nothing');
+  assert.match(await asFails(U.admin, "select public.live_sweep_consume('" + 'b'.repeat(64) + "')") ?? '', /permission denied|service_role_required/);
+  assert.match(await asFails(U.admin, 'select public.live_end_overdue()') ?? '', /permission denied/);
+  await db.query("delete from public.live_broadcasts where title like '%fixture'");
+});
+
+// --------------------------------------------------------------------------- crash reports
+test('crash reports: only the website server writes, the same error is counted, staff with audit access read and clear', async () => {
+  assert.match(await asFails(U.m1, "select public.app_error_record('android', '1.0.0', 'app', 'TypeError: x', null, '/news')") ?? '', /permission denied/);
+  // The website server (service role) writes; here the test owner stands in for it.
+  for (let i = 0; i < 3; i += 1) await db.query("select public.app_error_record('android', '1.0.0', 'app', 'TypeError: fixture', 'at x', '/news')");
+  await db.query("select public.app_error_record('web', 'abc1234', 'page', 'Error: other fixture', null, '/')");
+  const grouped = await rows("select occurrences from public.app_error_reports where message = 'TypeError: fixture'");
+  assert.deepEqual(grouped.map((r) => r.occurrences), [3], 'one row, counted three times');
+  assert.match(await asFails(U.m1, 'select * from public.app_error_list()') ?? '', /forbidden/);
+  const listed = await as(U.admin, () => rows('select message, occurrences from public.app_error_list()'));
+  assert.ok(listed.some((r) => r.message === 'Error: other fixture'));
+  assert.match(await asFails(U.m1, 'select public.app_error_clear(null)') ?? '', /forbidden/);
+  assert.equal((await as(U.admin, () => rows('select public.app_error_clear(null) n')))[0].n, 2);
+  // The daily purge removes reports older than two months, and only those.
+  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: old fixture', null, '/')");
+  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: new fixture', null, '/')");
+  await db.query("update public.app_error_reports set last_seen = now() - interval '61 days' where message = 'Error: old fixture'");
+  assert.match(await asFails(U.admin, 'select public.app_error_purge()') ?? '', /permission denied/);
+  assert.equal((await rows('select public.app_error_purge() n'))[0].n, 1);
+  assert.deepEqual((await rows("select message from public.app_error_reports where message like 'Error: % fixture'")).map((r) => r.message), ['Error: new fixture']);
+  await db.query("delete from public.app_error_reports");
+});
+
+test('live sweep retries: failed shutdowns stay eligible after a day, with a back-off time', async () => {
+  const cols = await rows("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'live_broadcasts' and column_name in ('ingest_off_attempts', 'ingest_off_next_at') order by 1");
+  assert.deepEqual(cols.map((r) => r.column_name), ['ingest_off_attempts', 'ingest_off_next_at']);
+  const src = (await rows("select prosrc from pg_proc where proname = 'live_sweep_dispatch'"))[0].prosrc;
+  assert.doesNotMatch(src, /interval '1 day'\s*\)/, 'no 24-hour cutoff on pending shutdowns');
+  assert.match(src, /ingest_off_next_at is null or ingest_off_next_at <= now\(\)/);
+});
+
 // --------------------------------------------------------------------------- staff roles and danger zone
 // These run last: the final test empties all content on purpose.
 

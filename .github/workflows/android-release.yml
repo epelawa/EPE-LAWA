@@ -1,6 +1,7 @@
 name: Android release build
 
-# Production AAB. Two deliberate paths:
+# Production AAB (Play Store) and a signed APK (install directly on a phone),
+# both from the same commit. Two deliberate paths:
 #   1. Pushing a protected release tag (mobile-v*).
 #   2. Manual dispatch — protect this by adding an "epe-lawa-android-release"
 #      GitHub environment with required reviewers under
@@ -78,11 +79,23 @@ jobs:
           echo "Track status: 'eas build:list --limit 1' or the Expo dashboard."
           echo "Signing credentials are managed by EAS Secure Credentials."
 
+      - name: Build installable APK (EAS, same signing key)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes eas-cli@latest build \
+            --profile production-apk \
+            --platform android \
+            --non-interactive \
+            --no-wait
+          echo "Installable APK submitted to EAS."
+
       - name: Release summary
         run: |
           {
             echo "## Android release build"
-            echo "- Profile: production (AAB)"
+            echo "- Profiles: production (AAB for Play Store) and production-apk (installable APK)"
             echo "- Commit: $GITHUB_SHA"
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               echo "- Tag: ${GITHUB_REF#refs/tags/}"

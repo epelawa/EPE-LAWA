@@ -51,6 +51,18 @@
       "env": {
         "EXPO_NO_TELEMETRY": "1"
       }
+    },
+    "production-apk": {
+      "node": "22.23.5",
+      "pnpm": "10.34.9",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "production",
+      "env": {
+        "EXPO_NO_TELEMETRY": "1"
+      }
     }
   },
   "submit": {

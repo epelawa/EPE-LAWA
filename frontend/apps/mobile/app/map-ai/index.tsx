@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { ScrollView } from "../../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -20,7 +20,9 @@ import { IconButton } from "../../src/components/ui/icon-button";
 import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { useMapAiHistory } from "../../src/features/map-ai/history";
-import { answerText as plainAnswer, historyBucket, newConversationId, type ChatMessage } from "../../src/features/map-ai/history-core";
+import { answerText as plainAnswer, findSavedAnswers, historyBucket, newConversationId, type ChatMessage, type SavedAnswer } from "../../src/features/map-ai/history-core";
+import { useOffline } from "../../src/hooks/use-offline";
+import { onlineManager } from "@tanstack/react-query";
 import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
 import { relativeTime } from "../../src/lib/dates";
 import { haptic } from "../../src/lib/haptics";
@@ -69,7 +71,14 @@ export default function MapAiScreen() {
   const [conversationId, setConversationId] = useState(() => newConversationId());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
-  const sendRef = useRef<(q: string) => void>(() => undefined);
+  // `auto` = sent by itself after reconnecting: whatever is typed in the box is left alone.
+  const sendRef = useRef<(q: string, auto?: boolean) => void>(() => undefined);
+  // Offline: the question waits here and is asked by itself when the phone is back online.
+  const offline = useOffline();
+  // It belongs to the conversation it was asked in; switching conversation cancels it.
+  const [waiting, setWaiting] = useState<{ question: string; conversationId: string } | null>(null);
+  // Worked out from the current history, so answers loaded after the question was asked still show.
+  const waitingSaved: SavedAnswer[] = useMemo(() => (waiting ? findSavedAnswers(history.conversations, waiting.question) : []), [waiting, history.conversations]);
   const voice = useVoiceQuestion(
     (text) => setDraft(text),
     (text) => sendRef.current(text),
@@ -126,6 +135,7 @@ export default function MapAiScreen() {
     setMessages([]);
     setError("");
     setDraft("");
+    setWaiting(null);
     setConversationId(newConversationId());
   };
 
@@ -138,6 +148,7 @@ export default function MapAiScreen() {
     setMessages(found.messages);
     setConversationId(found.id);
     setError("");
+    setWaiting(null);
     setHistoryOpen(false);
   };
 
@@ -175,17 +186,41 @@ export default function MapAiScreen() {
     return () => clearTimeout(timer);
   }, [messages.length, streamText, statusLine, error]);
 
+  useEffect(() => {
+    if (offline || !waiting || streaming) return;
+    const { question, conversationId: askedIn } = waiting;
+    setWaiting(null);
+    // Only ever sent into the conversation it was asked in.
+    if (askedIn === conversationId) sendRef.current(question, true);
+  }, [offline, waiting, streaming, conversationId]);
+
+  // Claimed at once (unlike the `streaming` state), so a reconnect send and a typed
+  // send in the same moment can never start two answers.
+  const inFlightRef = useRef(false);
   const send = useCallback(
-    async (question: string) => {
+    async (question: string, auto = false) => {
       const text = question.replace(/\s+/g, " ").trim().slice(0, 500);
-      if (!text || streaming) return;
+      if (!text || streaming || inFlightRef.current) return;
+      if (!onlineManager.isOnline()) {
+        if (waiting) {
+          // One question waits at a time; this one stays in the box so it is not lost.
+          setDraft(text);
+          showToast("One question is already waiting. Cancel it first, or wait until you are back online.", { icon: "time-outline" });
+          return;
+        }
+        setDraft("");
+        setError("");
+        setWaiting({ question: text, conversationId });
+        return;
+      }
       const history: AssistantTurn[] = [
         ...messages.map((message): AssistantTurn => ({ role: message.role, text: message.text })),
         { role: "user" as const, text },
       ].slice(-MAX_TURNS);
       setMessages((prev) => [...prev, { role: "user", text }]);
-      setDraft("");
+      if (!auto) setDraft("");
       setError("");
+      inFlightRef.current = true;
       setStreaming(true);
       setStatusLine("Thinking…");
       setStreamText("");
@@ -236,15 +271,16 @@ export default function MapAiScreen() {
           }
         }
         else if (answerText) setMessages((prev) => [...prev, { role: "assistant", text: answerText, reply: null }]);
+        inFlightRef.current = false;
         setStreaming(false);
         setStatusLine("");
         setStreamText("");
       }
     },
-    [messages, streaming, location],
+    [messages, streaming, location, waiting, conversationId],
   );
 
-  sendRef.current = (q: string) => void send(q);
+  sendRef.current = (q: string, auto?: boolean) => void send(q, auto);
   const stop = () => abortRef.current?.abort();
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
   const retry = () => {
@@ -426,6 +462,34 @@ export default function MapAiScreen() {
                 </View>
               )}
             </View>
+          </View>
+        ) : null}
+
+        {waiting ? (
+          <View style={styles.waiting} accessibilityLiveRegion="polite">
+            <View style={styles.waitingHead}>
+              <Ionicons name="cloud-offline-outline" size={18} color={colors.royalSteel} />
+              <AppText variant="small" style={styles.flex}>
+                You are offline. I will ask “{waiting.question}” as soon as you are back online.
+              </AppText>
+              <Pressable onPress={() => setWaiting(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel this question">
+                <AppText variant="small" tone="accent" style={styles.bold}>Cancel</AppText>
+              </Pressable>
+            </View>
+            {waitingSaved.length ? (
+              <>
+                <AppText variant="small" tone="muted">Meanwhile, from answers saved on this phone:</AppText>
+                {waitingSaved.map((item) => (
+                  <View key={`${item.conversationId}-${item.question}`} style={styles.savedAnswer}>
+                    <AppText variant="small" style={styles.bold}>You asked: {item.question}</AppText>
+                    <AppText variant="small" tone="soft" numberOfLines={8}>{plainAnswer(item.answer)}</AppText>
+                    <AppText variant="caption" tone="muted">Saved {relativeTime(new Date(item.updatedAt).toISOString())} · may be out of date</AppText>
+                  </View>
+                ))}
+              </>
+            ) : (
+              <AppText variant="small" tone="muted">Nothing saved on this phone matches this question yet.</AppText>
+            )}
           </View>
         ) : null}
 
@@ -674,6 +738,9 @@ const styles = StyleSheet.create({
   botBubble: { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg, borderTopLeftRadius: 4, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
+  waiting: { gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
+  waitingHead: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
+  savedAnswer: { gap: 4, backgroundColor: colors.white, borderRadius: radius.sm, padding: spacing.sm },
   locationAsk: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
   composer: { backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   locationBar: { flexDirection: "row", gap: spacing.sm },

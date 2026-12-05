@@ -5,13 +5,21 @@
  * only passed on when it happens during startup (when there is nothing to
  * recover); after the first screen the error boundaries handle it and the app
  * stays open. Errors are kept in a small in-memory ring for the
- * "Send feedback or report a problem" screen — nothing is sent anywhere.
+ * "Send feedback or report a problem" screen, and passed to the crash reporter
+ * (lib/error-reporter.ts), which sends a short, anonymous copy to the owner.
  */
 type Handler = (error: unknown, isFatal?: boolean) => void;
 type ErrorUtilsShape = { getGlobalHandler: () => Handler; setGlobalHandler: (handler: Handler) => void };
 
 const recent: Array<{ at: number; where: string; message: string }> = [];
 let installed = false;
+type Listener = (report: { where: string; message: string; stack: string | null }) => void;
+let listener: Listener | null = null;
+
+/** The crash reporter registers here once the app has started. */
+export function onErrorReported(next: Listener | null): void {
+  listener = next;
+}
 let appStarted = false;
 
 export function reportError(error: unknown, where: string): void {
@@ -19,6 +27,11 @@ export function reportError(error: unknown, where: string): void {
   recent.unshift({ at: Date.now(), where, message: message.slice(0, 300) });
   recent.splice(10);
   if (__DEV__) console.warn(`[${where}]`, message);
+  try {
+    listener?.({ where, message: message.slice(0, 400), stack: error instanceof Error && typeof error.stack === "string" ? error.stack.slice(0, 2000) : null });
+  } catch {
+    // Reporting must never cause a second error.
+  }
 }
 
 export function recentErrors(): ReadonlyArray<{ at: number; where: string; message: string }> {

@@ -24,6 +24,7 @@ export type HomeThread = {
   post_count: number | null;
   last_activity_at: string | null;
   category_label: string | null;
+  author_id?: string | null;
 };
 
 export type HomeBusiness = {

@@ -31,7 +31,7 @@ import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
-import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockedIds } from "../../src/features/community/blocks";
+import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockList } from "../../src/features/community/blocks";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
@@ -406,7 +406,10 @@ export default function ThreadScreen() {
   };
 
   // Shape-checked: a malformed post from an old cache or the server is skipped, never a crash.
-  const blocked = useBlockedIds();
+  const blockList = useBlockList();
+  const blocked = blockList.ids;
+  // Messages only appear once the block list is known (loading rows until then), so a
+  // blocked member never flashes up and nobody else is wrongly shown as blocked.
   const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked), [thread.data?.posts, blocked]);
   const items = useMemo(() => withDaySeparators(posts.slice(1)), [posts]);
 
@@ -439,7 +442,7 @@ export default function ThreadScreen() {
       </View>
     );
   }
-  if (!thread.data) {
+  if (!thread.data || !blockList.ready) {
     return (
       <View style={[styles.screen, styles.pad, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
         <DetailHeader title="Discussion" />

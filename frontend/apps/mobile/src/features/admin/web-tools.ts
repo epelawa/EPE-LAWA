@@ -25,4 +25,5 @@ export const WEB_TOOLS: Array<{ label: string; href: string; hint: string; icon:
   { label: "AI assistant", href: "/ai-scheduler", hint: "Autopilot and AI activity", icon: "sparkles-outline" , capability: "admin.access" },
   { label: "Emails", href: "/emails", hint: "Mail delivery and templates", icon: "mail-outline" , capability: "audit.read" },
   { label: "Activity logs", href: "/logs", hint: "Sign-ins and staff actions", icon: "list-outline" , capability: "admin.access" },
+  { label: "App problems", href: "/app-problems", hint: "Errors people ran into, sent automatically", icon: "bug-outline" , capability: "audit.read" },
 ];
