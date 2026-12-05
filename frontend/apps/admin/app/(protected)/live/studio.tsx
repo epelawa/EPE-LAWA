@@ -93,6 +93,10 @@ export default function Studio({ broadcast, configured, side }: {
   // One camera/microphone change at a time; the controls are off while it runs.
   const [switching, setSwitching] = useState(false);
   const switchingRef = useRef(false);
+  // Bumped by Stop, Start and leaving the page; a device change from before is thrown away.
+  const captureGen = useRef(0);
+  // Latest pause/microphone state, read when a device change finishes.
+  const liveFlags = useRef({ paused: false, micOn: true });
   const [micOn, setMicOn] = useState(true);
 
   const session = useRef<WhipSession | null>(null);
@@ -221,6 +225,7 @@ export default function Studio({ broadcast, configured, side }: {
     if (!broadcast || !camera) return;
     setStarting(true);
     setCamError(null);
+    captureGen.current += 1;
     try {
       // A camera left open by an earlier attempt would make the phone refuse a second one.
       stopTracks(streamRef.current);
@@ -248,6 +253,7 @@ export default function Studio({ broadcast, configured, side }: {
 
   const stopAll = useCallback(async (keepRecording: boolean) => {
     wanted.current = false;
+    captureGen.current += 1;
     const rec = recorder.current;
     recorder.current = null;
     if (rec) {
@@ -287,6 +293,8 @@ export default function Studio({ broadcast, configured, side }: {
   async function doSwitchDevice(next: Choice) {
     const current = streamRef.current;
     if (!current) return;
+    const gen = captureGen.current;
+    const stale = () => gen !== captureGen.current || streamRef.current !== current;
     setCamError(null);
     const kind: "video" | "audio" = next.micId !== undefined && next.cameraId === undefined && next.facing === undefined && next.quality === undefined ? "audio" : "video";
     if (recorder.current) {
@@ -319,6 +327,14 @@ export default function Studio({ broadcast, configured, side }: {
         return;
       }
     }
+    if (stale()) {
+      // Stopped or restarted while the device was opening: do not bring it back.
+      fresh.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    const flags = liveFlags.current;
+    fresh.getAudioTracks().forEach((track) => { track.enabled = flags.micOn && !flags.paused; });
+    fresh.getVideoTracks().forEach((track) => { track.enabled = !flags.paused; });
     const media = new MediaStream([...keep, ...fresh.getTracks()]);
     streamRef.current = media;
     setStream(media);
@@ -343,7 +359,7 @@ export default function Studio({ broadcast, configured, side }: {
     }
     if ((status === "live" || status === "paused") && broadcast?.record) {
       recorder.current = startRecorder(media, quality, (n) => setRecBytes((b) => b + n));
-      if (status === "paused") recorder.current.pause();
+      if (liveFlags.current.paused) recorder.current.pause();
     }
     void refreshDevices();
   }
@@ -463,7 +479,8 @@ export default function Studio({ broadcast, configured, side }: {
     return () => window.removeEventListener("beforeunload", guard);
   }, [pending, upload]);
 
-  useEffect(() => () => { wanted.current = false; void session.current?.close(); stopTracks(streamRef.current); }, [stopTracks]);
+  useEffect(() => () => { wanted.current = false; captureGen.current += 1; void session.current?.close(); stopTracks(streamRef.current); }, [stopTracks]);
+  useEffect(() => { liveFlags.current = { paused: status === "paused", micOn }; }, [status, micOn]);
 
   // ---- recording upload ----
   async function uploadRecording() {

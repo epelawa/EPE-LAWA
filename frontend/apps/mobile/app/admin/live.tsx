@@ -70,6 +70,10 @@ function Studio() {
   const waiters = useRef(new Map<number, { resolve: () => void; reject: (error: Error) => void }>());
   const recordedWaiter = useRef<((parts: number[]) => void) | null>(null);
   const autoEnding = useRef(false);
+  // The show whose camera page is open. Kept after the show disappears (for example ended
+  // on another device) until its recording has been taken off the page.
+  const [holder, setHolder] = useState<{ id: string; title: string } | null>(null);
+  const rescuing = useRef(false);
 
   const send = useCallback((command: StudioCommand) => {
     web.current?.injectJavaScript(commandScript(command));
@@ -143,8 +147,12 @@ function Studio() {
         setStarting(false);
         if (message.error) setNotice({ tone: "danger", text: message.error });
         if (message.on && broadcast) void connect(broadcast.id);
-        // Camera restarted during a show that keeps a recording: carry on recording.
+        // Camera restarted during a show: match its pause state, and carry on recording if it keeps one.
+        if (message.on && status === "paused") send({ type: "pause" });
         if (message.on && broadcast?.record && (status === "live" || status === "paused")) send({ type: "record", on: true, fresh: false });
+        if (message.on && broadcast) setHolder({ id: broadcast.id, title: broadcast.title });
+        // Camera off with nothing recorded for this show: nothing left to protect.
+        if (!message.on && !(broadcast?.record && onAir)) setHolder(null);
         break;
       case "link":
         setLink(message.state);
@@ -225,8 +233,31 @@ function Studio() {
     // Keep the recording (and the page holding it) before the broadcast disappears from the screen.
     const parts = (await recorded).filter((bytes) => bytes > 0);
     if (parts.length) setPending({ broadcastId: id, title, parts });
+    setHolder(null);
     await act("end", "live.end", { id });
   }, [broadcast, send]);
+
+  // The show was ended or replaced elsewhere while this phone had its camera open:
+  // stop the camera and keep whatever was recorded, so nothing is lost silently.
+  useEffect(() => {
+    if (!holder || rescuing.current || !state.data?.ok) return;
+    if (broadcast?.id === holder.id) return;
+    rescuing.current = true;
+    const gone = holder;
+    void (async () => {
+      const recorded = new Promise<number[]>((resolve) => {
+        recordedWaiter.current = resolve;
+        setTimeout(() => resolve([]), 8_000);
+      });
+      send({ type: "stop" });
+      send({ type: "finish-recording" });
+      const parts = (await recorded).filter((bytes) => bytes > 0);
+      if (parts.length) setPending({ broadcastId: gone.id, title: gone.title, parts });
+      setNotice({ tone: "warning", text: parts.length ? "This show was ended on another device. Its recording is kept on this phone below." : "This show was ended on another device, so the camera was turned off." });
+      setHolder(null);
+      rescuing.current = false;
+    })();
+  }, [broadcast?.id, holder, send, state.data?.ok]);
 
   // Automatic cut-off: the camera stops at the limit, so minutes never run on.
   const elapsed = broadcast?.startedAt && onAir ? Math.max(0, (now - Date.parse(broadcast.startedAt)) / 1000) : 0;
@@ -296,7 +327,7 @@ function Studio() {
       {!state.data.configured ? <Banner tone="warning" text="The video service is not set up yet, so going live is not possible. The owner can finish the setup on the website." /> : null}
 
       <View style={[styles.monitor, status === "live" && styles.monitorLive]}>
-        {broadcast || pending ? (
+        {broadcast || pending || holder ? (
           <StudioWebView
             ref={web}
             source={{ html, baseUrl: STUDIO_BASE_URL }}
