@@ -271,6 +271,9 @@
       "path": "/admin/danger"
     },
     {
+      "path": "/admin/app-problems"
+    },
+    {
       "path": "/admin/ai-chat"
     },
     {

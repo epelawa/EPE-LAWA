@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack, useRootNavigationState } from "expo-router";
+import { Stack, usePathname, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { colors } from "../src/theme";
@@ -31,6 +31,7 @@ import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
 import { setNavigationReady } from "../src/lib/pending-navigation";
 import { installCrashGuard, markAppStarted } from "../src/lib/crash-guard";
+import { setReportScreen, startErrorReporting } from "../src/lib/error-reporter";
 import { applyScrollFeel } from "../src/lib/scroll-feel";
 
 applyScrollFeel();
@@ -62,6 +63,8 @@ function useOfflineCache(): boolean {
 
 // Keep the app open on stray JS errors once it has started (see crash-guard).
 installCrashGuard();
+// Send a short, anonymous copy of errors to the owner (Admin → App problems).
+startErrorReporting();
 
 // Keep the native splash up until the animated one is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -109,6 +112,8 @@ function AppShell({ children }: { children: ReactNode }) {
   const dataReady = useFirstData(sessionReady) || watchdog;
   const [splashDone, setSplashDone] = useState(false);
   const navigationState = useRootNavigationState();
+  const pathname = usePathname();
+  useEffect(() => setReportScreen(pathname ?? null), [pathname]);
   const navigatorMounted = sessionReady && Boolean(navigationState?.key);
 
   // Replay a notification tap / deep link once the screens exist.

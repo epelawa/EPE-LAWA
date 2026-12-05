@@ -63,11 +63,11 @@ export async function fetchHomeTrending(limit = HOME_TRENDING_LIMIT): Promise<Ho
 /** Village Square preview: only open/locked, undeleted threads, newest activity first. */
 export async function fetchSquarePreview(limit = HOME_SQUARE_LIMIT): Promise<HomeThread[]> {
   const [threads, categories] = await Promise.all([
-    rows<{ id: string; slug: string; title: string; post_count: number | null; last_activity_at: string | null; category_id: string | null }>(
+    rows<{ id: string; slug: string; title: string; post_count: number | null; last_activity_at: string | null; category_id: string | null; author_id: string | null }>(
       "home_square",
       supabase()
         .from("forum_threads")
-        .select("id,slug,title,post_count,last_activity_at,category_id")
+        .select("id,slug,title,post_count,last_activity_at,category_id,author_id")
         .in("state", ["open", "locked"])
         .is("deleted_at", null)
         .order("last_activity_at", { ascending: false, nullsFirst: false })
@@ -83,6 +83,7 @@ export async function fetchSquarePreview(limit = HOME_SQUARE_LIMIT): Promise<Hom
     post_count: row.post_count,
     last_activity_at: row.last_activity_at,
     category_label: row.category_id ? categoryNames.get(row.category_id) ?? null : null,
+    author_id: row.author_id,
   }));
 }
 

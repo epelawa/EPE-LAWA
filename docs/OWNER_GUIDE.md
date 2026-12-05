@@ -103,6 +103,32 @@ and fewer repeated downloads. It turns itself on whenever the phone uses mobile 
 unless you switch that off. The screen shows how much data the app used each day and
 month.
 
+## App problems
+
+Admin → App problems (website, or Admin mode in the app). When someone runs into an
+error in the app or on the website, a short note is sent here by itself: what went
+wrong, on which screen, which version, and how many times. No names or emails are
+sent. Press **Mark as dealt with** once it is fixed, or **Clear the whole list**.
+Notes older than two months are removed on their own.
+
+## Backups
+
+A full copy of the database is saved every night at 2 a.m. (Lagos time). Copies older
+than 30 days are removed automatically, but the newest 7 are always kept. You can also
+make one at any time from Admin → Backups.
+
+## Live time limit
+
+Every show has a time limit (90 minutes unless you choose another). When it is
+reached, the show ends by itself, even if the phone or laptop was left on or lost its
+connection. The website checks every minute and switches the camera link off.
+
+## Map AI with no internet
+
+If you ask Map AI something with no connection, the question waits and is asked by
+itself as soon as the phone is back online. Meanwhile, Map AI shows matching answers
+it gave you before (saved on your phone), marked "may be out of date".
+
 ---
 
 ## For whoever sets up the website

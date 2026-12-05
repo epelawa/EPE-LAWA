@@ -3,7 +3,7 @@ const illustrations = ["refresh", "tools", "clock", "shield"] as const;
 export type Illustration = (typeof illustrations)[number];
 
 export function isGateExempt(path: string): boolean {
-  return path === "/admin" || path.startsWith("/admin/") || path.startsWith("/_next/static/") || path === "/brand-logo.webp" || path.startsWith("/.well-known/");
+  return path === "/admin" || path.startsWith("/admin/") || path.startsWith("/_next/static/") || path === "/brand-logo.webp" || path.startsWith("/.well-known/") || path === "/api/live/sweep";
 }
 /**
  * Maintenance is a website-only pause. The Android app keeps working: its API

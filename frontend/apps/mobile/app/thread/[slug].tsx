@@ -31,7 +31,7 @@ import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
-import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockedIds } from "../../src/features/community/blocks";
+import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockList } from "../../src/features/community/blocks";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
@@ -406,8 +406,10 @@ export default function ThreadScreen() {
   };
 
   // Shape-checked: a malformed post from an old cache or the server is skipped, never a crash.
-  const blocked = useBlockedIds();
-  const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked), [thread.data?.posts, blocked]);
+  const blockList = useBlockList();
+  const blocked = blockList.ids;
+  // Until the block list is known every message is shown as hidden, never the other way round.
+  const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked).map((post) => (blockList.ready ? post : { ...post, blocked: true })), [thread.data?.posts, blocked, blockList.ready]);
   const items = useMemo(() => withDaySeparators(posts.slice(1)), [posts]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

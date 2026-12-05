@@ -98,8 +98,13 @@ export function withoutBlocked<T extends { author_id?: string | null }>(threads:
   return threads.filter((thread) => !(thread.author_id && blocked.has(thread.author_id)));
 }
 
-/** The signed-in member's block list as a Set; empty for guests or while loading. */
-export function useBlockedIds(): ReadonlySet<string> {
+/**
+ * The signed-in member's block list, plus whether it is known yet. Screens wait for
+ * `ready` before showing other members' posts, so a blocked member never flashes up
+ * while the list loads. A guest has no list, so is ready at once. If the lookup fails
+ * with no copy on the phone, the screen still opens (ready) and it is retried.
+ */
+export function useBlockList(): { ids: ReadonlySet<string>; ready: boolean } {
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const query = useQuery({
     queryKey: [...BLOCKS_QUERY_KEY, userId],
@@ -108,7 +113,12 @@ export function useBlockedIds(): ReadonlySet<string> {
     staleTime: 5 * 60_000,
     select: (ids: string[]) => new Set(ids),
   });
-  return userId && query.data ? query.data : EMPTY;
+  return { ids: userId && query.data ? query.data : EMPTY, ready: !userId || query.data !== undefined || query.isError };
+}
+
+/** The signed-in member's block list as a Set; empty for guests or while loading. */
+export function useBlockedIds(): ReadonlySet<string> {
+  return useBlockList().ids;
 }
 
 const EMPTY: ReadonlySet<string> = new Set();

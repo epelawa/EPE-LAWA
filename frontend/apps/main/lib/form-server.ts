@@ -56,6 +56,8 @@ const NON_MAIL_SHARED_HOURLY_LIMIT: Readonly<Record<string, number>> = {
   business_claim: 1000, moderation_appeal: 1000,
   // Like toggles: one row per (story or comment, reader) at most, no email, no free text.
   engagement_like: 5000,
+  // Crash reports: no email, short text, grouped per day in the database.
+  app_error: 3000,
 };
 /** The database function's own default; kept for every email-sending or unlisted scope. */
 const MAIL_SAFE_SHARED_HOURLY_LIMIT = 100;

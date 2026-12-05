@@ -240,6 +240,12 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
     // when sign-in began from a protected page.
     const userId = data.user?.id;
     if (userId) {
+      // Safety net: make sure the profile exists before it is checked (never blocks sign-in).
+      try {
+        await supabase.rpc("ensure_my_profile");
+      } catch {
+        // Never blocks sign-in.
+      }
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("user_id, deleted_at")

@@ -20,7 +20,9 @@ import { IconButton } from "../../src/components/ui/icon-button";
 import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { useMapAiHistory } from "../../src/features/map-ai/history";
-import { answerText as plainAnswer, historyBucket, newConversationId, type ChatMessage } from "../../src/features/map-ai/history-core";
+import { answerText as plainAnswer, findSavedAnswers, historyBucket, newConversationId, type ChatMessage, type SavedAnswer } from "../../src/features/map-ai/history-core";
+import { useOffline } from "../../src/hooks/use-offline";
+import { onlineManager } from "@tanstack/react-query";
 import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
 import { relativeTime } from "../../src/lib/dates";
 import { haptic } from "../../src/lib/haptics";
@@ -70,6 +72,9 @@ export default function MapAiScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const sendRef = useRef<(q: string) => void>(() => undefined);
+  // Offline: the question waits here and is asked by itself when the phone is back online.
+  const offline = useOffline();
+  const [waiting, setWaiting] = useState<{ question: string; saved: SavedAnswer[] } | null>(null);
   const voice = useVoiceQuestion(
     (text) => setDraft(text),
     (text) => sendRef.current(text),
@@ -175,10 +180,23 @@ export default function MapAiScreen() {
     return () => clearTimeout(timer);
   }, [messages.length, streamText, statusLine, error]);
 
+  useEffect(() => {
+    if (offline || !waiting || streaming) return;
+    const question = waiting.question;
+    setWaiting(null);
+    sendRef.current(question);
+  }, [offline, waiting, streaming]);
+
   const send = useCallback(
     async (question: string) => {
       const text = question.replace(/\s+/g, " ").trim().slice(0, 500);
       if (!text || streaming) return;
+      if (!onlineManager.isOnline()) {
+        setDraft("");
+        setError("");
+        setWaiting({ question: text, saved: findSavedAnswers(useMapAiHistory.getState().conversations, text) });
+        return;
+      }
       const history: AssistantTurn[] = [
         ...messages.map((message): AssistantTurn => ({ role: message.role, text: message.text })),
         { role: "user" as const, text },
@@ -429,6 +447,34 @@ export default function MapAiScreen() {
           </View>
         ) : null}
 
+        {waiting ? (
+          <View style={styles.waiting} accessibilityLiveRegion="polite">
+            <View style={styles.waitingHead}>
+              <Ionicons name="cloud-offline-outline" size={18} color={colors.royalSteel} />
+              <AppText variant="small" style={styles.flex}>
+                You are offline. I will ask “{waiting.question}” as soon as you are back online.
+              </AppText>
+              <Pressable onPress={() => setWaiting(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel this question">
+                <AppText variant="small" tone="accent" style={styles.bold}>Cancel</AppText>
+              </Pressable>
+            </View>
+            {waiting.saved.length ? (
+              <>
+                <AppText variant="small" tone="muted">Meanwhile, from answers saved on this phone:</AppText>
+                {waiting.saved.map((item) => (
+                  <View key={`${item.conversationId}-${item.question}`} style={styles.savedAnswer}>
+                    <AppText variant="small" style={styles.bold}>You asked: {item.question}</AppText>
+                    <AppText variant="small" tone="soft" numberOfLines={8}>{plainAnswer(item.answer)}</AppText>
+                    <AppText variant="caption" tone="muted">Saved {relativeTime(new Date(item.updatedAt).toISOString())} · may be out of date</AppText>
+                  </View>
+                ))}
+              </>
+            ) : (
+              <AppText variant="small" tone="muted">Nothing saved on this phone matches this question yet.</AppText>
+            )}
+          </View>
+        ) : null}
+
         {error ? (
           <View style={styles.error} accessibilityLiveRegion="polite">
             <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
@@ -674,6 +720,9 @@ const styles = StyleSheet.create({
   botBubble: { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg, borderTopLeftRadius: 4, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
+  waiting: { gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
+  waitingHead: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
+  savedAnswer: { gap: 4, backgroundColor: colors.white, borderRadius: radius.sm, padding: spacing.sm },
   locationAsk: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
   composer: { backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   locationBar: { flexDirection: "row", gap: spacing.sm },

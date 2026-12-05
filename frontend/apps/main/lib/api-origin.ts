@@ -12,6 +12,7 @@
 const MACHINE_PREFIXES = [
   "/api/cron/",
   "/api/ai/tick",
+  "/api/live/sweep",
   "/api/push/dispatch",
   "/api/push/scheduled",
   "/api/auth/send-email",

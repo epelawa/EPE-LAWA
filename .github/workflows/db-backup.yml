@@ -4,6 +4,9 @@ name: DB backup to R2
 # Neither the Next.js server nor the browser ever receives DATABASE_URL.
 
 on:
+  # Every night at 02:00 Lagos time (01:00 UTC), plus on demand from the admin site.
+  schedule:
+    - cron: "0 1 * * *"
   workflow_dispatch:
     inputs:
       label:
@@ -91,6 +94,34 @@ jobs:
           aws s3 cp "out/${FILE}.sha256" "s3://${R2_BUCKET_PRIVATE}/${OBJECT}/${FILE}.sha256" \
             --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
           echo "Backup uploaded to ${OBJECT}/${FILE}"
+
+      - name: Remove old backups (keep 30 days, never fewer than 7)
+        # Runs only after a new backup is safely uploaded. Backups made just before a
+        # restore are named like any other and follow the same rule.
+        env:
+          R2_BUCKET_PRIVATE: ${{ secrets.R2_BUCKET_PRIVATE }}
+          KEEP_DAYS: "30"
+          KEEP_MIN: "7"
+        run: |
+          set -euo pipefail
+          CUTOFF=$(date -u -d "-${KEEP_DAYS} days" +%Y%m%dT%H%M%SZ)
+          # Folder names start with the UTC time, so a plain sort is oldest-first.
+          mapfile -t FOLDERS < <(aws s3 ls "s3://${R2_BUCKET_PRIVATE}/db-backups/" --endpoint-url "$R2_ENDPOINT" --profile r2 \
+            | awk '$1 == "PRE" { sub(/\/$/, "", $2); print $2 }' \
+            | grep -E '^[0-9]{8}T[0-9]{6}Z-run[0-9]+$' | sort)
+          TOTAL=${#FOLDERS[@]}
+          REMOVABLE=$(( TOTAL > KEEP_MIN ? TOTAL - KEEP_MIN : 0 ))
+          REMOVED=0
+          for (( i = 0; i < REMOVABLE; i++ )); do
+            NAME="${FOLDERS[$i]}"
+            STAMP="${NAME%%-run*}"
+            if [[ "$STAMP" < "$CUTOFF" ]]; then
+              aws s3 rm "s3://${R2_BUCKET_PRIVATE}/db-backups/${NAME}/" --recursive \
+                --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
+              REMOVED=$(( REMOVED + 1 ))
+            fi
+          done
+          echo "Kept $(( TOTAL - REMOVED )) backups, removed ${REMOVED} older than ${KEEP_DAYS} days."
 
       - name: Clean up local dump
         if: always()

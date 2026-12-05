@@ -28,6 +28,13 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) return issueRedirect(request, issueFromExchangeError(error));
+    // Safety net, same as the app: make sure the member has a profile and a username,
+    // even if the automatic one at sign-up did not get made. Never blocks sign-in.
+    try {
+      await supabase.rpc("ensure_my_profile");
+    } catch {
+      // Never blocks sign-in.
+    }
     const response = NextResponse.redirect(new URL(destination, request.url));
     // A fresh sign-in (Google included) starts a fresh inactivity window. Without
     // this, an account linked to an older email login kept its stale stamp and

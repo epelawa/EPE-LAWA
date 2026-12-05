@@ -40,7 +40,9 @@ a recording also takes down its replay.
 
 - Nothing plays until a viewer taps Watch, so nobody spends data by accident.
 - The number of viewers is not shown.
-- If a show runs past its time limit, it ends for viewers even if nobody pressed End.
+- If a show runs past its time limit, it ends by itself, even if nobody pressed End and
+  the phone or laptop was left on. The website checks every minute and switches the
+  camera link off.
 
 ## Breaking news line
 
