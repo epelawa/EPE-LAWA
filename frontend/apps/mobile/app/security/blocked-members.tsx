@@ -16,7 +16,7 @@ import { confirmDialog, showToast } from "../../src/components/ui/dialog";
 import { errorMessage } from "../../src/lib/errors";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/stores/auth";
-import { BLOCKS_QUERY_KEY, fetchBlockedMembers, unblockMember, type BlockedMember } from "../../src/features/community/blocks";
+import { BLOCKS_QUERY_KEY, fetchBlockedMembers, forgetBlock, unblockMember, type BlockedMember } from "../../src/features/community/blocks";
 
 export default function BlockedMembersScreen() {
   const insets = useSafeAreaInsets();
@@ -27,6 +27,7 @@ export default function BlockedMembersScreen() {
   const unblock = useMutation({
     mutationFn: (member: BlockedMember) => unblockMember(member.id),
     onSuccess: (_data, member) => {
+      if (userId) forgetBlock(client, userId, member.id);
       haptic.success();
       showToast(`${member.name} is unblocked`, { icon: "checkmark-circle" });
       void client.invalidateQueries({ queryKey: BLOCKS_QUERY_KEY });

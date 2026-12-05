@@ -34,9 +34,23 @@ export async function fetchBlockedIds(userId: string): Promise<string[]> {
   }
 }
 
-/** Put a new block into the cache at once (no wait for the refetch). */
+/**
+ * Apply a block or unblock to the query cache and the phone copy at once, so a
+ * failed refetch afterwards can never fall back to an older list.
+ */
+function applyChange(client: QueryClient, userId: string, change: (ids: string[]) => string[]): void {
+  const next = client.setQueryData<string[]>([...BLOCKS_QUERY_KEY, userId], (old) => change(old ?? []));
+  if (next) void writeJson(CACHE_FILE, { userId, ids: next } satisfies BlockCache).catch(() => undefined);
+}
+
+/** Put a new block into effect at once (no wait for the refetch). */
 export function rememberBlock(client: QueryClient, userId: string, memberId: string): void {
-  client.setQueryData<string[]>([...BLOCKS_QUERY_KEY, userId], (old) => (old?.includes(memberId) ? old : [...(old ?? []), memberId]));
+  applyChange(client, userId, (ids) => (ids.includes(memberId) ? ids : [...ids, memberId]));
+}
+
+/** Take an unblock into effect at once. */
+export function forgetBlock(client: QueryClient, userId: string, memberId: string): void {
+  applyChange(client, userId, (ids) => ids.filter((id) => id !== memberId));
 }
 
 /** Blocked members with names, for Account → Blocked members. */
