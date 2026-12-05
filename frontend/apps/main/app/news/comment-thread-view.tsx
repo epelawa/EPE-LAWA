@@ -91,9 +91,11 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
   const guestIds = new Set([...guestCommentIds, ...hidden.filter((row) => row.guest).map((row) => row.id)]);
   const voteCounts = new Map(Object.entries(voteTotals));
   // Reviewers also see hidden comments (from their private viewer read) so they can restore them.
-  const known = new Set(comments.map((comment) => comment.id));
+  // The private read is newer than the cached page, so its hidden rows replace cached rows with the same id.
+  const byId = new Map(comments.map((comment) => [comment.id, comment] as const));
+  for (const { guest: _guest, ...row } of hidden) byId.set(row.id, row);
   const shown: CommentRow[] = hidden.length
-    ? [...comments, ...hidden.filter((row) => !known.has(row.id)).map(({ guest: _guest, ...row }) => row)].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    ? [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
     : comments;
   const top = shown.filter((comment) => !comment.parent_id);
   const replies = new Map<string, CommentRow[]>();
@@ -149,11 +151,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
           </form>
         </details> : null}
       </div>
-      {reviewer && comment.state !== "deleted" ? <form action={moderateArticleComment} className="ui-divider ui-stack-sm mt-4 pt-3 max-w-xl">
-        <input type="hidden" name="slug" value={slug} /><input type="hidden" name="comment_id" value={comment.id} />
-        <label className={field}>Moderation reason (required)<textarea name="reason" required minLength={5} maxLength={1000} rows={2} className={textarea} /></label>
-        <div className="ui-actions"><button className="btn-secondary" name="action" value={comment.state === "hidden" ? "restore" : "hide"}>{comment.state === "hidden" ? "Restore comment" : "Hide comment"}</button></div>
-      </form> : null}
+      {reviewer && comment.state !== "deleted" ? <ModerateForm slug={slug} comment={comment} /> : null}
       {replies.get(comment.id)?.length ? <ol className="ui-list ui-stack-sm ui-subtle mt-4 rounded-xl border p-4">{replies.get(comment.id)!.map(reply => <li key={reply.id} className="ui-item">
         <p className="ui-meta mb-2">{who(reply, guestIds)} · <time dateTime={reply.created_at}>{stamp(reply.created_at)}</time></p>
         <CommentText comment={reply} noun="reply" />
@@ -167,6 +165,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
           {user && reply.state === "visible" && ownIds.has(reply.id) ? <CommentDeleteButton slug={slug} commentId={reply.id} compact /> : null}
           {!user && reply.state === "visible" && ownGuestIds.has(reply.id) ? <GuestDelete slug={slug} commentId={reply.id} /> : null}
         </div> : null}
+        {reviewer && reply.state !== "deleted" ? <ModerateForm slug={slug} comment={reply} noun="reply" /> : null}
       </li>)}</ol> : null}
       {user && comment.state === "visible" ? <form action={postArticleComment} className="ui-divider ui-stack-sm mt-4 max-w-2xl pt-3">
         <input type="hidden" name="slug" value={slug} /><input type="hidden" name="article_id" value={articleId} /><input type="hidden" name="parent_id" value={comment.id} />
@@ -188,6 +187,16 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
       <p className={styles.commentSignInNote}>Members can also <Link className={styles.commentSignInLink} aria-label="Sign in to comment" href={signInHref}>sign in to comment</Link> under their account.</p>
     </div>}
   </section>;
+}
+
+/** Staff hide/restore for one comment or reply; the server action re-checks the reviewer's capability. */
+function ModerateForm({ slug, comment, noun = "comment" }: { slug: string; comment: CommentRow; noun?: "comment" | "reply" }) {
+  const restore = comment.state === "hidden";
+  return <form action={moderateArticleComment} className="ui-divider ui-stack-sm mt-4 pt-3 max-w-xl">
+    <input type="hidden" name="slug" value={slug} /><input type="hidden" name="comment_id" value={comment.id} />
+    <label className={field}>Moderation reason (required)<textarea name="reason" required minLength={5} maxLength={1000} rows={2} className={textarea} /></label>
+    <div className="ui-actions"><button className="btn-secondary" name="action" value={restore ? "restore" : "hide"}>{restore ? `Restore ${noun}` : `Hide ${noun}`}</button></div>
+  </form>;
 }
 
 function GuestDelete({ slug, commentId }: { slug: string; commentId: string }) {

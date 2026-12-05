@@ -33,7 +33,9 @@ async function signIn(page: Page) {
     name: authCookieName,
     value: `base64-${Buffer.from(JSON.stringify(fixtureSession)).toString("base64url")}`,
     url: appOrigin,
-    httpOnly: true,
+    // Like a real sign-in: @supabase/ssr writes this cookie readable by the page (httpOnly false),
+    // which cached public pages rely on to show member controls in the browser.
+    httpOnly: false,
     sameSite: "Lax",
   }]);
 }

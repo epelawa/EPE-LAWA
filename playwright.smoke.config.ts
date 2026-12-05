@@ -42,7 +42,8 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   fullyParallel: false,
   workers: 1,
-  reporter: "list",
+  // In CI each failure is also posted as an annotation on the pull request.
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   expect: { timeout: 10_000 },

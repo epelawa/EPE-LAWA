@@ -138,6 +138,13 @@ test("browser-compressed WebP uploads are stored as they are; anything else is r
   const cut = extendedWebp(800, 600, [["VP8 ", 400]]);
   new DataView(cut.buffer).setUint32(34, 9999, true); // the VP8 chunk size field
   assert.equal(readWebpHeader(cut), null, "chunk sizes must tile the file");
+  // 12-byte header + 10-byte VP8X + odd 27-byte image chunk = 65 bytes: the padding byte is missing.
+  const padded = extendedWebp(800, 600, [["VP8 ", 27]]);
+  assert.equal(padded.byteLength, 66);
+  assert.ok(readWebpHeader(padded), "with its padding byte the file is valid");
+  const unpadded = padded.slice(0, 65);
+  new DataView(unpadded.buffer).setUint32(4, unpadded.byteLength - 8, true);
+  assert.equal(readWebpHeader(unpadded), null, "an odd final chunk without its padding byte is truncated");
   const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, ...new Array(80).fill(0)]);
   assert.equal(readWebpHeader(jpeg), null, "a JPEG labelled as WebP is not trusted");
 });
@@ -177,7 +184,22 @@ test("reviewers can still restore hidden comments, read privately and never cach
   assert.match(viewer, /isReviewer\s*\n?\s*\? await Promise\.all/);
   const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
   assert.doesNotMatch(thread, /"hidden"/);
-  assert.match(read("frontend/apps/main/app/news/comment-thread-view.tsx"), /viewer\?\.hiddenComments/);
+  const view = read("frontend/apps/main/app/news/comment-thread-view.tsx");
+  assert.match(view, /viewer\?\.hiddenComments/);
+  // A failed staff read fails the whole request (503), so the page keeps its last good viewer state.
+  assert.equal((viewer.match(/if \(result\.error\) throw result\.error;/g) ?? []).length, 2);
+  // The private hidden state replaces a cached row with the same id instead of being dropped.
+  assert.match(view, /for \(const \{ guest: _guest, \.\.\.row \} of hidden\) byId\.set\(row\.id, row\)/);
+  // Replies can be hidden and restored too, not only top-level comments.
+  assert.match(view, /reviewer && reply\.state !== "deleted" \? <ModerateForm slug=\{slug\} comment=\{reply\} noun="reply" \/>/);
+  assert.match(view, /reviewer && comment\.state !== "deleted" \? <ModerateForm slug=\{slug\} comment=\{comment\} \/>/);
+});
+
+test("the page language follows the visitor's choice on cached pages", () => {
+  const translator = read("frontend/apps/main/components/yoruba-translator.tsx");
+  assert.match(translator, /root\.lang = lang === "yo" \? "yo" : "en";/);
+  // Smoke sign-ins use a page-readable session cookie, as @supabase/ssr writes it.
+  assert.doesNotMatch(read("frontend/tests/browser-smoke/dashboard-tabs.spec.ts"), /httpOnly: true/);
 });
 
 test("topic links keep their filter for signed-in readers; a newer photo pick always wins", () => {

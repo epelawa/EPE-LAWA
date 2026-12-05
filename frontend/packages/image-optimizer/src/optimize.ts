@@ -88,7 +88,8 @@ export function readWebpHeader(bytes: Uint8Array): WebpHeader | null {
       const id = ascii(offset, 4);
       const size = u32(offset + 4);
       const next = offset + 8 + size + (size & 1);
-      if (next > bytes.byteLength + (size & 1)) return null;
+      // Odd-sized chunks carry a padding byte; a file that ends before it is truncated.
+      if (next > bytes.byteLength) return null;
       if (id === "VP8 " || id === "VP8L") images += 1;
       else if (id === "ANIM" || id === "ANMF") animated = true;
       else if (id !== "VP8X" && id !== "ALPH") metadata = true;

@@ -27,6 +27,8 @@ export default function YorubaTranslator() {
   const lang = useSiteLanguage();
   useEffect(() => {
     const root = document.documentElement;
+    // Cached pages are rendered in English; the page language follows the visitor's choice here.
+    root.lang = lang === "yo" ? "yo" : "en";
     if (lang !== "yo") { root.removeAttribute("data-yo-ready"); return; }
     let cancelled = false;
     let observer: MutationObserver | null = null;

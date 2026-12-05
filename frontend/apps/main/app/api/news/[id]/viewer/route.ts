@@ -39,11 +39,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const [reports, hiddenComments] = isReviewer
       ? await Promise.all([
         db.from("comment_reports").select("id,comment_id,reason,note,created_at").eq("state", "open").order("created_at", { ascending: true }).limit(50)
-          .then((result) => (result.data ?? []) as ArticleReport[]),
+          .then((result) => {
+            // A failed read must not look like "no reports": fail the request so the page keeps what it showed.
+            if (result.error) throw result.error;
+            return (result.data ?? []) as ArticleReport[];
+          }),
         // Read with the reviewer's own session (staff read policy), only for this story.
         db.from("comments").select("id,parent_id,body,state,created_at,guest_name,author_id").eq("article_id", id).eq("state", "hidden").order("created_at", { ascending: true }).limit(100)
-          .then((result) => ((result.data ?? []) as (Omit<HiddenComment, "guest"> & { author_id: string | null })[])
-            .map(({ author_id, ...row }) => ({ ...row, guest: author_id === null }))),
+          .then((result) => {
+            if (result.error) throw result.error;
+            return ((result.data ?? []) as (Omit<HiddenComment, "guest"> & { author_id: string | null })[])
+              .map(({ author_id, ...row }) => ({ ...row, guest: author_id === null }));
+          }),
       ])
       : [[] as ArticleReport[], [] as HiddenComment[]];
     // Admin reads below only ever look at ids for this one story; guest keys never leave the server.
