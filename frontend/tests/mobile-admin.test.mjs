@@ -98,7 +98,7 @@ test("mobile admin API: bearer token, admin access re-checked, unchanged website
   assert.match(route, /"cache-control": "no-store"/);
   assert.match(route, /allowedFor\(action as MobileAdminAction\)/);
   assert.equal(capabilityFor("danger.data"), "owner");
-  assert.equal(capabilityFor("alerts.send"), "owner");
+  assert.equal(capabilityFor("alerts.send"), "admin.access", "alerts follow the website's Broadcast desk: owner and Super admins");
   assert.equal(capabilityFor("support.reply"), "moderation.review");
   assert.equal(capabilityFor("live.go"), "admin.access");
 });
@@ -107,7 +107,8 @@ test("roles: each staff member sees only their own admin tools, in the app and o
   const mode = read("mobile/src/features/admin/mode.ts");
   assert.match(mode, /staff_my_capabilities/);
   assert.match(mode, /capabilities\["admin\.access"\] === true \|\| capabilities\[capability\] === true/);
-  for (const file of ["members.tsx", "staff.tsx", "alerts.tsx", "danger.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="staff\.roles\.manage"/, file);
+  for (const file of ["staff.tsx", "danger.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="staff\.roles\.manage"/, file);
+  for (const file of ["members.tsx", "alerts.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="admin\.access"/, file);
   assert.match(read("mobile/app/admin/members.tsx"), /staff_member_elevate/);
   assert.match(read("mobile/app/admin/staff.tsx"), /staff_member_demote/);
   assert.match(read("admin/proxy.ts"), /x-epe-lawa-admin-route/);

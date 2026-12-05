@@ -58,7 +58,6 @@ export async function openSupportTicket(_previous: TicketFormState, form: FormDa
         idempotencyKey: `support-staff/${ticket.id}`,
       }, config);
   } catch { /* the live dot on the admin menu still shows the new ticket */ }
-  revalidatePath("/support");
   return { status: "success", message: `Ticket ${ticket.reference} is open.`, reference: ticket.reference, link: ticketUrl(ticket.reference, ticket.id), emailed };
 }
 

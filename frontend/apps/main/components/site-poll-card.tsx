@@ -12,13 +12,16 @@ export type OptionRow = { id: string; label: string };
 /**
  * The poll card. Question, options and totals come with the cached homepage;
  * whether this reader is signed in and which option they chose are read in the
- * browser (their own vote row only, allowed by the database rules).
+ * browser (their own vote row only, allowed by the database rules). After a
+ * vote the card shows the fresh totals the vote returned; the cached homepage
+ * itself is not rebuilt for every vote.
  */
 export default function SitePollCard({ poll: pollRow, options, totals }: { poll: PollRow; options: OptionRow[]; totals: Record<string, number> }) {
   const member = useMember();
   const user = member.signedIn ? true : null;
   const [myVote, setMyVote] = useState<{ poll: string; option: string | null } | null>(null);
   const [version, setVersion] = useState(0);
+  const [fresh, setFresh] = useState<{ poll: string; totals: Record<string, number> } | null>(null);
   useEffect(() => {
     if (!member.signedIn) return;
     let active = true;
@@ -29,7 +32,7 @@ export default function SitePollCard({ poll: pollRow, options, totals }: { poll:
     return () => { active = false; };
   }, [member.signedIn, pollRow.id, version]);
   const myOption = member.signedIn && myVote?.poll === pollRow.id ? myVote.option : null;
-  const counts = new Map(Object.entries(totals));
+  const counts = new Map(Object.entries(fresh?.poll === pollRow.id ? fresh.totals : totals));
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
   // The vote form shows once we know this member has not voted yet.
   const canVote = Boolean(user) && myVote?.poll === pollRow.id && !myOption;
@@ -38,7 +41,8 @@ export default function SitePollCard({ poll: pollRow, options, totals }: { poll:
     return total > 0 ? Math.round((count / total) * 100) : 0;
   };
   const vote = async (form: FormData) => {
-    await pollVote(form);
+    const next = await pollVote(form);
+    if (next) setFresh({ poll: pollRow.id, totals: next });
     setVersion((value) => value + 1);
   };
 
@@ -47,6 +51,7 @@ export default function SitePollCard({ poll: pollRow, options, totals }: { poll:
     {canVote ? <form action={vote} className="ui-stack-sm pt-1">
       <fieldset className="ui-stack-sm border-0 p-0">
         <legend className="sr-only">Choose one option</legend>
+        <input type="hidden" name="poll_id" value={pollRow.id} />
         {options.map((option) => <label key={option.id} className="flex min-h-11 items-center gap-3">
           <input type="radio" name="option_id" value={option.id} required />
           <span>{option.label}</span>

@@ -1,7 +1,8 @@
 /**
  * Admin mode → Members. Search member accounts by email or handle, send one a
  * private message, make them staff with one of the preset roles, or delete the
- * account for good (owner only; typing the member's email confirms).
+ * account for good. Super admins find and message members; making staff and
+ * deleting accounts are the owner's (typing the member's email confirms).
  */
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -15,12 +16,13 @@ import { supabase } from "../../src/lib/supabase";
 import { adminErrorText, staffRpc } from "../../src/features/admin/api";
 import { fetchStaffRoles, roleChangeError, type StaffRole } from "../../src/features/admin/queries";
 import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, RolePicker, Section, adminStyles } from "../../src/features/admin/ui";
+import { can, useAdminMode } from "../../src/features/admin/mode";
 
 type Member = { user_id: string; email: string; handle: string; display_name: string };
 
 export default function AdminMembers() {
   return (
-    <AdminGate capability="staff.roles.manage">
+    <AdminGate capability="admin.access">
       <Members />
     </AdminGate>
   );
@@ -36,14 +38,15 @@ function Members() {
   }, [query]);
   const list = useQuery({ queryKey: ["admin", "members", search, page], queryFn: () => staffRpc<Member[]>("admin_member_list", { p_search: search, p_offset: page * 50 }) });
   const rows = Array.isArray(list.data) ? list.data : [];
-  const roles = useQuery({ queryKey: ["admin", "staff-roles"], queryFn: fetchStaffRoles, staleTime: 60_000 });
+  const owner = useAdminMode((s) => can(s.capabilities, "staff.roles.manage"));
+  const roles = useQuery({ queryKey: ["admin", "staff-roles"], queryFn: fetchStaffRoles, staleTime: 60_000, enabled: owner });
   return (
-    <AdminScreen title="Members" subtitle="Find, message, make staff or delete" onRefresh={() => list.refetch()}>
+    <AdminScreen title="Members" subtitle={owner ? "Find, message, make staff or delete" : "Find and message members"} onRefresh={() => list.refetch()}>
       <TextField label="Search email or handle" value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} placeholder="name@example.com or @handle" maxLength={100} />
       {list.isLoading ? <Loading /> : list.error ? <Failed error={list.error} onRetry={() => void list.refetch()} /> : (
         <Section title={search ? `Results for “${search}”` : "Newest members"} count={rows.length}>
           {!rows.length ? <Empty icon="people-outline" title="No members found" /> : null}
-          {rows.map((member) => <MemberCard key={member.user_id} member={member} roles={roles.data ?? []} onChanged={() => void list.refetch()} />)}
+          {rows.map((member) => <MemberCard key={member.user_id} member={member} owner={owner} roles={roles.data ?? []} onChanged={() => void list.refetch()} />)}
           {page > 0 || rows.length === 50 ? (
             <Actions>
               {page > 0 ? <Button label="Previous" size="sm" variant="secondary" icon="chevron-back" onPress={() => setPage(page - 1)} /> : null}
@@ -56,7 +59,7 @@ function Members() {
   );
 }
 
-function MemberCard({ member, roles, onChanged }: { member: Member; roles: StaffRole[]; onChanged: () => void }) {
+function MemberCard({ member, owner, roles, onChanged }: { member: Member; owner: boolean; roles: StaffRole[]; onChanged: () => void }) {
   const [mode, setMode] = useState<"none" | "message" | "staff" | "delete">("none");
   const [roleId, setRoleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -119,8 +122,8 @@ function MemberCard({ member, roles, onChanged }: { member: Member; roles: Staff
       {mode === "none" ? (
         <Actions>
           <Button label="Message" size="sm" variant="secondary" icon="mail-outline" onPress={() => setMode("message")} />
-          <Button label="Make staff" size="sm" variant="secondary" icon="shield-checkmark-outline" onPress={() => setMode("staff")} />
-          <Button label="Delete account" size="sm" variant="ghost" icon="trash-outline" onPress={() => setMode("delete")} />
+          {owner ? <Button label="Make staff" size="sm" variant="secondary" icon="shield-checkmark-outline" onPress={() => setMode("staff")} /> : null}
+          {owner ? <Button label="Delete account" size="sm" variant="ghost" icon="trash-outline" onPress={() => setMode("delete")} /> : null}
         </Actions>
       ) : null}
       {mode === "message" ? (

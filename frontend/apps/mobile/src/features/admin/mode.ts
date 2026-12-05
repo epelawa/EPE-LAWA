@@ -11,6 +11,10 @@
  * gets a dashboard with only their sections. The same checks guard every admin
  * screen and every server action, so hiding a section is a convenience, never
  * the protection.
+ *
+ * A "no" is not kept for long: when the owner makes a member staff, the
+ * Account screen asks again each time it opens (and when the app comes back to
+ * the foreground), so the admin rows appear without signing out.
  */
 import { create } from "zustand";
 import { readJson, writeJson } from "../../lib/storage";
@@ -30,15 +34,22 @@ export type Capabilities = Partial<Record<AdminCapability, boolean>>;
 
 type Saved = { startInAdmin: boolean };
 
+/** How long an answer is trusted before asking the database again: a "no" briefly, a "yes" a little longer. */
+export const NO_ACCESS_RECHECK_MS = 60_000;
+export const ACCESS_RECHECK_MS = 5 * 60_000;
+
 type AdminModeStore = {
   loaded: boolean;
+  /** When the current answer was learned (ms); 0 before the first answer. */
+  checkedAt: number;
   /** Who the capabilities belong to; a different signed-in member re-checks. */
   userId: string | null;
   access: "unknown" | "yes" | "no";
   capabilities: Capabilities;
   startInAdmin: boolean;
   load: () => Promise<void>;
-  check: (userId: string | null) => Promise<boolean>;
+  /** force: ask the database even if a fresh answer is cached (Account screen, app resumed). */
+  check: (userId: string | null, options?: { force?: boolean }) => Promise<boolean>;
   setStartInAdmin: (on: boolean) => void;
   reset: () => void;
 };
@@ -47,6 +58,7 @@ let inFlight: Promise<boolean> | null = null;
 
 export const useAdminMode = create<AdminModeStore>((set, get) => ({
   loaded: false,
+  checkedAt: 0,
   userId: null,
   access: "unknown",
   capabilities: {},
@@ -56,12 +68,17 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
     const saved = await readJson<Partial<Saved>>(FILE, {});
     set({ loaded: true, startInAdmin: saved?.startInAdmin === true });
   },
-  check: async (userId) => {
+  check: async (userId, options) => {
     if (!userId) {
-      set({ userId: null, access: "no", capabilities: {} });
+      set({ userId: null, access: "no", capabilities: {}, checkedAt: Date.now() });
       return false;
     }
-    if (get().userId === userId && get().access !== "unknown") return get().access === "yes";
+    const current = get();
+    const age = Date.now() - current.checkedAt;
+    const fresh = (current.access === "yes" && age < ACCESS_RECHECK_MS) || (current.access === "no" && age < NO_ACCESS_RECHECK_MS);
+    if (!options?.force && current.userId === userId && fresh) {
+      return current.access === "yes";
+    }
     if (inFlight) return await inFlight;
     inFlight = (async () => {
       try {
@@ -79,7 +96,7 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
         }
         // Any staff capability opens admin mode; each section checks its own.
         const allowed = Object.values(capabilities).some(Boolean);
-        set({ userId, access: allowed ? "yes" : "no", capabilities });
+        set({ userId, access: allowed ? "yes" : "no", capabilities, checkedAt: Date.now() });
         return allowed;
       } catch {
         // Offline or a database hiccup: stay "unknown" so the next look tries again.
@@ -95,7 +112,7 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
     set({ startInAdmin: on });
     void writeJson(FILE, { startInAdmin: on } satisfies Saved);
   },
-  reset: () => set({ userId: null, access: "unknown", capabilities: {} }),
+  reset: () => set({ userId: null, access: "unknown", capabilities: {}, checkedAt: 0 }),
 }));
 
 /** Full admins (owner, Super admin) can do everything; everyone else what their role covers. */

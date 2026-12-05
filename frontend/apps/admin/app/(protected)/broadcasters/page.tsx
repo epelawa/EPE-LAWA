@@ -34,9 +34,10 @@ const ERROR_TEXT: Record<string, string> = {
 export default async function BroadcastersPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const db = await createStaffClient();
-  const { data: grants, error: grantError } = await db.from("staff_capability_grants").select("capability").eq("capability", "radio.manage").limit(1);
+  // has_capability covers the owner, single grants and roles; the grants table alone missed everyone given access by a role.
+  const { data: allowed, error: grantError } = await db.rpc("has_capability", { p_capability: "radio.manage" });
   if (grantError) return <PageFrame className="ui-stack"><PageIntro title="Broadcasters" description="On-air roster administration." /><Notice tone="danger" role="alert">The broadcasters workspace is unavailable right now. Reload the page to try again.</Notice></PageFrame>;
-  if (!grants?.length) return <PageFrame className="ui-stack"><PageIntro title="Broadcasters" description="On-air roster administration." /><Notice tone="danger" role="alert">The radio.manage capability is required. No records are shown.</Notice></PageFrame>;
+  if (allowed !== true) return <PageFrame className="ui-stack"><PageIntro title="Broadcasters" description="On-air roster administration." /><Notice tone="danger" role="alert">The radio.manage capability is required. No records are shown.</Notice></PageFrame>;
 
   const { data: roster, error } = await db
     .from("broadcasters")

@@ -18,7 +18,7 @@ import { memberName, useAuth } from "../../src/stores/auth";
 import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
-import { WEB_TOOLS } from "../../src/features/admin/web-tools";
+import { webToolsFor } from "../../src/features/admin/web-tools";
 import { useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
@@ -92,21 +92,21 @@ function Dashboard() {
         </Section>
       ) : null}
 
-      {fullAdmin || owner ? (
+      {fullAdmin ? (
         <Section title="Broadcast">
           <View style={adminStyles.wrap}>
             {fullAdmin ? <Tile icon="radio-outline" label="Live studio" hint="Go live, pause, end, breaking ticker" tone="live" onPress={() => go("/admin/live")} /> : null}
             {fullAdmin ? <Tile icon="film-outline" label="Recordings" hint="Replays for “Watch again”" tone="info" onPress={() => go("/admin/recordings")} /> : null}
-            {owner ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} wide={!fullAdmin} /> : null}
+            {fullAdmin ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} /> : null}
           </View>
         </Section>
       ) : null}
 
-      {owner ? (
+      {fullAdmin ? (
         <Section title="People">
           <View style={adminStyles.wrap}>
-            <Tile icon="people-outline" label="Members" hint="Find, message, make staff or delete" tone="info" onPress={() => go("/admin/members")} />
-            <Tile icon="id-card-outline" label="Staff" hint="Roles, turn on or off, make a member again" tone="neutral" onPress={() => go("/admin/staff")} />
+            <Tile icon="people-outline" label="Members" hint={owner ? "Find, message, make staff or delete" : "Find and message members"} tone="info" onPress={() => go("/admin/members")} wide={!owner} />
+            {owner ? <Tile icon="id-card-outline" label="Staff" hint="Roles, turn on or off, make a member again" tone="neutral" onPress={() => go("/admin/staff")} /> : null}
           </View>
         </Section>
       ) : null}
@@ -121,7 +121,7 @@ function Dashboard() {
 
       <Section title="More tools on the website" note="Opens the full admin site. Sign in there once with the same account.">
         <Card>
-          {WEB_TOOLS.filter((tool) => can(capabilities, tool.capability)).map((tool, index) => (
+          {webToolsFor(capabilities).map((tool, index) => (
             <Pressable
               key={tool.href}
               onPress={() => { haptic.select(); void openInApp(siteLink(`/admin${tool.href}`)); }}

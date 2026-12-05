@@ -46,9 +46,10 @@ const label = "label ui-field";
 export default async function CareersPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const db = await createStaffClient();
-  const { data: grants, error: grantError } = await db.from("staff_capability_grants").select("capability").eq("capability", "careers.manage").limit(1);
+  // has_capability covers the owner, single grants and roles; the grants table alone missed everyone given access by a role.
+  const { data: allowed, error: grantError } = await db.rpc("has_capability", { p_capability: "careers.manage" });
   if (grantError) return <PageFrame className="ui-stack"><PageIntro title="Careers" description="Job postings and applications." /><Notice tone="danger" role="alert">The careers workspace is unavailable right now. Reload the page to try again.</Notice></PageFrame>;
-  if (!grants?.length) return <PageFrame className="ui-stack"><PageIntro title="Careers" description="Job postings and applications." /><Notice tone="danger" role="alert">The careers.manage capability is required. No records are shown.</Notice></PageFrame>;
+  if (allowed !== true) return <PageFrame className="ui-stack"><PageIntro title="Careers" description="Job postings and applications." /><Notice tone="danger" role="alert">The careers.manage capability is required. No records are shown.</Notice></PageFrame>;
 
   const [{ data: jobs, error }, { data: applications, error: appError }] = await Promise.all([
     db.from("job_postings").select("id,slug,title,department,location,employment_type,description,requirements,apply_by,status,revision").order("updated_at", { ascending: false }).limit(100),

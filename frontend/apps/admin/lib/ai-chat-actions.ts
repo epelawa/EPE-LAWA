@@ -36,7 +36,7 @@ type ArticleRow = { id: string; revision: number; published_version_id: string |
 
 async function primaryAdmin(): Promise<{ db: Staff; userId: string } | null> {
   const db = await createStaffClient();
-  const check = await db.rpc("staff_roles_authorized");
+  const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
   const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   const userId = session?.user?.id ?? null;

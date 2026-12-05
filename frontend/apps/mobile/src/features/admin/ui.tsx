@@ -111,14 +111,15 @@ export function AdminGate({ capability, children }: { capability?: AdminCapabili
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const access = useAdminMode((s) => s.access);
   const capabilities = useAdminMode((s) => s.capabilities);
-  const [checking, setChecking] = useState(access === "unknown");
+  const [checking, setChecking] = useState(access !== "yes");
   useEffect(() => {
-    if (access !== "unknown" && useAdminMode.getState().userId === userId) {
+    if (access === "yes" && useAdminMode.getState().userId === userId) {
       setChecking(false);
       return;
     }
+    // "No" or "unknown": ask the database again (someone just made staff gets in straight away).
     setChecking(true);
-    void useAdminMode.getState().check(userId).finally(() => setChecking(false));
+    void useAdminMode.getState().check(userId, { force: access === "no" }).finally(() => setChecking(false));
   }, [access, userId]);
   if (checking) {
     return (

@@ -123,8 +123,8 @@ async function sendAlert(body: Record<string, unknown>) {
   const push = body.push === true;
   if (!title || title.length > 140 || !text || text.length > 1000) return { ok: false, message: "Write a title (up to 140 characters) and a message (up to 1,000)." };
   if (!inApp && !push) return { ok: false, message: "Choose at least one way to send it." };
-  const authorized = await db.rpc("staff_roles_authorized");
-  if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a role administrator can message everyone." };
+  const authorized = await db.rpc("staff_full_admin");
+  if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a Super admin can message everyone." };
   const link = cleanAppLink(str(body, "url", 400));
   let members = -1;
   if (inApp) {

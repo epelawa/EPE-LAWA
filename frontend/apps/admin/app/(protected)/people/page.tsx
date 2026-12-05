@@ -29,9 +29,10 @@ const ERROR_TEXT: Record<string, string> = {
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const db = await createStaffClient();
-  const { data: grants, error: grantError } = await db.from("staff_capability_grants").select("capability").eq("capability", "people.manage").limit(1);
+  // has_capability covers the owner, single grants and roles; the grants table alone missed everyone given access by a role.
+  const { data: allowed, error: grantError } = await db.rpc("has_capability", { p_capability: "people.manage" });
   if (grantError) return <PageFrame className="ui-stack"><PageIntro title="People" description="Who is Who profile administration." /><Notice tone="danger" role="alert">The people workspace is unavailable right now. Reload the page to try again.</Notice></PageFrame>;
-  if (!grants?.length) return <PageFrame className="ui-stack"><PageIntro title="People" description="Who is Who profile administration." /><Notice tone="danger" role="alert">The people.manage capability is required. No records are shown.</Notice></PageFrame>;
+  if (allowed !== true) return <PageFrame className="ui-stack"><PageIntro title="People" description="Who is Who profile administration." /><Notice tone="danger" role="alert">The people.manage capability is required. No records are shown.</Notice></PageFrame>;
 
   let query = db.from("people").select("id,full_name,preferred_name,community,community_note,biography,achievements,is_deceased,portrait_key,portrait_alt,portrait_credit,status,revision,published_at").is("deleted_at", null).order("updated_at", { ascending: false }).limit(100);
   if (p.q?.trim()) query = query.ilike("full_name", `%${p.q.trim().replace(/[,%]/g, " ")}%`);

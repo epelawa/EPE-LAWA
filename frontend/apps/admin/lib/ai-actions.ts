@@ -22,7 +22,7 @@ import type { AiJob } from "../../main/lib/ai/activity";
 /** Only the two primary administrators may steer the AI (same check as Roles and the Cron token). */
 async function primaryAdmin() {
   const db = await createStaffClient();
-  const check = await db.rpc("staff_roles_authorized");
+  const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
   const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   return { db, userId: session?.user?.id ?? null };

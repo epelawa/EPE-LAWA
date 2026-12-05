@@ -54,8 +54,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const db = await createStaffClient();
   let authorized = false;
-  { const { data, error } = await db.rpc("staff_roles_authorized"); authorized = !error && data === true; }
-  if (!authorized) return <PageFrame><PageIntro title="Settings" description="Maintenance control and workspace status are restricted to the primary administrator, or authorization could not be verified." /></PageFrame>;
+  { const { data, error } = await db.rpc("staff_full_admin"); authorized = !error && data === true; }
+  if (!authorized) return <PageFrame><PageIntro title="Settings" description="Maintenance control and workspace status are for the owner and Super admins, or authorization could not be verified." /></PageFrame>;
+  // Restoring owner authority is for the owner accounts themselves.
+  const ownerCheck = await db.rpc("staff_roles_authorized");
+  const owner = !ownerCheck.error && ownerCheck.data === true;
 
   let maintenance: {enabled:boolean; revision:number} | null = null;
   if (process.env.MAINTENANCE_GATE_ENABLED === "false") {
@@ -110,7 +113,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </div>
     </Panel>
 
-    <Panel className={styles.pause} data-on="false">
+    {owner ? <Panel className={styles.pause} data-on="false">
       <div className={styles.pauseArt} aria-hidden="true"><ShieldIcon size={30} /></div>
       <div className={styles.pauseBody}>
         <h2>Owner authority</h2>
@@ -125,7 +128,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </BusySubmit>
         </form>
       </div>
-    </Panel>
+    </Panel> : null}
 
     <section className={styles.readiness} aria-labelledby="readiness-heading">
       <SectionHeading

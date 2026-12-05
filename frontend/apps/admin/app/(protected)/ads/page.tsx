@@ -23,9 +23,10 @@ const STATUS: Record<string, { tone: "success" | "danger"; text: string }> = {
 export default async function AdsPage({ searchParams }: { searchParams: Promise<{ ads?: string }> }) {
   const params = await searchParams;
   const db = await createStaffClient();
-  const { data: grants, error: grantError } = await db.from("staff_capability_grants").select("capability").eq("capability", "advertising.manage").limit(1);
+  // has_capability covers the owner, single grants and roles; the grants table alone missed everyone given access by a role.
+  const { data: allowed, error: grantError } = await db.rpc("has_capability", { p_capability: "advertising.manage" });
   if (grantError) return <PageFrame className="ui-stack"><PageIntro title="Ads" description="Choose which businesses rotate in the public ad carousel." /><Notice tone="danger" role="alert">The ads workspace is unavailable right now. Reload the page to try again.</Notice></PageFrame>;
-  if (!grants?.length) return <PageFrame className="ui-stack"><PageIntro title="Ads" description="Choose which businesses rotate in the public ad carousel." /><Notice tone="danger" role="alert">The advertising.manage capability is required. No records are shown.</Notice></PageFrame>;
+  if (allowed !== true) return <PageFrame className="ui-stack"><PageIntro title="Ads" description="Choose which businesses rotate in the public ad carousel." /><Notice tone="danger" role="alert">The advertising.manage capability is required. No records are shown.</Notice></PageFrame>;
 
   const [{ data: slots, error: slotError }, { data: businesses, error: bizError }] = await Promise.all([
     db.from("business_ad_slots").select("id,business_id,position,is_active").order("position").order("created_at").limit(24),

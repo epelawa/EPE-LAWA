@@ -91,14 +91,23 @@ export function staffNavigation(canManageStaff: boolean): NavItem[] {
 }
 
 /**
- * Maps navigation items to required capabilities
+ * What each admin page needs: any one of the listed capabilities. Kept in step
+ * with the check each page makes on the server (and the database's own checks),
+ * so the menu only shows links a person can actually open.
+ *
+ * - "admin.access" pages are for full admins: the owner and Super admins.
+ * - "staff.roles.manage" pages are the owner's only (staff roles, staff
+ *   accounts, the danger zone); admin.access does not open them.
+ * - A page missing from this map is for full admins only.
  */
-const itemCapabilities: Record<string, string[]> = {
+export const itemCapabilities: Record<string, string[]> = {
   "/": [],
-  "/analytics": ["audit.read"],
-  "/newsroom": ["article.create", "article.review", "article.publish"],
+  "/dashboard": [],
+  "/analytics": ["article.publish", "business.review", "moderation.review"],
+  "/newsroom": ["article.create", "article.review", "article.publish", "article.unpublish"],
   "/newsroom/new": ["article.create"],
-  "/itan-ilu-mi/review": ["history.review", "article.create"],
+  "/newsroom/settings": ["article.publish"],
+  "/itan-ilu-mi/review": ["history.review"],
   "/radio": ["radio.manage"],
   "/broadcasters": ["radio.manage"],
   "/careers": ["careers.manage"],
@@ -107,64 +116,68 @@ const itemCapabilities: Record<string, string[]> = {
   "/moderation/comments": ["moderation.review"],
   "/business-review": ["business.review"],
   "/business-review/moderation": ["business.review"],
-  "/tourism": ["tourism.review", "article.publish"],
+  "/tourism": ["tourism.review"],
   "/map-corrections": ["map.review"],
   "/events": ["events.review", "article.publish"],
   "/people": ["people.manage"],
-  "/ads": ["advertising.manage", "article.publish"],
+  "/ads": ["advertising.manage"],
   "/live": ["admin.access"],
   "/appeals": ["moderation.review"],
   "/support": ["moderation.review"],
-  "/members": ["staff.manage"],
-  "/users": ["staff.manage"],
-  "/roles": ["staff.roles.manage"],
-  "/broadcast": ["staff.manage"],
-  "/site-pages": ["staff.manage", "site.content"],
-  "/legal-pages": ["staff.manage", "site.content"],
-  "/media": ["staff.manage"],
-  "/backups": ["staff.manage"],
-  "/storage": ["staff.manage"],
-  "/settings": ["staff.manage"],
-  "/settings/cron": ["staff.manage"],
+  "/media": ["site.content"],
+  "/site-pages": ["site.content"],
+  "/legal-pages": ["site.content"],
+  "/backups": ["backup.read", "backup.create", "backup.restore"],
   "/emails": ["audit.read"],
   "/app-problems": ["audit.read"],
-  "/dashboard": [],
+  "/settings/cron": ["audit.read"],
+  "/members": ["admin.access"],
+  "/broadcast": ["admin.access"],
+  "/storage": ["admin.access"],
+  "/settings": ["admin.access"],
+  "/ai-scheduler": ["admin.access"],
+  "/ai-chat": ["admin.access"],
+  "/ai-processes": ["admin.access"],
+  "/logs": ["admin.access"],
+  "/users": ["staff.roles.manage"],
+  "/roles": ["staff.roles.manage"],
   "/danger": ["staff.roles.manage"],
 };
 
-/**
- * Whether a staff member may open an admin page. Super admins and the owner
- * (admin.access) open everything. Everyone else opens the pages their role
- * covers; a page that is not in the map above is for full admins only. The
- * database still checks every read and change on its own.
- */
-export function routeAllowed(route: string | null | undefined, capabilities: string[]): boolean {
-  if (capabilities.includes("admin.access")) return true;
-  if (!route) return false;
+function routePath(route: string): string {
   let path = route.split(/[?#]/)[0] || "/";
   if (path === "/admin") path = "/";
   else if (path.startsWith("/admin/")) path = path.slice("/admin".length);
   if (path.length > 1) path = path.replace(/\/+$/, "");
+  return path;
+}
+
+/**
+ * Whether a staff member may open an admin page. The owner opens everything;
+ * Super admins (admin.access) everything except the owner's pages; everyone
+ * else the pages their role covers. The database still checks every read and
+ * change on its own.
+ */
+export function routeAllowed(route: string | null | undefined, capabilities: string[]): boolean {
+  if (!route) return false;
+  const path = routePath(route);
   if (path === "/") return true;
   const match = Object.keys(itemCapabilities)
     .filter((key) => key !== "/" && (path === key || path.startsWith(`${key}/`)))
     .sort((a, b) => b.length - a.length)[0];
-  if (!match) return false;
-  const needed = itemCapabilities[match];
-  return needed.length === 0 || needed.some((capability) => capabilities.includes(capability));
+  const needed = match ? itemCapabilities[match] : ["admin.access"];
+  if (needed.length === 0) return true;
+  if (needed.includes("staff.roles.manage")) return capabilities.includes("staff.roles.manage");
+  if (capabilities.includes("admin.access")) return true;
+  return needed.some((capability) => capabilities.includes(capability));
 }
 
+/** Only the links this person can open: the menu is their role's menu, not the full list. */
 export function filterNavigationByCapabilities(
   items: NavItem[],
   capabilities: string[]
 ): NavItem[] {
-  const hasAllCapabilities = capabilities.includes("admin.access");
-  if (hasAllCapabilities) return items;
-  return items.filter((item) => {
-    const requiredCaps = itemCapabilities[item.href] || [];
-    if (requiredCaps.length === 0) return true;
-    return requiredCaps.some((cap) => capabilities.includes(cap));
-  });
+  return items.filter((item) => item.external || routeAllowed(item.href, capabilities));
 }
 
 export function groupedNavigation(items: NavItem[]): NavSection[] {

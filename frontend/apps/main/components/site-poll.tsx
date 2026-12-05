@@ -7,7 +7,7 @@ type ResultRow = { option_id: string; label: string; votes: number };
 /**
  * The poll is optional homepage content. Any configuration, network or query failure hides it
  * instead of escalating to the route error boundary, which would blank the entire homepage.
- * Only public data is read here, so the homepage stays cached; voting refreshes it.
+ * Only public data is read here, so the homepage stays cached; a vote returns fresh totals to the card.
  */
 export default async function SitePoll() {
   try {

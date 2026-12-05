@@ -22,7 +22,7 @@ export const maxDuration = 300;
 type Job = { id: string; kind: string; scope: string; status: string; progress: string | null; stats: Record<string, unknown>; started_at: string; finished_at: string | null };
 
 const messages: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
-  denied: { tone: "danger", text: "Only the primary administrators can clean or compress storage." },
+  denied: { tone: "danger", text: "Only the owner and Super admins can clean or compress storage." },
   failed: { tone: "danger", text: "The job could not be started. Try again." },
   busy: { tone: "warning", text: "Another storage job is still running. Wait for it to finish below." },
   confirm: { tone: "warning", text: "Removal was not confirmed, so nothing was deleted." },
@@ -59,10 +59,10 @@ function bucketTotal(inventory: Inventory): number {
 
 export default async function StoragePage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="Storage" description="Database and file storage." />
-      <EmptyPanel title={access.error ? "Access could not be verified" : "Primary administrators only"} description="Storage cleanup deletes files, so only the primary administrators can use it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title={access.error ? "Access could not be verified" : "Owner and Super admins only"} description="Storage cleanup deletes files, so only the owner and Super admins can use it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   const { result } = await searchParams;

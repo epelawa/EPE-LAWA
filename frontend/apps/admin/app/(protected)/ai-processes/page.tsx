@@ -71,10 +71,10 @@ function Details({ row }: { row: Activity }) {
 
 export default async function AiProcessesPage({ searchParams }: { searchParams: Promise<{ day?: string; job?: string; outcome?: string; result?: string }> }) {
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="AI processes" description="Audit of everything the AI did." />
-      <EmptyPanel title={access.error ? "Access could not be verified" : "Primary administrators only"} description="The AI audit is restricted to the primary administrators." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title={access.error ? "Access could not be verified" : "Owner and Super admins only"} description="The AI audit is for the owner and Super admins." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   const params = await searchParams;

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { AppState } from "react-native";
 import { useAuth } from "../../stores/auth";
 import { navigateWhenReady } from "../../lib/pending-navigation";
 import { useAdminMode } from "./mode";
@@ -35,6 +36,17 @@ export function AdminLaunch() {
       if (allowed && startInAdmin) navigateWhenReady("/admin", `admin-launch:${userId}`);
     });
   }, [userId, loaded]);
+
+  // Coming back to the app asks again (rate-limited in check()), so a role given or
+  // taken away while the app was in the background shows up without a restart.
+  useEffect(() => {
+    if (!userId) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void useAdminMode.getState().check(userId).then((allowed) => { if (allowed) wireOfflineQueue(); });
+    });
+    return () => subscription.remove();
+  }, [userId]);
 
   return null;
 }

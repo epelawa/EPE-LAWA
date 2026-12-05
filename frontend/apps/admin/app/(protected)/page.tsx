@@ -118,7 +118,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     { label: "Tourism", detail: "Places to visit sent in by readers.", category: "Community", href: "/tourism", icon: "people", allowed: capabilities["tourism.review"] === true },
     { label: "Broadcasters", detail: "Radio presenters and their shows.", category: "Radio", href: "/broadcasters", icon: "radio", allowed: capabilities["radio.manage"] === true },
     { label: "Site pages", detail: "About, contact and other page text.", category: "Website", href: "/site-pages", icon: "news", allowed: capabilities["site.content"] === true || capabilities["staff.manage"] === true },
-    { label: "Members", detail: "Find members, make staff or delete accounts.", category: "People", href: "/members", icon: "people", allowed: capabilities["staff.manage"] === true },
+    { label: "Members", detail: "Find and message members; the owner can make staff or delete accounts.", category: "People", href: "/members", icon: "people", allowed: capabilities["admin.access"] === true },
     { label: "Backups", detail: "Save or restore a copy of the website data.", category: "System", href: "/backups", icon: "database", allowed: capabilities["backup.read"] === true },
   ];
   const visibleWorkflows = workflows.filter((workflow) => workflow.allowed);
