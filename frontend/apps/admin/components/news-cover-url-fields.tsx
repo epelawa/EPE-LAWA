@@ -1,6 +1,6 @@
 "use client";
 
-import { compressFileInput } from "@epelawa/image-optimizer/browser";
+import { compressFileInputBeforeSubmit } from "@epelawa/image-optimizer/browser";
 import { useEffect, useRef, useState } from "react";
 import BrandedDialog from "./branded-dialog";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
@@ -88,7 +88,7 @@ export default function NewsCoverUrlFields({ idPrefix, initial = {}, uploadAvail
                   const file = input.files?.[0] ?? null;
                   releaseUploadPreview();
                   // The cover is shrunk to WebP on this device before the story is saved.
-                  if (file) void compressFileInput(input).then((sent) => { if (sent && sent !== file) setUploadName(sent.name); });
+                  if (file) void compressFileInputBeforeSubmit(input).then((sent) => { if (sent && sent !== file) setUploadName(sent.name); });
                   if (file) {
                     previewBlob.current = URL.createObjectURL(file);
                     setUploadPreview(previewBlob.current);

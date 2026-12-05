@@ -11,13 +11,13 @@ EPE LAWA is a complete digital home for Epe Division, Lagos State. It has three 
 - The admin area, where the owner and staff run everything: writing and publishing, going live, moderating, answering help requests, managing staff, backups and settings. It works on the website and inside the Android app.
 - The EPE LAWA Android app, which has everything readers get on the website plus extras that only a phone can do: Map AI with voice, weather, emergency help, offline reading, push alerts and a Data Saver.
 
-All planned work is finished and live on the website. The Android app is ready for release. The final app build has been started in two forms: an AAB file for the Google Play Store and an APK file that installs directly on a phone.
+All planned work is finished and live on the website. The Android app is ready for release. The final app files (an AAB file for the Google Play Store and an APK file that installs directly on a phone) are made when the owner approves the release; the first attempt did not finish the Play Store file, so both will be built again together at that point.
 
 | Part | Status |
 |---|---|
 | Public website (epelawa.com) | Live |
 | Admin area (website) | Live |
-| Android app | Final build started (Play Store file + direct-install file) |
+| Android app | Ready; final files are built when the owner approves the release |
 | Admin inside the app | Included in the app build |
 | Automatic backups | Every night, kept for 30 days |
 | Automated quality checks | All passing |
@@ -25,6 +25,8 @@ All planned work is finished and live on the website. The Android app is ready f
 ## 2. The public website
 
 The website is built for people on phones first, loads quickly on slow connections, and works in English with a Yoruba option. Every page shows a clear message when there is nothing to show yet or when something cannot load, instead of a blank screen.
+
+Public pages are kept ready in a fast shared copy, so they open quickly and keep hosting costs low. When staff publish or change something, the pages that show it update on the next visit. Search results and lists such as the Village Square refresh within about a minute; conversations themselves are always live. Photos are made smaller on the phone or laptop before they are sent.
 
 ### News
 
@@ -107,23 +109,30 @@ The owner and staff manage everything from the admin area on the website. Most d
 
 ### Staff and roles
 
-The owner can make any verified member a staff member, change their role, or make them a normal member again, on the website or in the app. Each role sees only its own tools:
+The owner can make any verified member a staff member, change their role, or make them a normal member again, on the website or in the app. Each role sees only its own tools, and its menu shows only the pages it can open:
 
 | Role | What they can do |
 |---|---|
-| Owner and Super admin | Everything. |
+| Owner | Everything, including the owner-only tools below. |
+| Super admin | Everything except the owner-only tools: all desks, members, broadcasts, backups, storage, activity logs, email reports, the AI assistant and settings. |
 | Editor | Write, review, publish and unpublish news; edit site pages. |
 | News reviewer | Review and unpublish news. |
-| Support | Moderation, reports, appeals and help requests. |
+| Support | Moderation, reports, appeals and help requests (support tickets). |
 | Business admin | Business reviews and adverts. |
 | Community manager | Events, map, history, tourism and Who is Who. |
 | Radio manager | Radio programmes and schedule. |
 
 ### Owner-only tools
 
+- Make members staff, change or remove staff roles, and manage staff accounts.
 - Delete any member account. Their posts stay on the site without their name.
 - Danger zone: delete all files, all backups, all news, or all content at once. Accounts, staff, roles and settings are always kept. Each button asks the owner to type a confirmation phrase.
-- Backups, storage usage, activity logs, email delivery reports and the AI assistant settings.
+- Restore the owner's own access if it is ever lost, and the timer key used by the automatic jobs.
+
+### Owner and Super admin tools
+
+- Members list and messages to members, broadcasts and alerts to everyone.
+- Backups, storage usage, activity logs, email delivery reports, maintenance mode and the AI assistant settings.
 - App problems: a list of errors people ran into in the app or on the website, sent automatically without anyone's name, email or account.
 
 ### Works with weak internet
@@ -147,7 +156,7 @@ Several things run by themselves so the site stays fresh and safe without daily 
 
 - Every action is checked by the database itself, not only by the screen, so staff can only do what their role allows.
 - Staff sign-ins are kept separate from member sign-ins and time out after inactivity. Admin actions, sign-ins and devices are logged.
-- Forms are protected against spam and repeated attempts.
+- Forms, search and other busy features are protected against spam and repeated attempts.
 - No advertising or tracking scripts are used on the website or in the app.
 - Error reports are not linked to anyone's name, email or account; things that look personal (emails, phone numbers, passwords) are removed before saving, and reports are deleted after two months by a daily clean-up.
 - The app's signing keys are stored securely with the build service, never in the code.
@@ -168,7 +177,7 @@ Every change is checked automatically before it goes live:
 
 ## 8. Android app release
 
-- Two files are produced from the same final version: an AAB file for the Google Play Store, and an APK file that can be sent and installed directly on Android phones.
+- Two files will be produced from the same final version when the owner approves the release: an AAB file for the Google Play Store, and an APK file that can be sent and installed directly on Android phones.
 - Both are signed with the same EPE LAWA key, so a phone that installed the APK can later update from the Play Store.
 - The app has not been submitted to the Play Store yet; that is done when the owner is ready.
 

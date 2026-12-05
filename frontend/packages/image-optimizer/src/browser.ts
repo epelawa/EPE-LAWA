@@ -132,3 +132,40 @@ export async function compressFileInput(input: HTMLInputElement, maxSide = UPLOA
     return input.files?.[0] === file ? file : null;
   }
 }
+
+const pendingByForm = new WeakMap<HTMLFormElement, Set<Promise<unknown>>>();
+
+/**
+ * Compress the picked photo and hold its form until that is done. Pressing Save
+ * while a photo is still being made smaller would otherwise send the original
+ * (often too large) file. The press is kept and the form is sent automatically,
+ * with the smaller photo, as soon as compression finishes.
+ */
+export function compressFileInputBeforeSubmit(input: HTMLInputElement, maxSide = UPLOAD_MAX_SIDE, maxBytes = UPLOAD_MAX_BYTES): Promise<File | null> {
+  const work = compressFileInput(input, maxSide, maxBytes);
+  const form = input.form;
+  if (!form) return work;
+  let pending = pendingByForm.get(form);
+  if (!pending) {
+    const set = new Set<Promise<unknown>>();
+    pending = set;
+    pendingByForm.set(form, set);
+    // Capture phase on the form itself: runs before React's form handling and,
+    // when stopped, never reaches it.
+    form.addEventListener("submit", (event) => {
+      if (set.size === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const submitter = (event as SubmitEvent).submitter ?? null;
+      void Promise.allSettled([...set]).then(() => {
+        if (!form.isConnected) return;
+        if (typeof form.requestSubmit === "function") form.requestSubmit(submitter instanceof HTMLElement && submitter.isConnected ? submitter : undefined);
+        else form.submit();
+      });
+    }, true);
+  }
+  const tracked = pending;
+  tracked.add(work);
+  void work.finally(() => tracked.delete(work)).catch(() => undefined);
+  return work;
+}

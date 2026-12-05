@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { compressFileInput } from "@epelawa/image-optimizer/browser";
+import { compressFileInputBeforeSubmit } from "@epelawa/image-optimizer/browser";
 import BrandedDialog from "./branded-dialog";
 import styles from "./upload-modal-field.module.css";
 
@@ -46,7 +46,7 @@ export default function UploadModalField({
               // Photos are shrunk on this device before the form is sent (faster upload, less server work).
               if (!file.type.startsWith("image/")) { setPreparing(false); return; }
               setPreparing(true);
-              void compressFileInput(input)
+              void compressFileInputBeforeSubmit(input)
                 .then((sent) => { if (sent && latest.current === file) setFileName(sent.name); })
                 .finally(() => { if (latest.current === file) setPreparing(false); });
             }} data-autofocus />

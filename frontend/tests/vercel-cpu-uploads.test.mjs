@@ -156,8 +156,8 @@ test("admin and member image pickers shrink photos in the browser before upload"
   assert.match(browser, /new DataTransfer\(\)/);
   assert.match(read("frontend/packages/image-optimizer/package.json"), /"\.\/browser"/);
   assert.match(read("frontend/apps/main/lib/client-image.ts"), /from "@epelawa\/image-optimizer\/browser"/);
-  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /compressFileInput\(/);
-  assert.match(read("frontend/apps/admin/components/news-cover-url-fields.tsx"), /compressFileInput\(/);
+  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /compressFileInputBeforeSubmit\(/);
+  assert.match(read("frontend/apps/admin/components/news-cover-url-fields.tsx"), /compressFileInputBeforeSubmit\(/);
 });
 
 test("the storage desk lists uploaded photos that no page uses", () => {
@@ -220,4 +220,40 @@ test("forum lists are shared by every visitor; the member's parts load in the br
   assert.match(member, /^"use client";/);
   assert.match(member, /if \(!member\.signedIn\) \{ setState\(EMPTY\); return; \}/, "signed-out visitors make no extra requests");
   assert.match(read("frontend/apps/main/app/forum/thread/[slug]/page.tsx"), /supabase\.auth\.getUser\(\)/, "conversations stay live and personal");
+});
+
+test("pressing Save while a staff photo is still being shrunk waits, then sends the smaller photo", async () => {
+  const { compressFileInputBeforeSubmit } = await import("../packages/image-optimizer/src/browser.ts");
+  const listeners = [];
+  const submitted = [];
+  const form = {
+    isConnected: true,
+    addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }),
+    requestSubmit: (submitter) => submitted.push(submitter),
+  };
+  // No DataTransfer here, so compression resolves on the next tick with the same file.
+  const file = { name: "photo.jpg", type: "image/jpeg", size: 9_000_000 };
+  const input = { form, files: [file] };
+  const work = compressFileInputBeforeSubmit(input);
+  assert.equal(listeners.length, 1);
+  assert.equal(listeners[0].type, "submit");
+  assert.equal(listeners[0].capture, true, "runs before React's form handling");
+  const button = { isConnected: true };
+  globalThis.HTMLElement ??= class {};
+  Object.setPrototypeOf(button, globalThis.HTMLElement.prototype);
+  let prevented = false, stopped = false;
+  listeners[0].fn({ submitter: button, preventDefault: () => { prevented = true; }, stopImmediatePropagation: () => { stopped = true; } });
+  assert.equal(prevented && stopped, true, "the early press is held");
+  assert.equal(await work, file);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(submitted, [button], "sent once, with the same button, after compression");
+  // Nothing pending: a later press goes straight through.
+  let later = false;
+  listeners[0].fn({ submitter: button, preventDefault: () => { later = true; }, stopImmediatePropagation: () => {} });
+  assert.equal(later, false);
+  compressFileInputBeforeSubmit(input);
+  assert.equal(listeners.length, 1, "one listener per form");
+  for (const field of ["upload-modal-field.tsx", "news-cover-url-fields.tsx"]) {
+    assert.match(read(`frontend/apps/admin/components/${field}`), /compressFileInputBeforeSubmit\(input\)/, field);
+  }
 });
