@@ -4,7 +4,7 @@ import { MapPinIcon } from "../icons";
 import BusinessLogo from "./business-logo";
 import { BadgeCheckIcon, StarIcon } from "./business-icons";
 import { businessHref, type BusinessSummary } from "../../lib/business-directory";
-import { logoDisplayUrl as businessLogoUrl } from "../../lib/media-r2";
+import { logoDisplayUrl as businessLogoUrl } from "../../lib/media";
 import styles from "./business.module.css";
 
 /** Shown only when `published_businesses.is_verified` is true (a current desk verification exists). */

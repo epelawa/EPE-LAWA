@@ -23,3 +23,11 @@ export function publicMediaUrl(value: string | null | undefined): string | null 
     return null;
   }
 }
+
+/** Resolve a stored logo reference (R2 key or HTTPS URL) to a display URL. */
+export function logoDisplayUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.startsWith("https://")) return trimmed;
+  return publicMediaUrl(trimmed);
+}

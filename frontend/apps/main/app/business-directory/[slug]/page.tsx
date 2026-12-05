@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "../../../lib/supabase";
 import { publicMediaUrl } from "../../../lib/media";
-import { logoDisplayUrl as businessLogoUrl } from "../../../lib/media-r2";
+import { logoDisplayUrl as businessLogoUrl } from "../../../lib/media";
 import { pageMetadata } from "../../../lib/metadata";
 import { parseBusinessHours, hourRows, businessOpenNow } from "../../../lib/business-hours";
 import { SUMMARY_COLUMNS, directionsHref, directoryHref, safeWebsite, telHref, websiteLabel, whatsappHref, type BusinessSummary } from "../../../lib/business-directory";

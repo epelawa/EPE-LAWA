@@ -1,7 +1,6 @@
 import "server-only";
 
 import { optimizeUploadedImage, toExactArrayBuffer } from "@epelawa/image-optimizer/optimize";
-import { publicMediaUrl } from "./media";
 
 /**
  * Server-only Cloudflare R2 object writes for member-facing uploads
@@ -104,13 +103,9 @@ export async function storeAvatarDataUrl(dataUrl: string, stem = "avatar"): Prom
   return storeLogoDataUrl(dataUrl, stem, "media/avatars");
 }
 
-/** Resolve a stored logo reference (R2 key or HTTPS URL) to a display URL. */
-export function logoDisplayUrl(value: string | null | undefined): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (trimmed.startsWith("https://")) return trimmed;
-  return publicMediaUrl(trimmed);
-}
+// Display helper lives in ./media so public pages do not bundle the image
+// processing library just to show a logo.
+export { logoDisplayUrl } from "./media";
 
 export type SubmissionImage =
   | { state: "none" }

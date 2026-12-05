@@ -69,7 +69,7 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
       <ul className="ui-grid ui-grid--2 ui-list" aria-label="Epe photo references">
         <li className="ui-card ui-stack-sm">
           <figure className={styles.figure}>
-            <Image className={styles.photo} src="/epe-iberekodo-beach.jpg" alt="A sandy shoreline with water, sky and green plants in the foreground." width={2592} height={1456} sizes="(max-width: 640px) 100vw, 50vw" />
+            <Image className={styles.photo} src="/epe-iberekodo-beach.jpg" alt="A sandy shoreline with water, sky and green plants in the foreground." width={1600} height={899} sizes="(max-width: 640px) 100vw, 50vw" />
             <figcaption className={styles.caption}><a href="https://commons.wikimedia.org/wiki/File:Iberekodo_Beach,_Epe,_Lagos.jpg" rel="noreferrer">Iberekodo Beach, Epe, Lagos</a> · Photograph by Tarikhaldun · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license noreferrer">CC BY-SA 4.0</a> · <Link href="/photo-credits">Photo credits</Link></figcaption>
           </figure>
         </li>

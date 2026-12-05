@@ -7,6 +7,7 @@ Photographer: Tarikhaldun
 Source: https://commons.wikimedia.org/wiki/File:Iberekodo_Beach,_Epe,_Lagos.jpg
 License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
 License text: https://creativecommons.org/licenses/by-sa/4.0/
+Changes: resized to 1600 pixels wide for faster loading. No other edits.
 
 2) Wikimedia Commons file title: “Through Epe Mangrove”
 Photographer: Dotun55 (Adedotun Ajibade)
