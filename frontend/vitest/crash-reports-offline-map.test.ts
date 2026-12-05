@@ -36,3 +36,17 @@ describe("Map AI offline: saved answers that match", () => {
     expect(findSavedAnswers(list, "question saved")).toEqual([]);
   });
 });
+
+describe("error report scrubbing (quoted secrets)", () => {
+  it("hides quoted credential values but keeps ordinary error text", () => {
+    expect(scrub('{"password":"hunter2","user":"x"}')).toBe('{"password":"[secret]","user":"x"}');
+    expect(scrub("{'token': 'abc'}")).toBe("{'token': \"[secret]\"}");
+    expect(scrub('{"api_key":12345678}')).toBe('{"api_key":"[secret]"}');
+    expect(scrub("TypeError: cannot read 'key' of undefined")).toBe("TypeError: cannot read 'key' of undefined");
+    expect(scrub('{"code":"PGRST116"}')).toBe('{"code":"PGRST116"}');
+  });
+  it("tells the sender which reports to send again, by position", () => {
+    const reports = parseReports({ reports: [null, { platform: "web", message: "Error: a" }, { platform: "android", message: "Error: b" }] });
+    expect(reports.map((r) => r.index)).toEqual([1, 2]);
+  });
+});

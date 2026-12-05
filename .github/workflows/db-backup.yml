@@ -105,23 +105,36 @@ jobs:
         run: |
           set -euo pipefail
           CUTOFF=$(date -u -d "-${KEEP_DAYS} days" +%Y%m%dT%H%M%SZ)
+          # List first, as its own checked step: if listing fails, stop here and remove nothing.
+          LISTING=$(aws s3 ls "s3://${R2_BUCKET_PRIVATE}/db-backups/" --recursive --endpoint-url "$R2_ENDPOINT" --profile r2)
           # Folder names start with the UTC time, so a plain sort is oldest-first.
-          mapfile -t FOLDERS < <(aws s3 ls "s3://${R2_BUCKET_PRIVATE}/db-backups/" --endpoint-url "$R2_ENDPOINT" --profile r2 \
-            | awk '$1 == "PRE" { sub(/\/$/, "", $2); print $2 }' \
-            | grep -E '^[0-9]{8}T[0-9]{6}Z-run[0-9]+$' | sort)
-          TOTAL=${#FOLDERS[@]}
-          REMOVABLE=$(( TOTAL > KEEP_MIN ? TOTAL - KEEP_MIN : 0 ))
+          # (grep checks the name: the runner's awk has no {n} repeat counts.)
+          ALL=$(printf '%s\n' "$LISTING" \
+            | awk '{ split($4, p, "/"); if (p[1] == "db-backups") print p[2] }' \
+            | grep -E '^[0-9]{8}T[0-9]{6}Z-run[0-9]+$' | sort -u || true)
+          # Complete = a non-empty dump and its checksum, the pair a restore needs.
+          # Only complete backups count towards the minimum that is always kept.
+          COMPLETE=$(printf '%s\n' "$LISTING" | awk '
+            { split($4, p, "/"); name = p[2]; file = p[3]
+              if (p[1] != "db-backups" || name !~ /^[0-9]+T[0-9]+Z-run[0-9]+$/) next
+              if (file ~ /\.dump$/ && $3 > 0) dump[name] = 1
+              if (file ~ /\.dump\.sha256$/) sum[name] = 1 }
+            END { for (n in dump) if (n in sum) print n }' | grep -E '^[0-9]{8}T[0-9]{6}Z-run[0-9]+$' | sort || true)
+          PROTECTED=$(printf '%s\n' "$COMPLETE" | sed '/^$/d' | tail -n "$KEEP_MIN")
+          TOTAL=0
           REMOVED=0
-          for (( i = 0; i < REMOVABLE; i++ )); do
-            NAME="${FOLDERS[$i]}"
+          while IFS= read -r NAME; do
+            [ -n "$NAME" ] || continue
+            TOTAL=$(( TOTAL + 1 ))
+            if printf '%s\n' "$PROTECTED" | grep -qxF "$NAME"; then continue; fi
             STAMP="${NAME%%-run*}"
             if [[ "$STAMP" < "$CUTOFF" ]]; then
               aws s3 rm "s3://${R2_BUCKET_PRIVATE}/db-backups/${NAME}/" --recursive \
                 --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
               REMOVED=$(( REMOVED + 1 ))
             fi
-          done
-          echo "Kept $(( TOTAL - REMOVED )) backups, removed ${REMOVED} older than ${KEEP_DAYS} days."
+          done <<< "$ALL"
+          echo "Kept $(( TOTAL - REMOVED )) backups ($(printf '%s\n' "$COMPLETE" | sed '/^$/d' | wc -l) complete), removed ${REMOVED} older than ${KEEP_DAYS} days."
 
       - name: Clean up local dump
         if: always()

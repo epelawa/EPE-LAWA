@@ -7,8 +7,10 @@ import { createStaffClient } from "../../../lib/supabase";
 
 /** Clear one problem (id) or the whole list once it has been dealt with. */
 export async function clearProblems(form: FormData) {
-  const raw = String(form.get("id") ?? "");
-  const id = /^\d{1,18}$/.test(raw) ? Number(raw) : null;
+  const raw = form.get("id");
+  // No id clears the whole list; an id that is present but malformed must never do that.
+  if (raw !== null && !/^\d{1,15}$/.test(String(raw))) return await redirect(adminHref("/app-problems?cleared=failed"));
+  const id = raw === null ? null : Number(raw);
   const db = await createStaffClient();
   const { error } = await db.rpc("app_error_clear", { p_id: id });
   revalidatePath("/admin/app-problems");

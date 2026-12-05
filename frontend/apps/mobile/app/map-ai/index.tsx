@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { ScrollView } from "../../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -74,7 +74,10 @@ export default function MapAiScreen() {
   const sendRef = useRef<(q: string) => void>(() => undefined);
   // Offline: the question waits here and is asked by itself when the phone is back online.
   const offline = useOffline();
-  const [waiting, setWaiting] = useState<{ question: string; saved: SavedAnswer[] } | null>(null);
+  // It belongs to the conversation it was asked in; switching conversation cancels it.
+  const [waiting, setWaiting] = useState<{ question: string; conversationId: string } | null>(null);
+  // Worked out from the current history, so answers loaded after the question was asked still show.
+  const waitingSaved: SavedAnswer[] = useMemo(() => (waiting ? findSavedAnswers(history.conversations, waiting.question) : []), [waiting, history.conversations]);
   const voice = useVoiceQuestion(
     (text) => setDraft(text),
     (text) => sendRef.current(text),
@@ -131,6 +134,7 @@ export default function MapAiScreen() {
     setMessages([]);
     setError("");
     setDraft("");
+    setWaiting(null);
     setConversationId(newConversationId());
   };
 
@@ -143,6 +147,7 @@ export default function MapAiScreen() {
     setMessages(found.messages);
     setConversationId(found.id);
     setError("");
+    setWaiting(null);
     setHistoryOpen(false);
   };
 
@@ -182,19 +187,26 @@ export default function MapAiScreen() {
 
   useEffect(() => {
     if (offline || !waiting || streaming) return;
-    const question = waiting.question;
+    const { question, conversationId: askedIn } = waiting;
     setWaiting(null);
-    sendRef.current(question);
-  }, [offline, waiting, streaming]);
+    // Only ever sent into the conversation it was asked in.
+    if (askedIn === conversationId) sendRef.current(question);
+  }, [offline, waiting, streaming, conversationId]);
 
   const send = useCallback(
     async (question: string) => {
       const text = question.replace(/\s+/g, " ").trim().slice(0, 500);
       if (!text || streaming) return;
       if (!onlineManager.isOnline()) {
+        if (waiting) {
+          // One question waits at a time; this one stays in the box so it is not lost.
+          setDraft(text);
+          showToast("One question is already waiting. Cancel it first, or wait until you are back online.", { icon: "time-outline" });
+          return;
+        }
         setDraft("");
         setError("");
-        setWaiting({ question: text, saved: findSavedAnswers(useMapAiHistory.getState().conversations, text) });
+        setWaiting({ question: text, conversationId });
         return;
       }
       const history: AssistantTurn[] = [
@@ -259,7 +271,7 @@ export default function MapAiScreen() {
         setStreamText("");
       }
     },
-    [messages, streaming, location],
+    [messages, streaming, location, waiting, conversationId],
   );
 
   sendRef.current = (q: string) => void send(q);
@@ -458,10 +470,10 @@ export default function MapAiScreen() {
                 <AppText variant="small" tone="accent" style={styles.bold}>Cancel</AppText>
               </Pressable>
             </View>
-            {waiting.saved.length ? (
+            {waitingSaved.length ? (
               <>
                 <AppText variant="small" tone="muted">Meanwhile, from answers saved on this phone:</AppText>
-                {waiting.saved.map((item) => (
+                {waitingSaved.map((item) => (
                   <View key={`${item.conversationId}-${item.question}`} style={styles.savedAnswer}>
                     <AppText variant="small" style={styles.bold}>You asked: {item.question}</AppText>
                     <AppText variant="small" tone="soft" numberOfLines={8}>{plainAnswer(item.answer)}</AppText>

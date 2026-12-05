@@ -60,17 +60,21 @@ async function flush(): Promise<void> {
   sending = true;
   const batch = queue.slice(0, BATCH);
   try {
-    const result = await siteRequest<{ ok: boolean }>("/api/errors", {
+    const result = await siteRequest<{ ok?: boolean; retry?: unknown }>("/api/errors", {
       method: "POST",
       body: { reports: batch.map(({ at: _at, ...rest }) => rest) },
       timeoutMs: 10_000,
       source: "error_report",
     });
-    // Sent, or refused as malformed: either way do not send these again.
+    // Sent, or refused as malformed: either way do not send these again, except the
+    // ones the website says it could not save. Removal is by identity, so errors that
+    // arrived while this request was out are never dropped by mistake.
     if (result.ok || (result.status >= 400 && result.status < 500 && result.status !== 429)) {
-      queue = queue.slice(batch.length);
+      const retry = Array.isArray(result.data?.retry) ? result.data.retry : [];
+      const done = new Set(batch.filter((_report, index) => !retry.includes(index)));
+      queue = queue.filter((report) => !done.has(report));
       save();
-      if (queue.length) schedule();
+      if (queue.length && done.size) schedule();
     }
   } catch {
     // Offline or the website is busy: try again on the next start or error.

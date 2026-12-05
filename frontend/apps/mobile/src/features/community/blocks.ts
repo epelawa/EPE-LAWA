@@ -111,6 +111,9 @@ export function useBlockList(): { ids: ReadonlySet<string>; ready: boolean } {
     queryFn: () => fetchBlockedIds(userId as string),
     enabled: Boolean(userId),
     staleTime: 5 * 60_000,
+    // Runs even with no connection, so the copy saved on the phone is read at once
+    // (a failed lookup with no copy still ends as an error, and the screen opens).
+    networkMode: "always",
     select: (ids: string[]) => new Set(ids),
   });
   return { ids: userId && query.data ? query.data : EMPTY, ready: !userId || query.data !== undefined || query.isError };

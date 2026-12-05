@@ -1293,6 +1293,22 @@ test('crash reports: only the website server writes, the same error is counted, 
   assert.ok(listed.some((r) => r.message === 'Error: other fixture'));
   assert.match(await asFails(U.m1, 'select public.app_error_clear(null)') ?? '', /forbidden/);
   assert.equal((await as(U.admin, () => rows('select public.app_error_clear(null) n')))[0].n, 2);
+  // The daily purge removes reports older than two months, and only those.
+  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: old fixture', null, '/')");
+  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: new fixture', null, '/')");
+  await db.query("update public.app_error_reports set last_seen = now() - interval '61 days' where message = 'Error: old fixture'");
+  assert.match(await asFails(U.admin, 'select public.app_error_purge()') ?? '', /permission denied/);
+  assert.equal((await rows('select public.app_error_purge() n'))[0].n, 1);
+  assert.deepEqual((await rows("select message from public.app_error_reports where message like 'Error: % fixture'")).map((r) => r.message), ['Error: new fixture']);
+  await db.query("delete from public.app_error_reports");
+});
+
+test('live sweep retries: failed shutdowns stay eligible after a day, with a back-off time', async () => {
+  const cols = await rows("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'live_broadcasts' and column_name in ('ingest_off_attempts', 'ingest_off_next_at') order by 1");
+  assert.deepEqual(cols.map((r) => r.column_name), ['ingest_off_attempts', 'ingest_off_next_at']);
+  const src = (await rows("select prosrc from pg_proc where proname = 'live_sweep_dispatch'"))[0].prosrc;
+  assert.doesNotMatch(src, /interval '1 day'\s*\)/, 'no 24-hour cutoff on pending shutdowns');
+  assert.match(src, /ingest_off_next_at is null or ingest_off_next_at <= now\(\)/);
 });
 
 // --------------------------------------------------------------------------- staff roles and danger zone

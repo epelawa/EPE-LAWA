@@ -22,6 +22,7 @@ import {
   fetchHomePeople,
   fetchHomeTrending,
   fetchSquarePreview,
+  HOME_SQUARE_LIMIT,
 } from "../../../src/features/home/queries";
 import { useBlockList, withoutBlocked } from "../../../src/features/community/blocks";
 import { greeting, todayLabel } from "../../../src/lib/dates";
@@ -99,9 +100,12 @@ export default function HomeScreen() {
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
   // Latest stories ranked by views, comments and likes; re-ranked every 5 minutes while the app is open.
   const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending(), staleTime: 5 * 60 * 1000, refetchInterval: saver ? false : 5 * 60 * 1000 });
-  const square = useQuery({ queryKey: ["home", "square"], queryFn: () => fetchSquarePreview() });
+  // A few extra are fetched so the preview stays full when some come from members you blocked.
+  const square = useQuery({ queryKey: ["home", "square", "wide"], queryFn: () => fetchSquarePreview(10) });
   // Conversations started by members you blocked are left out here too.
   const blockList = useBlockList();
+  const visibleThreads = <T extends { author_id?: string | null }>(items: T[]): T[] => withoutBlocked(items, blockList.ids).slice(0, HOME_SQUARE_LIMIT);
+  const squareHasThreads = (square.data?.length ?? 0) > 0;
   const businesses = useQuery({ queryKey: ["home", "businesses"], queryFn: () => fetchFeaturedBusinesses() });
   const people = useQuery({ queryKey: ["home", "people"], queryFn: () => fetchHomePeople() });
 
@@ -253,10 +257,20 @@ export default function HomeScreen() {
         {/* Village Square */}
         <View style={styles.section}>
           <SectionHeader title="Village Square" actionLabel="Open" onAction={() => router.navigate("/(tabs)/square")} />
-          <Section state={square} ready={blockList.ready} isEmpty={(items) => withoutBlocked(items, blockList.ids).length === 0} empty={{ icon: "chatbubbles-outline", title: "The Square is quiet", note: "No one has started a conversation yet. Ask a question or share news from your street.", actionLabel: "Open the Square", onAction: () => router.navigate("/(tabs)/square") }}>
+          <Section
+            state={square}
+            ready={blockList.ready}
+            isEmpty={(items) => visibleThreads(items).length === 0}
+            empty={{ icon: "chatbubbles-outline",
+              title: squareHasThreads ? "Nothing new to show here" : "The Square is quiet",
+              note: squareHasThreads ? "The latest conversations are from members you blocked. Open the Square to see the rest." : "No one has started a conversation yet. Ask a question or share news from your street.",
+              actionLabel: "Open the Square",
+              onAction: () => router.navigate("/(tabs)/square"),
+            }}
+          >
             {(items) => (
               <View style={styles.list}>
-                {withoutBlocked(items, blockList.ids).map((thread) => (
+                {visibleThreads(items).map((thread) => (
                   <ThreadRow key={thread.id} thread={thread} />
                 ))}
               </View>

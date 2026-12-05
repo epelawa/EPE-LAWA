@@ -408,8 +408,9 @@ export default function ThreadScreen() {
   // Shape-checked: a malformed post from an old cache or the server is skipped, never a crash.
   const blockList = useBlockList();
   const blocked = blockList.ids;
-  // Until the block list is known every message is shown as hidden, never the other way round.
-  const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked).map((post) => (blockList.ready ? post : { ...post, blocked: true })), [thread.data?.posts, blocked, blockList.ready]);
+  // Messages only appear once the block list is known (loading rows until then), so a
+  // blocked member never flashes up and nobody else is wrongly shown as blocked.
+  const posts = useMemo(() => markBlocked(safePosts(thread.data?.posts), blocked), [thread.data?.posts, blocked]);
   const items = useMemo(() => withDaySeparators(posts.slice(1)), [posts]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -441,7 +442,7 @@ export default function ThreadScreen() {
       </View>
     );
   }
-  if (!thread.data) {
+  if (!thread.data || !blockList.ready) {
     return (
       <View style={[styles.screen, styles.pad, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
         <DetailHeader title="Discussion" />

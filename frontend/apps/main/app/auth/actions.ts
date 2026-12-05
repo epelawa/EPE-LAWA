@@ -17,6 +17,7 @@ import {
   sendExistingAccountNotice, sendPasswordChanged, sendPasswordReset, sendSignupVerification, sendWelcome, startSession,
 } from "../../lib/auth-email/service";
 import { safeAuthNext } from "../../lib/safe-auth-next";
+import { waitAtMost } from "../../lib/bounded-wait";
 export type { AuthState } from "../../lib/auth-otp";
 const genericError = "We couldn’t complete that request. Check your details and try again.";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -241,11 +242,7 @@ export async function signIn(_state: AuthState, data: FormData): Promise<AuthSta
     const userId = data.user?.id;
     if (userId) {
       // Safety net: make sure the profile exists before it is checked (never blocks sign-in).
-      try {
-        await supabase.rpc("ensure_my_profile");
-      } catch {
-        // Never blocks sign-in.
-      }
+      await waitAtMost(() => supabase.rpc("ensure_my_profile"));
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("user_id, deleted_at")
