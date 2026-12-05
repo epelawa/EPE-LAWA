@@ -12,7 +12,7 @@ import { OfflineBanner } from "../src/components/ui/offline-banner";
 import { MiniPlayer } from "../src/components/ui/mini-player";
 import { BlurTargetView } from "expo-blur";
 import { GlassTargetContext } from "../src/components/ui/glass";
-import { AnimatedSplash } from "../src/components/ui/animated-splash";
+import { LaunchVideo } from "../src/components/ui/launch-video";
 import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
@@ -66,7 +66,7 @@ installCrashGuard();
 // Send a short, anonymous copy of errors to the owner (Admin → App problems).
 startErrorReporting();
 
-// Keep the native splash up until the animated one is painted on top of it.
+// Keep the system splash up until the launch video (or its final frame) is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** Longest the launch animation waits for first data before revealing the app anyway. */
@@ -146,7 +146,7 @@ function AppShell({ children }: { children: ReactNode }) {
       {splashDone ? <NotificationPrompt /> : null}
       <DialogHost />
       <ShareSheetHost />
-      {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {
+      {splashDone ? null : <LaunchVideo ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {
             markAppStarted();
             setSplashDone(true);
           }} />}

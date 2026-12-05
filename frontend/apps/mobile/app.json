@@ -11,7 +11,7 @@
       "package": "com.epelawa.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F1F4FA"
+        "backgroundColor": "#0A1C3D"
       },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -130,7 +130,11 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#F1F4FA"
+          "backgroundColor": "#0A1C3D",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A1C3D"
+          }
         }
       ],
       [
