@@ -87,15 +87,22 @@ test("the auth store applies the inactivity rule before restoring a session", ()
   assert.match(auth, /watchActivity\(\);/);
 });
 
-test("Google sign-in is native on Android (ID token to Supabase) with a browser fallback", () => {
+test("Google sign-in is native on Android, with OAuth setup diagnostics and no Android browser fallback", () => {
   const google = mobile("src/features/auth/google.ts");
   assert.match(google, /signInWithIdToken\(\{ provider: "google", token: idToken \}\)/);
   assert.match(google, /Platform\.OS === "android" \? \(require\("@react-native-google-signin\/google-signin"\)/);
-  assert.match(google, /if \(native !== "unavailable"\) return native;\s+return signInWithGoogleInBrowser\(\);/);
+  assert.match(google, /if \(native === "signed_in" \|\| native === "cancelled"\) return native;/);
+  assert.match(google, /if \(Platform\.OS === "android"\) \{\s+throw new AppError/);
+  assert.match(google, /code === "10" \|\| code === "DEVELOPER_ERROR"/);
+  assert.match(google, /Google sign-in setup is incomplete for this Android app/);
+  assert.doesNotMatch(google, /In-app Google sign-in is unavailable on this build/);
+  assert.ok(google.indexOf('if (Platform.OS === "android")') < google.indexOf("return signInWithGoogleInBrowser()"), "Android errors must be raised before browser fallback");
   assert.match(google, /statusCodes\.SIGN_IN_CANCELLED/);
   assert.doesNotMatch(google, /client_secret|GOCSPX-/i, "no OAuth client secret in the app");
   const pkg = JSON.parse(mobile("package.json"));
   assert.ok(pkg.dependencies["@react-native-google-signin/google-signin"]);
+  const app = JSON.parse(mobile("app.json"));
+  assert.ok(app.expo.plugins.includes("@react-native-google-signin/google-signin"), "Expo must run the package config plugin during prebuild");
 });
 
 // ---- Sharing (item 4) -------------------------------------------------------

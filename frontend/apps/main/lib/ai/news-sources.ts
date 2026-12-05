@@ -1,21 +1,19 @@
 /**
- * The only outlets the AI desk may read. Each is an established newsroom with
- * named editors and a corrections policy; nothing else (blogs, aggregators,
- * social media, press-release wires) is ever fetched or cited. Hosts are
- * matched exactly (or as a subdomain of the listed domain) on every redirect.
+ * The AI desk reads only Epe- and Ibeju-Lekki-targeted newsroom feeds and the
+ * Epe-specific Lagos State Government search feed. Hosts are matched exactly
+ * (or as a subdomain of the listed domain) on every redirect.
  *
  * Owner's rule (turn 26): EPE LAWA covers Epe Division only — Epe and
  * Ibeju-Lekki local governments and their LCDAs (Epe, Eredo, Ikosi-Ejinrin,
  * Ibeju-Lekki, Lekki). No Lagos-wide, national or international news. Each
- * newsroom is read through its "Epe" and "Ibeju-Lekki" search feeds plus its
- * main feed, and only stories that are actually about a place in Epe Division
- * are ever considered.
+ * newsroom is read only through its place-specific search feeds. No general
+ * Lagos, Nigerian, international or social-media feed is used.
  */
 
 export type Desk = "epe" | "local" | "nigeria";
 
 /** Plain-English names for the admin page. */
-export const DESK_LABELS: Record<Desk, string> = { epe: "Epe Division searches", local: "Lagos State Government", nigeria: "Newsroom main feeds (Epe stories only)" };
+export const DESK_LABELS: Record<Desk, string> = { epe: "Epe Division searches", local: "Lagos State Government (Epe search)", nigeria: "Disabled — non-Epe sources removed" };
 export type Outlet = { id: string; name: string; feed: string; domains: string[]; desk: Desk; country: "NG" };
 
 type Newsroom = { id: string; name: string; base: string; domains: string[]; feed: string; search: boolean };
@@ -47,8 +45,6 @@ function searchFeed(base: string, term: string): string {
 
 export const NEWS_OUTLETS: readonly Outlet[] = [
   ...NEWSROOMS.flatMap((room) => (room.search ? EPE_SEARCH_TERMS.map((term) => ({ id: `${room.id}-${term.toLowerCase()}`, name: room.name, feed: searchFeed(room.base, term), domains: room.domains, desk: "epe" as const, country: "NG" as const })) : [])),
-  ...NEWSROOMS.map((room) => ({ id: room.id, name: room.name, feed: room.feed, domains: room.domains, desk: "nigeria" as const, country: "NG" as const })),
-  { id: "lagosgov", name: "Lagos State Government", feed: "https://lagosstate.gov.ng/feed/", domains: ["lagosstate.gov.ng"], desk: "local", country: "NG" },
   { id: "lagosgov-epe", name: "Lagos State Government", feed: "https://lagosstate.gov.ng/?s=Epe&feed=rss2", domains: ["lagosstate.gov.ng"], desk: "local", country: "NG" },
 ];
 

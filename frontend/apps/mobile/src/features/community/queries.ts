@@ -148,6 +148,12 @@ export async function replyToThread(threadId: string, userId: string, body: stri
   }
 }
 
+/** The database derives ownership from auth.uid(); clients cannot nominate an author. */
+export async function deleteOwnPost(postId: string): Promise<void> {
+  if (!postId) throw new AppError("invalid", "square_delete", { serverMessage: "That message could not be deleted." });
+  await run("square_delete", supabase().rpc("forum_member_post_delete", { p_post_id: postId }));
+}
+
 /** New threads go through the existing trusted RPC (rate limits live server-side). Returns the new slug. */
 export async function createThread(categoryId: string, title: string, body: string, poll: PollDraft | null = null): Promise<string> {
   const cleanTitle = title.trim();

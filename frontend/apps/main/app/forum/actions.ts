@@ -124,3 +124,16 @@ export async function reportPost(data: FormData) {
   revalidatePath(`/forum/thread/${slug}`);
   redirect(`/forum/thread/${encodeURIComponent(slug)}?reported=1`);
 }
+
+/** Delete only the authenticated member's own post; the RPC derives ownership from auth.uid(). */
+export async function deleteOwnPost(data: FormData) {
+  const slug = text(data, "thread_slug");
+  const postId = text(data, "post_id");
+  const next = slug ? `/forum/thread/${encodeURIComponent(slug)}` : "/forum";
+  const { supabase } = await memberClient(next);
+  if (!slug || !postId) redirect(`${next}?forum_error=${encodeURIComponent("That post could not be deleted.")}`);
+  const { error } = await supabase.rpc("forum_member_post_delete", { p_post_id: postId });
+  if (error) redirect(`${next}?forum_error=${encodeURIComponent("That post could not be deleted. It may already be removed.")}`);
+  revalidatePath(next);
+  redirect(`${next}?deleted=1`);
+}

@@ -7,13 +7,13 @@ import { formatLagosDateTime } from "../../../../lib/dates";
 import { publicMediaUrl } from "../../../../lib/media";
 import { pageMetadata } from "../../../../lib/metadata";
 import { EmptyPanel, Notice, PageFrame, StatusBadge } from "../../../../components/design-system";
-import { reportPost, voteInPoll } from "../../actions";
+import { deleteOwnPost, reportPost, voteInPoll } from "../../actions";
 import ReplyComposer from "../../reply-composer";
 import ReactionBar from "../../reaction-bar";
 import ForumReadPing from "../../read-ping";
 import styles from "../../forum.module.css";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ posted?: string; reported?: string; voted?: string; forum_error?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ posted?: string; reported?: string; voted?: string; deleted?: string; forum_error?: string }> };
 /** Link previews show the real discussion title (one small read; falls back to a generic card). */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -79,7 +79,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
       </div>
       <span className={styles.threadState}>{thread.state === "locked" ? <StatusBadge tone="warning">Locked</StatusBadge> : <StatusBadge tone="success">Open</StatusBadge>}</span>
     </nav>
-    <div className={`ui-stack-sm ${styles.threadNotices}`} aria-live="polite">{notice.posted ? <Notice role="status" tone="success">Your reply was posted.</Notice> : null}{notice.reported ? <Notice role="status" tone="success">Your report was submitted for moderator review.</Notice> : null}{notice.voted ? <Notice role="status" tone="success">Your vote was recorded.</Notice> : null}{notice.forum_error ? <Notice role="alert" tone="danger">{notice.forum_error}</Notice> : null}</div>
+    <div className={`ui-stack-sm ${styles.threadNotices}`} aria-live="polite">{notice.posted ? <Notice role="status" tone="success">Your reply was posted.</Notice> : null}{notice.reported ? <Notice role="status" tone="success">Your report was submitted for moderator review.</Notice> : null}{notice.voted ? <Notice role="status" tone="success">Your vote was recorded.</Notice> : null}{notice.deleted ? <Notice role="status" tone="success">Your message was removed.</Notice> : null}{notice.forum_error ? <Notice role="alert" tone="danger">{notice.forum_error}</Notice> : null}</div>
     {poll ? <section className={styles.pollCard} aria-labelledby="poll-question">
       <div><h2 id="poll-question">{poll.question}</h2><p className="ui-meta">{totalVotes} {totalVotes === 1 ? "vote" : "votes"} · totals only; ballots are private</p></div>
       {pollOpen && user && !hasVoted ? <form action={voteInPoll} className="ui-stack-sm"><input type="hidden" name="poll_id" value={poll.id} /><input type="hidden" name="thread_slug" value={thread.slug} /><fieldset className="ui-stack-sm"><legend className="sr-only">Choose one answer</legend>{(options ?? []).map((option) => <label key={option.id} className={styles.pollOption}><input type="radio" name="option_id" value={option.id} required />{option.label}</label>)}</fieldset><SubmitButton pendingLabel="Submitting…" className="btn-primary" useLegacyClasses>Submit vote</SubmitButton></form> : null}
@@ -107,6 +107,7 @@ export default async function ThreadPage({ params, searchParams }: Props) {
               <span className={styles.bubbleBody}>{post.body}</span>
               <span className={styles.bubbleFoot}><time dateTime={post.created_at}>{formatLagosDateTime(post.created_at)} Epe time</time></span>
               <ReactionBar postId={post.id} initialCount={reactionMap.get(post.id) ?? 0} signedIn={Boolean(user)} />
+              {own ? <form action={deleteOwnPost} className="ui-mt-2"><input type="hidden" name="post_id" value={post.id} /><input type="hidden" name="thread_slug" value={thread.slug} /><SubmitButton pendingLabel="Deleting…" className="btn-ghost" useLegacyClasses>Delete my message</SubmitButton></form> : null}
               {user ? <details className={styles.bubbleReport}><summary>Report</summary><form action={reportPost} className="ui-stack-sm"><input type="hidden" name="post_id" value={post.id} /><input type="hidden" name="thread_slug" value={thread.slug} /><div className="ui-field"><label className="label" htmlFor={`reason-${post.id}`}>Reason</label><select className="input" id={`reason-${post.id}`} name="reason" required><option value="">Choose a reason</option><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="hate">Hate</option><option value="misinformation">Misinformation</option><option value="privacy">Privacy concern</option><option value="other">Other</option></select></div><div className="ui-field"><label className="label" htmlFor={`note-${post.id}`}>Note (optional)</label><textarea className="input" id={`note-${post.id}`} name="note" maxLength={1000} rows={3} /></div><SubmitButton pendingLabel="Reporting…" className="btn-secondary" useLegacyClasses>Submit report</SubmitButton></form></details> : null}
             </div>
           </>}
