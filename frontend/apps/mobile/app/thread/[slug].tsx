@@ -31,7 +31,7 @@ import { useAuthGate } from "../../src/lib/auth-intent";
 import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
-import { BLOCKS_QUERY_KEY, blockMember, markBlocked, useBlockedIds } from "../../src/features/community/blocks";
+import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockedIds } from "../../src/features/community/blocks";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
@@ -743,7 +743,9 @@ export default function ThreadScreen() {
                   if (!ok) return;
                   try {
                     await blockMember(userId, memberId);
-                    await client.invalidateQueries({ queryKey: BLOCKS_QUERY_KEY });
+                    // Hidden straight away, even if the refetch below fails.
+                    rememberBlock(client, userId, memberId);
+                    void client.invalidateQueries({ queryKey: BLOCKS_QUERY_KEY });
                     haptic.success();
                     showToast(`${post.author.name} is blocked`, { icon: "ban-outline" });
                   } catch (error) {

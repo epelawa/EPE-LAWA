@@ -3,7 +3,8 @@
  * A block is private: the other member is never told. Their discussions and
  * messages are hidden for the blocker only; reports remain the moderators' route.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { readJson, writeJson } from "../../lib/storage";
 import { useAuth } from "../../stores/auth";
 import { AppError } from "../../lib/errors";
 import { rows, run, supabase } from "../../lib/supabase";
@@ -12,10 +13,30 @@ export const BLOCKS_QUERY_KEY = ["square", "blocks"] as const;
 
 export type BlockedMember = { id: string; name: string; handle: string | null; blocked_at: string };
 
-/** Ids of members this person has blocked (empty for guests). */
-export async function fetchBlockedIds(): Promise<string[]> {
-  const list = await rows<{ blocked_id: string }>("square_blocks", supabase().from("member_blocks").select("blocked_id").limit(500));
-  return list.map((row) => row.blocked_id).filter((id) => typeof id === "string");
+const CACHE_FILE = "square-blocks.v1";
+type BlockCache = { userId: string | null; ids: string[] };
+
+/**
+ * Ids of members this person has blocked. The last good list is kept on the
+ * phone, so a failed lookup (offline, weak signal) never shows blocked
+ * members again; with no copy at all the error is passed on and retried.
+ */
+export async function fetchBlockedIds(userId: string): Promise<string[]> {
+  try {
+    const list = await rows<{ blocked_id: string }>("square_blocks", supabase().from("member_blocks").select("blocked_id").limit(500));
+    const ids = list.map((row) => row.blocked_id).filter((id) => typeof id === "string");
+    void writeJson(CACHE_FILE, { userId, ids } satisfies BlockCache).catch(() => undefined);
+    return ids;
+  } catch (error) {
+    const cached = await readJson<BlockCache>(CACHE_FILE, { userId: null, ids: [] }).catch(() => null);
+    if (cached && cached.userId === userId && Array.isArray(cached.ids)) return cached.ids.filter((id) => typeof id === "string");
+    throw error;
+  }
+}
+
+/** Put a new block into the cache at once (no wait for the refetch). */
+export function rememberBlock(client: QueryClient, userId: string, memberId: string): void {
+  client.setQueryData<string[]>([...BLOCKS_QUERY_KEY, userId], (old) => (old?.includes(memberId) ? old : [...(old ?? []), memberId]));
 }
 
 /** Blocked members with names, for Account → Blocked members. */
@@ -68,7 +89,7 @@ export function useBlockedIds(): ReadonlySet<string> {
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const query = useQuery({
     queryKey: [...BLOCKS_QUERY_KEY, userId],
-    queryFn: fetchBlockedIds,
+    queryFn: () => fetchBlockedIds(userId as string),
     enabled: Boolean(userId),
     staleTime: 5 * 60_000,
     select: (ids: string[]) => new Set(ids),

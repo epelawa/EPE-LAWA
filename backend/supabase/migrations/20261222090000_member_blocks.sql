@@ -42,6 +42,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Re-blocking someone already blocked is not a new block (the insert then hits the primary key).
+  if exists (select 1 from public.member_blocks where blocker_id = new.blocker_id and blocked_id = new.blocked_id) then
+    return new;
+  end if;
   if (select count(*) from public.member_blocks where blocker_id = new.blocker_id) >= 500 then
     raise exception 'block_limit' using errcode = 'P0001';
   end if;

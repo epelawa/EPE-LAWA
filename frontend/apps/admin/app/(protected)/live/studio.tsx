@@ -109,13 +109,14 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
   const [alert, setAlert] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [viewer, setViewer] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  // 0 until mounted, so the server and browser render the same timer (no hydration mismatch).
+  const [now, setNow] = useState(0);
   const wakeLock = useRef<{ release: () => Promise<void> } | null>(null);
   const ending = useRef(false);
 
   const camera = broadcast?.source === "camera";
   const status = broadcast?.status ?? null;
-  const elapsed = broadcast?.startedAt ? Math.max(0, (now - Date.parse(broadcast.startedAt)) / 1000) : 0;
+  const elapsed = now && broadcast?.startedAt ? Math.max(0, (now - Date.parse(broadcast.startedAt)) / 1000) : 0;
   const limit = (broadcast?.maxMinutes ?? 90) * 60;
   const onAir = status === "live" || status === "paused";
 
@@ -127,6 +128,7 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
   }, []);
 
   useEffect(() => {
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
@@ -521,7 +523,7 @@ export default function Studio({ broadcast, configured, encoderConnected, side }
               {showViewer ? <span className={styles.tag}>Viewer view</span> : cameraLive ? <span className={styles.tag}>Your camera</span> : null}
             </div>
             <div className={styles.overlayBottom}>
-              {onAir ? <span className={`${styles.timer} ${nearLimit ? styles.timerWarn : ""}`} suppressHydrationWarning>{clock(elapsed)} / {clock(limit)}</span> : null}
+              {onAir ? <span className={`${styles.timer} ${nearLimit ? styles.timerWarn : ""}`}>{clock(elapsed)} / {clock(limit)}</span> : null}
               {onAir ? <span className={styles.tag}>♥ {broadcast?.likes ?? 0}</span> : null}
               {cameraLive && !showViewer ? <MicMeter stream={stream} /> : null}
             </div>

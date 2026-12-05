@@ -278,14 +278,18 @@ export async function disablePushDevice(session: Session | null): Promise<void> 
  */
 export async function releaseMemberDevice(session: Session | null): Promise<void> {
   if (!session) return;
+  // Released even when notifications were switched off later (the row may still exist).
+  // On timeout the request is aborted, so a late cleanup can't remove a fresh sign-in's row.
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const work = (async () => {
-    const permission = await pushPermission();
-    if (!permission.granted) return;
     const token = await expoPushToken();
-    if (!token) return;
-    await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_release" });
+    if (!token || abort.signal.aborted) return;
+    await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_release", timeoutMs: 4000, signal: abort.signal });
   })().catch(() => undefined);
-  await Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, 4000))]);
+  await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, 4000)))]);
+  if (timer) clearTimeout(timer);
+  abort.abort();
 }
 
 /** For diagnostics in Account: where registrations are sent. */
