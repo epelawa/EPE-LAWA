@@ -302,7 +302,7 @@ export async function runNewsJob(db: SupabaseClient, ctx: { settings: AiSettings
   const owe = async (count: number) => {
     await db.from("ai_settings").update({ news_owed: count }).eq("id", 1);
   };
-  await log.step(`Reading ${NEWS_OUTLETS.length} newsroom feeds (Epe and Ibeju-Lekki searches plus main feeds); only Epe Division stories are kept…`);
+  await log.step(`Reading ${NEWS_OUTLETS.length} Epe-targeted newsroom feeds; only Epe Division stories are kept…`);
   const [items, recentResult, categoriesResult] = await Promise.all([
     fetchFeeds(),
     db.from("ai_news_seen").select("title").gte("first_seen_at", new Date(Date.now() - 72 * 3600_000).toISOString()).limit(500),

@@ -28,13 +28,13 @@ import { openInApp } from "../../src/lib/browser";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
-import { BODY_MAX, NOTE_MAX, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
+import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
 import { useThreadLive } from "../../src/features/community/live";
 import { useSquareStore } from "../../src/features/community/store";
 import { REPORT_REASONS, type ReportReason, type SquarePoll, type SquarePost } from "../../src/features/community/types";
-import { showDialog, showToast } from "../../src/components/ui/dialog";
+import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { Sheet } from "../../src/components/ui/sheet";
 
@@ -152,7 +152,7 @@ function Message({
       <View style={[styles.row, own && styles.rowOwn]}>
         <View style={[styles.bubble, styles.bubbleRemoved]}>
           <AppText variant="small" tone="muted" style={styles.italic}>
-            Message removed by moderators
+            Message removed
           </AppText>
         </View>
       </View>
@@ -672,6 +672,29 @@ export default function ThreadScreen() {
               share();
             }}
           />
+          {actionsFor && actionsFor.author_id === userId && !actionsFor.removed ? (
+            <Button
+              label="Delete my message"
+              icon="trash-outline"
+              variant="ghost"
+              fullWidth
+              onPress={() => {
+                const post = actionsFor;
+                setActionsFor(null);
+                void (async () => {
+                  if (!post || !(await confirmDialog({ title: "Delete your message?", message: "The text will be removed and replaced with a message tombstone. This cannot be undone.", confirmLabel: "Delete", destructive: true, icon: "trash-outline" }))) return;
+                  try {
+                    await deleteOwnPost(post.id);
+                    await client.invalidateQueries({ queryKey: ["thread", slug] });
+                    void client.invalidateQueries({ queryKey: ["square"] });
+                    showToast("Your message was removed", { icon: "checkmark-circle" });
+                  } catch (error) {
+                    showToast(errorMessage(error), { icon: "alert-circle-outline" });
+                  }
+                })();
+              }}
+            />
+          ) : null}
           {actionsFor && actionsFor.author_id !== userId ? (
             <Button
               label="Report"
