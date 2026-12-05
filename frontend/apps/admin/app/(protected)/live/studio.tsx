@@ -674,7 +674,7 @@ export default function Studio({ broadcast, configured, side }: {
                 <select
                   value={quality}
                   onChange={(e) => { const q = e.target.value as Quality; setQuality(q); try { localStorage.setItem(QUALITY_KEY, q); } catch { /* private */ } if (cameraLive) void switchDevice({ quality: q }); }}
-                  disabled={(onAir && cameraLive) || switching}
+                  disabled={(onAir && cameraLive) || switching || busy !== null}
                   title={onAir ? "Quality is fixed while on air." : undefined}
                 >
                   {(Object.keys(QUALITY) as Quality[]).map((q) => <option key={q} value={q}>{QUALITY[q].label}</option>)}
