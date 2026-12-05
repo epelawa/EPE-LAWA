@@ -1,6 +1,6 @@
 # EPE LAWA: Project report: website, admin and Android app
 
-Date: 26 November 2026  
+Date: 26 November 2026<br>
 Prepared for: EPE LAWA (owner)
 
 ## 1. Summary
