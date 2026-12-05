@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTicker, isOverdue, onAirFor, tickerRoute, toBroadcast } from "../apps/mobile/src/features/live/core.ts";
+import { cleanTicker, isOverdue, onAirFor, playableAs, playerUrl, replayLength, tickerRoute, toBroadcast, toReplays } from "../apps/mobile/src/features/live/core.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p) => readFileSync(root + p, "utf8");
@@ -101,4 +101,74 @@ test("live news hardening from review", () => {
   assert.match(read("frontend/apps/mobile/app/emergency.tsx"), /maxAge: LAST_FIX_MAX_AGE_MS/);
   const audit = read("backend/supabase/migrations/20261216092000_live_news_audit_strict.sql");
   assert.doesNotMatch(audit, /exception when others/, "audit rows commit with the change or not at all");
+});
+
+const UID = "0123456789abcdef0123456789abcdef";
+const IFRAME = `https://customer-abc.cloudflarestream.com/${UID}/iframe`;
+
+test("camera broadcasts: the app plays them in the Stream Player, never as HLS", () => {
+  const camera = toBroadcast({ ...row, source: "camera", playback_iframe: IFRAME });
+  assert.equal(camera.source, "camera");
+  assert.equal(camera.hls, null, "WebRTC inputs have no HLS at Cloudflare");
+  assert.equal(playableAs(camera), "webrtc");
+  assert.equal(playableAs(toBroadcast(row)), "hls", "rows without source stay encoder broadcasts");
+  assert.equal(playableAs(toBroadcast({ ...row, source: "camera", playback_iframe: "https://evil.example/x/iframe" })), null);
+  assert.equal(playerUrl(IFRAME, true), `${IFRAME}?autoplay=true&muted=true&letterboxColor=transparent&preload=none`);
+  assert.equal(playerUrl("https://evil.example/iframe", false), null);
+  const player = read("frontend/apps/mobile/src/features/live/live-player.tsx");
+  assert.match(player, /onShouldStartLoadWithRequest=\{\(request: WebViewNavigation\) => PLAYER_ORIGIN\.test\(request\.url\)\}/, "the WebView never leaves Cloudflare");
+  assert.match(player, /setSupportMultipleWindows=\{false\}/);
+  assert.match(player, /mediaCapturePermissionGrantType="deny"/);
+  assert.match(player, /liveSource\(hls, true\)/);
+  const home = read("frontend/apps/mobile/src/features/live/home-live.tsx");
+  assert.match(home, /const canPlay = status === "live" && playable !== null;/);
+  assert.match(home, /<CameraPlayer iframe=\{broadcast\.iframe\} muted=\{muted\} paused=\{userPaused\}/);
+  assert.match(read("frontend/apps/mobile/src/features/live/core.ts"), /LIVE_COLUMNS = "id,title,summary,status,playback_hls,source,playback_iframe,/);
+  // Older app versions get no HLS address for camera broadcasts, so they never sit on a dead player.
+  assert.match(read("frontend/apps/admin/app/(protected)/live/actions.ts"), /playback_hls: source === "camera" \? null : input\.hls,/);
+});
+
+test("replays: only Cloudflare player pages, one cached read, nothing streams before a tap", () => {
+  const list = toReplays([
+    { id: "r1", title: " Ojude Oba ", replay_iframe: IFRAME, duration_seconds: 3725.4, recorded_at: "2026-11-20T10:00:00Z" },
+    { id: "r2", title: "Bad", replay_iframe: "https://evil.example/x/iframe" },
+    null,
+  ]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].title, "Ojude Oba");
+  assert.equal(list[0].thumbnail, `https://customer-abc.cloudflarestream.com/${UID}/thumbnails/thumbnail.jpg?time=8s&height=270`);
+  assert.equal(replayLength(list[0].durationSeconds), "1:02:05");
+  assert.equal(replayLength(65), "1:05");
+  const app = read("frontend/apps/mobile/src/features/live/replays.tsx");
+  assert.match(app, /refetchInterval: false/);
+  assert.match(app, /playing === replay\.id && active/);
+  assert.match(read("frontend/apps/mobile/app/live.tsx"), /<LiveReplays active=\{visible\} \/>/);
+  const web = read("frontend/apps/main/app/live/replays.tsx");
+  assert.match(web, /playing === replay\.id \?/, "the website loads a replay player only after a tap");
+  const lib = read("frontend/apps/main/lib/live-news.ts");
+  assert.match(lib, /\.eq\("replay", true\)/);
+  const migration = read("backend/supabase/migrations/20261221090000_live_camera_replays.sql");
+  assert.match(migration, /using \(\(status = 'ready' or replay\) and expires_at > now\(\)\)/);
+  assert.match(migration, /grant select \(replay, replay_iframe, replay_hls\) on public\.live_recordings to anon, authenticated;/);
+});
+
+test("admin live studio: camera go-live without navigation, credentials never stored", () => {
+  const actions = read("frontend/apps/admin/app/(protected)/live/actions.ts");
+  assert.doesNotMatch(actions, /redirect\(/, "a redirect would drop a running camera broadcast");
+  assert.match(actions, /export async function cameraWhip\(id: string\): Promise<WhipView>/);
+  assert.match(actions, /if \(row\.source !== "camera"\) return/);
+  const studio = read("frontend/apps/admin/app/(protected)/live/studio.tsx");
+  assert.match(studio, /cameraWhip\(id\)/);
+  assert.doesNotMatch(studio, /localStorage\.setItem\([^)]*url/i, "the WHIP address is never persisted");
+  assert.match(studio, /beforeunload/);
+  assert.match(studio, /track\.enabled = false/, "Pause sends black and silence, never the room");
+  assert.match(studio, /elapsed > limit && session\.current/, "the camera stops at the automatic cut-off");
+  const media = read("frontend/apps/admin/app/(protected)/live/studio-media.ts");
+  assert.match(media, /42e01f|profile-level-id/i);
+  const page = read("frontend/apps/admin/app/(protected)/live/page.tsx");
+  assert.match(page, /<Studio broadcast=\{studio\}/);
+  assert.match(page, /<Recordings cards=\{cards\} \/>/);
+  for (const config of ["frontend/apps/admin/next.config.ts", "frontend/apps/main/next.config.ts"]) {
+    assert.match(read(config), /camera=\(self\), microphone=\(self\)/, config);
+  }
 });

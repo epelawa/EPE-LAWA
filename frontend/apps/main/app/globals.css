@@ -219,7 +219,8 @@ body:has(.focused-error-shell) .site-main { display: grid; min-height: calc(100d
 .ui-notice :where(h2,h3,strong) { color: inherit; }
 .ui-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(32px,6vw,64px) 24px; border: 1px dashed hsl(var(--input)); border-radius: var(--ep-radius-md, 12px); background: hsl(var(--card)); }
 .ui-empty h2 { margin: 18px 0 10px; font-size: 20px; }
-.ui-empty > .ui-muted { max-width: 52ch; font-size: 14px; }
+/* Long tokens (migration filenames, URLs) must wrap instead of widening the page on phones. */
+.ui-empty > .ui-muted { max-width: min(52ch, 100%); font-size: 14px; overflow-wrap: anywhere; }
 .ui-empty__mark { width: 42px; height: 42px; border: 1px solid hsl(var(--border)); border-radius: var(--ep-radius-md, 12px); background: hsl(var(--secondary)); transform: rotate(-8deg); }
 .ui-empty__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--ep-radius-md, 12px); background: hsl(var(--secondary)); color: hsl(var(--primary)); }
 .not-found-mark { display: grid; width: min(100%, 220px); min-height: 140px; margin: 0 auto 22px; place-items: center; border: 1px solid hsl(var(--border)); border-radius: var(--ep-radius-md, 12px); background: linear-gradient(145deg, hsl(var(--secondary)), hsl(var(--card))); color: hsl(var(--primary)); }

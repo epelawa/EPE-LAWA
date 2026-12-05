@@ -143,6 +143,14 @@ const dataServer = createHttpsServer({ key: readFileSync(keyPath), cert: readFil
       categories: [{ id: articleId, label: "Fixture category" }],
       authors: [{ id: userId, display_name: "Fixture author" }],
       comments: [{ id: commentId, state: "visible", body: "Synthetic comment", created_at: "2026-01-01T00:00:00.000Z", article: { slug: "sample" } }],
+      // A prepared camera broadcast and an ended one, so the Live studio renders its full layout.
+      live_broadcasts: [
+        { id: "55555555-5555-4555-8555-555555555555", title: "Synthetic live: Ojude Oba procession", summary: "Fixture broadcast.", status: "ready", source: "camera",
+          cf_input_uid: null, playback_iframe: null, max_minutes: 90, record: true, likes: 0, started_at: null, paused_at: null, ended_at: null, created_at: "2026-01-02T00:00:00.000Z" },
+        { id: "66666666-6666-4666-8666-666666666666", title: "Synthetic past broadcast with a fairly long title to test wrapping", summary: null, status: "ended", source: "encoder",
+          cf_input_uid: null, playback_iframe: null, max_minutes: 60, record: false, likes: 12, started_at: "2026-01-01T10:00:00.000Z", paused_at: null, ended_at: "2026-01-01T10:42:00.000Z", created_at: "2026-01-01T09:50:00.000Z" },
+      ],
+      news_ticker: [{ id: "77777777-7777-4777-8777-777777777777", text: "BREAKING: Synthetic ticker line for layout checks", url: null, tone: "breaking", expires_at: null, created_at: "2026-01-02T00:00:00.000Z" }],
     };
     if (url.pathname.startsWith("/rest/v1/")) {
       const table = url.pathname.slice("/rest/v1/".length);

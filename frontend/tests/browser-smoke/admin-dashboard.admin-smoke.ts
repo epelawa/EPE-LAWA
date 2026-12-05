@@ -94,7 +94,12 @@ test("authorized Admin dashboard shows unavailable counts and permitted workflow
   await expectNoHorizontalOverflow(page, 1440);
 
   const draftLink = page.getByRole("link", { name: "Write a new story" }).first();
-  await tabUntilFocused(page, draftLink);
+  // Keyboard path: "Skip the staff menu" jumps past the ~40-link sidebar to the workspace.
+  const skipMenu = page.getByRole("link", { name: "Skip the staff menu" });
+  await tabUntilFocused(page, skipMenu, 5);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#admin-content")).toBeFocused();
+  await tabUntilFocused(page, draftLink, 10);
   await expect(draftLink).toBeFocused();
   await capture(page, "admin-dashboard-desktop-1440x900.png");
 
@@ -143,7 +148,8 @@ test("failed permission checks produce unavailable state, not guessed access or 
 });
 
 test("staff routes render at each supported width and preset hashtags remain editable", async ({ page, request }) => {
-  test.setTimeout(240_000);
+  // 37 routes, each a cold `next dev` compile (4-6s on a 2-CPU runner) plus layout checks.
+  test.setTimeout(600_000);
   await setMode(request, "workspace");
   await addSyntheticStaffSession(page);
   const widths = [320, 375, 768, 1024, 1440];
@@ -151,7 +157,7 @@ test("staff routes render at each supported width and preset hashtags remain edi
     "", "/dashboard", "/analytics", "/media", "/radio", "/newsroom/new", "/newsroom", "/newsroom/settings",
     "/itan-ilu-mi/review", "/corrections", "/people", "/business-review", "/business-review/moderation",
     "/tourism", "/events", "/ads", "/moderation/forum", "/moderation/comments", "/appeals",
-    "/enquiries", "/members", "/users", "/roles", "/broadcast", "/site-pages", "/legal-pages",
+    "/live", "/members", "/users", "/roles", "/broadcast", "/site-pages", "/legal-pages",
     "/backups", "/settings", "/settings/cron", "/ai-chat", "/ai-processes", "/ai-scheduler",
     "/logs", "/map-corrections", "/storage", "/support", "/support/00000000-0000-0000-0000-000000000000",
   ];
@@ -190,7 +196,8 @@ test("staff routes render at each supported width and preset hashtags remain edi
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.locator("#authorId").selectOption({ label: "Fixture author" });
-  await page.locator("#categoryId").selectOption({ label: "Fixture category" });
+  // Category is fixed (one section: Epe Division) and posted as a hidden field.
+  await expect(page.locator('input[type="hidden"][name="categoryId"]')).toHaveValue(/.+/);
   await page.getByRole("button", { name: "Preview article" }).click();
   const preview = page.getByRole("dialog", { name: "Review your article" });
   const epeSuggestion = preview.getByRole("button", { name: "#EpeNews", exact: true });

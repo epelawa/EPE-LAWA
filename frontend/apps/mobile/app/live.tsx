@@ -20,8 +20,9 @@ import { EmptyState, ErrorState } from "../src/components/ui/state-views";
 import { openShare } from "../src/components/ui/share-sheet";
 import { haptic } from "../src/lib/haptics";
 import { siteLink } from "../src/lib/config";
-import { LivePlayer } from "../src/features/live/live-player";
-import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, tickerRoute, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
+import { CameraPlayer, LivePlayer } from "../src/features/live/live-player";
+import { LiveReplays } from "../src/features/live/replays";
+import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, playableAs, tickerRoute, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
 
 export default function LiveScreen() {
   const insets = useSafeAreaInsets();
@@ -30,6 +31,8 @@ export default function LiveScreen() {
   const live = useLiveNews();
   const [watching, setWatching] = useState(false);
   const [liked, setLiked] = useState(false);
+  // Replays play only while this screen is visible and the app is in the foreground.
+  const [visible, setVisible] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const broadcast = live.data?.broadcast ?? null;
   const ticker = live.data?.ticker ?? [];
@@ -39,12 +42,17 @@ export default function LiveScreen() {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") setWatching(false); // release the stream in the background
+      setVisible(state === "active");
     });
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
 
   // Opening a headline pushes a screen on top: release the stream while this one is hidden.
   useFocusEffect(useCallback(() => () => setWatching(false), []));
+  useFocusEffect(useCallback(() => {
+    setVisible(true);
+    return () => setVisible(false);
+  }, []));
 
   useEffect(() => {
     if (status !== "live") setWatching(false);
@@ -73,8 +81,10 @@ export default function LiveScreen() {
         refreshControl={<RefreshControl refreshing={live.isRefetching} onRefresh={() => void live.refetch()} tintColor={colors.royalSteel} />}
       >
         <View style={styles.stage}>
-          {watching && status === "live" && broadcast?.hls ? (
+          {watching && status === "live" && playableAs(broadcast) === "hls" && broadcast?.hls ? (
             <LivePlayer hls={broadcast.hls} style={styles.video} />
+          ) : watching && status === "live" && playableAs(broadcast) === "webrtc" && broadcast?.iframe ? (
+            <CameraPlayer iframe={broadcast.iframe} style={styles.video} />
           ) : (
             <View style={styles.poster}>
               {status === "live" ? (
@@ -85,12 +95,12 @@ export default function LiveScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Watch live"
                     style={({ pressed }) => [styles.play, pressed && { opacity: 0.85 }]}
-                    disabled={!broadcast?.hls}
+                    disabled={!playableAs(broadcast)}
                   >
                     <Ionicons name="play" size={22} color={colors.midnight} />
                     <AppText variant="subtitle" style={{ color: colors.midnight }}>Watch live</AppText>
                   </Pressable>
-                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>Live video uses data. It starts only when you tap and stops when you leave the app. Data Saver plays the lowest quality.</AppText>
+                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>Live video uses data. It starts only when you tap and stops when you leave the app.{playableAs(broadcast) === "hls" ? " Data Saver plays the lowest quality." : ""}</AppText>
                 </>
               ) : status === "paused" ? (
                 <>
@@ -124,6 +134,8 @@ export default function LiveScreen() {
             </View>
           </View>
         ) : null}
+
+        <LiveReplays active={visible} />
 
         <Pressable
           onPress={() => { haptic.tap(); router.push("/past-shows"); }}

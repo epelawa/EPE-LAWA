@@ -33,24 +33,45 @@ Nothing secret is stored in the database or sent to browsers/phones: the
 stream key is fetched from Cloudflare only when a staff member presses
 "Show encoder settings".
 
-## 2. Going live
+## 2. Going live (Admin → Live studio)
 
-1. **Prepare a broadcast** — title, optional summary, automatic cut-off
-   (default 90 minutes), and "keep a recording" (off by default). This
-   switches ingest on so your encoder can connect; viewers still see nothing.
-2. **Show encoder settings** and paste the RTMPS URL + stream key into OBS,
-   Streamlabs, Larix Broadcaster (phone) or vMix. These never change — the same
-   live input is reused for every broadcast.
-3. Start streaming in the encoder and reload the desk until it shows
-   "Encoder connected". (Discard switches ingest off again if you change your mind.)
-4. Press **Go live** (optionally tick "Send a push alert"). Viewers see the
-   LIVE badge within a second — the change is pushed over Supabase Realtime.
-5. **Pause** shows viewers a "We'll be right back" card and unloads their
-   players (no minutes delivered). **Resume** brings them back.
-6. **End broadcast** switches ingest off at Cloudflare and deletes this
-   broadcast's recording unless you chose to keep it (recordings kept from
-   earlier broadcasts are never touched). If Cloudflare does not confirm, the
-   desk says so; use **Switch off ingest** under Recent broadcasts to retry.
+The studio has four steps: **Prepare → Camera check → On air → After the show**.
+
+### From this phone or laptop camera (default, no app needed)
+
+1. **Prepare a broadcast**: title, optional summary, automatic cut-off
+   (default 90 minutes), "Broadcast from: This phone or laptop camera", and
+   "Keep a recording for Watch again".
+2. **Start camera**. The browser asks for camera and microphone. The monitor
+   shows your picture; pick the camera, microphone and quality (Data saver 360p,
+   Standard 720p, High 1080p), flip front/back, mute the mic. The page connects
+   to Cloudflare over WebRTC (WHIP) and shows "Sending to Cloudflare · 1.2 Mbps".
+   Viewers still see nothing.
+3. **Go live** (optionally tick the push alert). Viewers see the broadcast in
+   under a second — the website's Stream Player and the app play it over WebRTC.
+4. **Pause** sends black and silence (nothing private goes out), shows viewers
+   "We'll be right back" and pauses the recording. **Resume** continues.
+5. **End broadcast** closes the camera connection and switches ingest off.
+   Keep the page open while live: switching apps or locking the phone pauses
+   the camera. Dropped connections reconnect by themselves (5 tries).
+6. **After the show**: Cloudflare does not record WebRTC broadcasts, so the
+   studio recorded its own copy. Press **Upload to recordings** (resumable; it
+   continues after a network drop) or **Save to this device**. Then publish it
+   from **Recordings**.
+
+### From an encoder app (advanced)
+
+Choose "Encoder app (advanced)" when preparing, open **Encoder settings** and
+paste the RTMPS URL + stream key into OBS, Larix or vMix. Cloudflare records
+these itself when "Keep a recording" is on.
+
+### Recordings, replays and past shows
+
+**Recordings** lists every recording from the last 30 days (Cloudflare
+deletes them after that). For each one: **Play**, **Publish replay** (shows
+under "Watch again" on /live and in the app's Live screen), **Offer audio
+download** (a past show the app can save offline), or **Delete** (stops the
+storage charge at once). Nothing plays until someone taps it.
 
 ## 3. How it stays inside the free minutes
 

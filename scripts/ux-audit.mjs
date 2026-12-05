@@ -33,9 +33,11 @@ const push = (file, line, kind, detail) =>
   findings.push({ file: relative(".", file), line, kind, detail, status: "NEEDS-FIX" });
 
 const PATTERNS = [
-  { kind: "native-alert", re: /(?<![\w.$])alert\s*\(/g },
-  { kind: "native-confirm", re: /(?<![\w.$])confirm\s*\(/g },
-  { kind: "native-prompt", re: /(?<![\w.$])prompt\s*\(/g },
+  // No space before "(": real calls are written alert(…); copy such as
+  // "Push alert (Android app…)" in JSX text is not a popup.
+  { kind: "native-alert", re: /(?<![\w.$])alert\(/g },
+  { kind: "native-confirm", re: /(?<![\w.$])confirm\(/g },
+  { kind: "native-prompt", re: /(?<![\w.$])prompt\(/g },
   { kind: "native-reportValidity", re: /\breportValidity\s*\(/g },
   { kind: "native-checkValidity", re: /\bcheckValidity\s*\(/g },
 ];

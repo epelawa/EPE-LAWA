@@ -7,15 +7,20 @@
  *   in Data usage.
  * - The parent decides when it is mounted (focus, foreground, live state):
  *   unmounting releases the stream at once — no background data, no Stream minutes.
+ * - Camera broadcasts (sent from the admin studio over WebRTC) have no HLS at
+ *   Cloudflare, so CameraPlayer shows them in Cloudflare's Stream Player page inside
+ *   a locked-down WebView (WHEP, under a second behind the studio).
  */
-import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
+import { WebView, type WebViewNavigation } from "react-native-webview";
 import { colors } from "../../theme";
 import { setLiveActive } from "../data/meter";
 import { useDataSaverEnabled } from "../data/saver";
 import { liveSource, type LiveSource } from "./quality";
+import { playerUrl } from "./core";
 
 function Video({ source, muted, paused, nativeControls, style }: { source: LiveSource; muted: boolean; paused: boolean; nativeControls: boolean; style?: StyleProp<ViewStyle> }) {
   const player = useVideoPlayer({ uri: source.uri, contentType: "hls" }, (p) => {
@@ -99,6 +104,73 @@ export function LivePlayer({
   return <Video key={source.uri} source={source} muted={muted} paused={paused} nativeControls={nativeControls} style={style} />;
 }
 
+const PLAYER_ORIGIN = /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\//;
+/** Rough rate for the data meter (WebRTC sends whatever the studio sends; the studio defaults to ~1.2 Mbps). */
+const CAMERA_KBPS = 1200;
+
+/**
+ * Plays a camera (WebRTC) broadcast in Cloudflare's Stream Player. Paused = unmounted,
+ * so nothing downloads; mute changes reload the player with the new setting.
+ * The WebView can never leave Cloudflare's player pages (no links, no popups).
+ */
+export function CameraPlayer({ iframe, muted = false, paused = false, style }: { iframe: string; muted?: boolean; paused?: boolean; style?: StyleProp<ViewStyle> }) {
+  const uri = useMemo(() => playerUrl(iframe, muted), [iframe, muted]);
+  const [failed, setFailed] = useState(false);
+  const active = Boolean(uri) && !paused && !failed;
+
+  useEffect(() => {
+    setLiveActive(active, CAMERA_KBPS);
+  }, [active]);
+  useEffect(() => () => setLiveActive(false), []);
+  useEffect(() => setFailed(false), [uri]);
+
+  if (failed) {
+    return (
+      <Pressable style={[styles.wait, style]} onPress={() => setFailed(false)} accessibilityRole="button" accessibilityLabel="Live video stopped. Tap to try again">
+        <Text style={styles.retry}>Live video stopped · Tap to try again</Text>
+      </Pressable>
+    );
+  }
+  if (!uri || paused) return <View style={[styles.wait, style]} />;
+  return (
+    <WebView
+      key={uri}
+      source={{ uri }}
+      style={[styles.web, style]}
+      containerStyle={style}
+      originWhitelist={["https://*"]}
+      onShouldStartLoadWithRequest={(request: WebViewNavigation) => PLAYER_ORIGIN.test(request.url)}
+      setSupportMultipleWindows={false}
+      javaScriptCanOpenWindowsAutomatically={false}
+      mediaPlaybackRequiresUserAction={false}
+      allowsInlineMediaPlayback
+      allowsFullscreenVideo
+      allowsPictureInPictureMediaPlayback={false}
+      allowFileAccess={false}
+      geolocationEnabled={false}
+      mediaCapturePermissionGrantType="deny"
+      incognito
+      cacheEnabled={false}
+      overScrollMode="never"
+      scrollEnabled={false}
+      bounces={false}
+      androidLayerType="hardware"
+      startInLoadingState
+      renderLoading={() => (
+        <View style={[StyleSheet.absoluteFill, styles.wait]}>
+          <ActivityIndicator color={colors.white} />
+        </View>
+      )}
+      onError={() => setFailed(true)}
+      onHttpError={() => setFailed(true)}
+      onRenderProcessGone={() => setFailed(true)}
+      onContentProcessDidTerminate={() => setFailed(true)}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  web: { backgroundColor: colors.midnight },
+  retry: { color: colors.white, fontWeight: "700", textAlign: "center", padding: 16 },
   wait: { alignItems: "center", justifyContent: "center", backgroundColor: colors.midnight },
 });

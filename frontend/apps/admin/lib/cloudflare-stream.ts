@@ -21,7 +21,7 @@ export type StreamConfig = { account: string; token: string; subdomain: string; 
 export type Unconfigured = { state: "unconfigured" };
 export type Unavailable = { state: "unavailable"; detail?: string };
 export type LiveInput = { state: "ready"; uid: string; hls: string; iframe: string };
-export type Ingest = { state: "ready"; rtmpsUrl: string; streamKey: string; srtUrl: string | null; connected: boolean | null };
+export type Ingest = { state: "ready"; rtmpsUrl: string; streamKey: string; srtUrl: string | null; webrtcUrl: string | null; connected: boolean | null };
 
 const API = "https://api.cloudflare.com/client/v4";
 const UID = /^[a-f0-9]{32}$/;
@@ -65,6 +65,7 @@ type RawInput = {
   enabled?: boolean;
   rtmps?: { url?: string; streamKey?: string };
   srt?: { url?: string; streamId?: string; passphrase?: string };
+  webRTC?: { url?: string };
   status?: { current?: { state?: string } } | null;
 };
 
@@ -117,8 +118,29 @@ export async function ingestDetails(uid: string): Promise<Ingest | Unconfigured 
     rtmpsUrl: result.result.rtmps.url,
     streamKey: result.result.rtmps.streamKey,
     srtUrl: result.result.srt?.url ?? null,
+    webrtcUrl: whipFrom(result.result),
     connected: typeof state === "string" ? state === "connected" : null,
   };
+}
+
+/** The input's WHIP publish URL (a credential, like the stream key: never stored or logged). */
+function whipFrom(raw: RawInput): string | null {
+  const url = raw.webRTC?.url;
+  return typeof url === "string" && /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\/[A-Za-z0-9]+\/webRTC\/publish$/.test(url) ? url : null;
+}
+
+/**
+ * WHIP URL for going live from the admin page camera (WebRTC). Fetched on demand for an
+ * authorized staff member. Cloudflare plays WHIP broadcasts over WHEP (its Stream Player
+ * switches automatically) and does not record them, so the page records its own copy.
+ */
+export async function whipUrl(uid: string): Promise<{ state: "ready"; url: string } | Unconfigured | Unavailable> {
+  const config = streamConfig();
+  if ("state" in config) return config;
+  if (!UID.test(uid)) return { state: "unavailable" };
+  const result = await call<RawInput>(config, `/live_inputs/${uid}`);
+  const url = result.ok ? whipFrom(result.result) : null;
+  return url ? { state: "ready", url } : { state: "unavailable", detail: "Cloudflare did not return a WebRTC (WHIP) URL for this input." };
 }
 
 /** Whether an encoder is currently sending to the input (null when Cloudflare doesn't say). */
@@ -205,4 +227,144 @@ export async function audioDownloadStatus(videoUid: string): Promise<AudioDownlo
   if ("state" in config || !UID.test(videoUid)) return null;
   const result = await call<unknown>(config, `/${videoUid}/downloads`, {}, 2_500);
   return result.ok ? audioFrom(result.result) : null;
+}
+
+// ---- Recordings library (encoder recordings + camera uploads) ---------------------------
+
+/** Days a recording is kept at Cloudflare, for both kinds (matches deleteRecordingAfterDays). */
+export const KEEP_DAYS = 30;
+/** Cloudflare tags camera uploads with this meta value so the library can find them. */
+export const CAMERA_META = "epelawa-live-camera";
+
+export type LibraryVideo = {
+  uid: string;
+  created: string;
+  duration: number;
+  /** ready = playable; processing = Cloudflare still encoding; live = encoder recording in progress. */
+  state: "ready" | "processing" | "live" | "error";
+  percent: number;
+  liveInput: string | null;
+  broadcastId: string | null;
+  name: string | null;
+  sizeBytes: number | null;
+  deletesAt: string | null;
+};
+
+type RawVideo = {
+  uid?: string; created?: string; duration?: number; readyToStream?: boolean; size?: number;
+  status?: { state?: string; pctComplete?: string | number } | null; liveInput?: string | null;
+  meta?: Record<string, unknown> | null; scheduledDeletion?: string | null;
+};
+
+function toLibraryVideo(video: RawVideo): LibraryVideo | null {
+  if (!video.uid || !UID.test(video.uid) || !video.created || !Number.isFinite(Date.parse(video.created))) return null;
+  const raw = video.status?.state ?? "";
+  const state: LibraryVideo["state"] = raw === "live-inprogress" ? "live" : raw === "error" ? "error" : video.readyToStream ? "ready" : "processing";
+  const broadcast = typeof video.meta?.broadcast === "string" && /^[0-9a-f-]{36}$/i.test(video.meta.broadcast) ? video.meta.broadcast : null;
+  return {
+    uid: video.uid,
+    created: video.created,
+    duration: Math.max(0, Math.round(Number(video.duration) || 0)),
+    state,
+    percent: Math.max(0, Math.min(100, Math.round(Number(video.status?.pctComplete) || 0))),
+    liveInput: typeof video.liveInput === "string" && UID.test(video.liveInput) ? video.liveInput : null,
+    broadcastId: broadcast,
+    name: typeof video.meta?.name === "string" ? video.meta.name.slice(0, 160) : null,
+    sizeBytes: Number.isFinite(Number(video.size)) && Number(video.size) > 0 ? Number(video.size) : null,
+    deletesAt: typeof video.scheduledDeletion === "string" ? video.scheduledDeletion : null,
+  };
+}
+
+/**
+ * One API call per page load: the account's videos from the last KEEP_DAYS + 1 days,
+ * kept when they are a recording of one of our live inputs, a camera upload, or a
+ * uid the database already knows. Short timeout: the desk must never hang on it.
+ */
+export async function listLibrary(inputs: string[], known: string[]): Promise<{ state: "ready"; videos: LibraryVideo[] } | Unconfigured | Unavailable> {
+  const config = streamConfig();
+  if ("state" in config) return config;
+  const start = new Date(Date.now() - (KEEP_DAYS + 1) * 86_400_000).toISOString();
+  const result = await call<RawVideo[]>(config, `?asc=false&start=${encodeURIComponent(start)}`, {}, 4_000);
+  if (!result.ok || !Array.isArray(result.result)) return { state: "unavailable" };
+  const ours = new Set(inputs.filter((uid) => UID.test(uid)));
+  const knownSet = new Set(known);
+  const videos = result.result.slice(0, 200).flatMap((raw) => {
+    const video = toLibraryVideo(raw);
+    if (!video) return [];
+    const mine = (video.liveInput && ours.has(video.liveInput)) || raw.meta?.epelawa === CAMERA_META || knownSet.has(video.uid);
+    return mine ? [video] : [];
+  });
+  return { state: "ready", videos: videos.slice(0, 60) };
+}
+
+export async function videoDetails(uid: string): Promise<LibraryVideo | null> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(uid)) return null;
+  const result = await call<RawVideo>(config, `/${uid}`);
+  return result.ok ? toLibraryVideo(result.result) : null;
+}
+
+export function videoPlayback(uid: string): { iframe: string; hls: string; thumbnail: string } | null {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(uid)) return null;
+  return {
+    iframe: `https://${config.subdomain}/${uid}/iframe`,
+    hls: `https://${config.subdomain}/${uid}/manifest/video.m3u8`,
+    thumbnail: `https://${config.subdomain}/${uid}/thumbnails/thumbnail.jpg?time=8s&height=270`,
+  };
+}
+
+/** Deletes one video at Cloudflare (stops its storage minutes). */
+export async function deleteVideo(uid: string): Promise<boolean> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(uid)) return false;
+  const result = await call<unknown>(config, `/${uid}`, { method: "DELETE" });
+  return result.ok || result.status === 404;
+}
+
+/**
+ * Starts a resumable (tus) direct upload for a camera recording. The browser sends the
+ * file straight to Cloudflare in chunks with the one-time URL, so it never passes through
+ * our servers and survives a flaky connection. The API token stays here.
+ */
+export async function createCameraUpload(input: { bytes: number; name: string; broadcastId: string }): Promise<{ state: "ready"; uploadUrl: string; uid: string } | Unconfigured | Unavailable> {
+  const config = streamConfig();
+  if ("state" in config) return config;
+  if (!Number.isFinite(input.bytes) || input.bytes <= 0 || input.bytes > 30 * 1024 ** 3) return { state: "unavailable", detail: "That recording size is not accepted." };
+  const b64 = (value: string) => Buffer.from(value, "utf8").toString("base64");
+  const metadata = [
+    `name ${b64(input.name.slice(0, 160))}`,
+    `maxDurationSeconds ${b64(String(6 * 3600))}`,
+    `expiry ${b64(new Date(Date.now() + 6 * 3_600_000).toISOString())}`,
+  ].join(",");
+  try {
+    const response = await fetch(`${API}/accounts/${encodeURIComponent(config.account)}/stream?direct_user=true`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${config.token}`, "Tus-Resumable": "1.0.0", "Upload-Length": String(Math.round(input.bytes)), "Upload-Metadata": metadata },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    const location = response.headers.get("location") ?? "";
+    const uid = (response.headers.get("stream-media-id") ?? "").toLowerCase();
+    if (!response.ok || !/^https:\/\/[a-z0-9.-]+\.(cloudflarestream\.com|videodelivery\.net)\//.test(location) || !UID.test(uid)) {
+      return { state: "unavailable", detail: `Cloudflare refused the upload (${response.status}).` };
+    }
+    return { state: "ready", uploadUrl: location, uid };
+  } catch {
+    return { state: "unavailable", detail: "Cloudflare could not be reached." };
+  }
+}
+
+/** Tags a finished camera upload and schedules its deletion KEEP_DAYS from now (storage backstop). */
+export async function finishCameraUpload(uid: string, name: string, broadcastId: string): Promise<boolean> {
+  const config = streamConfig();
+  if ("state" in config || !UID.test(uid)) return false;
+  const result = await call<unknown>(config, `/${uid}`, {
+    method: "POST",
+    body: JSON.stringify({
+      meta: { name: name.slice(0, 160), epelawa: CAMERA_META, broadcast: broadcastId },
+      scheduledDeletion: new Date(Date.now() + KEEP_DAYS * 86_400_000).toISOString(),
+    }),
+  });
+  return result.ok;
 }
