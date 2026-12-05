@@ -118,7 +118,9 @@ export default function NewsArticleComposer({ categories, authors, coverUploadAv
     if (!form.current) return;
     const data = new FormData(form.current);
     const get = (key: string) => String(data.get(key) ?? "").trim();
-    const pickedFile = data.get("coverUpload");
+    // After a direct upload the cover input is no longer sent with the form; read it from the input itself.
+    const coverInput = form.current.querySelector<HTMLInputElement>('input[type="file"][data-upload-name="coverUpload"]');
+    const pickedFile = coverInput?.files?.[0] ?? data.get("coverUpload");
     const linked = normalizeExternalNewsCoverUrl(get("coverUrl"));
     releasePreviewBlob();
     if (pickedFile instanceof File && pickedFile.size > 0) previewBlob.current = URL.createObjectURL(pickedFile);

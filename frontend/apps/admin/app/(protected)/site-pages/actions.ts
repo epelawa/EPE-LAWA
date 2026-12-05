@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createStaffClient } from "../../../lib/supabase";
 import { publicMediaUrl } from "../../../../main/lib/media";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
+import { uploadedFile } from "../../../lib/staged-upload";
 
 const PAGES = new Set(["about", "privacy", "terms", "guidelines"]);
 const PHOTO_MAX_BYTES = 10_485_760;
@@ -55,10 +56,10 @@ export async function saveSitePage(form: FormData) {
   const keep: PhotoTarget[] = [];
   const uploads: { file: File; alt: string; credit: string }[] = [];
   for (let slot = 1; slot <= PHOTO_SLOTS; slot += 1) {
-    const value = form.get(`photoFile${slot}`);
+    const value = await uploadedFile(form, `photoFile${slot}`);
     const alt = field(form, `photoAlt${slot}`, 500);
     const credit = field(form, `photoCredit${slot}`, 300);
-    if (value instanceof File && value.size > 0 && value.name.trim() !== "") {
+    if (value) {
       if (alt.length < 3) return await redirect(`/site-pages?status=error&reason=photos_invalid`);
       uploads.push({ file: value, alt, credit });
     }

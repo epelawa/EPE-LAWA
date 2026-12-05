@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { compressFileInputBeforeSubmit } from "@epelawa/image-optimizer/browser";
+import { compressFileInput, holdFormUntil } from "@epelawa/image-optimizer/browser";
+import { resetStagedUpload, stageDirectUpload } from "./direct-upload";
 import BrandedDialog from "./branded-dialog";
 import styles from "./upload-modal-field.module.css";
 
@@ -40,13 +41,18 @@ export default function UploadModalField({
               const input = event.currentTarget;
               const file = input.files?.[0];
               latest.current = file ?? null;
+              resetStagedUpload(input);
               setFileName(file?.name ?? null);
               if (!file) { setPreparing(false); return; }
               setOpen(false);
               // Photos are shrunk on this device before the form is sent (faster upload, less server work).
               if (!file.type.startsWith("image/")) { setPreparing(false); return; }
               setPreparing(true);
-              void compressFileInputBeforeSubmit(input)
+              // When direct uploads are on, the smaller photo then goes straight to storage; Save waits for both.
+              void holdFormUntil(input, compressFileInput(input).then(async (sent) => {
+                if (sent && latest.current === file && input.files?.[0] === sent) await stageDirectUpload(input, sent);
+                return sent;
+              }))
                 .then((sent) => { if (sent && latest.current === file) setFileName(sent.name); })
                 .finally(() => { if (latest.current === file) setPreparing(false); });
             }} data-autofocus />

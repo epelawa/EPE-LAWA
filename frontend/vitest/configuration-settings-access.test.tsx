@@ -20,13 +20,16 @@ describe("settings authorization and status surface", () => {
   it.each([{ data: false, error: null }, { data: true, error: { message: "failure" } }])("fails closed before reading status", async result => {
     mock.rpc.mockResolvedValue(result);
     const markup = renderToStaticMarkup(await SettingsPage(pageProps));
-    expect(markup).toContain("restricted"); expect(mock.readiness).not.toHaveBeenCalled();
+    expect(markup).toContain("for the owner and Super admins"); expect(mock.readiness).not.toHaveBeenCalled();
+    expect(mock.rpc).toHaveBeenCalledWith("staff_full_admin");
   });
   it("shows status tiles with variable names only after authorization", async () => {
     mock.rpc.mockResolvedValue({ data: true, error: null });
     const markup = renderToStaticMarkup(await SettingsPage(pageProps));
     expect(markup).toContain("Database backups"); expect(markup).toContain("BACKUP_DISPATCH_TOKEN");
     expect(markup).toContain("presence only"); expect(markup).not.toContain("secret-token-value");
+    expect(mock.rpc).toHaveBeenCalledWith("staff_full_admin");
+    // The owner check only decides whether the owner-authority panel is shown.
     expect(mock.rpc).toHaveBeenCalledWith("staff_roles_authorized");
   });
   it("fails closed on authorization exception", async () => {

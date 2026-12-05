@@ -136,13 +136,12 @@ export async function compressFileInput(input: HTMLInputElement, maxSide = UPLOA
 const pendingByForm = new WeakMap<HTMLFormElement, Set<Promise<unknown>>>();
 
 /**
- * Compress the picked photo and hold its form until that is done. Pressing Save
- * while a photo is still being made smaller would otherwise send the original
- * (often too large) file. The press is kept and the form is sent automatically,
- * with the smaller photo, as soon as compression finishes.
+ * Hold the input's form until `work` is done. Pressing Save while a photo is
+ * still being prepared would otherwise send the original (often too large)
+ * file. The press is kept and the form is sent automatically, with the
+ * prepared photo, as soon as the work finishes.
  */
-export function compressFileInputBeforeSubmit(input: HTMLInputElement, maxSide = UPLOAD_MAX_SIDE, maxBytes = UPLOAD_MAX_BYTES): Promise<File | null> {
-  const work = compressFileInput(input, maxSide, maxBytes);
+export function holdFormUntil<T>(input: HTMLInputElement, work: Promise<T>): Promise<T> {
   const form = input.form;
   if (!form) return work;
   let pending = pendingByForm.get(form);
@@ -168,4 +167,9 @@ export function compressFileInputBeforeSubmit(input: HTMLInputElement, maxSide =
   tracked.add(work);
   void work.finally(() => tracked.delete(work)).catch(() => undefined);
   return work;
+}
+
+/** Compress the picked photo and hold its form until that is done (see holdFormUntil). */
+export function compressFileInputBeforeSubmit(input: HTMLInputElement, maxSide = UPLOAD_MAX_SIDE, maxBytes = UPLOAD_MAX_BYTES): Promise<File | null> {
+  return holdFormUntil(input, compressFileInput(input, maxSide, maxBytes));
 }

@@ -346,6 +346,13 @@ test('configurable roles allow delegated admin entry and granular access while m
   assert.equal((await as(U.admin,()=>rows("select count(*)::int n from public.staff_role_staff_directory('',50)")))[0].n,5);
   assert.match(await asFails(U.editor,"select * from public.staff_role_staff_directory('',50)")??'',/role_management_forbidden/);
   assert.ok((await rows("select count(*)::int n from public.audit_events where action like 'staff.role_%'"))[0].n>=1);
+  // admin.access is the Super admin capability: it counts as every desk capability (never staff.roles.manage).
+  assert.equal((await as(U.editor,()=>rows("select public.has_capability('article.publish') ok")))[0].ok,true,'admin.access covers every desk');
+  assert.equal((await as(U.editor,()=>rows("select public.staff_full_admin() ok")))[0].ok,true);
+  // Back to a plain article.create editor for the tests below.
+  await db.query('delete from public.staff_role_assignments where user_id=$1 and role_id=$2',[U.editor,roleId]);
+  assert.equal((await as(U.editor,()=>rows("select public.has_capability('article.publish') ok")))[0].ok,false);
+  assert.equal((await as(U.editor,()=>rows("select public.staff_full_admin() ok")))[0].ok,false);
 });
 // --------------------------------------------------------------------------- structure
 test('every public table has row level security enabled', async () => {

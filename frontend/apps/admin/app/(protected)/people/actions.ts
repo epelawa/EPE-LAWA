@@ -5,6 +5,7 @@ import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
+import { uploadedFile } from "../../../lib/staged-upload";
 import { adminHref } from "../../../lib/admin-path";
 
 const val = (form: FormData, key: string) => {
@@ -46,8 +47,8 @@ export async function savePerson(form: FormData): Promise<void> {
   }
 
   let portraitKey = val(form, "portrait_key") || null;
-  const portraitFile = form.get("portrait_file");
-  if (portraitFile instanceof File && portraitFile.size > 0) {
+  const portraitFile = await uploadedFile(form, "portrait_file");
+  if (portraitFile) {
     if ((val(form, "portrait_alt") || "").length < 3) return await finish("portrait-alt-required");
     const uploaded = await uploadPortrait(portraitFile);
     if (uploaded.startsWith("portrait-")) return await finish(uploaded);

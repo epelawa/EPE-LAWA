@@ -79,14 +79,14 @@ test('web push is fully wired: worker, guest-capable subscribe route, encrypted 
   assert.match(route, /export async function DELETE/);
 });
 
-test('the AI Scheduler is a working admin section restricted to the primary administrators', async () => {
+test('the AI Scheduler is a working admin section for the owner and Super admins', async () => {
   const navigation = await read('frontend/apps/admin/lib/navigation.ts');
   for (const href of ['/ai-scheduler', '/ai-processes', '/logs']) assert.match(navigation, new RegExp(`href: "${href}"`));
 
   const routes = JSON.stringify(JSON.parse(await read('frontend/apps/main/public/manus-routes.json')));
   for (const page of ['ai-scheduler', 'ai-processes', 'logs']) {
     const admin = await read(`frontend/apps/admin/app/(protected)/${page}/page.tsx`);
-    assert.match(admin, /staff_roles_authorized/, `${page} is limited to the primary administrators`);
+    assert.match(admin, /staff_full_admin/, `${page} is limited to the owner and Super admins`);
     assert.match(await read(`frontend/apps/main/app/admin/(protected)/${page}/page.tsx`), new RegExp(`admin/app/\\(protected\\)/${page}/page`));
     assert.match(routes, new RegExp(`/admin/${page}`));
   }

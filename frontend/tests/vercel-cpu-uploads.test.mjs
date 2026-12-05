@@ -156,8 +156,8 @@ test("admin and member image pickers shrink photos in the browser before upload"
   assert.match(browser, /new DataTransfer\(\)/);
   assert.match(read("frontend/packages/image-optimizer/package.json"), /"\.\/browser"/);
   assert.match(read("frontend/apps/main/lib/client-image.ts"), /from "@epelawa\/image-optimizer\/browser"/);
-  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /compressFileInputBeforeSubmit\(/);
-  assert.match(read("frontend/apps/admin/components/news-cover-url-fields.tsx"), /compressFileInputBeforeSubmit\(/);
+  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /holdFormUntil\(input, compressFileInput\(input\)/);
+  assert.match(read("frontend/apps/admin/components/news-cover-url-fields.tsx"), /holdFormUntil\(input, compressFileInput\(input\)/);
 });
 
 test("the storage desk lists uploaded photos that no page uses", () => {
@@ -254,6 +254,6 @@ test("pressing Save while a staff photo is still being shrunk waits, then sends 
   compressFileInputBeforeSubmit(input);
   assert.equal(listeners.length, 1, "one listener per form");
   for (const field of ["upload-modal-field.tsx", "news-cover-url-fields.tsx"]) {
-    assert.match(read(`frontend/apps/admin/components/${field}`), /compressFileInputBeforeSubmit\(input\)/, field);
+    assert.match(read(`frontend/apps/admin/components/${field}`), /holdFormUntil\(input, compressFileInput\(input\)/, field);
   }
 });

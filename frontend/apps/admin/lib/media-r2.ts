@@ -92,6 +92,27 @@ export async function deleteMediaObject(bucket: string, key: string): Promise<Ob
   }
 }
 
+/** Read one object (at most maxBytes); null when missing, too large or unreachable. */
+export async function getMediaObject(bucket: string, key: string, maxBytes: number): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+  const creds = credentials();
+  if ("state" in creds) return null;
+  try {
+    const response = await fetch(objectUrl(creds.account, resolveBucket(bucket, creds), key), {
+      headers: { Authorization: `Bearer ${creds.token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) return null;
+    const declared = Number(response.headers.get("content-length") ?? "0");
+    if (declared > maxBytes) return null;
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) return null;
+    return { bytes, type: (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
 export type CoverUploadState = { state: "ready" } | { state: "unconfigured"; reason: string };
 
 export function coverUploadState(): CoverUploadState {

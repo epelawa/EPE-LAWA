@@ -6,6 +6,7 @@ import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
+import { uploadedFile } from "../../../lib/staged-upload";
 import { parseBusinessHours } from "../../../lib/business-hours";
 
 const value = (form: FormData, key: string) => {
@@ -79,8 +80,8 @@ export async function staffCreateBusiness(_prev: StaffCreateState, formData: For
   const logoUrl = field("logo_url");
   if (logoUrl && !/^https:\/\//.test(logoUrl)) return { status: "error", message: "The logo link must start with https://" };
   let logoKey: string | null = logoUrl || null;
-  const logoFileRaw = formData.get("logo_file");
-  if (logoFileRaw instanceof File && logoFileRaw.size > 0) {
+  const logoFileRaw = await uploadedFile(formData, "logo_file");
+  if (logoFileRaw) {
     const extension = mediaExtensionFor(logoFileRaw.type);
     if (!extension) return { status: "error", message: "Logos must be JPEG, PNG, WebP or AVIF images." };
     if (logoFileRaw.size > 5_000_000) return { status: "error", message: "The logo is larger than 5 MB. Choose a smaller file." };
@@ -168,8 +169,8 @@ export async function staffUpdateBusiness(_prev: StaffUpdateState, formData: For
   
   // Handle logo file upload
   let logoKey: string | null = logoUrl || null;
-  const logoFileRaw = formData.get("logo_file");
-  if (logoFileRaw instanceof File && logoFileRaw.size > 0) {
+  const logoFileRaw = await uploadedFile(formData, "logo_file");
+  if (logoFileRaw) {
     const extension = mediaExtensionFor(logoFileRaw.type);
     if (!extension) return { status: "error", message: "Logos must be JPEG, PNG, WebP or AVIF images." };
     if (logoFileRaw.size > 5_000_000) return { status: "error", message: "The logo is larger than 5 MB. Choose a smaller file." };

@@ -1,6 +1,7 @@
 "use client";
 
-import { compressFileInputBeforeSubmit } from "@epelawa/image-optimizer/browser";
+import { compressFileInput, holdFormUntil } from "@epelawa/image-optimizer/browser";
+import { resetStagedUpload, stageDirectUpload } from "./direct-upload";
 import { useEffect, useRef, useState } from "react";
 import BrandedDialog from "./branded-dialog";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
@@ -87,8 +88,13 @@ export default function NewsCoverUrlFields({ idPrefix, initial = {}, uploadAvail
                   const input = event.currentTarget;
                   const file = input.files?.[0] ?? null;
                   releaseUploadPreview();
-                  // The cover is shrunk to WebP on this device before the story is saved.
-                  if (file) void compressFileInputBeforeSubmit(input).then((sent) => { if (sent && sent !== file) setUploadName(sent.name); });
+                  resetStagedUpload(input);
+                  // The cover is shrunk to WebP on this device before the story is saved (and, when
+                  // direct uploads are on, sent straight to storage); Save waits for both.
+                  if (file) void holdFormUntil(input, compressFileInput(input).then(async (sent) => {
+                    if (sent && input.files?.[0] === sent) await stageDirectUpload(input, sent);
+                    return sent;
+                  })).then((sent) => { if (sent && sent !== file) setUploadName(sent.name); });
                   if (file) {
                     previewBlob.current = URL.createObjectURL(file);
                     setUploadPreview(previewBlob.current);
