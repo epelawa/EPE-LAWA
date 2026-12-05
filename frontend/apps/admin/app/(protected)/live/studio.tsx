@@ -279,7 +279,8 @@ export default function Studio({ broadcast, configured, side }: {
    * flip never happened. If the new camera fails, the previous one is reopened.
    */
   async function switchDevice(next: Choice) {
-    if (switchingRef.current) return;
+    // Not while going live / resuming, so the recording always follows the camera that is on air.
+    if (switchingRef.current || busy !== null) return;
     switchingRef.current = true;
     setSwitching(true);
     try {
@@ -381,7 +382,7 @@ export default function Studio({ broadcast, configured, side }: {
   }
 
   async function doGoLive() {
-    if (!broadcast) return;
+    if (!broadcast || switchingRef.current) return;
     const resuming = status === "paused";
     const result = await run(resuming ? "resume" : "live", () => goLive(form({ id: broadcast.id, ...(alert && !resuming ? { alert: "yes" } : {}) })));
     if (result !== "live" && result !== "resumed") return;
@@ -622,7 +623,7 @@ export default function Studio({ broadcast, configured, side }: {
             <div className={styles.controls}>
               {status === "ready" ? (
                 <>
-                  <button type="button" className={`${styles.goLive}`} disabled={!canGoLive || busy !== null} onClick={() => void doGoLive()}>
+                  <button type="button" className={`${styles.goLive}`} disabled={!canGoLive || busy !== null || switching} onClick={() => void doGoLive()}>
                     {busy === "live" ? "Going live…" : "Go live"}
                   </button>
                   <label className={styles.check}><input type="checkbox" checked={alert} onChange={(e) => setAlert(e.target.checked)} /> Push alert “EPE LAWA is live”</label>
@@ -631,7 +632,7 @@ export default function Studio({ broadcast, configured, side }: {
               ) : null}
               {status === "live" ? <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void doPause()}>{busy === "pause" ? "Pausing…" : "❚❚ Pause"}</button> : null}
               {status === "paused" ? (
-                <button type="button" className={styles.goLive} disabled={busy !== null || link !== "connected"} onClick={() => void doGoLive()}>
+                <button type="button" className={styles.goLive} disabled={busy !== null || link !== "connected" || switching} onClick={() => void doGoLive()}>
                   {busy === "resume" ? "Resuming…" : "▶ Resume"}
                 </button>
               ) : null}
@@ -658,13 +659,13 @@ export default function Studio({ broadcast, configured, side }: {
           {camera && broadcast ? (
             <div className={styles.devices}>
               <label>Camera
-                <select value={cameraId ?? ""} onChange={(e) => { const id = e.target.value || null; setCameraId(id); void switchDevice({ cameraId: id }); }} disabled={!cameraLive || switching}>
+                <select value={cameraId ?? ""} onChange={(e) => { const id = e.target.value || null; setCameraId(id); void switchDevice({ cameraId: id }); }} disabled={!cameraLive || switching || busy !== null}>
                   <option value="">{facing === "user" ? "Front camera" : "Back camera"} (recommended)</option>
                   {cameras.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
                 </select>
               </label>
               <label>Microphone
-                <select value={micId ?? ""} onChange={(e) => { const id = e.target.value || null; setMicId(id); void switchDevice({ micId: id }); }} disabled={!cameraLive || switching}>
+                <select value={micId ?? ""} onChange={(e) => { const id = e.target.value || null; setMicId(id); void switchDevice({ micId: id }); }} disabled={!cameraLive || switching || busy !== null}>
                   <option value="">Default microphone</option>
                   {mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
                 </select>
@@ -680,7 +681,7 @@ export default function Studio({ broadcast, configured, side }: {
                 </select>
               </label>
               <div className={styles.deviceButtons}>
-                <button type="button" className="btn-secondary" disabled={!cameraLive || switching} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
+                <button type="button" className="btn-secondary" disabled={!cameraLive || switching || busy !== null} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
                   {facing === "user" ? "Use back camera" : "Use front camera"}
                 </button>
                 <button type="button" className="btn-secondary" aria-pressed={!micOn} disabled={!cameraLive} onClick={() => { const next = !micOn; setMicOn(next); streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = next && status !== "paused"; }); }}>
