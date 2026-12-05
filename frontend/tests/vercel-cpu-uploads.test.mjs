@@ -44,11 +44,11 @@ function extendedWebp(width, height, chunks) {
 
 test("public list pages get a short CDN cache; navigations, actions and other paths do not", () => {
   const plain = new Headers();
-  for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada"]) {
+  for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada", "/forum", "/forum/category/general"]) {
     assert.equal(cdnListCacheHeader("GET", path, plain), CDN_LIST_CACHE, path);
   }
   assert.equal(CDN_LIST_CACHE, "s-maxage=60, stale-while-revalidate=300");
-  for (const path of ["/dashboard", "/login", "/forum", "/admin", "/news/some-story", "/search"]) {
+  for (const path of ["/dashboard", "/login", "/forum/thread/hello", "/forum/new", "/admin", "/news/some-story", "/search"]) {
     assert.equal(cdnListCacheHeader("GET", path, plain), null, path);
   }
   assert.equal(cdnListCacheHeader("POST", "/news", plain), null);
@@ -206,4 +206,18 @@ test("topic links keep their filter for signed-in readers; a newer photo pick al
   assert.match(read("frontend/apps/main/components/member-news-redirect.tsx"), /if \(!signedIn \|\| params\.get\("tag"\)\) return;/);
   assert.match(read("frontend/packages/image-optimizer/src/browser.ts"), /if \(input\.files\?\.\[0\] !== file\) return null;/);
   assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /latest\.current === file/);
+});
+
+test("forum lists are shared by every visitor; the member's parts load in the browser", () => {
+  for (const page of ["frontend/apps/main/app/forum/page.tsx", "frontend/apps/main/app/forum/category/[slug]/page.tsx", "frontend/apps/main/components/follow-button.tsx"]) {
+    const source = read(page);
+    assert.doesNotMatch(source, /auth\.getUser\(\)|lib\/supabase"/, `${page} must not read the session on the server`);
+  }
+  assert.match(read("frontend/apps/main/app/forum/page.tsx"), /publicDb\(\)/);
+  assert.match(read("frontend/apps/main/app/forum/category/[slug]/page.tsx"), /publicDb\(\)/);
+  assert.match(read("frontend/apps/main/components/follow-button.tsx"), /^"use client";/);
+  const member = read("frontend/apps/main/app/forum/forum-member.tsx");
+  assert.match(member, /^"use client";/);
+  assert.match(member, /if \(!member\.signedIn\) \{ setState\(EMPTY\); return; \}/, "signed-out visitors make no extra requests");
+  assert.match(read("frontend/apps/main/app/forum/thread/[slug]/page.tsx"), /supabase\.auth\.getUser\(\)/, "conversations stay live and personal");
 });

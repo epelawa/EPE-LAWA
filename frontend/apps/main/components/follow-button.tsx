@@ -1,27 +1,34 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "./site-link";
-import { createClient } from "../lib/supabase";
 import type { FollowTopicType } from "../app/follow-actions";
 import FollowToggle from "./follow-toggle";
+import { useMember } from "../lib/use-member";
 
-export default async function FollowButton({
-  topicType,
-  topicId,
-  returnTo,
-}: {
-  topicType: FollowTopicType;
-  topicId: string;
-  returnTo: string;
-}) {
-  const db = await createClient();
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) {
-    return <Link className="btn-secondary" href={`/login?next=${encodeURIComponent(returnTo)}`}>Follow topic</Link>;
-  }
-  const { data: existing } = await db.from("topic_follows")
-    .select("topic_id")
-    .eq("user_id", user.id)
-    .eq("topic_type", topicType)
-    .eq("topic_id", topicId)
-    .maybeSingle();
-  return <FollowToggle topicType={topicType} topicId={topicId} initialFollowing={Boolean(existing)} />;
+/**
+ * Follow a channel or news topic. The page around it is shared by every visitor
+ * (cached), so whether this reader is signed in and already follows the topic is
+ * read here in the browser, from their own follow row only.
+ */
+export default function FollowButton({ topicType, topicId, returnTo }: { topicType: FollowTopicType; topicId: string; returnTo: string }) {
+  const member = useMember();
+  const [following, setFollowing] = useState<{ topic: string; value: boolean } | null>(null);
+  useEffect(() => {
+    if (!member.signedIn) return;
+    let active = true;
+    void import("../lib/supabase.client").then(async ({ createClient }) => {
+      const db = createClient();
+      const { data: { session } } = await db.auth.getSession();
+      if (!session?.user?.id) return;
+      const { data } = await db.from("topic_follows").select("topic_id")
+        .eq("user_id", session.user.id).eq("topic_type", topicType).eq("topic_id", topicId).maybeSingle();
+      if (active) setFollowing({ topic: topicId, value: Boolean(data) });
+    }).catch(() => { if (active) setFollowing({ topic: topicId, value: false }); });
+    return () => { active = false; };
+  }, [member.signedIn, topicType, topicId]);
+  if (!member.ready) return <span className="btn-secondary" aria-hidden="true" style={{ visibility: "hidden" }}>Follow topic</span>;
+  if (!member.signedIn) return <Link className="btn-secondary" href={`/login?next=${encodeURIComponent(returnTo)}`}>Follow topic</Link>;
+  if (following?.topic !== topicId) return <span className="btn-secondary" aria-hidden="true" style={{ visibility: "hidden" }}>Follow topic</span>;
+  return <FollowToggle key={topicId} topicType={topicType} topicId={topicId} initialFollowing={following.value} />;
 }
