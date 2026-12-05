@@ -40,7 +40,7 @@ function checkStep(step: number, v: Values): { field: keyof Values; message: str
  * scrolling; every field stays in one <form> so nothing is lost between steps.
  * Signing in is optional — guests leave a name and email on the last step.
  */
-export default function SubmitEventModal({ signedIn, accountEmail = null, variant = "primary" }: { signedIn: boolean; accountEmail?: string | null; variant?: "primary" | "secondary" }) {
+export default function SubmitEventModal({ variant = "primary" }: { variant?: "primary" | "secondary" }) {
   const [state, action, pending] = useActionState(submitEvent, initialState);
   // The page can mount this modal twice (header + empty state): keep every id unique per instance.
   const uid = useId();
@@ -183,7 +183,7 @@ export default function SubmitEventModal({ signedIn, accountEmail = null, varian
             <div><dt>When</dt><dd>{values.date ? `${values.date}${values.time ? ` · ${values.time}` : ""}${values.end_date && values.end_date !== values.date ? ` → ${values.end_date}` : ""}${values.end_time ? ` · until ${values.end_time}` : ""} WAT` : "—"}</dd></div>
             <div><dt>Where</dt><dd>{values.venue || "—"}</dd></div>
           </dl>
-          <GuestContactFields signedIn={signedIn} accountEmail={accountEmail} idPrefix={`${uid}-event`} />
+          <GuestContactFields idPrefix={`${uid}-event`} />
           <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
         </section>
 

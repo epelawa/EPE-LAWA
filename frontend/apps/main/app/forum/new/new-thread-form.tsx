@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createThreadWithState, type ForumFormState } from "../actions";
 

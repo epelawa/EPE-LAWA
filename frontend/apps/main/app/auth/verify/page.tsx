@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import AccountShell from "../../../components/account-shell";
 import { VerificationForm } from "../auth-forms";
 export const metadata = { title: "Verify your email", robots: { index: false, follow: false } };

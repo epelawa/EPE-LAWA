@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { createClient } from "../../lib/supabase";
+import Link from "../../components/site-link";
+import { publicDb } from "../../lib/supabase-public";
 import { EmptyPanel, PageFrame } from "../../components/design-system";
 import SubmitEventModal from "./submit-modal";
 import AddToCalendar from "./add-to-calendar";
@@ -29,7 +29,9 @@ type EventRow = {
   image_alt: string | null;
 };
 
-export const dynamic = "force-dynamic";
+// Served from the CDN cache; refreshed when an event is published or changed
+// (lib/public-refresh.ts) and every 5 minutes so past events drop off.
+export const revalidate = 300;
 
 const PAGE_SIZE = 50;
 
@@ -39,15 +41,12 @@ function eventDate(value: string): string {
 }
 
 export default async function EventsPage() {
-  const db = await createClient();
-  const [{ data: { user } }, eventsResult] = await Promise.all([
-    db.auth.getUser(),
-    db.from("events").select("id,slug,title,description,venue,category,starts_at,ends_at,image_key,image_alt")
-      .eq("status", "published")
-      .gte("starts_at", new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString())
-      .order("starts_at", { ascending: true })
-      .limit(PAGE_SIZE),
-  ]);
+  const db = publicDb();
+  const eventsResult = await db.from("events").select("id,slug,title,description,venue,category,starts_at,ends_at,image_key,image_alt")
+    .eq("status", "published")
+    .gte("starts_at", new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString())
+    .order("starts_at", { ascending: true })
+    .limit(PAGE_SIZE);
   if (eventsResult.error) console.error("events list read failed", { code: eventsResult.error.code });
   const events = (eventsResult.data ?? []) as EventRow[];
   const byCategory = new Map<string, EventRow[]>();
@@ -64,7 +63,7 @@ export default async function EventsPage() {
       </div>
       <div className="ui-actions">
         <a className="btn-secondary" href="/api/events/calendar.ics" download="epe-lawa-community-events.ics">Download the calendar (.ics)</a>
-        <SubmitEventModal signedIn={Boolean(user)} accountEmail={user?.email ?? null} />
+        <SubmitEventModal />
       </div>
     </header>
 
@@ -75,7 +74,7 @@ export default async function EventsPage() {
     /> : !events.length ? <EmptyPanel
       title="No events listed yet"
       description="When the desk publishes community events, they appear here by date. Know of one? Send it in — signing in is optional."
-      actions={<SubmitEventModal signedIn={Boolean(user)} accountEmail={user?.email ?? null} variant="secondary" />}
+      actions={<SubmitEventModal variant="secondary" />}
     /> : <section className="ui-stack" aria-label="Upcoming events by category">
       {[...byCategory].map(([category, rows]) => <section key={category} className="ui-stack-sm" aria-labelledby={`events-${category}`}>
         <h2 id={`events-${category}`} className={styles.categoryHeading}>{eventCategoryLabel(category)}</h2>

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { postGuestComment, type GuestCommentState } from "../app/news/engagement-actions";
+import { useRefreshArticleViewer } from "../app/news/article-viewer";
 import styles from "../app/news/news.module.css";
 
 const initialState: GuestCommentState = { status: "idle", message: "" };
@@ -14,9 +15,13 @@ export default function GuestCommentForm({ articleId, slug, parentId, signInHref
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(postGuestComment, initialState);
   const form = useRef<HTMLFormElement>(null);
+  const refreshViewer = useRefreshArticleViewer();
   useEffect(() => {
-    if (state.status === "success") form.current?.reset();
-  }, [state]);
+    if (state.status !== "success") return;
+    form.current?.reset();
+    // The new comment is this browser's own: re-read so "Delete my comment" appears on it.
+    refreshViewer();
+  }, [state, refreshViewer]);
   // The floating comment button links to #write-comment: open the main composer when it does.
   useEffect(() => {
     if (parentId) return;

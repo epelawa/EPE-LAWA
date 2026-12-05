@@ -1,8 +1,8 @@
-import Link from "next/link";
+import Link from "./site-link";
 import { BrandLockup } from "./brand";
 import NewsletterForm from "./newsletter-form";
 import styles from "./news-footer.module.css";
-import { readSiteLanguage, t } from "../lib/i18n";
+import SiteText from "./site-text";
 
 /**
  * Site footer (owner brief, 2026-11-29): four calm groups and no repetition.
@@ -37,13 +37,12 @@ const SOCIAL: ReadonlyArray<{ href: string; label: string; path: string }> = [
   },
 ];
 
-export default async function NewsFooter(_props: { listing?: boolean }) {
-  const lang = await readSiteLanguage();
+export default function NewsFooter(_props: { listing?: boolean }) {
   return <footer className={`${styles.listingFooter} site-footer`} aria-label="EPE LAWA site footer">
     <div className={styles.listingInner}>
       <section className={styles.listingIdentity} aria-label="EPE LAWA">
         <Link className={styles.brandLink} href="/" aria-label="EPE LAWA home"><BrandLockup size={42} /></Link>
-        <p className={styles.tagline}>{t(lang, "footer.tagline")}</p>
+        <p className={styles.tagline}><SiteText k="footer.tagline" /></p>
         <ul className={styles.socialLinks} aria-label="EPE LAWA on social media">
           {SOCIAL.map((item) => <li key={item.href}>
             <a href={item.href} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label.replace(" (opens in a new tab)", "")}>
@@ -58,8 +57,8 @@ export default async function NewsFooter(_props: { listing?: boolean }) {
       </nav>
 
       <section className={styles.listingNewsletter} aria-labelledby="footer-newsletter-heading">
-        <h2 id="footer-newsletter-heading">{t(lang, "footer.newsletter")}</h2>
-        <p>{t(lang, "footer.newsletterNote")}</p>
+        <h2 id="footer-newsletter-heading"><SiteText k="footer.newsletter" /></h2>
+        <p><SiteText k="footer.newsletterNote" /></p>
         <NewsletterForm id="news-listing-signup" variant="footer" />
         <p className={styles.preferredSource}>
           <a href="https://www.google.com/preferences/source?q=epelawa.com" target="_blank" rel="noopener noreferrer">
@@ -72,9 +71,9 @@ export default async function NewsFooter(_props: { listing?: boolean }) {
     <div className={styles.listingBottom}>
       <span>© {new Date().getFullYear()} EPE LAWA</span>
       <nav className={styles.legalLinks} aria-label="Legal and site information">
-        <Link href="/photo-credits">{t(lang, "footer.photoCredits")}</Link>
-        <Link href="/privacy">{t(lang, "footer.privacy")}</Link>
-        <Link href="/delete-account">{t(lang, "footer.deleteAccount")}</Link>
+        <Link href="/photo-credits"><SiteText k="footer.photoCredits" /></Link>
+        <Link href="/privacy"><SiteText k="footer.privacy" /></Link>
+        <Link href="/delete-account"><SiteText k="footer.deleteAccount" /></Link>
         <Link href="/contact">Contact</Link>
       </nav>
     </div>

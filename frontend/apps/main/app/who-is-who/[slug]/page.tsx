@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { createClient } from "../../../lib/supabase";
+import { publicDb } from "../../../lib/supabase-public";
 import { formatIsoDay, formatPublishedDate } from "../../../lib/dates";
 import { publicMediaUrl } from "../../../lib/media";
 import { UsersIcon } from "../../../components/icons";
@@ -65,7 +65,7 @@ type ProfileResult =
  * not a shared cache: a corrected profile is visible on the next request.
  */
 const loadPerson = cache(async (slug: string): Promise<ProfileResult> => {
-  const supabase = await createClient();
+  const supabase = publicDb();
 
   const { data, error } = await supabase
     .from("published_people")
@@ -141,6 +141,11 @@ function termLabel(office: OfficeRow): string {
   return "Term dates not recorded";
 }
 
+// Rendered on first visit, then served from the CDN cache (refreshed on publish).
+// Built on first visit, cached on the CDN, rebuilt when staff publish changes (or hourly).
+export const revalidate = 3600;
+export async function generateStaticParams() { return []; }
+
 export default async function PersonProfilePage({
   params,
 }: {
@@ -158,7 +163,7 @@ export default async function PersonProfilePage({
   if (result.status !== "found") notFound();
 
   const person = result.person;
-  const supabase = await createClient();
+  const supabase = publicDb();
 
   const [officesResult, sourcesResult] = await Promise.all([
     supabase

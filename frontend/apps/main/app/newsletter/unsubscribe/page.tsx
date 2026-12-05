@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import { absoluteUrl } from "../../../lib/site";
 import UnsubscribeForm from "./unsubscribe-form";
 import styles from "./unsubscribe.module.css";

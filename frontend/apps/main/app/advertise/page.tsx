@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import EnquiryForm from "../../components/enquiry-form";
 import { PageFrame } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";

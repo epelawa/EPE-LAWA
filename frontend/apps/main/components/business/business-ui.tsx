@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../site-link";
 import type { ReactNode } from "react";
 import { MapPinIcon } from "../icons";
 import BusinessLogo from "./business-logo";

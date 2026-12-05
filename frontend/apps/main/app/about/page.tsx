@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import { pageMetadata } from "../../lib/metadata";
 import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { PageFrame, PageIntro, Panel, SectionHeading, TextLink } from "../../components/design-system";
 import EnquiryForm from "../../components/enquiry-form";
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { renderInlineText } from "../../lib/structured-text";
 import styles from "./about.module.css";
 
@@ -27,7 +27,7 @@ type PhotoEntry = { url?: string; alt?: string; credit?: string };
 
 async function editablePage(page: string): Promise<{ body: string; photos: PhotoEntry[] } | null> {
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase.from("site_pages").select("body,photos").eq("page", page).maybeSingle();
     if (error || !data) return null;
     const photos = Array.isArray((data as { photos?: unknown }).photos) ? ((data as { photos: PhotoEntry[] }).photos ?? []) : [];

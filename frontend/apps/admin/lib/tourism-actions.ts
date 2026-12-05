@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
 import { createStaffClient } from "./supabase";
@@ -49,9 +50,7 @@ export async function decideTourismSubmission(data: FormData) {
     console.error("tourism review unavailable");
   }
 
-  const slug = value(data, "slug", 180);
   revalidatePath(adminHref("/tourism"));
-  revalidatePath("/tourism");
-  revalidatePath(`/tourism/${slug}`);
+  refreshPublic("tourism");
   return await redirect(adminHref(`/tourism?result=${failed ? "stale" : "saved"}`));
 }

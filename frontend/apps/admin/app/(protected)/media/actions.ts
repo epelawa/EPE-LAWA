@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -34,7 +35,7 @@ export async function addGalleryPhoto(f: FormData) { await run(async () => {
     throw new Error("invalid");
   }
   revalidatePath(adminHref("/media"));
-  revalidatePath("/gallery");
+  refreshPublic("gallery");
 }, "added", "add"); }
 
 export async function removeGalleryPhoto(f: FormData) { await run(async () => {
@@ -49,5 +50,5 @@ export async function removeGalleryPhoto(f: FormData) { await run(async () => {
     throw new Error("remove");
   }
   revalidatePath(adminHref("/media"));
-  revalidatePath("/gallery");
+  refreshPublic("gallery");
 }, "removed", "remove"); }

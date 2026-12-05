@@ -1,3 +1,5 @@
+import { themeScript } from "./theme";
+
 const DIRECTIVES = [
   `default-src 'self'`,
   `base-uri 'self'`,
@@ -21,7 +23,8 @@ const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com http
 
 // The admin Live studio (served under /admin by this app too) goes live over WebRTC
 // (WHIP POST to customer-*.cloudflarestream.com) and uploads its recording via tus.
-const STREAM_CONNECT = ["https://*.cloudflarestream.com", "https://upload.videodelivery.net"];
+// Photos go straight from the browser to image storage with a short-lived signed link.
+const STREAM_CONNECT = ["https://*.cloudflarestream.com", "https://upload.videodelivery.net", "https://*.r2.cloudflarestorage.com"];
 
 function connectOrigins(): string[] {
   const origins = ["'self'", ...STREAM_CONNECT];
@@ -38,9 +41,42 @@ export function newCspNonce(): string {
   return btoa(crypto.randomUUID());
 }
 
-export function contentSecurityPolicy(nonce: string | null): string {
+/**
+ * Private pages (staff workspace, member dashboard, sign-in and account links,
+ * support tickets) are rendered for one person on every visit, so they keep the
+ * strict per-visit script code (nonce). Every other page is public and is served
+ * from the CDN cache, where a per-visit code cannot exist; those pages use the
+ * standard cached-site rule instead (scripts from this site and inline scripts).
+ * Each listed path must render per request (it reads the session), otherwise its
+ * cached HTML would carry no nonce and its scripts would be blocked.
+ */
+const STRICT_PATHS = [/^\/admin(?:\/|$)/, /^\/dashboard(?:\/|$)/, /^\/auth\//, /^\/login(?:\/|$)/, /^\/support\/ticket\//];
+export function usesStrictScriptPolicy(pathname: string): boolean {
+  return STRICT_PATHS.some((pattern) => pattern.test(pathname));
+}
+
+let themeHash: Promise<string> | null = null;
+/** Hash of the inline theme script, so it runs under the strict policy without a nonce attribute. */
+export function themeScriptHash(): Promise<string> {
+  themeHash ??= crypto.subtle.digest("SHA-256", new TextEncoder().encode(themeScript)).then((digest) => {
+    let binary = "";
+    for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
+    return `'sha256-${btoa(binary)}'`;
+  });
+  return themeHash;
+}
+
+export function contentSecurityPolicy(nonce: string | null, scriptHashes: readonly string[] = []): string {
   const devEval = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
-  const scriptSrc = nonce ? `'self' 'nonce-${nonce}' 'strict-dynamic'${devEval}` : `'self'${devEval}`;
+  const hashes = scriptHashes.length ? ` ${scriptHashes.join(" ")}` : "";
+  const scriptSrc = nonce ? `'self' 'nonce-${nonce}' 'strict-dynamic'${hashes}${devEval}` : `'self'${devEval}`;
   const policy = [...DIRECTIVES, `script-src ${scriptSrc}`, `connect-src ${connectOrigins().join(" ")}`, FRAME_SRC];
+  return policy.join("; ") + ";";
+}
+
+/** Policy for cached public pages: no per-visit code, so inline scripts are allowed by rule. */
+export function publicContentSecurityPolicy(): string {
+  const devEval = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
+  const policy = [...DIRECTIVES, `script-src 'self' 'unsafe-inline'${devEval}`, `connect-src ${connectOrigins().join(" ")}`, FRAME_SRC];
   return policy.join("; ") + ";";
 }

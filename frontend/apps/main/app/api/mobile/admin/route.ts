@@ -1,4 +1,5 @@
 import { createStaffClient, runWithStaffToken } from "../../../../../admin/lib/supabase";
+import { refreshPublic } from "../../../../lib/public-refresh";
 import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
 import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
 import {
@@ -210,7 +211,13 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "danger.backups":
     case "danger.news":
     case "danger.data":
-      return await runDanger(await createStaffClient(), action.slice("danger.".length) as DangerAction, body.confirm);
+    {
+      const danger = action.slice("danger.".length) as DangerAction;
+      const outcome = await runDanger(await createStaffClient(), danger, body.confirm);
+      // Same as the website button: removing stories or data changes cached public pages everywhere.
+      if (outcome.ok && danger !== "backups") refreshPublic("everything");
+      return outcome;
+    }
   }
 }
 

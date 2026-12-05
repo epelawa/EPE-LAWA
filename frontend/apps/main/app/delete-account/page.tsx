@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import InformationPage from "../../components/information-page";
 import { pageMetadata } from "../../lib/metadata";
 

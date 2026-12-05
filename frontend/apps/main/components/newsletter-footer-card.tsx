@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./site-link";
 import NewsletterForm from "./newsletter-form";
 import styles from "./newsletter-footer-card.module.css";
 

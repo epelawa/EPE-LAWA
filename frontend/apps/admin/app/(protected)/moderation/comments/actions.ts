@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../../lib/admin-redirect";
 import { adminHref } from "../../../../lib/admin-path";
 import { createStaffClient } from "../../../../lib/supabase";
@@ -17,6 +18,8 @@ async function commentOutcome(
   const payload = p_body !== null ? { p_comment_id, p_body } : { p_comment_id, p_reason };
   const { error } = await supabase.rpc(rpc, payload);
   revalidatePath(adminHref("/moderation/comments"));
+  // Story pages are cached with their comments: an edited or removed comment must update there too.
+  if (!error) refreshPublic("news");
   return error ? "failed" : rpc === "comment_staff_update" ? "edited" : "removed";
 }
 

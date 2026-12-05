@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import type { CSSProperties } from "react";
 import { newsArticlePath } from "../lib/news-urls";
 import { tickerStamp } from "../lib/ticker-time";

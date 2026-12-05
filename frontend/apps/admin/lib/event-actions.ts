@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { after } from "next/server";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
@@ -64,6 +65,6 @@ export async function decideEvent(data: FormData) {
     console.error("event review unavailable");
   }
   revalidatePath(adminHref("/events"));
-  revalidatePath("/events");
+  refreshPublic("events");
   return await redirect(adminHref(`/events?result=${failed ? "stale" : "saved"}`));
 }

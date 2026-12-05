@@ -7,7 +7,7 @@ import { submitJobApplication, type ApplicationState } from "./actions";
 
 const initialState: ApplicationState = { status: "idle", message: "" };
 
-export default function ApplicationForm({ jobId, jobTitle, signedIn, accountEmail }: { jobId: string; jobTitle: string; signedIn: boolean; accountEmail: string | null }) {
+export default function ApplicationForm({ jobId, jobTitle }: { jobId: string; jobTitle: string }) {
   const [state, action, pending] = useActionState(submitJobApplication, initialState);
   return (
     <form action={action} className="ui-stack-sm">
@@ -16,7 +16,7 @@ export default function ApplicationForm({ jobId, jobTitle, signedIn, accountEmai
       <label className="ui-field">Full name
         <input className="input" name="full_name" required maxLength={160} autoComplete="name" />
       </label>
-      <GuestContactFields signedIn={signedIn} accountEmail={accountEmail} />
+      <GuestContactFields />
       <label className="ui-field">Phone (optional)
         <input className="input" name="phone" maxLength={24} inputMode="tel" autoComplete="tel" />
       </label>

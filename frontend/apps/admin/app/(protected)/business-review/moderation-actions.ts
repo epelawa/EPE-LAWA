@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -21,6 +22,6 @@ export async function moderateBusinessReview(formData: FormData): Promise<void> 
     return await redirect(adminHref("/business-review?review=failed"));
   }
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?review=updated"));
 }

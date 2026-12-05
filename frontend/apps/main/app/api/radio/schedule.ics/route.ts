@@ -1,5 +1,5 @@
 import { PUBLIC_SCHEDULE_COLUMNS, publicScheduleSlot } from "../../../../lib/radio-schedule";
-import { createClient } from "../../../../lib/supabase";
+import { publicDb } from "../../../../lib/supabase-public";
 import { buildIcs, type IcsSlot } from "../../../radio/programmes/ics";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(): Promise<Response> {
   let slots: IcsSlot[] = [];
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("radio_schedule")
       .select(PUBLIC_SCHEDULE_COLUMNS).eq("publication_status", "published").eq("programmes.publication_status", "published").eq("programmes.is_active", true)

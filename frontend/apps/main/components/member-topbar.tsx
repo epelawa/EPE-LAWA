@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { signOut } from "../app/auth/actions";

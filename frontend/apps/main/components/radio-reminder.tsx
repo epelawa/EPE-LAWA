@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { useEffect, useState } from "react";
 import { BellIcon } from "./icons";
 import {

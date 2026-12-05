@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useSiteLanguage } from "../lib/use-site-language";
 
 /**
  * Yorùbá interface dictionary. When the visitor picks Yorùbá, this loads the UI
@@ -22,7 +23,8 @@ const LEAD = /^([\s←«]+)/;
 
 function norm(s: string) { return s.replace(/\s+/g, " ").trim(); }
 
-export default function YorubaTranslator({ lang }: { lang: "en" | "yo" }) {
+export default function YorubaTranslator() {
+  const lang = useSiteLanguage();
   useEffect(() => {
     const root = document.documentElement;
     if (lang !== "yo") { root.removeAttribute("data-yo-ready"); return; }

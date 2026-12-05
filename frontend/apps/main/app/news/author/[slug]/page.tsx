@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../../components/site-link";
 import { notFound } from "next/navigation";
-import { createClient } from "../../../../lib/supabase";
+import { publicDb } from "../../../../lib/supabase-public";
 import { formatPublishedDate } from "../../../../lib/dates";
 import { publishedNewsCover } from "../../../../lib/published-news-cover";
 import { newsArticlePath } from "../../../../lib/news-urls";
@@ -38,7 +38,7 @@ export default async function AuthorPage({ params, searchParams }: Props & { sea
   const page = safePage(rawPage);
   const start = (page - 1) * PAGE_SIZE;
 
-  const supabase = await createClient();
+  const supabase = publicDb();
   const { data, error } = await supabase.from("published_articles")
     .select("slug,title,summary,published_at,is_breaking,breaking_until,author_name,author_slug,category_slug,category_label,cover_url,cover_alt,tags")
     .eq("author_slug", slug)

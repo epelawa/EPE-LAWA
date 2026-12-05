@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -18,6 +19,6 @@ export async function decideMapCorrection(form: FormData): Promise<void> {
     p_source_note: val(form, "source_note", 1200), p_source_url: val(form, "source_url", 2000),
   });
   revalidatePath(adminHref("/map-corrections"));
-  revalidatePath("/map");
+  refreshPublic("map", "business");
   return await redirect(adminHref(`/map-corrections?result=${result.error ? "stale" : "saved"}`));
 }

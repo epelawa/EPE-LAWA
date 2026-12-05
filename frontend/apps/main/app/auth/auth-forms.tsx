@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { validateField, type FieldRules } from "@epelawa/ui";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import { LiveHint, PasswordStrengthMeter, useHandleAvailability } from "./live-fields";
 import { emailHint, nameHint, nameProblem } from "../../lib/live-validation";
 import { completePasswordReset, confirmEmailLink, requestPasswordReset, signIn, signInWithGoogle, signUp, updatePassword, verifyEmailOtp, verifyHandleBeforeContinue, type AuthState } from "./actions";

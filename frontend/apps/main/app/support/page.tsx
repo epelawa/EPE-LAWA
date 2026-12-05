@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import SupportTicketForm, { FindTicketForm } from "../../components/support-ticket-form";
 import { PageFrame, PageIntro, Panel } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";

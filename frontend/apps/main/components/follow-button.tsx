@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./site-link";
 import { createClient } from "../lib/supabase";
 import type { FollowTopicType } from "../app/follow-actions";
 import FollowToggle from "./follow-toggle";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { useEffect, useMemo, useState } from "react";
 import { lagosNow, toMinutes } from "../app/radio/programmes/on-air";
 import styles from "./radio-schedule.module.css";

@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "./supabase";
+import { publicDb } from "./supabase-public";
 import { buildOrIlikeContains, escapePostgrestLikeTerm } from "./postgrest-search";
 
 /**
@@ -40,7 +40,7 @@ export async function searchSite(query: string, category: SearchCategory = "all"
   const limit = category === "all" ? LIMITS.all : LIMITS.single;
   const wants = (key: Exclude<SearchCategory, "all">) => category === "all" || category === key;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const empty = Promise.resolve({ data: [] as Row[], error: null });
     const [articles, businesses, destinations, people, threads] = await Promise.all([
       wants("news") ? supabase.from("published_articles").select("slug,title,summary,published_at,category_label")

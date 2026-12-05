@@ -5,14 +5,16 @@ import "@epelawa/ui/forms.css";
 import "./globals.css";
 import "./native-controls.css";
 
-// Pages still render per request today because the layout reads the
-// per-request CSP nonce (headers) and the language cookie, but the explicit
-// whole-app dynamic opt-out is gone so per-page ISR can be adopted later.
+// The layout reads nothing from the request (no headers, cookies or session),
+// so public pages can be served from the CDN cache and refreshed on publish.
+// The visitor's language and sign-in state are applied in the browser.
 export const viewport: Viewport = { themeColor: "#F1F4FA" };
+// Default for every page below: rebuilt at most once an hour, and straight away when staff
+// publish or change content (lib/public-refresh.ts). Pages that change faster set less.
+export const revalidate = 3600;
 
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { headers } from "next/headers";
 import Connectivity from "./connectivity";
 import SiteHeader from "../components/site-header";
 import FloatingSupport from "../components/floating-support";
@@ -23,9 +25,7 @@ import { isIndexingAllowed, siteUrl, verificationTags } from "../lib/site";
 import { themeScript } from "../lib/theme";
 import ScrollToTop from "../components/scroll-to-top";
 import AuthCallbackErrorRouter from "../components/auth-callback-error-router";
-import MobileBottomNav from "../components/mobile-bottom-nav";
-import { createClient } from "../lib/supabase";
-import { readSiteLanguage } from "../lib/i18n";
+import MemberMobileNav from "../components/member-mobile-nav";
 import YorubaTranslator from "../components/yoruba-translator";
 import { NotificationSoundListener } from "../components/notification-sound";
 import ToastRegion from "../components/toast";
@@ -81,27 +81,15 @@ export const metadata: Metadata = {
 
 const navigation = mainNavigation();
 
-async function AuthenticatedMobileNavigation() {
-  try {
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return null;
-    return <MobileBottomNav />;
-  } catch {
-    return null;
-  }
-}
 
 function publicOrigin(raw: string | undefined): string | null {
   if (!raw) return null;
   try { return new URL(raw).origin; } catch { return null; }
 }
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const siteLanguage = await readSiteLanguage();
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang={siteLanguage === "yo" ? "yo" : "en"} data-theme="light" style={{ colorScheme: "light" }} suppressHydrationWarning>
+    <html lang="en" data-theme="light" style={{ colorScheme: "light" }} suppressHydrationWarning>
       <head>
       </head>
       <body>
@@ -114,7 +102,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) ? (
           <link rel="preconnect" href={publicOrigin(process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL) as string} />
         ) : null}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Allowed by its hash on private pages and by the public-page rule elsewhere (lib/csp.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <NotificationSoundListener />
         <ScrollToTop />
         <ToastRegion />
@@ -123,20 +112,20 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <SiteHeader items={navigation} lang={siteLanguage} />
+        <SiteHeader items={navigation} />
         <LiveNewsBar />
         <main id="main" className="site-main" tabIndex={-1}>
           {children}
         </main>
         <SiteFooter><Suspense fallback={null}><NewsFooter listing /></Suspense></SiteFooter>
-        <Suspense fallback={null}><AuthenticatedMobileNavigation /></Suspense>
+        <Suspense fallback={null}><MemberMobileNav /></Suspense>
         <Connectivity />
         <VisitPing />
         <FloatingSupport enabled={process.env.ENQUIRY_INTAKE_ENABLED === "true"} />
         <PushOnboarding smokeTest={process.env.BROWSER_SMOKE_TEST === "true"} />
         <RadioMiniPlayer />
         <OpenInAppBanner />
-        <YorubaTranslator lang={siteLanguage} />
+        <YorubaTranslator />
 
       </body>
     </html>

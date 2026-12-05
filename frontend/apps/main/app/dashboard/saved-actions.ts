@@ -42,6 +42,6 @@ export async function toggleSavedArticle(data: FormData): Promise<void> {
     if (deleteError) console.error("saved_articles delete failed", { code: deleteError.code });
   }
   revalidatePath("/dashboard");
-  if (slug) revalidatePath(`/news/${slug}`);
+  // The story page is cached for everyone; its saved button reads the member's own state in the browser.
   redirect(slug ? next : "/dashboard?tab=saved");
 }

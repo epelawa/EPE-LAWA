@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import StructuredData from "../../../components/structured-data";
 import { breadcrumbSchema, newsArticleSchema } from "../../../lib/structured-data";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { createClient } from "../../../lib/supabase";
+import { publicDb } from "../../../lib/supabase-public";
 import { newsArticlePath, publicNewsArticleUrl } from "../../../lib/news-urls";
 import { absoluteUrl, siteUrl } from "../../../lib/site";
 import { publishedNewsCover } from "../../../lib/published-news-cover";
@@ -19,11 +19,9 @@ import OfflineArticleDownload from "../../../components/offline-article-download
 import ArticleShareActions from "../../../components/article-share-actions";
 import { buildShareText } from "../../../lib/share-text";
 import CorrectionForm from "../../../components/correction-form";
-import SaveArticleButton from "../../../components/save-article-button";
 import NewsImage from "../../../components/news-image";
-import ArticleLikeButton from "../../../components/article-like-button";
-import { formAdminClient } from "../../../lib/form-server";
-import { memberVoterKey, readGuestKey } from "../../../lib/guest-identity";
+import { ArticleViewerProvider } from "../article-viewer";
+import { ArticleLikeControl, ArticleSaveControl } from "./reader-controls";
 import { PageFrame } from "../../../components/design-system";
 import styles from "../news.module.css";
 import a from "./article.module.css";
@@ -61,7 +59,7 @@ type ArticleResult = { status: "found"; article: PublishedArticle } | { status: 
 
 const loadArticle = cache(async (slug: string): Promise<ArticleResult> => {
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("published_articles")
       .select("id,slug,title,summary,published_at,is_breaking,breaking_until,seo_title,seo_description,cover_url,cover_alt,cover_credit,cover_caption,author_name,author_slug,category_slug,category_label,tags")
@@ -109,8 +107,17 @@ function ArticleUnavailable() {
   return <PageFrame className={`${styles.articlePage} ${a.page} ui-stack`}><div className="ui-empty"><h1>This story did not load</h1><p className="ui-muted">The newsroom could not reach the published story, so no article text is shown rather than a guess. Try again in a moment.</p><Link href="/news" className="btn-secondary">Back to News</Link></div></PageFrame>;
 }
 
-export default async function ArticlePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ comments?: string }> }) {
-  const [{ slug }, notice] = await Promise.all([params, searchParams]);
+/**
+ * Story pages are the same for every reader, so they are cached on the CDN and
+ * rebuilt when a story is published, edited or commented on (revalidatePath),
+ * or at most every 10 minutes. The reader's own state (saved, liked, own
+ * comments, staff tools) loads from /api/news/<id>/viewer in the browser.
+ */
+export const revalidate = 600;
+export function generateStaticParams() { return []; }
+
+export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   const result = await loadArticle(slug);
   if (result.status === "error") return <ArticleUnavailable />;
   if (result.status !== "found") notFound();
@@ -119,20 +126,14 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
   let body: unknown;
   let related: RelatedArticle[] = [];
   let engagement: ArticleEngagement | null = null;
-  let signedIn = false;
-  let userId: string | null = null;
-  let accountEmail: string | null = null;
   let visibleComments: number | null = null;
-  let saved = false;
   let likes: number | null = null;
   try {
-    const supabase = await createClient();
-    const [bodyResult, relatedResult, sessionResult, commentCountResult, savedResult, engagementResult, likeTotal] = await Promise.all([
+    const supabase = publicDb();
+    const [bodyResult, relatedResult, commentCountResult, engagementResult, likeTotal] = await Promise.all([
       readPublishedArticleBody(supabase, article.id),
       supabase.from("published_articles").select("slug,title,summary,published_at,cover_url,cover_alt,category_label").neq("slug", article.slug).order("published_at", { ascending: false, nullsFirst: false }).order("slug", { ascending: true }).limit(3),
-      supabase.auth.getUser(),
       supabase.from("comments").select("id", { count: "exact", head: true }).eq("article_id", article.id).eq("state", "visible"),
-      supabase.from("saved_articles").select("id", { count: "exact", head: true }).eq("article_id", article.id),
       loadArticleEngagement(supabase, article.id),
       supabase.rpc("article_like_total", { p_article_id: article.id }),
     ]);
@@ -144,23 +145,12 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
     if (relatedResult.error) console.error("related published articles read failed", { code: relatedResult.error.code });
     else related = (relatedResult.data ?? []) as RelatedArticle[];
     engagement = engagementResult;
-    userId = sessionResult.data?.user?.id ?? null;
-    signedIn = Boolean(userId);
-    accountEmail = sessionResult.data?.user?.email ?? null;
     visibleComments = commentCountResult.error ? null : commentCountResult.count;
-    saved = signedIn && (savedResult.count ?? 0) > 0;
     likes = likeTotal.error ? null : Number(likeTotal.data ?? 0);
   } catch {
     console.error("published article body client unavailable", { reason: "configuration_or_provider" });
     return <ArticleUnavailable />;
   }
-
-  // Whether this reader already liked the story (account for members, browser for guests).
-  let liked = false;
-  try {
-    const voterKey = userId ? memberVoterKey(userId) : await readGuestKey();
-    if (voterKey) liked = (await formAdminClient().rpc("article_like_state", { p_article_id: article.id, p_voter_key: voterKey })).data === true;
-  } catch { liked = false; }
 
   const articleUrl = publicNewsArticleUrl(article.slug);
   const publishedCover = publishedNewsCover(article);
@@ -194,6 +184,7 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
         ]),
       ]}
     />
+    <ArticleViewerProvider articleId={article.id}>
     <PageFrame className={`${styles.articlePage} ${a.page}`}>
       <ArticleViewPing articleId={article.id} />
       <article className={a.article}>
@@ -203,7 +194,7 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
             <span className="sr-only">Back to News</span>
           </Link>
           <div className={a.topBarEnd}>
-            {signedIn ? <SaveArticleButton articleId={article.id} slug={article.slug} saved={saved} className={a.iconControl} /> : null}
+            <ArticleSaveControl articleId={article.id} slug={article.slug} className={a.iconControl} />
             <ArticleShareActions title={article.title} imageUrl={imageUrl} url={articleUrl} shareText={shareText} coverPath={imageUrl ? `${newsArticlePath(article.slug)}/cover` : null} compact showCopyButton={false} className={a.shareGroup} shareButtonClassName={a.shareButton} feedbackClassName={a.shareFeedback} fallbackClassName={a.shareFallback} />
           </div>
         </nav>
@@ -234,23 +225,24 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
 
         <div className={`${a.actions} ${a.column}`} role="group" aria-label="React to this story">
           <div className={a.actionsStart}>
-            <ArticleLikeButton articleId={article.id} initialLiked={liked} initialCount={likes} className={a.pill} activeClassName={a.pillActive} />
+            <ArticleLikeControl articleId={article.id} count={likes} className={a.pill} activeClassName={a.pillActive} />
             <a className={a.pill} href="#comments"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6.2A8 8 0 1 1 21 12Z"/></svg><span>{commentCount ? `${commentCount.toLocaleString("en-NG")} comments` : "Comment"}</span></a>
           </div>
           <ArticleShareActions title={article.title} imageUrl={imageUrl} url={articleUrl} shareText={shareText} coverPath={imageUrl ? `${newsArticlePath(article.slug)}/cover` : null} showCopyButton={false} className={a.shareGroup} shareButtonClassName={a.pill} feedbackClassName={a.shareFeedback} fallbackClassName={a.shareFallback} />
         </div>
 
         <div className={`${a.extras} ${a.column}`}>
-          <CorrectionForm articleId={article.id} articleTitle={article.title} signedIn={signedIn} accountEmail={accountEmail} />
+          <CorrectionForm articleId={article.id} articleTitle={article.title} />
           <details><summary>Save this story for offline reading</summary><OfflineArticleDownload article={{ slug: article.slug, title: article.title, summary: article.summary, publishedAt: article.published_at, author: article.author_name, category: article.category_label, sourceUrl: articleUrl }} /></details>
         </div>
 
-        <div className={a.column}><CommentThread articleId={article.id} slug={article.slug} notice={notice.comments} /></div>
+        <div className={a.column}><CommentThread articleId={article.id} slug={article.slug} /></div>
 
         {related.length ? <section className={a.related} aria-labelledby="related-heading"><h2 id="related-heading">Related stories</h2><ul className={a.relatedGrid}>{related.map((item) => { const relatedImage = publishedNewsCover(item)?.url; const when = formatPublishedDate(item.published_at); return <li key={item.slug}><Link href={newsArticlePath(item.slug)} className={a.relatedLink}><NewsImage className={a.relatedImage} src={relatedImage} alt="" /><span className={a.relatedCategory}>Epe Division</span><span className={a.relatedTitle}>{item.title}</span>{when ? <span className={a.relatedTime}>{when}</span> : null}</Link></li>; })}</ul></section> : null}
 
       </article>
     </PageFrame>
+    </ArticleViewerProvider>
     </>
   );
 }

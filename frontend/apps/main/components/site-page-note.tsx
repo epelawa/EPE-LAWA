@@ -1,9 +1,9 @@
-import { createClient } from "../lib/supabase";
+import { publicDb } from "../lib/supabase-public";
 import { StructuredText } from "../lib/structured-text";
 
 async function editableBody(page: string): Promise<string | null> {
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase.from("site_pages").select("body").eq("page", page).maybeSingle();
     if (error || !data) return null;
     const body = (data as { body?: string }).body ?? "";

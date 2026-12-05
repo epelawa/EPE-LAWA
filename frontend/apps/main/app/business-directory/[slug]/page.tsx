@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
-import { createClient } from "../../../lib/supabase";
+import { publicDb } from "../../../lib/supabase-public";
+import { Suspense } from "react";
 import { publicMediaUrl } from "../../../lib/media";
 import { logoDisplayUrl as businessLogoUrl } from "../../../lib/media";
 import { pageMetadata } from "../../../lib/metadata";
-import { parseBusinessHours, hourRows, businessOpenNow } from "../../../lib/business-hours";
+import { parseBusinessHours, hourRows } from "../../../lib/business-hours";
+import OpenNowBadge from "../../../components/open-now-badge";
+import ClaimNotice from "./claim-notice";
 import { SUMMARY_COLUMNS, directionsHref, directoryHref, safeWebsite, telHref, websiteLabel, whatsappHref, type BusinessSummary } from "../../../lib/business-directory";
-import { EmptyPanel, PageFrame, StatusBadge } from "../../../components/design-system";
+import { EmptyPanel, PageFrame } from "../../../components/design-system";
 import { MapPinIcon } from "../../../components/icons";
 import BusinessLogo from "../../../components/business/business-logo";
 import { BusinessCard, Breadcrumbs, CategoryBadge, FeaturedBadge, VerificationBadge } from "../../../components/business/business-ui";
@@ -17,7 +20,12 @@ import BusinessContactLinks from "./contact-links";
 import styles from "./profile.module.css";
 import { range12h } from "../../../lib/clock12";
 
-type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<Record<string, string | string[] | undefined>> };
+type Props = { params: Promise<{ slug: string }> };
+
+// Served from the CDN cache; refreshed when staff change a business (lib/public-refresh.ts)
+// and at least every 15 minutes (featured listings end on a timer).
+export const revalidate = 900;
+export async function generateStaticParams() { return []; }
 type Business = { id: string; slug: string; name: string; category_slug: string; category_label: string; description: string | null; area: string | null; address: string | null; landmark: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; hours: Record<string, unknown> | null; is_verified: boolean; logo_key: string | null };
 type PhotoRow = { media_assets: { object_key: string; provider: string } | null; alt_text: string | null };
 
@@ -27,7 +35,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const db = await createClient();
+    const db = publicDb();
     const { data } = await db.from("published_businesses").select("name,category_label,description,area,logo_key").eq("slug", slug).maybeSingle();
     if (data?.name) {
       const summary = (data.description ?? "").replace(/\s+/g, " ").trim();
@@ -40,17 +48,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: "Business profile", robots: { index: false } };
 }
 
-export default async function BusinessProfilePage({ params, searchParams }: Props) {
+export default async function BusinessProfilePage({ params }: Props) {
   const { slug } = await params;
-  const claimSent = (await searchParams)?.claim === "sent";
-  let business: Business | null = null, failed = false, photos: PhotoRow[] = [], claimed = false, signedIn = false, featured = false, related: BusinessSummary[] = [];
+  let business: Business | null = null, failed = false, photos: PhotoRow[] = [], claimed = false, featured = false, related: BusinessSummary[] = [];
   try {
-    const db = await createClient();
-    const [result, sessionResult] = await Promise.all([
-      db.from("published_businesses").select(PROFILE_COLUMNS).eq("slug", slug).maybeSingle(),
-      db.auth.getUser(),
-    ]);
-    signedIn = Boolean(sessionResult.data?.user);
+    const db = publicDb();
+    const result = await db.from("published_businesses").select(PROFILE_COLUMNS).eq("slug", slug).maybeSingle();
     if (result.error) failed = true;
     else {
       business = result.data as Business | null;
@@ -74,7 +77,6 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
   const b = business;
   const logo = businessLogoUrl(b.logo_key);
   const hours = parseBusinessHours(b.hours);
-  const openNow = businessOpenNow(hours);
   const wa = whatsappHref(b.whatsapp);
   const tel = telHref(b.phone);
   const website = safeWebsite(b.website);
@@ -102,7 +104,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
 
   // With no description, hours, photos or claim notice the main column would be an empty gap on desktop;
   // the side cards then flow as one responsive grid instead.
-  const hasMain = Boolean(claimSent || b.description || Object.keys(hours).length || gallery.length);
+  const hasMain = Boolean(b.description || Object.keys(hours).length || gallery.length);
   return <div className={`${styles.page} page-full-bleed`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     <header className={styles.identityBand}>
@@ -126,7 +128,6 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
 
     <div className={`${styles.container} ${styles.layout} ${hasMain ? "" : styles.layoutSingle}`}>
       <div className={styles.main} hidden={!hasMain}>
-        {claimSent ? <p className={styles.notice} role="status">Your claim was sent to the team. They will verify your connection and confirm by email.</p> : null}
         {b.description ? <section className={styles.card} aria-labelledby="business-about">
           <h2 id="business-about">About {b.name}</h2>
           <p className={styles.description}>{b.description}</p>
@@ -135,7 +136,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
         {Object.keys(hours).length ? <section className={styles.card} aria-labelledby="business-hours">
           <div className={styles.cardHead}>
             <h2 id="business-hours">Opening hours</h2>
-            <span className={styles.cardHeadMeta}>{openNow === null ? null : openNow ? <StatusBadge tone="success">Open now</StatusBadge> : <StatusBadge tone="warning">Closed now</StatusBadge>}<span>Epe time</span></span>
+            <span className={styles.cardHeadMeta}><OpenNowBadge hours={hours} /><span>Epe time</span></span>
           </div>
           <dl className={styles.hours}>{hourRows(hours).map((row) => <div key={row.day}><dt>{row.label}</dt><dd>{row.range ? range12h(row.range) : "Closed"}</dd></div>)}</dl>
         </section> : null}
@@ -158,7 +159,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           <h2 id="business-ownership">Business ownership</h2>
           {claimed && b.is_verified ? <p className={styles.muted}>This listing is managed by its owner and verified by the EPE LAWA desk.</p> : <>
             <p className={styles.muted}>Owners can claim a listing to keep it accurate. The desk verifies every claim before linking an account; nothing changes until then.</p>
-            <div className={styles.claimBlock}><ClaimBusinessModal businessId={b.id} slug={b.slug} signedIn={signedIn} /></div>
+            <div className={styles.claimBlock}><Suspense fallback={null}><ClaimNotice className={styles.notice} /></Suspense><ClaimBusinessModal businessId={b.id} slug={b.slug} /></div>
           </>}
         </section>
 

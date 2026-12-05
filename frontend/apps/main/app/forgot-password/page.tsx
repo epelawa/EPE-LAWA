@@ -1,5 +1,5 @@
 import "../auth/auth.css";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import AccountShell from "../../components/account-shell";
 import { ResetForm } from "../auth/auth-forms";
 

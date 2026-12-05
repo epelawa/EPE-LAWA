@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { PageFrame, PageIntro, SectionHeading, Notice, EmptyPanel, Panel } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";
-import { currentSubmitterHint } from "../../lib/public-submitter";
 import ApplicationForm from "./application-form";
 import styles from "./careers.module.css";
 
@@ -26,11 +25,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function CareersPage() {
-  const who = await currentSubmitterHint();
   let jobs: Job[] = [];
   let failed = false;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const result = await supabase
       .from("open_job_postings")
       .select("id,slug,title,department,location,employment_type,description,requirements,apply_by,published_at")
@@ -90,7 +88,7 @@ export default async function CareersPage() {
                   ) : null}
                   <details className={styles.apply}>
                     <summary>Apply for this role</summary>
-                    <ApplicationForm jobId={job.id} jobTitle={job.title} signedIn={who.signedIn} accountEmail={who.email} />
+                    <ApplicationForm jobId={job.id} jobTitle={job.title} />
                   </details>
                 </Panel>
               </li>

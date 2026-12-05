@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -26,7 +27,7 @@ export async function reviewBusiness(formData: FormData): Promise<void> {
   const { error } = await db.rpc("business_review_decide", { p_business_id:id, p_status:status, p_note:note, p_evidence:evidence || null, p_verify: verify });
   if (error) return await redirect(adminHref("/business-review?error=action-failed"));
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?updated=1"));
 }
 
@@ -39,8 +40,7 @@ export async function setBusinessVerified(formData: FormData): Promise<void> {
   const { error } = await db.rpc("business_set_verified", { p_business_id: id, p_verified: verified, p_note: null });
   if (error) return await redirect(adminHref("/business-review?error=action-failed"));
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
-  revalidatePath("/");
+  refreshPublic("business");
   return await redirect(adminHref(`/business-review?verified=${verified ? "yes" : "no"}`));
 }
 
@@ -110,8 +110,7 @@ export async function staffCreateBusiness(_prev: StaffCreateState, formData: For
   }
   if (result.error || typeof result.data !== "string") return { status: "error", message: result.error?.message === "business_category_unavailable" ? "That category is no longer active. Choose another one." : "The listing could not be saved. Check your business.review access, reload and try again." };
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
-  revalidatePath("/");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?added=1"));
 }
 
@@ -127,7 +126,7 @@ export async function decideBusinessClaim(formData: FormData): Promise<void> {
   const { error } = await db.rpc("staff_decide_business_claim", { p_claim_id: claimId, p_status: status, p_note: note });
   if (error) return await redirect(adminHref("/business-review?error=claim"));
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?claims=1"));
 }
 
@@ -197,7 +196,7 @@ export async function staffUpdateBusiness(_prev: StaffUpdateState, formData: For
   });
   if (error) return { status: "error", message: error.message === "business_category_unavailable" ? "That category is no longer active. Choose another one." : "The listing could not be saved. Check your business.review access, reload and try again." };
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
+  refreshPublic("business");
   return { status: "success", message: "The listing was updated on the public directory." };
 }
 
@@ -212,8 +211,7 @@ export async function deleteBusiness(formData: FormData): Promise<void> {
   const { error } = await db.rpc("business_staff_delete", { p_business_id: businessId, p_reason: reason });
   if (error) return await redirect(adminHref("/business-review?error=delete-failed"));
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
-  revalidatePath("/");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?deleted=1"));
 }
 
@@ -228,6 +226,6 @@ export async function featureBusiness(formData: FormData): Promise<void> {
   const { error } = await db.rpc("staff_set_business_featured", { p_business_id: businessId, p_days: days });
   if (error) return await redirect(adminHref("/business-review?error=featured"));
   revalidatePath(adminHref("/business-review"));
-  revalidatePath("/business-directory");
+  refreshPublic("business");
   return await redirect(adminHref("/business-review?featured=1"));
 }

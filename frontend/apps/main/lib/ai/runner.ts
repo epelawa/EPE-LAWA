@@ -15,6 +15,7 @@ import { runAdminLogJob } from "./jobs/admin-logs";
 import { runSupportJob } from "./jobs/support";
 import { runNewsReeditJob, unrevisedCount } from "./jobs/news-reedit";
 import { jobDue, type ScheduledJob } from "./job-schedule";
+import { refreshPublic, type PublicArea } from "../public-refresh";
 
 /**
  * One autopilot pass. Scheduled passes (every 5 minutes from pg_cron, only
@@ -41,6 +42,14 @@ const CAPABILITY: Record<AiJob, keyof AiSettings["capabilities"]> = {
   admin_logs: "admin_log_explain",
   ads: "ads",
   support: "support_reply",
+};
+
+/** Jobs whose autopilot results appear on public pages, and the pages they touch. */
+const PUBLIC_AREA_OF_JOB: Partial<Record<AiJob, PublicArea>> = {
+  news: "news", // new and re-edited stories
+  moderation: "news", // hidden comments on story pages
+  businesses: "business", // approved listings
+  ads: "ads", // placed adverts
 };
 
 // Vercel Fluid compute allows 300 s per invocation on this project. Scheduled
@@ -192,6 +201,10 @@ export async function runAutopilotPass(options: { trigger: "schedule" | "manual"
       summary = "Stopped unexpectedly.";
     }
     await finishRun(db, runId, log, summary, { openrouter_stopped: budget.stopped ?? null, providers_exhausted: budget.exhausted ?? {}, mode: publish ? "autopilot" : "approval" });
+    // Public pages are cached: show what the autopilot published, approved or hid right away
+    // (marks pages stale only; each rebuilds on its next visit).
+    const area = publish ? PUBLIC_AREA_OF_JOB[job] : undefined;
+    if (area) refreshPublic(area);
     ran.push({ job, summary });
   }
   return { ran, skipped: null };

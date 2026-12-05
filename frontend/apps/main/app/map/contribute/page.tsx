@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import MapSearch from "../map-search";
-import { createClient } from "../../../lib/supabase";
+import { publicDb } from "../../../lib/supabase-public";
 import { PageFrame, TextLink } from "../../../components/design-system";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default async function MapContributePage({ searchParams }: { searchParams
   let businesses: Business[] = [];
   let businessError = false;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase.from("published_businesses").select("slug,name,category_label,area,address,landmark").order("name").limit(100);
     if (error) {
       console.error("public map business read failed", { code: error.code });

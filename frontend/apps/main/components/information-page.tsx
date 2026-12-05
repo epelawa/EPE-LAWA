@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./site-link";
 import type { ReactNode } from "react";
 import { PageFrame, PageIntro } from "./design-system";
 export default function InformationPage({ title, description, children }: { title: string; description: string; children: ReactNode }) {

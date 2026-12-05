@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { PageFrame, PageIntro, SectionHeading, Notice, EmptyPanel } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";
 import { publicMediaUrl } from "../../lib/media";
@@ -26,7 +26,7 @@ export default async function BroadcastersPage() {
   let broadcasters: Broadcaster[] = [];
   let failed = false;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const result = await supabase
       .from("published_broadcasters")
       .select("id,name,role,photo_key,photo_alt,highlights,sort_order,published_at")

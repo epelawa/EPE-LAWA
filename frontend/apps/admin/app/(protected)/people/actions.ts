@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
@@ -15,7 +16,7 @@ const uuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
 
 async function finish(error?: string): Promise<never> {
   revalidatePath(adminHref("/people"));
-  revalidatePath("/who-is-who");
+  refreshPublic("people");
   return await redirect(adminHref(`/people${error ? `?error=${encodeURIComponent(error)}` : "?updated=1"}`));
 }
 

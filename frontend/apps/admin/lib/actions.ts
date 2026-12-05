@@ -1,6 +1,7 @@
 "use server";
 import { articleTags, articleTagsError } from "./news-hashtags";
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { after } from "next/server";
 import { createClient, createStaffClient } from "./supabase";
@@ -314,8 +315,7 @@ export async function createArticle(formData: FormData): Promise<void> {
     const supabase = await createStaffClient();
     const published = await autoPublishArticle(supabase, result.articleId);
     if (published) {
-      revalidatePath("/news");
-      revalidatePath("/");
+      refreshPublic("news");
       return await redirect(adminHref(`/newsroom/${result.articleId}?published=1`));
     }
     return await redirect(adminHref(`/newsroom/${result.articleId}?created=1`));
@@ -328,8 +328,7 @@ export async function createArticleWithFeedback(formData: FormData): Promise<{ s
   const supabase = await createStaffClient();
   const published = await autoPublishArticle(supabase, result.articleId);
   if (published) {
-    revalidatePath("/news");
-    revalidatePath("/");
+    refreshPublic("news");
   }
   return { ...result, published };
 }
@@ -450,8 +449,7 @@ async function publishAfterSave(result: EditResult, outcome: "saved" | "revised"
   const supabase = await createStaffClient();
   const published = await autoPublishArticle(supabase, result.articleId, result.revision);
   if (!published) return result;
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return { ...result, outcome: "published" };
 }
 
@@ -501,8 +499,7 @@ export async function publishAllDrafts(): Promise<void> {
     if (await autoPublishArticle(supabase, article.id, article.revision)) published += 1;
   }
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(`${adminHref("/newsroom")}?published=${published}`);
 }
 export async function unpublishArticle(formData: FormData): Promise<void> {
@@ -529,8 +526,7 @@ async function deleteArticleCore(formData: FormData): Promise<void> {
     return await fail(`/newsroom/${articleId}?error=delete`);
   }
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(adminHref("/newsroom?deleted=1"));
 }
 export async function deleteArticle(formData: FormData): Promise<void> {
@@ -566,8 +562,7 @@ async function articleTransition(
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(adminHref(`/newsroom/${articleId}?${outcome}=1`));
 }
 
@@ -595,7 +590,7 @@ export async function setArticleBreaking(formData: FormData): Promise<void> {
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
+  refreshPublic("news");
   revalidatePath("/dashboard");
   return await redirect(adminHref(`/newsroom/${articleId}?breaking=1`));
 }
@@ -627,6 +622,6 @@ export async function saveArticleTags(formData: FormData): Promise<void> {
     return await fail(`/newsroom/${articleId}?error=tags`);
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
-  revalidatePath("/news");
+  refreshPublic("news");
   return await redirect(adminHref(`/newsroom/${articleId}?tags=1`));
 }

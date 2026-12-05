@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { createStaffClient } from "../../../lib/supabase";
 import { adminHref } from "../../../lib/admin-path";
@@ -12,7 +13,7 @@ const val = (form: FormData, key: string) => {
 
 async function finish(error?: string): Promise<never> {
   revalidatePath(adminHref("/careers"));
-  revalidatePath("/careers");
+  refreshPublic("careers");
   return await redirect(adminHref(`/careers${error ? `?error=${encodeURIComponent(error)}` : "?updated=1"}`));
 }
 

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createClient, createStaffClient } from "../../../lib/supabase";
@@ -34,6 +35,7 @@ async function save(db: Awaited<ReturnType<typeof createClient>>, resource: stri
     throw new Error("save");
   }
   revalidatePath(adminHref("/radio"));
+  refreshPublic("radio");
 }
 async function outcome(code: string): Promise<never> { return await redirect(adminHref(`/radio?radio=${encodeURIComponent(code)}`)); }
 async function run(work: () => Promise<void>, success = "saved", fallback = "save") {
@@ -56,6 +58,7 @@ async function remove(db: Awaited<ReturnType<typeof createClient>>, table: strin
   }
   if (count === 0) throw new Error("conflict");
   revalidatePath(adminHref("/radio"));
+  refreshPublic("radio");
 }
 async function deleteTarget(f: FormData, kind: string) {
   if (text(f, "kind", 20) !== kind) throw new Error("invalid");

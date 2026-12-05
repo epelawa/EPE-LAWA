@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../../components/site-link";
 import { PageFrame, PageIntro, Panel, StatusBadge, Notice } from "../../../../components/design-system";
 import SupportTicketReply from "../../../../components/support-ticket-reply";
 import { SubmitButton } from "@epelawa/ui";

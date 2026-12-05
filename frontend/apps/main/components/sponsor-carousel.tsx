@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./site-link";
 import styles from "./sponsor-slot.module.css";
 import SponsorLogo from "./sponsor-logo";
 import { afterFirstInteraction } from "../lib/first-interaction";

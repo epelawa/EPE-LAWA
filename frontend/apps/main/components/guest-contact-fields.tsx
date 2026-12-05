@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent } from "react";
 import { LiveField, type FieldRules } from "@epelawa/ui";
+import { useMember } from "../lib/use-member";
 
 const NAME_RULES: FieldRules = { required: true, minLength: 2, maxLength: 100 };
 const EMAIL_RULES: FieldRules = { required: true, email: true, maxLength: 254 };
@@ -11,7 +12,11 @@ const EMAIL_RULES: FieldRules = { required: true, email: true, maxLength: 254 };
  * are stored on the submission for staff replies only — never published.
  * Signed-in visitors see a short note instead, because their account email is used.
  */
-export default function GuestContactFields({ signedIn, accountEmail, idPrefix = "guest" }: { signedIn: boolean; accountEmail?: string | null; idPrefix?: string }) {
+export default function GuestContactFields({ signedIn: serverSignedIn, accountEmail: serverEmail, idPrefix = "guest" }: { signedIn?: boolean; accountEmail?: string | null; idPrefix?: string }) {
+  // Cached pages do not know who is visiting; the browser session decides once it is read.
+  const member = useMember();
+  const signedIn = member.ready ? member.signedIn : Boolean(serverSignedIn);
+  const accountEmail = member.ready ? member.email : serverEmail ?? null;
   const [values, setValues] = useState({ submitter_name: "", submitter_email: "" });
   const change = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setValues((current) => ({ ...current, [event.target.name]: event.target.value }));

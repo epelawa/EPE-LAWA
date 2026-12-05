@@ -1,9 +1,10 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { isGateExempt, isAppRequest, maintenanceHtml, maintenanceState } from "./lib/maintenance";
-import { contentSecurityPolicy, newCspNonce } from "./lib/csp";
+import { contentSecurityPolicy, newCspNonce, publicContentSecurityPolicy, themeScriptHash, usesStrictScriptPolicy } from "./lib/csp";
 import { adminRequestEvent, requestMeta, staffIdentity, writeAdminLog } from "./lib/admin-activity";
 import { readAdminSessionFromCookies } from "../admin/lib/supabase-access";
 import { crossSiteApiWrite } from "./lib/api-origin";
+import { cdnListCacheHeader } from "./lib/cdn-cache";
 
 const LOGGED_FIELD = /(^|_)(reason|note|notes|decision|status|action|comment|resolution)$/i;
 
@@ -40,15 +41,27 @@ async function logAdminRequest(request: NextRequest, event: "page_view" | "actio
 
 export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
   const pathname = request.nextUrl.pathname;
-  const nonce = newCspNonce();
-  const policy = contentSecurityPolicy(nonce);
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("Content-Security-Policy", policy);
+  // A visitor can never choose the nonce: drop any copy sent with the request.
+  requestHeaders.delete("x-nonce");
+  requestHeaders.delete("Content-Security-Policy");
+  let policy: string;
+  if (usesStrictScriptPolicy(pathname)) {
+    // Private, per-visit pages: Next.js reads the nonce from this request header and stamps its scripts.
+    const nonce = newCspNonce();
+    policy = contentSecurityPolicy(nonce, [await themeScriptHash()]);
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("Content-Security-Policy", policy);
+  } else {
+    policy = publicContentSecurityPolicy();
+  }
 
+  const cdnCache = cdnListCacheHeader(request.method, pathname, request.headers);
   const pass = () => {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set("Content-Security-Policy", policy);
+    // Vercel's CDN reads this header; browsers keep Next's own Cache-Control.
+    if (cdnCache) response.headers.set("Vercel-CDN-Cache-Control", cdnCache);
     return response;
   };
 
@@ -78,6 +91,9 @@ export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
 }
 
 export const config = {
-  // Self-hosted fonts (public/fonts) skip the proxy too: static, immutable, and needed early in the render.
-  matcher: ["/((?!_next/static|_next/image|fonts/|favicon.ico).*)"],
+  // Static files skip the proxy (each proxy run is a billed function call): build assets, Vercel's
+  // own scripts, self-hosted fonts and every image, video or script file served from public/.
+  // App routes that end in an extension (feed.xml, llms.txt, the .ics calendars, assetlinks.json)
+  // still pass through, so the maintenance gate and security headers keep applying to them.
+  matcher: ["/((?!_next/static|_next/image|_vercel|fonts/|favicon.ico|.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|mp4|webm|js|map)$).*)"],
 };

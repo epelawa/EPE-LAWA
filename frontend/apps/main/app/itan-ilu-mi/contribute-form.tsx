@@ -8,7 +8,7 @@ import { HISTORY_CATEGORIES, HISTORY_CATEGORY_LABELS, HISTORY_CONSENT_TEXT } fro
 
 const initial: HistoryFormState = { status: "idle", message: "" };
 
-export default function ContributeForm({ signedIn, accountEmail }: { signedIn: boolean; accountEmail: string | null }) {
+export default function ContributeForm() {
   const [state, action, pending] = useActionState(submitHistoryContribution, initial);
   const form = useRef<HTMLFormElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
@@ -38,7 +38,7 @@ export default function ContributeForm({ signedIn, accountEmail }: { signedIn: b
       hint="One photo of a document, place, object or family picture. JPEG, PNG, WebP or a phone photo up to 25 MB — resized in your browser before sending."
       rightsNote="Photos stay private. Staff decide separately whether a photo is published with the approved record."
     />
-    <GuestContactFields signedIn={signedIn} accountEmail={accountEmail} idPrefix="history" />
+    <GuestContactFields idPrefix="history" />
     <div className="ui-subtle ui-card"><label className="ui-row"><input className="size-5 shrink-0" type="checkbox" name="consent" value="yes" required aria-invalid={invalid("consent")} /><span>{HISTORY_CONSENT_TEXT}</span></label></div>
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
     <div className="ui-actions"><button type="submit" className="btn-primary" disabled={pending}>{pending ? "Submitting…" : "Submit privately for review"}</button></div>

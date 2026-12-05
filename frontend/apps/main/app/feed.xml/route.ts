@@ -1,4 +1,4 @@
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { absoluteUrl, isIndexingAllowed } from "../../lib/site";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function GET(): Promise<Response> {
   let items: FeedArticle[] = [];
   let failed = false;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("published_articles")
       .select("slug,title,summary,published_at,author_name,category_label")

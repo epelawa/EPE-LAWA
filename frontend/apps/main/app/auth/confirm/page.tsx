@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import AccountShell from "../../../components/account-shell";
 import { ConfirmEmailForm } from "../auth-forms";
 import { authAdmin } from "../../../lib/auth-email/service";

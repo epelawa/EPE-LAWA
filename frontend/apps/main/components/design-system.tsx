@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./site-link";
 import type { HTMLAttributes, ReactNode } from "react";
 import { ArrowRightIcon } from "./icons";
 

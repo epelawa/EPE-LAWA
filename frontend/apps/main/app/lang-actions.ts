@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { SITE_LANG_COOKIE, isSiteLanguage } from "../lib/i18n";
 
 export async function setSiteLanguage(formData: FormData): Promise<void> {
@@ -17,5 +16,5 @@ export async function setSiteLanguage(formData: FormData): Promise<void> {
       return;
     }
   }
-  revalidatePath("/", "layout");
+  // No cache purge: pages are the same for every language and the browser applies the choice.
 }
