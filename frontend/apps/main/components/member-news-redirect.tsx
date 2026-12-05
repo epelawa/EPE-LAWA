@@ -14,7 +14,8 @@ export default function MemberNewsRedirect() {
   const router = useRouter();
   const params = useSearchParams();
   useEffect(() => {
-    if (!signedIn) return;
+    // A topic link (/news?tag=…) stays here: the dashboard's Discover tab has no topic filter.
+    if (!signedIn || params.get("tag")) return;
     const target = new URLSearchParams({ tab: "discover" });
     const query = params.get("q")?.trim().slice(0, 100);
     const page = Number(params.get("page"));

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
+import { failCachedRender } from "../../../lib/cached-render";
 import { cache } from "react";
 import { publicDb } from "../../../lib/supabase-public";
 import { formatIsoDay, formatPublishedDate } from "../../../lib/dates";
@@ -93,6 +94,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const result = await loadPerson(slug);
 
+  if (result.status === "error") failCachedRender("profile");
   if (result.status !== "found") {
     return { title: "Profile not found", robots: { index: false, follow: false } };
   }
@@ -155,6 +157,7 @@ export default async function PersonProfilePage({
   const result = await loadPerson(slug);
 
   if (result.status === "error") {
+    failCachedRender("profile");
     return (
       <PageFrame className="ui-stack"><EmptyPanel as="h1" title="This profile did not load" description="The directory could not be reached, so nothing is shown rather than a guess at the record. Try again in a moment." actions={<Link href="/who-is-who" className="btn-secondary">Back to the directory</Link>} /></PageFrame>
     );

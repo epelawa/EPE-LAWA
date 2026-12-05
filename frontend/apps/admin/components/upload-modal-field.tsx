@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { compressFileInput } from "@epelawa/image-optimizer/browser";
 import BrandedDialog from "./branded-dialog";
 import styles from "./upload-modal-field.module.css";
@@ -23,6 +23,8 @@ export default function UploadModalField({
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // The newest pick: a slower, earlier compression must not overwrite its name or status.
+  const latest = useRef<File | null>(null);
   return (
     <div className="ui-field">
       <span className={styles.triggerRow}>
@@ -37,13 +39,16 @@ export default function UploadModalField({
             <input type="file" name={name} accept={accept} required={required} onChange={(event) => {
               const input = event.currentTarget;
               const file = input.files?.[0];
+              latest.current = file ?? null;
               setFileName(file?.name ?? null);
-              if (!file) return;
+              if (!file) { setPreparing(false); return; }
               setOpen(false);
               // Photos are shrunk on this device before the form is sent (faster upload, less server work).
-              if (!file.type.startsWith("image/")) return;
+              if (!file.type.startsWith("image/")) { setPreparing(false); return; }
               setPreparing(true);
-              void compressFileInput(input).then((sent) => setFileName(sent?.name ?? file.name)).finally(() => setPreparing(false));
+              void compressFileInput(input)
+                .then((sent) => { if (sent && latest.current === file) setFileName(sent.name); })
+                .finally(() => { if (latest.current === file) setPreparing(false); });
             }} data-autofocus />
             <span>Browse files</span>
           </label>

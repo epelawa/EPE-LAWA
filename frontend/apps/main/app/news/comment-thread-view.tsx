@@ -87,11 +87,17 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
   const ownIds = new Set(viewer?.ownCommentIds ?? []);
   const ownGuestIds = new Set(viewer?.ownGuestCommentIds ?? []);
   const ownVotes = new Set(viewer?.votedCommentIds ?? []);
-  const guestIds = new Set(guestCommentIds);
+  const hidden = reviewer ? viewer?.hiddenComments ?? [] : [];
+  const guestIds = new Set([...guestCommentIds, ...hidden.filter((row) => row.guest).map((row) => row.id)]);
   const voteCounts = new Map(Object.entries(voteTotals));
-  const top = comments.filter((comment) => !comment.parent_id);
+  // Reviewers also see hidden comments (from their private viewer read) so they can restore them.
+  const known = new Set(comments.map((comment) => comment.id));
+  const shown: CommentRow[] = hidden.length
+    ? [...comments, ...hidden.filter((row) => !known.has(row.id)).map(({ guest: _guest, ...row }) => row)].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    : comments;
+  const top = shown.filter((comment) => !comment.parent_id);
   const replies = new Map<string, CommentRow[]>();
-  for (const comment of comments) if (comment.parent_id) replies.set(comment.parent_id, [...(replies.get(comment.parent_id) ?? []), comment]);
+  for (const comment of shown) if (comment.parent_id) replies.set(comment.parent_id, [...(replies.get(comment.parent_id) ?? []), comment]);
   const visibleCount = comments.filter((comment) => comment.state === "visible").length;
   const sortedTop = [...top].sort((a, b) => {
     if (a.state !== "visible" || b.state !== "visible") return 0;

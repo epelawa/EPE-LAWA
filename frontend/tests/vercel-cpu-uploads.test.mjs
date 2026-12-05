@@ -22,6 +22,26 @@ function lossyWebp(width, height, payload = 200) {
   return bytes;
 }
 
+/** An extended (VP8X) WebP built from [id, payloadLength] chunks after the VP8X header; flags left clear. */
+function extendedWebp(width, height, chunks) {
+  const parts = [["VP8X", 10], ...chunks];
+  const total = parts.reduce((sum, [, size]) => sum + 8 + size + (size & 1), 0);
+  const bytes = new Uint8Array(12 + total);
+  const view = new DataView(bytes.buffer);
+  const put = (offset, text) => bytes.set([...text].map((c) => c.charCodeAt(0)), offset);
+  put(0, "RIFF"); view.setUint32(4, bytes.byteLength - 8, true); put(8, "WEBP");
+  let offset = 12;
+  for (const [id, size] of parts) {
+    put(offset, id); view.setUint32(offset + 4, size, true);
+    if (id === "VP8X") {
+      bytes.set([(width - 1) & 0xff, ((width - 1) >> 8) & 0xff, ((width - 1) >> 16) & 0xff], offset + 12);
+      bytes.set([(height - 1) & 0xff, ((height - 1) >> 8) & 0xff, ((height - 1) >> 16) & 0xff], offset + 15);
+    }
+    offset += 8 + size + (size & 1);
+  }
+  return bytes;
+}
+
 test("public list pages get a short CDN cache; navigations, actions and other paths do not", () => {
   const plain = new Headers();
   for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada"]) {
@@ -109,6 +129,15 @@ test("browser-compressed WebP uploads are stored as they are; anything else is r
   appended.set(ok);
   new DataView(appended.buffer).setUint32(4, appended.byteLength - 8, true);
   assert.equal(readWebpHeader(appended), null, "nothing may follow the single image chunk");
+  // Extended WebP: the chunks decide, not the flags. Alpha + one image is kept; EXIF/XMP/ICC or animation is not.
+  assert.ok(storableWebpAsIs(extendedWebp(800, 600, [["ALPH", 120], ["VP8 ", 400]])), "alpha photo kept");
+  for (const extra of ["EXIF", "XMP ", "ICCP", "ANIM", "zzzz"]) {
+    assert.equal(storableWebpAsIs(extendedWebp(800, 600, [["VP8 ", 400], [extra, 40]])), null, `${extra} chunk forces a re-encode even with clear flags`);
+  }
+  assert.equal(storableWebpAsIs(extendedWebp(800, 600, [["VP8 ", 200], ["VP8 ", 200]])), null, "two image chunks");
+  const cut = extendedWebp(800, 600, [["VP8 ", 400]]);
+  new DataView(cut.buffer).setUint32(34, 9999, true); // the VP8 chunk size field
+  assert.equal(readWebpHeader(cut), null, "chunk sizes must tile the file");
   const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, ...new Array(80).fill(0)]);
   assert.equal(readWebpHeader(jpeg), null, "a JPEG labelled as WebP is not trusted");
 });
@@ -131,4 +160,28 @@ test("the storage desk lists uploaded photos that no page uses", () => {
   const page = read("frontend/apps/admin/app/(protected)/storage/page.tsx");
   assert.match(page, /<UnplacedImages job=\{latestCheck \?\? null\} \/>/);
   assert.match(page, /\/api\/media\/thumb\?key=\$\{encodeURIComponent\(item\.key\)\}&w=320/);
+});
+
+test("cached detail pages never cache a database failure", () => {
+  const helper = read("frontend/apps/main/lib/cached-render.ts");
+  assert.match(helper, /NEXT_PHASE === "phase-production-build"/);
+  assert.match(helper, /throw new Error/);
+  for (const page of ["news/[slug]/page.tsx", "tourism/[slug]/page.tsx", "business-directory/[slug]/page.tsx", "who-is-who/[slug]/page.tsx"]) {
+    assert.match(read(`frontend/apps/main/app/${page}`), /failCachedRender\(/, page);
+  }
+});
+
+test("reviewers can still restore hidden comments, read privately and never cached", () => {
+  const viewer = read("frontend/apps/main/app/api/news/[id]/viewer/route.ts");
+  assert.match(viewer, /\.eq\("state", "hidden"\)/);
+  assert.match(viewer, /isReviewer\s*\n?\s*\? await Promise\.all/);
+  const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
+  assert.doesNotMatch(thread, /"hidden"/);
+  assert.match(read("frontend/apps/main/app/news/comment-thread-view.tsx"), /viewer\?\.hiddenComments/);
+});
+
+test("topic links keep their filter for signed-in readers; a newer photo pick always wins", () => {
+  assert.match(read("frontend/apps/main/components/member-news-redirect.tsx"), /if \(!signedIn \|\| params\.get\("tag"\)\) return;/);
+  assert.match(read("frontend/packages/image-optimizer/src/browser.ts"), /if \(input\.files\?\.\[0\] !== file\) return null;/);
+  assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /latest\.current === file/);
 });

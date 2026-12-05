@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "../../../../../lib/supabase";
 import { formAdminClient } from "../../../../../lib/form-server";
 import { memberVoterKey, readGuestKey } from "../../../../../lib/guest-identity";
-import type { ArticleReport, ArticleViewer } from "../../../../../lib/article-viewer";
+import type { ArticleReport, ArticleViewer, HiddenComment } from "../../../../../lib/article-viewer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRIVATE = { "Cache-Control": "private, no-store, max-age=0" } as const;
@@ -36,9 +36,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       guestCommentIds(guestKey),
     ]);
     const isReviewer = reviewer?.data === true;
-    const reports = isReviewer
-      ? ((await db.from("comment_reports").select("id,comment_id,reason,note,created_at").eq("state", "open").order("created_at", { ascending: true }).limit(50)).data ?? []) as ArticleReport[]
-      : [];
+    const [reports, hiddenComments] = isReviewer
+      ? await Promise.all([
+        db.from("comment_reports").select("id,comment_id,reason,note,created_at").eq("state", "open").order("created_at", { ascending: true }).limit(50)
+          .then((result) => (result.data ?? []) as ArticleReport[]),
+        // Read with the reviewer's own session (staff read policy), only for this story.
+        db.from("comments").select("id,parent_id,body,state,created_at,guest_name,author_id").eq("article_id", id).eq("state", "hidden").order("created_at", { ascending: true }).limit(100)
+          .then((result) => ((result.data ?? []) as (Omit<HiddenComment, "guest"> & { author_id: string | null })[])
+            .map(({ author_id, ...row }) => ({ ...row, guest: author_id === null }))),
+      ])
+      : [[] as ArticleReport[], [] as HiddenComment[]];
     // Admin reads below only ever look at ids for this one story; guest keys never leave the server.
     async function votedIds(userId: string | null, key: string | null, ids: string[]): Promise<string[]> {
       if (ids.length === 0) return [];
@@ -73,6 +80,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       votedCommentIds: votes,
       reviewer: isReviewer,
       reports,
+      hiddenComments,
     };
     return NextResponse.json(body, { headers: PRIVATE });
   } catch {

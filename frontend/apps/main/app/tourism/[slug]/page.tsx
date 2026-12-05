@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
+import { failCachedRender } from "../../../lib/cached-render";
 import { publicDb } from "../../../lib/supabase-public";
 import { pageMetadata } from "../../../lib/metadata";
 import { PageFrame, PageIntro, Panel, SectionHeading, Notice } from "../../../components/design-system";
@@ -23,6 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       twitter: { ...base.twitter, images: [item.media_url] },
     };
   } catch {
+    failCachedRender("destination");
     return { title: "Destination unavailable", robots: { index: false, follow: false } };
   }
 }
@@ -35,7 +37,7 @@ export async function generateStaticParams() { return []; }
 export default async function TourismDetail({ params }: { params: Promise<{ slug: string }> }) {
   let item: Destination | null;
   try { item = await destination((await params).slug); }
-  catch { return <PageFrame><Panel role="alert" className="ui-stack-sm"><h1>Destination could not be loaded</h1><p className="ui-muted">Please try again later. Unverified information is not shown.</p><Link className="ui-text-link" href="/tourism">Return to Tourism</Link></Panel></PageFrame>; }
+  catch { failCachedRender("destination"); return <PageFrame><Panel role="alert" className="ui-stack-sm"><h1>Destination could not be loaded</h1><p className="ui-muted">Please try again later. Unverified information is not shown.</p><Link className="ui-text-link" href="/tourism">Return to Tourism</Link></Panel></PageFrame>; }
   if (!item) notFound();
   const direction = item.directions_query || item.location_label;
   let related: RelatedDestination[] = [];

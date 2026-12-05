@@ -13,4 +13,11 @@ export type ArticleViewer = {
   /** Staff with the moderation capability see the review tools and open reports. */
   reviewer: boolean;
   reports: ArticleReport[];
+  /**
+   * Reviewers only: this story's hidden comments and replies, so they can be read and
+   * restored. They come from this private read and are never part of the cached page.
+   */
+  hiddenComments: HiddenComment[];
 };
+
+export type HiddenComment = { id: string; parent_id: string | null; body: string; state: "hidden"; created_at: string; guest_name: string | null; guest: boolean };

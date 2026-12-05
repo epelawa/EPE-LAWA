@@ -76,7 +76,26 @@ export function readWebpHeader(bytes: Uint8Array): WebpHeader | null {
     const flags = bytes[20];
     const width = u24(24) + 1;
     const height = u24(27) + 1;
-    return { width, height, animated: Boolean(flags & 0x02), metadata: Boolean(flags & 0x0c), alpha: Boolean(flags & 0x10) };
+    let animated = Boolean(flags & 0x02);
+    let metadata = Boolean(flags & 0x0c);
+    // The flags only announce what follows, so read every chunk: they must tile the file
+    // exactly, and anything but alpha plus one image chunk (EXIF, XMP, ICC profile,
+    // animation frames, unknown chunks) counts as extra data and is never kept as is.
+    let offset = 12;
+    let images = 0;
+    while (offset < bytes.byteLength) {
+      if (offset + 8 > bytes.byteLength) return null;
+      const id = ascii(offset, 4);
+      const size = u32(offset + 4);
+      const next = offset + 8 + size + (size & 1);
+      if (next > bytes.byteLength + (size & 1)) return null;
+      if (id === "VP8 " || id === "VP8L") images += 1;
+      else if (id === "ANIM" || id === "ANMF") animated = true;
+      else if (id !== "VP8X" && id !== "ALPH") metadata = true;
+      offset = next;
+    }
+    if (images !== 1) metadata = true;
+    return { width, height, animated, metadata, alpha: Boolean(flags & 0x10) };
   }
   return null;
 }

@@ -110,6 +110,8 @@ function dataUrlToBlob(dataUrl: string): Blob {
  * server to check. Returns the file that will be sent.
  */
 export async function compressFileInput(input: HTMLInputElement, maxSide = UPLOAD_MAX_SIDE, maxBytes = UPLOAD_MAX_BYTES): Promise<File | null> {
+  // Returns null (and changes nothing) when the person picked another file while this one was
+  // still being compressed, so a slow earlier photo never replaces a newer choice.
   const file = input.files?.[0] ?? null;
   if (!file || !/^image\/(?:jpeg|png|webp|avif|heic|heif)$/i.test(file.type)) return file;
   // Already small enough: let the server decide (a compliant WebP is kept as-is).
@@ -121,11 +123,12 @@ export async function compressFileInput(input: HTMLInputElement, maxSide = UPLOA
     const extension = blob.type === "image/webp" ? ".webp" : ".jpg";
     const name = `${file.name.replace(/\.[^.]+$/, "") || "photo"}${extension}`;
     const smaller = new File([blob], name, { type: blob.type, lastModified: Date.now() });
+    if (input.files?.[0] !== file) return null;
     const transfer = new DataTransfer();
     transfer.items.add(smaller);
     input.files = transfer.files;
     return smaller;
   } catch {
-    return file;
+    return input.files?.[0] === file ? file : null;
   }
 }

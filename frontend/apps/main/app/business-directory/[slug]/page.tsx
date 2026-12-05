@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
+import { failCachedRender } from "../../../lib/cached-render";
 import { publicDb } from "../../../lib/supabase-public";
 import { Suspense } from "react";
 import { publicMediaUrl } from "../../../lib/media";
@@ -36,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     const db = publicDb();
-    const { data } = await db.from("published_businesses").select("name,category_label,description,area,logo_key").eq("slug", slug).maybeSingle();
+    const { data, error } = await db.from("published_businesses").select("name,category_label,description,area,logo_key").eq("slug", slug).maybeSingle();
+    if (error) failCachedRender("business profile");
     if (data?.name) {
       const summary = (data.description ?? "").replace(/\s+/g, " ").trim();
       const description = summary ? (summary.length > 158 ? `${summary.slice(0, 155).trimEnd()}…` : summary) : `${data.name}: ${data.category_label}${data.area ? ` in ${data.area}` : ""}. Contact details and information on EPE LAWA.`;
@@ -44,7 +46,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       const logo = businessLogoUrl(data.logo_key);
       return logo ? { ...base, openGraph: { ...base.openGraph, images: [{ url: logo, alt: `${data.name} logo` }] } } : base;
     }
-  } catch { /* fall through to the generic title */ }
+  } catch (error) {
+    // A failed read must not cache a generic, noindex title (see lib/cached-render.ts).
+    if (error instanceof Error && error.message === "business profile unavailable") throw error;
+    failCachedRender("business profile");
+  }
   return { title: "Business profile", robots: { index: false } };
 }
 
@@ -72,6 +78,7 @@ export default async function BusinessProfilePage({ params }: Props) {
     }
   } catch { failed = true; }
   if (!business && !failed) notFound();
+  if (failed) failCachedRender("business profile");
   if (!business) return <PageFrame><EmptyPanel as="h1" title="Business profile unavailable" description="Please try again later." actions={<Link className="btn-secondary" href={`/business-directory/${encodeURIComponent(slug)}`}>Try again</Link>} /></PageFrame>;
 
   const b = business;

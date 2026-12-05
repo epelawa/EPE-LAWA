@@ -3,6 +3,7 @@ import Link from "../../../components/site-link";
 import StructuredData from "../../../components/structured-data";
 import { breadcrumbSchema, newsArticleSchema } from "../../../lib/structured-data";
 import { notFound } from "next/navigation";
+import { failCachedRender } from "../../../lib/cached-render";
 import { cache } from "react";
 import { publicDb } from "../../../lib/supabase-public";
 import { newsArticlePath, publicNewsArticleUrl } from "../../../lib/news-urls";
@@ -80,6 +81,7 @@ const loadArticle = cache(async (slug: string): Promise<ArticleResult> => {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const result = await loadArticle(slug);
+  if (result.status === "error") failCachedRender("article");
   if (result.status !== "found") return { title: "Article not found", robots: { index: false, follow: false } };
   const article = result.article;
   const title = article.seo_title || article.title;
@@ -119,7 +121,7 @@ export function generateStaticParams() { return []; }
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const result = await loadArticle(slug);
-  if (result.status === "error") return <ArticleUnavailable />;
+  if (result.status === "error") { failCachedRender("article"); return <ArticleUnavailable />; }
   if (result.status !== "found") notFound();
 
   const article = result.article;
@@ -139,6 +141,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     ]);
     if (bodyResult.error || !bodyResult.data) {
       console.error("published article body read failed", { code: bodyResult.error?.code ?? "missing_published_version" });
+      failCachedRender("article body");
       return <ArticleUnavailable />;
     }
     body = bodyResult.data.body;
@@ -149,6 +152,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     likes = likeTotal.error ? null : Number(likeTotal.data ?? 0);
   } catch {
     console.error("published article body client unavailable", { reason: "configuration_or_provider" });
+    failCachedRender("article body");
     return <ArticleUnavailable />;
   }
 
