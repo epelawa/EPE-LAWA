@@ -194,10 +194,13 @@ export default function MapAiScreen() {
     if (askedIn === conversationId) sendRef.current(question, true);
   }, [offline, waiting, streaming, conversationId]);
 
+  // Claimed at once (unlike the `streaming` state), so a reconnect send and a typed
+  // send in the same moment can never start two answers.
+  const inFlightRef = useRef(false);
   const send = useCallback(
     async (question: string, auto = false) => {
       const text = question.replace(/\s+/g, " ").trim().slice(0, 500);
-      if (!text || streaming) return;
+      if (!text || streaming || inFlightRef.current) return;
       if (!onlineManager.isOnline()) {
         if (waiting) {
           // One question waits at a time; this one stays in the box so it is not lost.
@@ -217,6 +220,7 @@ export default function MapAiScreen() {
       setMessages((prev) => [...prev, { role: "user", text }]);
       if (!auto) setDraft("");
       setError("");
+      inFlightRef.current = true;
       setStreaming(true);
       setStatusLine("Thinking…");
       setStreamText("");
@@ -267,6 +271,7 @@ export default function MapAiScreen() {
           }
         }
         else if (answerText) setMessages((prev) => [...prev, { role: "assistant", text: answerText, reply: null }]);
+        inFlightRef.current = false;
         setStreaming(false);
         setStatusLine("");
         setStreamText("");

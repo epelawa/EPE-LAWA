@@ -146,5 +146,5 @@ for heading, blocks in SECTIONS:
         elif block[0] == "table":
             md += ["| " + " | ".join(block[1]) + " |", "|" + "---|" * len(block[1])]
             md += ["| " + " | ".join(cell.replace("|", "/") for cell in row) + " |" for row in block[2]] + [""]
-Path(OUT, "EPE-LAWA-Project-Report.md").write_text("\n".join(md))
+Path(OUT, "EPE-LAWA-Project-Report.md").write_text("\n".join(md), encoding="utf-8")
 print("built")
