@@ -269,5 +269,28 @@ export async function disablePushDevice(session: Session | null): Promise<void> 
   }
 }
 
+/**
+ * Signing out: detach this phone from the member's account so their personal
+ * alerts (replies, messages) stop arriving here. The member's topic switches are
+ * left alone (they belong to the account and its other phones); the app then
+ * re-registers the phone as a guest when alerts are still allowed. Bounded to a
+ * few seconds and never throws, so sign-out is never held up offline.
+ */
+export async function releaseMemberDevice(session: Session | null): Promise<void> {
+  if (!session) return;
+  // Released even when notifications were switched off later (the row may still exist).
+  // On timeout the request is aborted, so a late cleanup can't remove a fresh sign-in's row.
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const work = (async () => {
+    const token = await expoPushToken();
+    if (!token || abort.signal.aborted) return;
+    await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_release", timeoutMs: 4000, signal: abort.signal });
+  })().catch(() => undefined);
+  await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, 4000)))]);
+  if (timer) clearTimeout(timer);
+  abort.abort();
+}
+
 /** For diagnostics in Account: where registrations are sent. */
 export const PUSH_ENDPOINT = `${siteUrl()}/api/mobile/push/register`;

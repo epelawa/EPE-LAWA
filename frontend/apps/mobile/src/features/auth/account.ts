@@ -9,6 +9,7 @@ import { errorMessage } from "../../lib/errors";
 import { siteRequest } from "../../lib/http";
 import { supabase } from "../../lib/supabase";
 import { clearLibrary } from "../library/store";
+import { releaseMemberDevice } from "../notifications/service";
 
 export type AccountResult = { ok: true; message: string } | { ok: false; field?: string; message: string };
 
@@ -83,6 +84,8 @@ export async function deleteAccount(password: string, confirm: string): Promise<
 
 /** Sign out of every phone and browser, not just this one. */
 export async function signOutEverywhere(): Promise<void> {
+  // Detach this phone from the account's alerts while the session still works.
+  await releaseMemberDevice(await currentSession().catch(() => null));
   try {
     await supabase().auth.signOut({ scope: "global" });
   } catch {

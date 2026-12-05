@@ -70,7 +70,8 @@ function Card({ card }: { card: RecordingCard }) {
       </div>
       <div className={styles.cardBody}>
         <h3>{card.title}</h3>
-        <p className={styles.cardMeta}>
+        {/* Time-relative text: server and browser clocks differ by a moment. */}
+        <p className={styles.cardMeta} suppressHydrationWarning>
           {new Date(card.created).toLocaleString("en-GB", LAGOS)}
           {card.sizeBytes ? ` · ${formatBytes(card.sizeBytes)}` : ""}
           {daysLeft(card.deletesAt) ? ` · ${daysLeft(card.deletesAt)}` : ""}

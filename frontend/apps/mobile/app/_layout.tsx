@@ -184,6 +184,7 @@ export default function RootLayout() {
                   <Stack.Screen name="auth/forgot-password" />
                   <Stack.Screen name="security/change-password" />
                   <Stack.Screen name="security/delete-account" />
+                  <Stack.Screen name="security/blocked-members" />
                   <Stack.Screen name="saved" />
                   <Stack.Screen name="legal/[page]" />
                   <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />

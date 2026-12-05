@@ -20,6 +20,7 @@ import { useAuthGate } from "../../../src/lib/auth-intent";
 import { useAuth } from "../../../src/stores/auth";
 import { haptic } from "../../../src/lib/haptics";
 import { RowBoundary } from "../../../src/components/ui/row-boundary";
+import { useBlockedIds, withoutBlocked } from "../../../src/features/community/blocks";
 
 export default function SquareScreen() {
   const router = useRouter();
@@ -60,7 +61,9 @@ export default function SquareScreen() {
     staleTime: 2 * 60 * 1000,
   });
   // Everything read from the cache is shape-checked: a bad row is skipped, never a crash.
-  const threads = useMemo(() => feedThreads(feed.data?.pages), [feed.data]);
+  const blocked = useBlockedIds();
+  // Discussions started by members you blocked are hidden for you only.
+  const threads = useMemo(() => withoutBlocked(feedThreads(feed.data?.pages), blocked), [feed.data, blocked]);
   const categoryList = useMemo(() => (Array.isArray(categories.data) ? categories.data.filter((c) => c && typeof c.id === "string" && typeof c.name === "string") : []), [categories.data]);
   const activeCategory = categoryList.find((c) => c.id === categoryId) ?? null;
   const savedSet = useMemo(() => new Set(saved), [saved]);
