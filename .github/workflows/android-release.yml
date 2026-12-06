@@ -86,7 +86,9 @@ jobs:
             else
               # Logs of finished runs are not always downloadable; the reason stays visible as an annotation.
               cat "$RUNNER_TEMP/$profile.err"
-              reason=$(grep -v '^npm warn' "$RUNNER_TEMP/$profile.err" | tail -c 2500 | tr '\r\n' '  ')
+              # grep finds nothing when EAS printed no reason: keep going and try the next profile.
+              reason=$({ grep -v '^npm warn' "$RUNNER_TEMP/$profile.err" || true; } | tail -c 2500 | tr '\r\n' '  ')
+              [ -n "${reason// /}" ] || reason="EAS exited without a message (check the Expo dashboard and the EXPO_TOKEN secret)."
               echo "::error title=EAS did not accept the $profile build::$reason"
               status=1
             fi
@@ -112,9 +114,10 @@ jobs:
                 const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
                 const kind = b.buildProfile === "production" ? "AAB (Play Store)" : "APK (install on a phone)";
                 const url = b.artifacts?.applicationArchiveUrl || b.artifacts?.buildUrl || "";
-                console.log([b.status, kind, b.appVersion ?? "?", b.appBuildVersion ?? "?", url, (b.error?.message ?? "").replace(/\s+/g, " ")].join("\t"));
+                console.log([b.status, kind, b.appVersion ?? "?", b.appBuildVersion ?? "?", url, (b.error?.message ?? "").replace(/\s+/g, " ")].join("\x1f"));
               ' "$RUNNER_TEMP/$id.json")
-              IFS=$'\t' read -r state kind version code url message <<< "$line"
+              # A non-whitespace separator keeps empty fields (an errored build has no link).
+              IFS=$'\x1f' read -r state kind version code url message <<< "$line"
               case "$state" in
                 FINISHED)
                   echo "::notice title=$kind ready — version $version (build $code)::$url"
