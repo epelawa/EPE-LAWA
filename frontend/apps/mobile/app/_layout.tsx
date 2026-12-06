@@ -184,6 +184,10 @@ export default function RootLayout() {
                   <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />
                   <Stack.Screen name="business/[slug]" />
                   <Stack.Screen name="person/[slug]" />
+                  <Stack.Screen name="member/[slug]" />
+                  <Stack.Screen name="member/connections" />
+                  <Stack.Screen name="messages/index" />
+                  <Stack.Screen name="messages/[id]" />
                   <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />
                   <Stack.Screen name="map-ai/index" />
                   <Stack.Screen name="account" />

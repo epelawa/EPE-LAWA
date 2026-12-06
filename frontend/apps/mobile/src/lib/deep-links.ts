@@ -19,6 +19,8 @@ export const DEEP_LINK_ROUTES = {
   weather: "/weather",
   "past-shows": "/past-shows",
   events: "/events",
+  member: "/member",
+  messages: "/messages",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
@@ -40,6 +42,28 @@ const WEB_ALIASES: { prefix: string[]; route: DeepLinkRoute }[] = [
 const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", forum: "square", map: "map-ai", events: "events", "business-directory": "discover", "who-is-who": "discover" };
 
 const SEGMENT = /^[a-z0-9-]{1,120}$/i;
+/** Member handles: the profiles.handle rule (lowercase letters, digits, underscore). */
+const HANDLE = /^[a-z0-9_]{3,24}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Member profiles and private messages. /members/<handle> (website) and
+ * member/<handle> (app) open a profile; /messages opens the inbox and
+ * /messages/<conversation id> one conversation (the screen itself checks the
+ * member is a participant, so the id grants nothing).
+ */
+function socialRoute(first: string, rest: string[]): string | null | undefined {
+  if (first === "members" || first === "member") {
+    if (rest.length !== 1) return null;
+    const handle = rest[0].toLowerCase();
+    return HANDLE.test(handle) ? `${DEEP_LINK_ROUTES.member}/${handle}` : null;
+  }
+  if (first === "messages") {
+    if (!rest.length) return DEEP_LINK_ROUTES.messages;
+    return rest.length === 1 && UUID.test(rest[0]) ? `${DEEP_LINK_ROUTES.messages}/${rest[0].toLowerCase()}` : null;
+  }
+  return undefined;
+}
 
 function pathOf(raw: string): string | null {
   const value = raw.trim();
@@ -63,6 +87,8 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   if (path === null) return null;
   const parts = path.split(/[?#]/)[0].split("/").filter(Boolean);
   const [first = "", ...rest] = parts;
+  const social = socialRoute(first, rest);
+  if (social !== undefined) return social;
 
   for (const alias of WEB_ALIASES) {
     const head = parts.slice(0, alias.prefix.length);

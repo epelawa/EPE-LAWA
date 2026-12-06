@@ -145,3 +145,93 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
   return { sent, gone, failed };
 }
+
+/**
+ * Delivers one notification to every device of ONE member: their Expo app
+ * installs (mobile_devices), their browsers (web_push_devices with their
+ * user_id) and legacy push_subscriptions rows. Used for personal alerts —
+ * replies, mentions, follows and direct messages — queued by the database in
+ * member_push_queue. The member's topic switches are not consulted here; the
+ * database already applied notification_preferences before queuing.
+ */
+export async function fanoutPushToMember(db: SupabaseClient, userId: string, payload: WebPushPayload): Promise<FanoutResult | null> {
+  const targets = new Map<string, Target>();
+  let failed = 0;
+  let gone = 0;
+  let sent = 0;
+  const useFcm = fcmSenderReady();
+
+  const devices = await db
+    .from("web_push_devices")
+    .select(useFcm ? "id,endpoint_enc,p256dh_enc,auth_enc,fcm_token_enc" : "id,endpoint_enc,p256dh_enc,auth_enc")
+    .eq("user_id", userId)
+    .limit(20);
+  if (devices.error) return null;
+  for (const row of (devices.data ?? []) as unknown as Record<string, unknown>[]) {
+    const id = String(row.id);
+    const endpoint = openPushValue(String(row.endpoint_enc));
+    const p256dh = openPushValue(String(row.p256dh_enc));
+    const auth = openPushValue(String(row.auth_enc));
+    if (!endpoint || !p256dh || !auth) {
+      gone += 1;
+      await db.from("web_push_devices").delete().eq("id", id);
+      continue;
+    }
+    const fcmToken = useFcm && typeof row.fcm_token_enc === "string" ? openPushValue(row.fcm_token_enc) : null;
+    targets.set(endpoint, {
+      endpoint, p256dh, auth, fcmToken,
+      retire: () => db.from("web_push_devices").delete().eq("id", id),
+      forgetFcm: () => db.from("web_push_devices").update({ fcm_token_enc: null, fcm_token_at: null }).eq("id", id),
+    });
+  }
+  const legacy = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId).limit(20);
+  for (const row of legacy.error ? [] : legacy.data ?? []) {
+    if (typeof row.endpoint !== "string" || typeof row.p256dh !== "string" || typeof row.auth !== "string") continue;
+    if (targets.has(row.endpoint)) continue;
+    const id = String(row.id);
+    targets.set(row.endpoint, { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, retire: () => db.from("push_subscriptions").delete().eq("id", id) });
+  }
+
+  const mobile = await db.from("mobile_devices").select("id,expo_push_token").eq("enabled", true).eq("user_id", userId).limit(20);
+  if (mobile.error) return null;
+  const expoTokens: string[] = [];
+  const retireExpo = new Map<string, () => PromiseLike<unknown>>();
+  for (const row of (mobile.data ?? []) as unknown as Record<string, unknown>[]) {
+    const id = String(row.id);
+    const token = row.expo_push_token;
+    if (!isExpoPushToken(token)) {
+      gone += 1;
+      await db.from("mobile_devices").delete().eq("id", id);
+      continue;
+    }
+    expoTokens.push(token);
+    retireExpo.set(token, () => db.from("mobile_devices").delete().eq("id", id));
+  }
+  if (expoTokens.length) {
+    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: "community" }).catch(() => null);
+    if (outcomes) {
+      for (const [token, state] of outcomes) {
+        if (state === "sent") sent += 1;
+        else if (state === "gone") { gone += 1; await retireExpo.get(token)?.(); }
+        else failed += 1;
+      }
+    } else failed += expoTokens.length;
+  }
+
+  for (const next of targets.values()) {
+    try {
+      if (next.fcmToken) {
+        const outcome = await fcmDeliver(next.fcmToken, payload, siteUrl).catch(() => "failed" as const);
+        if (outcome === "sent") { sent += 1; continue; }
+        if (outcome === "gone") await next.forgetFcm?.();
+      }
+      const status = await webPushDeliver(next.endpoint, next.p256dh, next.auth, payload);
+      if (status >= 200 && status < 300) sent += 1;
+      else if (status === 404 || status === 410) { gone += 1; await next.retire(); }
+      else failed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { sent, gone, failed };
+}

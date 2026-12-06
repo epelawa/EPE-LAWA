@@ -15,6 +15,7 @@ const MACHINE_PREFIXES = [
   "/api/live/sweep",
   "/api/push/dispatch",
   "/api/push/scheduled",
+  "/api/push/member",
   "/api/auth/send-email",
   "/api/health/",
   "/api/auth/email-queue",

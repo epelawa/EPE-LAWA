@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, gradients, radius, spacing } from "../src/theme";
@@ -271,6 +271,13 @@ export default function AccountScreen() {
               note={startInAdmin ? "The app opens on the admin dashboard" : "The app opens on the member side (default)"}
               right={<Switch value={startInAdmin} onValueChange={(v) => { haptic.select(); setStartInAdmin(v); }} {...toggleColors} accessibilityLabel="Open in admin mode" />}
             />
+          </Group>
+        ) : null}
+
+        {session ? (
+          <Group label="Village Square">
+            {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
+            <Row icon="chatbubbles-outline" label="Messages" note="Private conversations with other members" onPress={() => router.push("/messages" as Href)} />
           </Group>
         ) : null}
 

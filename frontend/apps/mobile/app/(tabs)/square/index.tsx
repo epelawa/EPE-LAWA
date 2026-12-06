@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
+import { IconButton } from "../../../src/components/ui/icon-button";
+import { fetchUnreadTotal, UNREAD_KEY } from "../../../src/features/community/social";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, shadow, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
@@ -37,6 +39,8 @@ export default function SquareScreen() {
   const saved = useSquareStore((s) => s.saved);
   const hydrate = useSquareStore((s) => s.hydrate);
   const activity = useSquareActivity();
+  // Unread private messages: a dot on the Messages button (refreshed on focus and every 2 minutes).
+  const unreadMessages = useQuery({ queryKey: [...UNREAD_KEY, session?.user.id ?? null], queryFn: fetchUnreadTotal, enabled: Boolean(session), staleTime: 60_000, refetchInterval: 120_000 });
 
   useEffect(() => {
     void hydrate();
@@ -97,7 +101,11 @@ export default function SquareScreen() {
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="Village Square" subtitle="Where Epe talks — ask, share and organise">
+      <PageHeader
+        title="Village Square"
+        subtitle="Where Epe talks — ask, share and organise"
+        right={<IconButton icon="chatbubbles-outline" label={unreadMessages.data ? `Messages, ${unreadMessages.data} unread` : "Messages"} dot={Boolean(unreadMessages.data)} onPress={() => { if (gate("/messages")) router.push("/messages" as Href); }} />}
+      >
         <View style={styles.searchRow}>
           {searchOpen ? (
             <View style={styles.searchBox}>

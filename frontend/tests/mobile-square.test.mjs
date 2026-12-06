@@ -19,7 +19,8 @@ test("the Square reads only the website's public forum tables", () => {
 test("writes go through the website's trusted RPCs and inserts", () => {
   const queries = mobile("src/features/community/queries.ts");
   assert.match(queries, /rpc\("forum_create_thread"/);
-  assert.match(queries, /rpc\("forum_react_toggle"/);
+  // Reactions: one per member, six kinds, through the website's forum_react_set RPC.
+  assert.match(mobile("src/features/community/social.ts"), /rpc\("forum_react_set"/);
   assert.match(queries, /from\("forum_posts"\)\s*\.insert/);
   assert.match(queries, /from\("forum_reports"\)\s*\.insert/);
   // Replies carry the signed-in user's id — the client is never the authority
@@ -28,8 +29,9 @@ test("writes go through the website's trusted RPCs and inserts", () => {
 
 test("reactions come from the real aggregate RPC and never fake numbers", () => {
   const queries = mobile("src/features/community/queries.ts");
-  assert.match(queries, /forum_reaction_counts/);
-  assert.match(queries, /reactions: reactionMap\.get\(row\.id\) \?\? 0/);
+  const social = mobile("src/features/community/social.ts");
+  assert.match(social, /rpc\("forum_reaction_breakdown"/);
+  assert.match(queries, /reactions: reactionTotal\(reactions\.get\(row\.id\)\)/);
 });
 
 test("author names degrade honestly for deleted profiles", () => {

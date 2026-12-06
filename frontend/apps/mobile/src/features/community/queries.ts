@@ -11,6 +11,7 @@ import { rows, run, supabase } from "../../lib/supabase";
 import type { ReportReason, SquareAuthor, SquareCategory, SquarePoll, SquarePost, SquareThread, SquareThreadDetail } from "./types";
 import { REPORT_REASONS } from "./types";
 import { cleanSearch, type SquareSort } from "./chat";
+import { fetchReactionBreakdown, reactionTotal, setReaction, type ReactionKind, type ReactionSummary } from "./social";
 
 export const SQUARE_PAGE_SIZE = 15;
 export const TITLE_MIN = 3;
@@ -105,11 +106,10 @@ export async function fetchThreadBySlug(slug: string): Promise<SquareThreadDetai
           supabase().from("profiles").select("user_id,handle,display_name,is_verified,verified_at,deleted_at,avatar_key").in("user_id", authorIds),
         )
       : Promise.resolve([] as ProfileRow[]),
-    // Reaction totals come from the website's public aggregate RPC.
-    postIds.length ? run<unknown>("square_reactions", supabase().rpc("forum_reaction_counts", { p_post_ids: postIds })) : Promise.resolve([]),
+    // Per-kind reaction counts plus the member's own reaction (counts only for guests).
+    fetchReactionBreakdown(postIds).catch(() => new Map<string, ReactionSummary>()),
   ]);
   const profileById = new Map(profiles.map((profile) => [profile.user_id, profile]));
-  const reactionMap = parseReactionCounts(reactions);
 
   return {
     id: thread.id,
@@ -125,7 +125,8 @@ export async function fetchThreadBySlug(slug: string): Promise<SquareThreadDetai
       created_at: row.created_at,
       removed: row.state === "deleted",
       author: authorFrom(row.author_id ? profileById.get(row.author_id) : undefined),
-      reactions: reactionMap.get(row.id) ?? 0,
+      reactions: reactionTotal(reactions.get(row.id)),
+      reaction: reactions.get(row.id) ?? { counts: {}, mine: null },
     })),
   };
 }
@@ -192,10 +193,13 @@ export async function createThread(categoryId: string, title: string, body: stri
   return created?.slug ?? "";
 }
 
-/** Toggle the member's reaction; returns the new total from the database. */
-export async function toggleReaction(postId: string): Promise<number | null> {
-  const count = await run<number>("square_react", supabase().rpc("forum_react_toggle", { p_post_id: postId }));
-  return typeof count === "number" ? count : null;
+/**
+ * Sets the member's one reaction on a post (👍 ❤️ 😂 💡 😢 🙏); the same kind again,
+ * or null, removes it. Uses the website's rpc("forum_react_set") and returns the
+ * fresh per-kind summary from the database.
+ */
+export async function reactToPost(postId: string, kind: ReactionKind | null): Promise<ReactionSummary> {
+  return setReaction(postId, kind);
 }
 
 export function isReportReason(value: string): value is ReportReason {

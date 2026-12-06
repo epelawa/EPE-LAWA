@@ -57,15 +57,18 @@ export default async function LivePage() {
   ]);
   const list = (rows ?? []) as Broadcast[];
   const recordings = (recordingRows ?? []) as RecordingRow[];
-  await refreshDownloadStatuses(recordings);
   const current = list.find((row) => row.status === "live" || row.status === "paused") ?? list.find((row) => row.status === "ready") ?? null;
   const past = list.filter((row) => row !== current && row.status === "ended");
   const activeTicker = ((tickers ?? []) as Ticker[]).filter((t) => !t.expires_at || Date.parse(t.expires_at) > Date.now());
   const configured = !("state" in streamConfig());
   const inputs = [...new Set(list.map((row) => row.cf_input_uid).filter((uid): uid is string => Boolean(uid)))];
 
-  // One Cloudflare call, only when useful: the recordings library.
-  const library = configured ? await listLibrary(inputs, recordings.map((row) => row.video_uid)) : null;
+  // Cloudflare reads run side by side with short timeouts, and are skipped for a minute
+  // after a failure (see cloudflareLooksDown), so an outage never makes the desk crawl.
+  const [library] = await Promise.all([
+    configured ? listLibrary(inputs, recordings.map((row) => row.video_uid)) : Promise.resolve(null),
+    refreshDownloadStatuses(recordings).catch(() => undefined),
+  ]);
   const byUid = new Map(recordings.map((row) => [row.video_uid, row]));
   const cards: RecordingCard[] = library?.state === "ready" ? library.videos.map((video) => {
     const row = byUid.get(video.uid);

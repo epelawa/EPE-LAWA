@@ -10,7 +10,7 @@ import { supabase } from "../../src/lib/supabase";
 import { AppText } from "../../src/components/ui/text";
 import { showToast } from "../../src/components/ui/dialog";
 import { haptic } from "../../src/lib/haptics";
-import { staffRows, staffRpc } from "../../src/features/admin/api";
+import { adminAction, staffRows, staffRpc } from "../../src/features/admin/api";
 import { ADMIN_KEY } from "../../src/features/admin/queries";
 import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
 
@@ -39,7 +39,9 @@ function Moderation() {
     queryFn: () => staffRows<Comment>(supabase().from("comments").select("id,body,state,created_at,article:articles(slug)").order("created_at", { ascending: false }).limit(60) as never),
     enabled: tab === "comments",
   });
-  const done = async (message: string) => {
+  const done = async (message: string, square = false) => {
+    // Hide and restore change the public Square: ask the website to rebuild its cached pages (best effort).
+    if (square) void adminAction("forum.refresh").catch(() => undefined);
     haptic.success();
     showToast(message, { icon: "checkmark-circle-outline" });
     await Promise.all([reports.refetch(), tab === "comments" ? comments.refetch() : null, client.invalidateQueries({ queryKey: ADMIN_KEY })]);
@@ -64,8 +66,8 @@ function Moderation() {
                 {report.note ? <Meta>Reporter: “{report.note}”</Meta> : null}
                 <Meta>Reported {when(report.created_at)}</Meta>
                 <Actions>
-                  <ReasonAction label="Hide post" variant="danger" icon="eye-off-outline" placeholder="Breaks the Square rules on…" onSubmit={async (reason) => { await staffRpc("forum_report_resolve", { p_report_id: report.id, p_action: "hide", p_reason: reason }); await done("Post hidden"); }} />
-                  {report.post?.state === "hidden" ? <ReasonAction label="Restore" icon="eye-outline" onSubmit={async (reason) => { await staffRpc("forum_report_resolve", { p_report_id: report.id, p_action: "restore", p_reason: reason }); await done("Post restored"); }} /> : null}
+                  <ReasonAction label="Hide post" variant="danger" icon="eye-off-outline" placeholder="Breaks the Square rules on…" onSubmit={async (reason) => { await staffRpc("forum_report_resolve", { p_report_id: report.id, p_action: "hide", p_reason: reason }); await done("Post hidden", true); }} />
+                  {report.post?.state === "hidden" ? <ReasonAction label="Restore" icon="eye-outline" onSubmit={async (reason) => { await staffRpc("forum_report_resolve", { p_report_id: report.id, p_action: "restore", p_reason: reason }); await done("Post restored", true); }} /> : null}
                   <ReasonAction label="Dismiss" icon="close-circle-outline" placeholder="Does not break the rules because…" onSubmit={async (reason) => { await staffRpc("forum_report_resolve", { p_report_id: report.id, p_action: "dismiss", p_reason: reason }); await done("Report dismissed"); }} />
                 </Actions>
               </Card>

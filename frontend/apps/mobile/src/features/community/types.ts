@@ -38,6 +38,8 @@ export type SquarePost = {
   removed: boolean;
   author: SquareAuthor;
   reactions: number;
+  /** Per-kind counts and the member's own reaction (forum_reaction_breakdown). */
+  reaction?: { counts: Partial<Record<string, number>>; mine: string | null };
   /** Set on the client when the author is someone this member blocked. */
   blocked?: boolean;
 };

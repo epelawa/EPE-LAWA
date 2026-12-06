@@ -19,7 +19,27 @@ export type LiveBroadcast = {
   startedAt: string | null;
   maxMinutes: number;
 };
-export type TickerLine = { id: string; text: string; url: string | null; tone: "breaking" | "update" | "live" };
+/** `expiresAt` lets open pages drop a headline on time instead of waiting for the next fetch. */
+export type TickerLine = { id: string; text: string; url: string | null; tone: "breaking" | "update" | "live"; expiresAt?: string | null };
+
+/** Lines still showing at `now` (a line with no expiry stays until staff clear it). */
+export function activeTickerLines(lines: readonly TickerLine[], now = Date.now()): TickerLine[] {
+  return lines.filter((line) => {
+    if (!line.expiresAt) return true;
+    const ends = Date.parse(line.expiresAt);
+    return !Number.isFinite(ends) || ends > now;
+  });
+}
+
+/** When the next headline expires (ms since epoch), or null when none will. */
+export function nextTickerExpiry(lines: readonly TickerLine[], now = Date.now()): number | null {
+  let next: number | null = null;
+  for (const line of lines) {
+    const ends = line.expiresAt ? Date.parse(line.expiresAt) : NaN;
+    if (Number.isFinite(ends) && ends > now && (next === null || ends < next)) next = ends;
+  }
+  return next;
+}
 export type LiveSnapshot = { state: "ok" | "error"; broadcast: LiveBroadcast | null; ticker: TickerLine[] };
 
 export type LiveRow = {

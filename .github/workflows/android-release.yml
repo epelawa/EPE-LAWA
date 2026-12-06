@@ -1,7 +1,12 @@
 name: Android release build
 
-# Production AAB (Play Store) and a signed APK (install directly on a phone),
-# both from the same commit. Two deliberate paths:
+# Signed production AAB (Play Store) and signed APK (install directly on a phone).
+# By default ONE EAS build (profile production-release) runs
+# `:app:bundleRelease :app:assembleRelease`: the AAB is the build's archive and
+# the APK is uploaded with it as a build artifact — same commit, same upload key,
+# same version (app.json: 1.0.0, versionCode 1 for the first release).
+# "separate" mode keeps the old way: two EAS builds (production + production-apk).
+# Two deliberate triggers:
 #   1. Pushing a protected release tag (mobile-v*).
 #   2. Manual dispatch — protect this by adding an "epe-lawa-android-release"
 #      GitHub environment with required reviewers under
@@ -14,6 +19,14 @@ on:
     tags:
       - "mobile-v*"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "single = one EAS build makes the AAB and the APK (default); separate = two EAS builds"
+        type: choice
+        options:
+          - single
+          - separate
+        default: single
 
 permissions:
   contents: read
@@ -24,7 +37,7 @@ concurrency:
 
 jobs:
   release:
-    name: Android release / EAS AAB
+    name: Android release / EAS AAB + APK
     runs-on: ubuntu-latest
     timeout-minutes: 110
     environment: epe-lawa-android-release
@@ -71,14 +84,21 @@ jobs:
       # Both builds are signed with the same key from EAS Secure Credentials. Version
       # name and build number come from app.json (appVersionSource: local), so every
       # build of one version carries the same numbers.
+      - name: Show the version being built
+        run: |
+          node -e 'const a=require("./app.json").expo; console.log(`::notice title=Building version ${a.version} (build ${a.android.versionCode})::Signed with the upload key from EAS credentials`)'
+
       - name: Start the signed AAB and APK builds (EAS)
         id: start
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          # Tag pushes have no inputs: they use the single build too.
+          MODE: ${{ github.event.inputs.mode || 'single' }}
         run: |
           set -uo pipefail
           status=0
-          for profile in production production-apk; do
+          if [ "$MODE" = "separate" ]; then profiles="production production-apk"; else profiles="production-release"; fi
+          for profile in $profiles; do
             if eas build --profile "$profile" --platform android --non-interactive --no-wait --json > "$RUNNER_TEMP/$profile.json" 2> "$RUNNER_TEMP/$profile.err"; then
               id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/$profile.json")
               echo "::notice title=EAS $profile build started::Build $id"
@@ -96,15 +116,16 @@ jobs:
           exit $status
 
       - name: Wait for the builds and publish the download links
-        if: always() && (steps.start.outputs.production != '' || steps.start.outputs.production_apk != '')
+        if: always() && (steps.start.outputs.production != '' || steps.start.outputs.production_apk != '' || steps.start.outputs.production_release != '')
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           AAB_ID: ${{ steps.start.outputs.production }}
           APK_ID: ${{ steps.start.outputs.production_apk }}
+          BOTH_ID: ${{ steps.start.outputs.production_release }}
         run: |
           set -uo pipefail
           deadline=$(( $(date +%s) + 95 * 60 ))
-          pending="$AAB_ID $APK_ID"
+          pending="$AAB_ID $APK_ID $BOTH_ID"
           failed=0
           while [ -n "${pending// /}" ]; do
             still=""
@@ -112,16 +133,25 @@ jobs:
               if ! eas build:view "$id" --json > "$RUNNER_TEMP/$id.json" 2> "$RUNNER_TEMP/$id.err"; then still="$still $id"; continue; fi
               line=$(node -e '
                 const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-                const kind = b.buildProfile === "production" ? "AAB (Play Store)" : "APK (install on a phone)";
+                const both = b.buildProfile === "production-release";
+                const kind = both ? "AAB (Play Store)" : b.buildProfile === "production" ? "AAB (Play Store)" : "APK (install on a phone)";
                 const url = b.artifacts?.applicationArchiveUrl || b.artifacts?.buildUrl || "";
-                console.log([b.status, kind, b.appVersion ?? "?", b.appBuildVersion ?? "?", url, (b.error?.message ?? "").replace(/\s+/g, " ")].join("\x1f"));
+                // In the single build the APK travels as a build artifact (a .tar.gz holding app-release.apk).
+                const extra = both ? (b.artifacts?.buildArtifactsUrl || "") : "";
+                console.log([b.status, kind, b.appVersion ?? "?", b.appBuildVersion ?? "?", url, extra, (b.error?.message ?? "").replace(/\s+/g, " ")].join("\x1f"));
               ' "$RUNNER_TEMP/$id.json")
               # A non-whitespace separator keeps empty fields (an errored build has no link).
-              IFS=$'\x1f' read -r state kind version code url message <<< "$line"
+              IFS=$'\x1f' read -r state kind version code url extra message <<< "$line"
               case "$state" in
                 FINISHED)
                   echo "::notice title=$kind ready — version $version (build $code)::$url"
-                  echo "- **$kind** — version $version (build $code): $url" >> "$GITHUB_STEP_SUMMARY" ;;
+                  echo "- **$kind** — version $version (build $code): $url" >> "$GITHUB_STEP_SUMMARY"
+                  if [ -n "$extra" ]; then
+                    echo "::notice title=APK (install on a phone) ready — version $version (build $code)::$extra (a .tar.gz — unpack it to get app-release.apk)"
+                    echo "- **APK (install on a phone)** — version $version (build $code): $extra (unpack the .tar.gz to get \`app-release.apk\`)" >> "$GITHUB_STEP_SUMMARY"
+                  elif [ "$kind" = "AAB (Play Store)" ] && [ -n "$BOTH_ID" ]; then
+                    echo "::warning title=No APK artifact on this build::The AAB is ready; the APK artifact was not uploaded. Run again with mode = separate."
+                  fi ;;
                 ERRORED|CANCELED)
                   echo "::error title=$kind build $state::$message (EAS build $id)"
                   echo "- **$kind** — $state: $message" >> "$GITHUB_STEP_SUMMARY"
@@ -140,10 +170,16 @@ jobs:
           exit $failed
 
       - name: Release summary
+        env:
+          MODE: ${{ github.event.inputs.mode || 'single' }}
         run: |
           {
             echo "## Android release build"
-            echo "- Profiles: production (AAB for Play Store) and production-apk (installable APK)"
+            if [ "$MODE" = "separate" ]; then
+              echo "- Profiles: production (AAB for Play Store) and production-apk (installable APK) — two EAS builds"
+            else
+              echo "- Profile: production-release — one EAS build, signed AAB (Play Store) + signed APK (build artifact)"
+            fi
             echo "- Commit: $GITHUB_SHA"
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               echo "- Tag: ${GITHUB_REF#refs/tags/}"

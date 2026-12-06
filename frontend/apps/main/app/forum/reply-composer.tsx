@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { replyWithState, type ForumFormState } from "./actions";
+import { QUOTE_EVENT } from "./post-tools";
 import styles from "./forum.module.css";
 
 const initial: ForumFormState = { status: "idle", message: "", attempt: 0 };
@@ -32,6 +33,17 @@ export default function ReplyComposer({ threadId, threadSlug }: { threadId: stri
   }, []);
 
   useEffect(() => { if (state.status === "error") inputRef.current?.focus(); }, [state]);
+  // "Quote" on a message puts the quote at the top of the draft and focuses the composer.
+  useEffect(() => {
+    const onQuote = (event: Event) => {
+      const quote = (event as CustomEvent<unknown>).detail;
+      if (typeof quote !== "string" || !quote) return;
+      setDraft((current) => (quote + current.replace(/^(>[^\n]*\n)+\n?/, "")).slice(0, 20000));
+      window.requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.scrollIntoView({ block: "nearest" }); });
+    };
+    window.addEventListener(QUOTE_EVENT, onQuote);
+    return () => window.removeEventListener(QUOTE_EVENT, onQuote);
+  }, []);
   // Failures return a new state object; a confirmed send redirects and returns nothing. So when a
   // send finishes with the state object unchanged, the database accepted the reply and the draft
   // can go. Any failure (even after an earlier one) keeps it, matching the error copy.

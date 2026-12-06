@@ -20,7 +20,7 @@ export type LiveBroadcast = {
   maxMinutes: number;
 };
 export type TickerTone = "breaking" | "update" | "live";
-export type TickerLine = { id: string; text: string; url: string | null; tone: TickerTone };
+export type TickerLine = { id: string; text: string; url: string | null; tone: TickerTone; expiresAt: string | null };
 export type LiveSnapshot = { broadcast: LiveBroadcast | null; ticker: TickerLine[] };
 
 export type LiveRow = {
@@ -73,12 +73,29 @@ export function cleanTicker(rows: unknown): TickerLine[] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
-    const r = row as Partial<TickerLine>;
+    const r = row as Partial<TickerLine> & { expires_at?: unknown };
     if (typeof r.id !== "string" || typeof r.text !== "string" || !r.text.trim()) return [];
     const tone: TickerTone = r.tone === "update" || r.tone === "live" ? r.tone : "breaking";
     const url = typeof r.url === "string" && r.url.startsWith("/") ? r.url : null;
-    return [{ id: r.id, text: r.text.trim(), url, tone }];
+    const rawExpiry = typeof r.expires_at === "string" ? r.expires_at : typeof r.expiresAt === "string" ? r.expiresAt : null;
+    const expiresAt = rawExpiry && Number.isFinite(Date.parse(rawExpiry)) ? rawExpiry : null;
+    return [{ id: r.id, text: r.text.trim(), url, tone, expiresAt }];
   }).slice(0, 8);
+}
+
+/** Lines still showing at `now`: a headline past its expiry leaves open screens on time. */
+export function activeTicker(lines: readonly TickerLine[], now = Date.now()): TickerLine[] {
+  return lines.filter((line) => !line.expiresAt || Date.parse(line.expiresAt) > now);
+}
+
+/** When the next headline expires (ms since epoch), or null. */
+export function nextTickerExpiry(lines: readonly TickerLine[], now = Date.now()): number | null {
+  let next: number | null = null;
+  for (const line of lines) {
+    const ends = line.expiresAt ? Date.parse(line.expiresAt) : NaN;
+    if (Number.isFinite(ends) && ends > now && (next === null || ends < next)) next = ends;
+  }
+  return next;
 }
 
 export function onAirFor(startedAt: string | null, now = Date.now()): string {

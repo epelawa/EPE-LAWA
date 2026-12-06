@@ -19,13 +19,13 @@ export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
-export const APP_LINK_PATHS = ["/", "/news", "/news/*", "/forum", "/forum/thread/*", "/business-directory", "/business-directory/*", "/who-is-who", "/who-is-who/*", "/events", "/live", "/radio", "/map"] as const;
+export const APP_LINK_PATHS = ["/", "/news", "/news/*", "/forum", "/forum/thread/*", "/business-directory", "/business-directory/*", "/who-is-who", "/who-is-who/*", "/events", "/live", "/radio", "/map", "/members/*", "/messages", "/messages/*"] as const;
 
 /** Whether the app can show this website page (drives the "Open in app" banner). */
 export function appHandlesPath(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   return APP_LINK_PATHS.some((pattern) => pattern.endsWith("/*")
-    ? new RegExp(`^${pattern.slice(0, -2).replace(/[-/]/g, (c) => `\\${c}`)}/[a-z0-9-]{1,120}$`, "i").test(path)
+    ? new RegExp(`^${pattern.slice(0, -2).replace(/[-/]/g, (c) => `\\${c}`)}/[a-z0-9_-]{1,120}$`, "i").test(path)
     : path === pattern);
 }
 

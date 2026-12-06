@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { adminRedirect as redirect } from "../../../../lib/admin-redirect";
 import { adminHref } from "../../../../lib/admin-path";
 import { createStaffClient } from "../../../../lib/supabase";
+import { refreshPublic } from "../../../../lib/public-refresh";
 
 const allowed = new Set(["hide", "restore", "dismiss"]);
 export async function resolveForumReport(formData: FormData) {
@@ -29,7 +30,11 @@ export async function resolveForumReport(formData: FormData) {
     saved = false;
   }
 
-  if (saved) revalidatePath(adminHref("/moderation/forum"));
+  if (saved) {
+    revalidatePath(adminHref("/moderation/forum"));
+    // Dismissing changes nothing public; hide and restore change the Square for everyone.
+    if (action !== "dismiss") refreshPublic("forum");
+  }
   const result = saved ? "saved" : "failed";
   return await redirect(adminHref(`/moderation/forum?result=${result}`));
 }
@@ -48,6 +53,7 @@ async function callForumRpc(name: string, idField: string, formData: FormData, r
     : { p_post_id: id as string, p_reason: reason });
   if (error) return "delete-failed";
   revalidatePath(adminHref("/moderation/forum"));
+  refreshPublic("forum");
   return result;
 }
 
