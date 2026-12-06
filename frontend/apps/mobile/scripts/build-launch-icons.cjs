@@ -1,13 +1,15 @@
 /**
- * Rebuilds the static system splash icon from the owner's launch artwork
+ * Builds the app icon, the Android adaptive-icon foreground and the system
+ * splash icon from the owner's launch artwork
  * (assets/splash/splash-final-frame.png, the last frame of the launch video).
- * The app launcher icons are maintained separately as the approved
- * light-background brand artwork and must not be overwritten by this script.
  *
- * The artwork is a dark-blue field with the EPE LAWA logo in the middle. The
- * splash output crops the logo square, fades its edges into #0A1C3D, and pads
- * the logo inside Android 12+'s system-splash safe area:
- *   splash-icon.png   logo 52% of the width (2/3 of the icon)
+ * The artwork is a dark-blue field with the EPE LAWA logo in the middle. Each
+ * output crops the logo square, fades the crop's edges into the splash colour
+ * #0A1C3D and pads it so phone launchers (circle, squircle, teardrop masks)
+ * never clip the logo:
+ *   icon.png          logo 72% of the width (store and older launchers)
+ *   adaptive-icon.png logo 56% (inside the 66/108 safe circle)
+ *   splash-icon.png   logo 52% (padded inside the Android 12+ splash circle, 2/3 of the icon)
  *
  * Run from the repository root:
  *   node frontend/apps/mobile/scripts/build-launch-icons.cjs
@@ -59,6 +61,8 @@ async function render(file, size, logoShare) {
 }
 
 (async () => {
+  await render("icon.png", 1024, 0.72);
+  await render("adaptive-icon.png", 1024, 0.56);
   await render("splash-icon.png", 1024, 0.52);
 })().catch((error) => {
   console.error(error);
