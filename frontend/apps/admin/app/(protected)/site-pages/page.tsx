@@ -30,6 +30,7 @@ const REASONS: Record<string, string> = {
   too_large: "A photo is larger than 10 MB.",
   invalid_file: "Only JPEG, PNG, WebP or AVIF photos can be uploaded.",
   storage_failed: "A photo could not be stored right now. Try again later.",
+  photo_unreadable: "A photo you chose could not be read back from storage. Choose it again and save.",
   failed: "The page could not be saved. Reload and try again.",
 };
 

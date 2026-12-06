@@ -1,7 +1,7 @@
 import "server-only";
 
 import { amzDateOf, presignUrl } from "./r2-presign";
-import { deleteMediaObject, getMediaObject } from "./media-r2";
+import { getMediaObject } from "./media-r2";
 
 /**
  * Staff photos can go straight from the browser to storage (R2) instead of
@@ -9,7 +9,12 @@ import { deleteMediaObject, getMediaObject } from "./media-r2";
  * address (valid five minutes, one object, WebP only), sends the photo there and
  * the form then carries only the object's name in "<field>__staged". The server
  * reads that object back and runs it through the same checks and storage path as
- * a normal upload, then deletes the staged copy.
+ * a normal upload (the saved copy goes under media/).
+ *
+ * The staged copy is kept, so a save that fails for another reason (a missing
+ * field, a revision conflict) can simply be sent again. Copies older than a day
+ * are removed by "Remove unused files" on the Storage desk, and by an R2
+ * lifecycle rule on incoming/ when one is set.
  *
  * Off unless R2_DIRECT_UPLOADS=1 and the R2 S3 keys are set, because the bucket
  * must first allow uploads from the site (a CORS rule in Cloudflare). While off,
@@ -62,24 +67,26 @@ export function hasUploadedFile(form: FormData, name: string): boolean {
   return value instanceof File && value.size > 0 && value.name.trim() !== "";
 }
 
+/** Shown when a photo the browser uploaded directly cannot be read back. */
+export const STAGED_UNREADABLE_MESSAGE = "The photo you chose could not be read back from storage. Choose it again and save.";
+
 /**
  * The photo a form sent for `name`: either the file itself, or the staged object
- * the browser uploaded directly. Returns null when there is neither (or the staged
- * object is missing, too large or not a WebP), so callers keep their "no new photo"
- * path. The staged copy is removed once it has been read, so call this once per
- * request (use hasUploadedFile for a presence check).
+ * the browser uploaded directly. Returns null when no photo was chosen, and
+ * "unreadable" when a staged photo was sent but cannot be read back (missing,
+ * too large or not a WebP), so the save stops instead of going ahead without it.
+ * Use hasUploadedFile for a cheap presence check.
  */
-export async function uploadedFile(form: FormData, name: string): Promise<File | null> {
+export async function uploadedFile(form: FormData, name: string): Promise<File | null | "unreadable"> {
   const staged = form.get(`${name}__staged`);
   if (typeof staged === "string" && staged) {
-    if (!isStagedKey(staged)) return null;
+    if (!isStagedKey(staged)) return "unreadable";
     const object = await getMediaObject("public", staged, STAGED_MAX_BYTES);
-    void deleteMediaObject("public", staged).catch(() => undefined);
-    if (!object) return null;
+    if (!object) return "unreadable";
     const bytes = new Uint8Array(object.bytes);
     // RIFF....WEBP: anything else is refused (the normal checks then run on it as well).
     const isWebp = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
-    if (!isWebp) return null;
+    if (!isWebp) return "unreadable";
     return new File([object.bytes], staged.split("/").pop() ?? "photo.webp", { type: "image/webp" });
   }
   const value = form.get(name);

@@ -48,6 +48,7 @@ export async function savePerson(form: FormData): Promise<void> {
 
   let portraitKey = val(form, "portrait_key") || null;
   const portraitFile = await uploadedFile(form, "portrait_file");
+  if (portraitFile === "unreadable") return await finish("portrait-unreadable");
   if (portraitFile) {
     if ((val(form, "portrait_alt") || "").length < 3) return await finish("portrait-alt-required");
     const uploaded = await uploadPortrait(portraitFile);

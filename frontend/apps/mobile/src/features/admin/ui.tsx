@@ -114,7 +114,10 @@ export function AdminGate({ capability, children }: { capability?: AdminCapabili
   const [checking, setChecking] = useState(access !== "yes");
   useEffect(() => {
     if (access === "yes" && useAdminMode.getState().userId === userId) {
+      // Show the screen straight away; check() reuses a fresh answer and asks again once it
+      // is older than the recheck interval, so a changed role reaches this screen too.
       setChecking(false);
+      void useAdminMode.getState().check(userId);
       return;
     }
     // "No" or "unknown": ask the database again (someone just made staff gets in straight away).

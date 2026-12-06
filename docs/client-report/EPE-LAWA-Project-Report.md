@@ -26,7 +26,7 @@ All planned work is finished and live on the website. The Android app is ready f
 
 The website is built for people on phones first, loads quickly on slow connections, and works in English with a Yoruba option. Every page shows a clear message when there is nothing to show yet or when something cannot load, instead of a blank screen.
 
-Public pages are kept ready in a fast shared copy, so they open quickly and keep hosting costs low. When staff publish or change something, the pages that show it update on the next visit. Search results and lists such as the Village Square refresh within about a minute; conversations themselves are always live. Photos are made smaller on the phone or laptop before they are sent.
+Public pages are kept ready in a fast shared copy, so they open quickly and keep hosting costs low. When staff publish or change something, the pages that show it update on the next visit. Search results and lists such as the Village Square normally refresh within about a minute; while a fresh copy is being prepared a list can show the previous copy for up to about five minutes. Conversations themselves are always live. Photos are made smaller on the phone or laptop before they are sent.
 
 ### News
 

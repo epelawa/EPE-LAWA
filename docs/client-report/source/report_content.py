@@ -27,7 +27,7 @@ SECTIONS = [
 
     ("2. The public website", [
         ("p", "The website is built for people on phones first, loads quickly on slow connections, and works in English with a Yoruba option. Every page shows a clear message when there is nothing to show yet or when something cannot load, instead of a blank screen."),
-        ("p", "Public pages are kept ready in a fast shared copy, so they open quickly and keep hosting costs low. When staff publish or change something, the pages that show it update on the next visit. Search results and lists such as the Village Square refresh within about a minute; conversations themselves are always live. Photos are made smaller on the phone or laptop before they are sent."),
+        ("p", "Public pages are kept ready in a fast shared copy, so they open quickly and keep hosting costs low. When staff publish or change something, the pages that show it update on the next visit. Search results and lists such as the Village Square normally refresh within about a minute; while a fresh copy is being prepared a list can show the previous copy for up to about five minutes. Conversations themselves are always live. Photos are made smaller on the phone or laptop before they are sent."),
         ("h3", "News"),
         ("bullets", [
             "Latest and trending stories, categories, tags and author pages.",

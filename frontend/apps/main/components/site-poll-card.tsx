@@ -16,6 +16,19 @@ export type OptionRow = { id: string; label: string };
  * vote the card shows the fresh totals the vote returned; the cached homepage
  * itself is not rebuilt for every vote.
  */
+async function readTotals(pollId: string): Promise<Record<string, number> | null> {
+  try {
+    const { createClient } = await import("../lib/supabase.client");
+    const { data, error } = await createClient().rpc("site_poll_results", { p_poll_id: pollId });
+    if (error || !Array.isArray(data)) return null;
+    const totals: Record<string, number> = {};
+    for (const row of data as { option_id: string; votes: number }[]) totals[row.option_id] = Number(row.votes);
+    return totals;
+  } catch {
+    return null;
+  }
+}
+
 export default function SitePollCard({ poll: pollRow, options, totals }: { poll: PollRow; options: OptionRow[]; totals: Record<string, number> }) {
   const member = useMember();
   const user = member.signedIn ? true : null;
@@ -41,8 +54,19 @@ export default function SitePollCard({ poll: pollRow, options, totals }: { poll:
     return total > 0 ? Math.round((count / total) * 100) : 0;
   };
   const vote = async (form: FormData) => {
-    const next = await pollVote(form);
-    if (next) setFresh({ poll: pollRow.id, totals: next });
+    const result = await pollVote(form);
+    if (result.voted) {
+      let next = result.totals;
+      // The vote stands even if the totals read failed: ask again from the browser (without
+      // voting again), and at worst count this member's vote on the totals already shown.
+      if (!next) next = await readTotals(pollRow.id);
+      if (!next) {
+        const chosen = form.get("option_id");
+        next = { ...totals };
+        if (typeof chosen === "string") next[chosen] = (next[chosen] ?? 0) + 1;
+      }
+      setFresh({ poll: pollRow.id, totals: next });
+    }
     setVersion((value) => value + 1);
   };
 

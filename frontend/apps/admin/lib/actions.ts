@@ -11,7 +11,7 @@ import { publicMediaUrl } from "../../main/lib/media";
 import { pushSenderReady } from "../../main/lib/web-push-send";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
 import { deleteMediaObject, mediaExtensionFor, putMediaObject } from "./media-r2";
-import { hasUploadedFile, uploadedFile } from "./staged-upload";
+import { hasUploadedFile, STAGED_UNREADABLE_MESSAGE, uploadedFile } from "./staged-upload";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -83,7 +83,7 @@ const COVER_UPLOAD_ERRORS: Record<string, string> = {
   storage_failed: "The image could not be stored right now. Check your connection and try again.",
 };
 /** The cover sent with the form, or the one the browser uploaded straight to storage. */
-function coverUploadFile(formData: FormData): Promise<File | null> {
+function coverUploadFile(formData: FormData): Promise<File | null | "unreadable"> {
   return uploadedFile(formData, "coverUpload");
 }
 type UploadedCoverMetadata = { state: "ok"; fields: CoverFields } | { state: "error"; message: string };
@@ -258,6 +258,7 @@ async function createArticleCore(formData: FormData): Promise<{ status: "error" 
   if (tagError) return { status: "error", message: tagError };
   const tags = articleTags(tagsRaw);
   const coverUpload = await coverUploadFile(formData);
+  if (coverUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (coverUpload && rawText(formData, "coverUrl")) return { status: "error", message: "Choose only one cover source: a link or an upload, not both." };
   let cover: CoverFields | null = null;
   if (coverUpload) {
@@ -346,6 +347,7 @@ async function saveDraftCore(formData: FormData): Promise<EditResult> {
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const coverUpload = await coverUploadFile(formData);
+  if (coverUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (coverUpload) {
     const stored = await storeCoverUpload(formData, coverUpload);
     if ("error" in stored) return { status: "error", message: stored.error };
@@ -408,6 +410,7 @@ async function reviseArticleCore(formData: FormData): Promise<EditResult> {
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const revisionUpload = await coverUploadFile(formData);
+  if (revisionUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (revisionUpload) {
     const stored = await storeCoverUpload(formData, revisionUpload);
     if ("error" in stored) return { status: "error", message: stored.error };

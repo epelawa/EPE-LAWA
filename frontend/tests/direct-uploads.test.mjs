@@ -32,11 +32,26 @@ test("only active staff get an address, and every action falls back to the photo
   const helper = read("frontend/apps/admin/lib/staged-upload.ts");
   assert.match(helper, /^import "server-only";/);
   assert.match(helper, /const value = form\.get\(name\);\n  return value instanceof File/, "no staged object: the normal file field");
-  assert.match(helper, /void deleteMediaObject\("public", staged\)/, "the staged copy is removed after reading");
-  for (const [file, field] of [["lib/actions.ts", "coverUpload"], ["app/(protected)/people/actions.ts", "portrait_file"], ["app/(protected)/broadcasters/actions.ts", "photo_file"], ["app/(protected)/business-review/actions.ts", "logo_file"]]) {
-    assert.match(read(`frontend/apps/admin/${file}`), new RegExp(`uploadedFile\\((?:form|formData), "${field}"\\)`), file);
+  // Kept for a retry after an unrelated save error; Storage cleanup removes copies older than a day.
+  assert.doesNotMatch(helper, /deleteMediaObject/, "a failed save can be sent again with the same staged photo");
+  assert.equal((helper.match(/return "unreadable";/g) ?? []).length, 3, "a staged photo that cannot be read stops the save");
+  for (const [file, field, check] of [
+    ["lib/actions.ts", "coverUpload", /=== "unreadable"\) return \{ status: "error", message: STAGED_UNREADABLE_MESSAGE \}/g],
+    ["app/(protected)/people/actions.ts", "portrait_file", /portraitFile === "unreadable"\) return await finish\("portrait-unreadable"\)/g],
+    ["app/(protected)/broadcasters/actions.ts", "photo_file", /photoFile === "unreadable"\) return await finish\("photo-unreadable"\)/g],
+    ["app/(protected)/business-review/actions.ts", "logo_file", /logoFileRaw === "unreadable"\) return \{ status: "error", message: STAGED_UNREADABLE_MESSAGE \}/g],
+  ]) {
+    const source = read(`frontend/apps/admin/${file}`);
+    const reads = source.match(new RegExp(`uploadedFile\\((?:form|formData), "${field}"\\)`, "g")) ?? [];
+    assert.ok(reads.length >= 1, file);
+    // coverUploadFile wraps the cover read once and is awaited at three places.
+    assert.equal((source.match(check) ?? []).length, file === "lib/actions.ts" ? 3 : reads.length, `${file} stops on an unreadable photo`);
   }
-  assert.match(read("frontend/apps/admin/app/(protected)/site-pages/actions.ts"), /await uploadedFile\(form, `photoFile\$\{slot\}`\)/);
+  const sitePages = read("frontend/apps/admin/app/(protected)/site-pages/actions.ts");
+  assert.match(sitePages, /await uploadedFile\(form, `photoFile\$\{slot\}`\);\n    if \(value === "unreadable"\) return await redirect\(`\/site-pages\?status=error&reason=photo_unreadable`\);/);
+  assert.match(read("frontend/apps/admin/app/(protected)/site-pages/page.tsx"), /photo_unreadable:/);
+  assert.match(read("frontend/apps/admin/app/(protected)/people/page.tsx"), /"portrait-unreadable":/);
+  assert.match(read("frontend/apps/admin/app/(protected)/broadcasters/page.tsx"), /"photo-unreadable":/);
   assert.match(read("frontend/apps/admin/lib/actions.ts"), /const upload = hasUploadedFile\(formData, "coverUpload"\);/, "the presence check does not consume the staged copy");
 });
 

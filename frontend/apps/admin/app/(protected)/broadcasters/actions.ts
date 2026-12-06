@@ -48,6 +48,7 @@ export async function saveBroadcaster(form: FormData): Promise<void> {
 
   let photoKey = val(form, "photo_key") || null;
   const photoFile = await uploadedFile(form, "photo_file");
+  if (photoFile === "unreadable") return await finish("photo-unreadable");
   if (photoFile) {
     if (photoAlt.length < 3) return await finish("photo-alt-required");
     const uploaded = await uploadPhoto(photoFile);

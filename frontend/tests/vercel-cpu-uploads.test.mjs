@@ -163,7 +163,9 @@ test("admin and member image pickers shrink photos in the browser before upload"
 test("the storage desk lists uploaded photos that no page uses", () => {
   const jobs = read("frontend/apps/admin/lib/storage-jobs.ts");
   assert.match(jobs, /export const UNPLACED_LIMIT = 200;/);
-  assert.match(jobs, /unplaced_images: plan[\s\S]*?entry\.bucket === "public" && isImageObject\(entry\.object\)/);
+  assert.match(jobs, /unplaced_images: plan[\s\S]*?entry\.bucket === "public" && entry\.object\.key\.startsWith\(MEDIA_PREFIX\) && isImageObject\(entry\.object\)/);
+  // Leftover direct-upload copies are cleaned up but never shown as "photos no page uses".
+  assert.match(jobs, /listBucket\("public", STAGED_PREFIX\)[\s\S]*?stagedLeftovers\(incoming\.objects\)/);
   const page = read("frontend/apps/admin/app/(protected)/storage/page.tsx");
   assert.match(page, /<UnplacedImages job=\{latestCheck \?\? null\} \/>/);
   assert.match(page, /\/api\/media\/thumb\?key=\$\{encodeURIComponent\(item\.key\)\}&w=320/);
@@ -218,7 +220,19 @@ test("forum lists are shared by every visitor; the member's parts load in the br
   assert.match(read("frontend/apps/main/components/follow-button.tsx"), /^"use client";/);
   const member = read("frontend/apps/main/app/forum/forum-member.tsx");
   assert.match(member, /^"use client";/);
-  assert.match(member, /if \(!member\.signedIn\) \{ setState\(EMPTY\); return; \}/, "signed-out visitors make no extra requests");
+  assert.match(member, /setState\(EMPTY\);\n    if \(!member\.signedIn \|\| !member\.userId\) return;/, "signed-out visitors make no extra requests");
+  // Switching accounts restarts the member reads and never shows the previous member's state.
+  assert.match(member, /\[member\.signedIn, member\.userId, withProfile, withCategories\]/);
+  assert.match(member, /userId !== expectedUser\) return;/);
+  const follow = read("frontend/apps/main/components/follow-button.tsx");
+  assert.match(follow, /if \(!member\.signedIn \|\| !member\.userId\) \{ setFollowing\(null\); return; \}/);
+  assert.match(follow, /following\.user !== member\.userId\) return/);
+  assert.match(read("frontend/apps/main/lib/use-member.ts"), /userId: session\?\.user\?\.id \?\? null/);
+  // A vote stands even when its totals cannot be read straight away.
+  const poll = read("frontend/apps/main/app/poll-actions.ts");
+  assert.match(poll, /return \{ voted: true, totals: resultsError \? null : pollTotals\(data\) \};/);
+  const card = read("frontend/apps/main/components/site-poll-card.tsx");
+  assert.match(card, /if \(!next\) next = await readTotals\(pollRow\.id\);/);
   assert.match(read("frontend/apps/main/app/forum/thread/[slug]/page.tsx"), /supabase\.auth\.getUser\(\)/, "conversations stay live and personal");
 });
 
@@ -253,6 +267,15 @@ test("pressing Save while a staff photo is still being shrunk waits, then sends 
   assert.equal(later, false);
   compressFileInputBeforeSubmit(input);
   assert.equal(listeners.length, 1, "one listener per form");
+  // A double press while the photo is still being prepared sends the form once, not twice.
+  submitted.length = 0;
+  const again = compressFileInputBeforeSubmit(input);
+  let held = 0;
+  for (let press = 0; press < 3; press += 1) listeners[0].fn({ submitter: button, preventDefault: () => { held += 1; }, stopImmediatePropagation: () => {} });
+  assert.equal(held, 3, "every press during preparation is stopped");
+  await again;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(submitted, [button], "three presses, one submission");
   for (const field of ["upload-modal-field.tsx", "news-cover-url-fields.tsx"]) {
     assert.match(read(`frontend/apps/admin/components/${field}`), /holdFormUntil\(input, compressFileInput\(input\)/, field);
   }

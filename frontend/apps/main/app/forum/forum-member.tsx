@@ -26,13 +26,16 @@ export function ForumMemberProvider({ children, withProfile = false, withCategor
   const member = useMember();
   const [state, setState] = useState<ForumMember>(EMPTY);
   useEffect(() => {
-    if (!member.signedIn) { setState(EMPTY); return; }
+    // A different account (or none): never show the previous member's greeting or unread markers.
+    setState(EMPTY);
+    if (!member.signedIn || !member.userId) return;
+    const expectedUser = member.userId;
     let active = true;
     void import("../../lib/supabase.client").then(async ({ createClient }) => {
       const db = createClient();
       const { data: { session } } = await db.auth.getSession();
       const userId = session?.user?.id;
-      if (!userId) return;
+      if (!userId || userId !== expectedUser) return;
       const [unreadResult, profileResult] = await Promise.all([
         db.rpc("forum_unread_threads", { p_limit: 200 }),
         withProfile ? db.from("profiles").select("display_name,avatar_key,deleted_at").eq("user_id", userId).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -50,7 +53,7 @@ export function ForumMemberProvider({ children, withProfile = false, withCategor
       if (active) setState({ displayName: profile?.display_name ?? "", avatarUrl: publicMediaUrl(profile?.avatar_key), unreadThreadIds: new Set(unreadIds), unreadByCategory });
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [member.signedIn, withProfile, withCategories]);
+  }, [member.signedIn, member.userId, withProfile, withCategories]);
   return <ForumMemberContext.Provider value={state}>{children}</ForumMemberContext.Provider>;
 }
 

@@ -23,6 +23,7 @@ const ERROR_TEXT: Record<string, string> = {
   "portrait-invalid": "Portraits must be JPEG, PNG, WebP or AVIF photos.",
   "portrait-alt-required": "Describe the portrait in the alt text field (at least 3 characters) so it can be published.",
   "portrait-failed": "The portrait could not be stored right now. Try again later, or paste an asset key instead.",
+  "portrait-unreadable": "The portrait you chose could not be read back from storage. Choose it again and save.",
   "correction-failed": "The correction decision could not be recorded. Reload and retry.",
 };
 

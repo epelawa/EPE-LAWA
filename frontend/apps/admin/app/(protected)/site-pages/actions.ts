@@ -20,6 +20,7 @@ const ERRORS: Record<string, string> = {
   too_large: "One of the images is too large. Upload photos smaller than 10 MB.",
   invalid_file: "Only JPEG, PNG, WebP or AVIF images can be uploaded.",
   storage_failed: "The image could not be stored right now. Try again later.",
+  photo_unreadable: "A photo you chose could not be read back from storage. Choose it again and save.",
   failed: "The page could not be saved. Reload and try again.",
 };
 
@@ -57,6 +58,7 @@ export async function saveSitePage(form: FormData) {
   const uploads: { file: File; alt: string; credit: string }[] = [];
   for (let slot = 1; slot <= PHOTO_SLOTS; slot += 1) {
     const value = await uploadedFile(form, `photoFile${slot}`);
+    if (value === "unreadable") return await redirect(`/site-pages?status=error&reason=photo_unreadable`);
     const alt = field(form, `photoAlt${slot}`, 500);
     const credit = field(form, `photoCredit${slot}`, 300);
     if (value) {

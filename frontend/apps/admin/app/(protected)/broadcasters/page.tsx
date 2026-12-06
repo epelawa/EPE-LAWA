@@ -29,6 +29,7 @@ const ERROR_TEXT: Record<string, string> = {
   "photo-invalid": "Photos must be JPEG, PNG, WebP or AVIF images.",
   "photo-alt-required": "Describe the photo in the alt text field (at least 3 characters) so it can be published.",
   "photo-failed": "The photo could not be stored right now. Try again later, or save without a photo.",
+  "photo-unreadable": "The photo you chose could not be read back from storage. Choose it again and save.",
 };
 
 export default async function BroadcastersPage({ searchParams }: { searchParams: Promise<Params> }) {

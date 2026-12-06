@@ -6,7 +6,7 @@ import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
-import { uploadedFile } from "../../../lib/staged-upload";
+import { STAGED_UNREADABLE_MESSAGE, uploadedFile } from "../../../lib/staged-upload";
 import { parseBusinessHours } from "../../../lib/business-hours";
 
 const value = (form: FormData, key: string) => {
@@ -81,6 +81,7 @@ export async function staffCreateBusiness(_prev: StaffCreateState, formData: For
   if (logoUrl && !/^https:\/\//.test(logoUrl)) return { status: "error", message: "The logo link must start with https://" };
   let logoKey: string | null = logoUrl || null;
   const logoFileRaw = await uploadedFile(formData, "logo_file");
+  if (logoFileRaw === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (logoFileRaw) {
     const extension = mediaExtensionFor(logoFileRaw.type);
     if (!extension) return { status: "error", message: "Logos must be JPEG, PNG, WebP or AVIF images." };
@@ -170,6 +171,7 @@ export async function staffUpdateBusiness(_prev: StaffUpdateState, formData: For
   // Handle logo file upload
   let logoKey: string | null = logoUrl || null;
   const logoFileRaw = await uploadedFile(formData, "logo_file");
+  if (logoFileRaw === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (logoFileRaw) {
     const extension = mediaExtensionFor(logoFileRaw.type);
     if (!extension) return { status: "error", message: "Logos must be JPEG, PNG, WebP or AVIF images." };

@@ -149,14 +149,21 @@ export function holdFormUntil<T>(input: HTMLInputElement, work: Promise<T>): Pro
     const set = new Set<Promise<unknown>>();
     pending = set;
     pendingByForm.set(form, set);
+    // One replay per form: further Save presses while it waits are dropped, so a
+    // double press can never send the form (and create the record) twice.
+    let replayScheduled = false;
     // Capture phase on the form itself: runs before React's form handling and,
     // when stopped, never reaches it.
     form.addEventListener("submit", (event) => {
       if (set.size === 0) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (replayScheduled) return;
+      replayScheduled = true;
       const submitter = (event as SubmitEvent).submitter ?? null;
-      void Promise.allSettled([...set]).then(() => {
+      const settled = async () => { while (set.size > 0) await Promise.allSettled([...set]); };
+      void settled().then(() => {
+        replayScheduled = false;
         if (!form.isConnected) return;
         if (typeof form.requestSubmit === "function") form.requestSubmit(submitter instanceof HTMLElement && submitter.isConnected ? submitter : undefined);
         else form.submit();

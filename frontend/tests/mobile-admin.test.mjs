@@ -107,6 +107,11 @@ test("roles: each staff member sees only their own admin tools, in the app and o
   const mode = read("mobile/src/features/admin/mode.ts");
   assert.match(mode, /staff_my_capabilities/);
   assert.match(mode, /capabilities\["admin\.access"\] === true \|\| capabilities\[capability\] === true/);
+  // A check still running for one member is never handed to, or saved for, the next one.
+  assert.match(mode, /if \(inFlight\?\.userId === userId\) return await inFlight\.promise;/);
+  assert.match(mode, /if \(currentMember !== userId\) return false;/);
+  // An open admin screen re-asks once the answer is older than the recheck interval.
+  assert.match(read("mobile/src/features/admin/ui.tsx"), /setChecking\(false\);\n      void useAdminMode\.getState\(\)\.check\(userId\);/);
   for (const file of ["staff.tsx", "danger.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="staff\.roles\.manage"/, file);
   for (const file of ["members.tsx", "alerts.tsx"]) assert.match(read(`mobile/app/admin/${file}`), /AdminGate capability="admin\.access"/, file);
   assert.match(read("mobile/app/admin/members.tsx"), /staff_member_elevate/);

@@ -54,7 +54,11 @@ type AdminModeStore = {
   reset: () => void;
 };
 
-let inFlight: Promise<boolean> | null = null;
+// One check at a time per member: a check still running for someone who has since
+// signed out is never handed to (or saved for) the next member.
+let inFlight: { userId: string; promise: Promise<boolean> } | null = null;
+/** The member the latest check was for (null after sign-out or reset). */
+let currentMember: string | null = null;
 
 export const useAdminMode = create<AdminModeStore>((set, get) => ({
   loaded: false,
@@ -69,6 +73,7 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
     set({ loaded: true, startInAdmin: saved?.startInAdmin === true });
   },
   check: async (userId, options) => {
+    currentMember = userId;
     if (!userId) {
       set({ userId: null, access: "no", capabilities: {}, checkedAt: Date.now() });
       return false;
@@ -79,8 +84,8 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
     if (!options?.force && current.userId === userId && fresh) {
       return current.access === "yes";
     }
-    if (inFlight) return await inFlight;
-    inFlight = (async () => {
+    if (inFlight?.userId === userId) return await inFlight.promise;
+    const run = (async () => {
       try {
         const db = supabase();
         const capabilities: Capabilities = {};
@@ -96,23 +101,29 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
         }
         // Any staff capability opens admin mode; each section checks its own.
         const allowed = Object.values(capabilities).some(Boolean);
+        // Signed out or switched account meanwhile: the answer belongs to nobody on screen.
+        if (currentMember !== userId) return false;
         set({ userId, access: allowed ? "yes" : "no", capabilities, checkedAt: Date.now() });
         return allowed;
       } catch {
         // Offline or a database hiccup: stay "unknown" so the next look tries again.
-        set({ userId, access: "unknown" });
+        if (currentMember === userId) set({ userId, access: "unknown", capabilities: {} });
         return false;
-      } finally {
-        inFlight = null;
       }
     })();
-    return await inFlight;
+    inFlight = { userId, promise: run };
+    // Cleared after the assignment above, even if the work failed straight away.
+    void run.finally(() => { if (inFlight?.promise === run) inFlight = null; });
+    return await run;
   },
   setStartInAdmin: (on) => {
     set({ startInAdmin: on });
     void writeJson(FILE, { startInAdmin: on } satisfies Saved);
   },
-  reset: () => set({ userId: null, access: "unknown", capabilities: {}, checkedAt: 0 }),
+  reset: () => {
+    currentMember = null;
+    set({ userId: null, access: "unknown", capabilities: {}, checkedAt: 0 });
+  },
 }));
 
 /** Full admins (owner, Super admin) can do everything; everyone else what their role covers. */
