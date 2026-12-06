@@ -42,14 +42,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-production
+  group: android-production-v2
   cancel-in-progress: false
 
 jobs:
   build:
     name: Production AAB + APK (EAS)
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
     env:
       BUILDER: ${{ github.event.inputs.builder || (github.event_name == 'push' && 'expo') || 'github' }}
     defaults:
@@ -119,6 +119,7 @@ jobs:
           EAS_BUILD_NO_EXPO_GO_WARNING: "true"
         run: |
           set -uo pipefail
+          command -v expect >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq expect >/dev/null; }
           slug=$(node -p 'require("./app.json").expo.slug')
           owner=$(node -p 'require("./app.json").expo.owner')
           status=0
@@ -132,10 +133,25 @@ jobs:
           for profile in production production-apk; do
             kind=$([ "$profile" = production ] && echo "AAB (Google Play)" || echo "APK (install on a phone)")
             if [ "$profile" = production ]; then
-              yes | script -qefc "npx --yes eas-cli@latest build --profile $profile --platform android --no-wait" "$RUNNER_TEMP/$profile.log" > /dev/null 2>&1
+              # A new Expo project has no upload key yet; `expect` answers EAS's
+              # "Generate a new Android Keystore?" prompt (and accepts defaults).
+              cat > "$RUNNER_TEMP/build.exp" <<'EXP'
+          set timeout 900
+          log_file -noappend $env(RUNNER_TEMP)/production.log
+          spawn npx --yes eas-cli@latest build --profile production --platform android --no-wait
+          expect {
+            -re {\(Y/n\)|\(y/N\)} { sleep 1; send "y\r"; exp_continue }
+            timeout { puts "TIMEOUT waiting for EAS"; exit 124 }
+            eof
+          }
+          catch wait result
+          exit [lindex $result 3]
+          EXP
+              timeout 1000 expect -f "$RUNNER_TEMP/build.exp" > /dev/null 2>&1
               rc=$?
               log=$(sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$RUNNER_TEMP/$profile.log" | tr -d '\r')
               url=$(grep -oE "https://expo\.dev/accounts/[^ ]+/builds/[0-9a-f-]{36}" <<< "$log" | tail -n 1)
+              [ -n "$url" ] || grep -v '^npm warn' <<< "$log" | grep -v '^\s*$' | tail -n 25 | cut -c1-400 | while IFS= read -r l; do echo "::warning title=EAS output (exit $rc)::$l"; done
               grep -iE "keystore|versionCode|credentials" <<< "$log" | tail -n 6 | cut -c1-300 | while IFS= read -r l; do echo "::notice title=Signing / version::$l"; done
             else
               url=""
