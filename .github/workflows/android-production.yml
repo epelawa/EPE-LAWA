@@ -1,6 +1,6 @@
 name: Android production build (APK + AAB)
 
-# Signed PRODUCTION build of the Android app — not a preview.
+# Signed PRODUCTION build of the Android app (not a preview).
 # One EAS build with the `production-release` profile runs
 # `:app:bundleRelease :app:assembleRelease`, so the AAB (Play Store) and the
 # APK (install on a phone) come from the same commit, the same upload key and
