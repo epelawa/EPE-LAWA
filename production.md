@@ -1,7 +1,7 @@
 # EPE LAWA — Production launch checklist (Android / Google Play + website)
 
 Last audited: 26 Nov 2026 · app `com.epelawa.mobile` · version **1.0.0** · Expo SDK 58 / React Native 0.88
-EAS project `c9c0775b-2162-4173-9437-6d061199bcc0` (owner `epelawacom`) · website `https://epelawa.com`
+EAS project `1dd9579b-9ef6-41ea-a6e1-e6caf54769e6` (owner `epelawacom`) · website `https://epelawa.com`
 
 Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, money, ID or devices).
 **[DONE]** = already done in the repo; just confirm it.

@@ -9,7 +9,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.epelawa.mobile",
-      "versionCode": 1,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FAF9F5"
@@ -190,7 +190,7 @@
         }
       },
       "eas": {
-        "projectId": "c9c0775b-2162-4173-9437-6d061199bcc0"
+        "projectId": "1dd9579b-9ef6-41ea-a6e1-e6caf54769e6"
       },
       "publicConfig": {
         "supabaseUrl": "https://igqmybuiovaxqmrteebd.supabase.co",
