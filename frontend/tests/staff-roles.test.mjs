@@ -116,8 +116,8 @@ test("the app shows the admin switch as soon as someone is made staff", () => {
   assert.match(read("frontend/apps/mobile/src/features/admin/ui.tsx"), /check\(userId, \{ force: access === "no" \}\)/, "admin screens ask again after a no");
 });
 
-test("the app's website tools match the website menu", () => {
-  const tools = read("frontend/apps/mobile/src/features/admin/web-tools.ts");
+test("the app's admin tools match the website menu", () => {
+  const tools = read("frontend/apps/mobile/src/features/admin/tools.ts");
   const rows = [...tools.matchAll(/href: "([^"]+)"[^\n]*capability: (\[[^\]]*\]|"[^"]+")/g)];
   assert.ok(rows.length >= 15);
   for (const [, href, raw] of rows) {
@@ -125,6 +125,7 @@ test("the app's website tools match the website menu", () => {
     assert.deepEqual(listed, [...itemCapabilities[href]].sort(), href);
   }
   const home = read("frontend/apps/mobile/app/admin/index.tsx");
-  assert.match(home, /webToolsFor\(capabilities\)/);
+  assert.match(home, /adminToolsFor\(capabilities\)/);
+  assert.doesNotMatch(home, /More tools on the website/, "every tool is built into the app");
   assert.match(home, /\{owner \? <Tile icon="id-card-outline" label="Staff"/, "staff roles stay with the owner");
 });

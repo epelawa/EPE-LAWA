@@ -61,7 +61,7 @@ function DangerZone() {
   return (
     <AdminScreen title="Danger zone" subtitle="Owner only. These cannot be undone.">
       {notice ? <Banner tone={notice.tone} text={notice.text} onClose={() => setNotice(null)} /> : null}
-      <Banner tone="warning" text="Make a backup on the website first if you might want anything back. Keep the app open until you see “Done”." />
+      <Banner tone="warning" text="Make a backup first (Backups, in admin) if you might want anything back. Keep the app open until you see “Done”." />
       {ITEMS.map((item) => <DangerCard key={item.key} item={item} onDone={setNotice} />)}
     </AdminScreen>
   );

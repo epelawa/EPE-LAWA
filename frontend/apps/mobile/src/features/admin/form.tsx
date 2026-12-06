@@ -67,14 +67,15 @@ export async function photoFields(field: string, photo: PickedPhoto | null): Pro
 }
 
 /**
- * Runs website admin actions with one busy flag. `refresh` lists the query keys
+ * Runs website admin actions with one busy flag. `rethrow` hands the failure
+ * back to the caller (ReasonAction shows it under the field). `refresh` lists the query keys
  * to refetch after success. Returns the result, or null when it failed (the
  * reason is shown as a toast).
  */
 export function useWebAction(refresh: ReadonlyArray<readonly unknown[]> = []) {
   const client = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
-  const run = useCallback(async (name: string, fields: WebFields | (() => Promise<WebFields>), options: { success?: string; tag?: string } = {}): Promise<WebResult | null> => {
+  const run = useCallback(async (name: string, fields: WebFields | (() => Promise<WebFields>), options: { success?: string; tag?: string; rethrow?: boolean } = {}): Promise<WebResult | null> => {
     setBusy(options.tag ?? name);
     try {
       const resolved = typeof fields === "function" ? await fields() : fields;
@@ -85,6 +86,8 @@ export function useWebAction(refresh: ReadonlyArray<readonly unknown[]> = []) {
       return result;
     } catch (error) {
       haptic.error();
+      // Inside a ReasonAction the reason is shown under the field instead.
+      if (options.rethrow) throw error;
       showToast(adminErrorText(error), { icon: "alert-circle-outline", durationMs: 6000 });
       return null;
     } finally {

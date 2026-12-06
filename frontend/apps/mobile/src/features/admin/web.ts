@@ -14,14 +14,14 @@ export type WebFields = Record<string, string | number | boolean | null | undefi
 export type WebResult = { ok: boolean; message: string; code?: string; detail?: Record<string, string> };
 
 /** Runs one website admin action. Throws AdminError with a readable message when it did not go through. */
-export async function webRun(name: string, fields: WebFields = {}, timeoutMs = 45_000): Promise<WebResult> {
+export async function webRun(name: string, fields: WebFields = {}, timeoutMs = 58_000): Promise<WebResult> {
   const result = await adminAction<WebResult & { ok: boolean }>("web.run", { name, fields }, timeoutMs);
   if (!result.ok) throw new AdminError(result.message || "That did not go through. Try again in a moment.");
   return result;
 }
 
 /** Server-side read-only views (backups list, storage use). */
-export async function webView<T>(name: "view.backups" | "view.storage"): Promise<T> {
+export async function webView<T>(name: "view.backups" | "view.storage" | "view.ai"): Promise<T> {
   const result = await adminAction<{ ok: boolean; message?: string } & Record<string, unknown>>(name, {}, 45_000);
   if (!result.ok) throw new AdminError(result.message ?? "This could not be loaded. Try again in a moment.");
   return result as unknown as T;

@@ -11,14 +11,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
-import { openInApp } from "../../src/lib/browser";
-import { siteLink } from "../../src/lib/config";
 import { haptic } from "../../src/lib/haptics";
 import { memberName, useAuth } from "../../src/stores/auth";
 import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
-import { webToolsFor } from "../../src/features/admin/web-tools";
+import { adminToolsFor } from "../../src/features/admin/tools";
 import { useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
@@ -119,14 +117,15 @@ function Dashboard() {
         </Section>
       ) : null}
 
-      <Section title="More tools on the website" note="Opens the full admin site. Sign in there once with the same account.">
+      {adminToolsFor(capabilities).length ? (
+      <Section title="Content and site" note="Everything the website admin does, on this phone.">
         <Card>
-          {webToolsFor(capabilities).map((tool, index) => (
+          {adminToolsFor(capabilities).map((tool, index) => (
             <Pressable
               key={tool.href}
-              onPress={() => { haptic.select(); void openInApp(siteLink(`/admin${tool.href}`)); }}
-              accessibilityRole="link"
-              accessibilityLabel={`${tool.label}. ${tool.hint}. Opens the website`}
+              onPress={() => { haptic.select(); go(tool.screen); }}
+              accessibilityRole="button"
+              accessibilityLabel={`${tool.label}. ${tool.hint}`}
               style={({ pressed }) => [styles.webRow, index > 0 && styles.webRule, pressed && styles.pressed]}
             >
               <Ionicons name={tool.icon} size={18} color={colors.royalSteel} />
@@ -134,11 +133,12 @@ function Dashboard() {
                 <AppText variant="body">{tool.label}</AppText>
                 <AppText variant="caption" numberOfLines={1}>{tool.hint}</AppText>
               </View>
-              <Ionicons name="open-outline" size={16} color={colors.silver} />
+              <Ionicons name="chevron-forward" size={16} color={colors.silver} />
             </Pressable>
           ))}
         </Card>
       </Section>
+      ) : null}
 
       <Section title="This phone">
         <Card>

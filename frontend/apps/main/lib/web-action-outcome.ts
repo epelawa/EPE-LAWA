@@ -15,7 +15,7 @@
 export type WebOutcome = { ok: boolean; message: string; code?: string; detail?: Record<string, string> };
 
 /** Words in a redirect value that mean the action did not happen. */
-const FAILURE = /(^|-)(fail(ed)?|denied|invalid|unavailable|conflict|linked|missing|required|past|unreadable|forbidden|error|uncertain|confirmation|note|empty|self|owner|partial)$|^(remove|add|save|delete|confirm)$/;
+const FAILURE = /(^|[-_])(fail(ed)?|denied|invalid|unavailable|conflict|linked|missing|required|past|unreadable|forbidden|error|uncertain|confirmation|note|empty|self|owner|partial|stale|large|file|unconfigured)$|^(remove|add|save|delete|confirm|missing_[a-z_]+|no-service)$/;
 
 /** Plain sentences for the codes the website uses most. */
 const MESSAGES: Record<string, string> = {
@@ -54,6 +54,14 @@ const MESSAGES: Record<string, string> = {
   breaking: "The breaking label could not be changed. Pull down to refresh and try again.",
   cover: "A cover needs alt text, credit, a source page and a licence link (both https).",
   publish_denied: "Your role cannot publish stories.",
+  stale: "This changed meanwhile, or is no longer waiting. Pull down to refresh.",
+  correction_stale: "This request changed meanwhile. Pull down to refresh.",
+  missing_public_text: "Publishing needs the public text (20+ characters) and a citation (3+ characters).",
+  "no-service": "The storage service key is not set on the website, so storage jobs cannot run.",
+  too_large: "That photo is too large.",
+  invalid_file: "That file type cannot be used.",
+  storage_failed: "The photo could not be stored right now. Try again in a moment.",
+  unconfigured: "Photo storage is not connected yet.",
 };
 
 const SUCCESS: Record<string, string> = {
@@ -105,6 +113,8 @@ export function outcomeFromRedirect(target: string): WebOutcome {
   }
   for (const [key, value] of url.searchParams) {
     if (SUCCESS[key] && (value === "1" || value === "yes")) return { ok: true, code: key, message: SUCCESS[key], detail };
+    if (value === "flushed") return { ok: true, code: value, message: `${detail.sent ?? 0} sent${Number(detail.retry ?? 0) ? `, ${detail.retry} will be retried` : ""}.`, detail };
+    if (value === "requeued") return { ok: true, code: value, message: `${detail.count ?? 0} failed email${detail.count === "1" ? "" : "s"} queued again.`, detail };
     if (SUCCESS[value]) return { ok: true, code: value, message: SUCCESS[value], detail };
   }
   return { ok: true, message: "Saved.", detail };

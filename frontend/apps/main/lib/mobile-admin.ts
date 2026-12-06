@@ -34,6 +34,7 @@ export const MOBILE_ADMIN_ACTIONS = [
   // Read-only views that need a server secret.
   "view.backups",
   "view.storage",
+  "view.ai",
 ] as const;
 
 export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];

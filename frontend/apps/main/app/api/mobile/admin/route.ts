@@ -1,4 +1,4 @@
-import { createStaffClient, runWithStaffToken } from "../../../../../admin/lib/supabase";
+import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
 import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
 import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
@@ -187,7 +187,7 @@ async function allowedFor(action: MobileAdminAction, body: Record<string, unknow
   if (needed === "per-action") {
     if (action === "web.run") return isWebAction(body.name) && await hasAny(WEB_ACTIONS[body.name].caps);
     if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
-    if (action === "view.storage") return await hasAny("full");
+    if (action === "view.storage" || action === "view.ai") return await hasAny("full");
     // web.upload: requestStagedUpload itself requires an active staff role.
     return true;
   }
@@ -264,6 +264,26 @@ async function storageView() {
   };
 }
 
+/** The person's own AI chat (owner and Super admins), newest 60 messages, oldest first. */
+async function aiView() {
+  const userId = scopedStaffUserId();
+  if (!userId) return { ok: false, message: "Sign in again to open the AI chat." };
+  try {
+    const service = formAdminClient();
+    const [pref, read] = await Promise.all([
+      service.from("ai_admin_chat_prefs").select("auto_confirm").eq("admin_id", userId).maybeSingle(),
+      service.from("ai_admin_chat_messages").select("id,role,content,action_id,created_at").eq("admin_id", userId).order("created_at", { ascending: false }).limit(60),
+    ]);
+    if (read.error) return { ok: false, message: "The chat could not be loaded. Try again in a moment." };
+    const messages = ((read.data ?? []) as Array<{ id: string; role: string; content: string; action_id: string | null; created_at: string }>).reverse();
+    const ids = [...new Set(messages.map((m) => m.action_id).filter((id): id is string => Boolean(id)))];
+    const acts = ids.length ? await service.from("ai_admin_chat_actions").select("id,status,needs_confirm").in("id", ids) : { data: [] };
+    return { ok: true, autoConfirm: (pref.data as { auto_confirm?: boolean } | null)?.auto_confirm === true, messages, actions: acts.data ?? [] };
+  } catch {
+    return { ok: false, message: "The AI chat is not set up on this deployment." };
+  }
+}
+
 async function run(action: MobileAdminAction, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const id = str(body, "id", 40);
   switch (action) {
@@ -300,6 +320,7 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     }
     case "view.backups": return await backupsView();
     case "view.storage": return await storageView();
+    case "view.ai": return await aiView();
     case "support.reply": return await supportReply(body);
     // The app moderates straight against Supabase; afterwards it asks for the cached Square pages to be rebuilt.
     case "forum.refresh": refreshPublic("forum"); return { ok: true };
@@ -341,7 +362,7 @@ export async function POST(request: Request): Promise<Response> {
       // Each role sees only its own tools; the server checks the same thing.
       if (!(await allowedFor(action as MobileAdminAction, body))) return { ok: false, message: "Your role does not allow this." };
       return await run(action as MobileAdminAction, body);
-    }));
+    }, access.userId));
   } catch {
     return reply(500, { ok: false, message: "Something went wrong on the server. Try again in a moment." });
   }
