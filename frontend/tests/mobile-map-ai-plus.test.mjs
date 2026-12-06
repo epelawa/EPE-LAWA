@@ -53,12 +53,14 @@ test("Map AI screen: history, voice, read aloud, auto-location, copy/share/retry
   assert.ok(JSON.parse(mobile("package.json")).dependencies["expo-speech"]);
 });
 
-test("server answers faster: recent-answer cache and a short lookup budget", () => {
+test("server answers faster: shared 30-day answer cache and a short lookup budget", () => {
   const server = readFileSync(mainRoot + "lib/ai/map-assistant.ts", "utf8");
-  assert.match(server, /recentAnswer\(db, question\)/);
-  assert.match(server, /const LOOKUP_BUDGET_MS = 3500/);
+  assert.match(server, /recentAnswer\(db, cacheTarget\)/);
+  assert.match(server, /const LOOKUP_BUDGET_MS = 2500/);
   assert.match(server, /within\(openStreetMap\(question\), LOOKUP_BUDGET_MS/);
   assert.match(server, /cached: true/);
-  // Cached replies only for questions that don't depend on where the visitor is.
-  assert.match(server, /!location \|\| !needsLocation\(question\)/);
+  assert.match(server, /const CACHE_FRESH_MS = ANSWER_CACHE_MS/);
+  // Served from the first ask: no "asked at least twice" rule on the lookup.
+  const lookup = server.slice(server.indexOf("async function recentAnswer"), server.indexOf("export type PopularRoute"));
+  assert.doesNotMatch(lookup, /gte\("asks"/);
 });

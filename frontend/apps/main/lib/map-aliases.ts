@@ -107,13 +107,51 @@ export function searchText(text: string): string {
   return [plain, ...extra].join(" ").replace(/\s+/g, " ").trim();
 }
 
-/** A stable key for "the same question", used to count and cache popular routes. */
+/** Words that change how a question is phrased, not what it asks. */
+const KEY_FILLER = new Set([
+  ...FILLER, "do", "does", "did", "can", "could", "would", "will", "should", "shall", "may", "kindly", "pls", "plz", "tell", "show",
+  "know", "want", "wan", "need", "fit", "make", "us", "we", "you", "your", "s", "be", "am", "are", "was", "there", "here", "right", "now",
+  "today", "currently", "exactly", "actually", "just", "o", "oo", "sir", "ma", "biko", "help", "about", "some", "any", "at", "on", "by", "with",
+  "how", "where", "which", "what", "wetin", "locate", "location", "find", "best", "good", "possible", "easiest", "fastest", "quickest",
+]);
+
+/** Different words for the same idea, so "how do I reach X" and "how can I get to X" share one answer. */
+const KEY_SYNONYMS: Record<string, string> = {
+  reach: "way", get: "way", travel: "way", going: "way", goto: "way", go: "way", move: "way", waka: "way", lo: "way",
+  nearest: "near", closest: "near", nearby: "near", around: "near", close: "near", closeby: "near",
+  cost: "fare", costs: "fare", price: "fare", prices: "fare", charge: "fare", fares: "fare", much: "fare", amount: "fare",
+  far: "distance", distance: "distance", km: "distance", kilometres: "distance", kilometers: "distance",
+  route: "way", routes: "way", road: "way", directions: "way", direction: "way",
+  bus: "bus", buses: "bus", danfo: "bus", brt: "bus", cab: "taxi", taxis: "taxi", uber: "taxi", bolt: "taxi",
+  okada: "bike", keke: "tricycle", napep: "tricycle",
+  open: "hours", opens: "hours", opening: "hours", closing: "hours", closes: "hours",
+};
+
+/**
+ * A stable key for "the same type of question", used to share and count answers:
+ * lowercase, local names expanded, filler dropped, synonyms merged, and the
+ * words sorted so word order does not matter ("Epe market to Ijebu-Ode" and
+ * "how to get from Epe market to Ijebu Ode" both end up with the same key).
+ */
 export function questionKey(text: string): string {
-  return searchText(text)
-    .split(" ")
-    .filter((word) => word && !FILLER.has(word))
-    .join(" ")
-    .slice(0, 160);
+  const all = searchText(text).split(" ").filter(Boolean);
+  const words = new Set<string>();
+  for (const raw of all) {
+    if (KEY_FILLER.has(raw)) continue;
+    words.add(KEY_SYNONYMS[raw] ?? raw);
+  }
+  // Sorting loses direction, so the start and the destination are kept as
+  // markers: "Epe to Ikorodu" and "Ikorodu to Epe" stay different questions.
+  const after = (index: number) => all.slice(index + 1).find((word) => !KEY_FILLER.has(word) && !(word in KEY_SYNONYMS));
+  const meaningful = (word: string | undefined) => (word && !KEY_FILLER.has(word) && !(word in KEY_SYNONYMS) ? word : undefined);
+  const from = all.indexOf("from");
+  const to = all.lastIndexOf("to");
+  // "from A to B", or "A to B" with a place before "to" (not "get to B" / "go to B").
+  const origin = from >= 0 ? after(from) : to > 0 ? meaningful(all[to - 1]) : undefined;
+  const destination = origin && to >= 0 ? after(to) : undefined;
+  const markers = [origin ? `from_${origin}` : "", destination && destination !== origin ? `to_${destination}` : ""].filter(Boolean);
+  if (markers.length === 2) words.delete("way"); // a start and an end already make it a route question
+  return [...markers, ...[...words].sort()].join(" ").slice(0, 160);
 }
 
 /**

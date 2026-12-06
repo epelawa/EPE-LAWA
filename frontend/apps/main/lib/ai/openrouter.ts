@@ -4,6 +4,7 @@ import { normaliseJobModels, disabledProviderIds, type ModelJob } from "./settin
 import { runStep } from "./activity";
 import { loadStoredKeys } from "./key-vault";
 import { AnswerStreamSplitter, SseLineReader, deltaText } from "./answer-stream";
+import { rankByRecentCalls, RANKING_WINDOW_MS, type RecentCall } from "./model-ranking";
 import {
   allowanceExhausted, chatBody, configuredProviders, defaultModelIds, freeModelsFromCatalogue, freeModelsFromProviderList, modelQueue,
   parseModelRef, providerById, providerKey, providerKeyIsPlaceholder, PROVIDERS, type FreeModel, type Provider, type ProviderId, type StoredKeys,
@@ -369,6 +370,45 @@ export async function chatJson<T>(
  * the same order as chatJson; if one fails after text was already shown,
  * onReset tells the caller to clear it before the next model starts.
  */
+/** Resolves after `ms`. */
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * The model list for a person who is waiting: the live list when it is ready
+ * within `ms` (or already loaded on this server), otherwise the last saved copy
+ * at once while the live list keeps loading for the next question.
+ */
+async function freeModelsQuick(db: SupabaseClient, ms: number): Promise<FreeModel[]> {
+  if (liveMemo && Date.now() - liveMemo.at < LIVE_REUSE_MS) return liveMemo.list.models;
+  const live = loadFreeModels(db, { reuse: true });
+  const quick = await Promise.race([live, pause(ms).then(() => null)]);
+  if (quick) return quick.models;
+  live.catch(() => undefined);
+  const saved = await db.from("ai_settings").select("model_cache").eq("id", 1).maybeSingle();
+  const models = Array.isArray(saved.data?.model_cache) ? (saved.data.model_cache as FreeModel[]) : [];
+  return models.length ? models : (await live).models;
+}
+
+/** Recent calls for one job, for ranking models by speed and reliability. Empty on any error or delay. */
+async function recentCalls(db: SupabaseClient, job: string, ms: number): Promise<RecentCall[]> {
+  const query = db
+    .from("ai_model_calls")
+    .select("model,ok,latency_ms,http_status,created_at")
+    .eq("job", job)
+    .gte("created_at", new Date(Date.now() - RANKING_WINDOW_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(300)
+    .then(({ data }) => (Array.isArray(data) ? (data as RecentCall[]) : []), () => []);
+  return Promise.race([query, pause(ms).then(() => [] as RecentCall[])]);
+}
+
+type AttemptOutcome<T> =
+  | { kind: "ok"; value: T; status: number | null; latency: number }
+  | { kind: "lost" }
+  | { kind: "fail"; failure: string; status: number | null; latency: number; streamed: boolean };
+
 export async function chatStream<T>(
   db: SupabaseClient,
   options: {
@@ -384,35 +424,62 @@ export async function chatStream<T>(
     timeoutMs?: number;
     /** Give up on a model that has not sent its first words within this time. */
     firstTokenMs?: number;
+    /**
+     * How many models may work on the question at once (default 1). With 2, a
+     * second model starts after `staggerMs` if the first has not started
+     * answering; whichever sends words first answers, the other is stopped.
+     */
+    lanes?: number;
+    staggerMs?: number;
+    /** Try the models that answered fastest and most reliably in the last hours first. */
+    rankByRecent?: boolean;
+    /** Use the saved model list when the live one takes longer than this (ms). */
+    catalogueMs?: number;
+    /** Called as each model is tried (1, 2, 3…), so the page can say "still working". */
+    onAttempt?: (attempt: number) => void;
   },
 ): Promise<ModelResult<T>> {
   await refreshKeys(db);
   if (!anyAiKey()) return { ok: false, error: "No AI provider key is saved.", attempts: 0 };
-  const [catalogue, settingsRow] = await Promise.all([
-    freeModels(db),
+  const [catalogue, settingsRow, calls] = await Promise.all([
+    options.catalogueMs ? freeModelsQuick(db, options.catalogueMs) : freeModels(db),
     db.from("ai_settings").select("job_models,disabled_providers").eq("id", 1).maybeSingle(),
+    options.rankByRecent ? recentCalls(db, options.job, 900) : Promise.resolve([] as RecentCall[]),
   ]);
   const off = new Set(disabledProviderIds(settingsRow.data?.disabled_providers));
   const liveCatalogue = catalogue.filter((model) => !off.has(model.via ?? "openrouter"));
   const chosen = normaliseJobModels(settingsRow.data?.job_models)[options.job];
-  const { queue } = modelQueue(liveCatalogue, chosen, options.maxAttempts ?? 3);
-  const backups = defaultModelIds(liveCatalogue).filter((id) => !queue.includes(id)).slice(0, 4);
-  const plan = [...queue, ...backups];
+  const { queue: chosenQueue } = modelQueue(liveCatalogue, chosen, options.maxAttempts ?? 3);
+  const backups = defaultModelIds(liveCatalogue).filter((id) => !chosenQueue.includes(id)).slice(0, 4);
+  const plan = options.rankByRecent ? rankByRecentCalls([...chosenQueue, ...backups], calls) : [...chosenQueue, ...backups];
   if (!plan.length) return { ok: false, error: "no free model available", attempts: 0 };
   const exhausted: Partial<Record<ProviderId, true>> = {};
   const errors: string[] = [];
-  let attempts = 0;
   const runInfo = { job: options.job, runId: null };
-  for (const model of plan) {
-    const left = options.deadline - Date.now();
-    if (left < 8_000) { errors.push("time limit reached"); break; }
-    const route = parseModelRef(model);
-    const provider = providerById(route.provider)!;
-    const key = providerKey(provider, process.env, storedKeys);
-    if (!key || exhausted[provider.id] || off.has(provider.id)) continue;
-    attempts += 1;
+  const pending = [...plan];
+  const live = new Set<AbortController>();
+  const lost = new Set<AbortController>();
+  let leader: AbortController | null = null;
+  let winner: { value: T; model: string } | null = null;
+  let attempts = 0;
+  // Resolves once a model starts answering, so waiting extra lanes stop at once.
+  let wake: () => void = () => undefined;
+  const answering = new Promise<void>((resolve) => { wake = resolve; });
+
+  const nextModel = (): string | null => {
+    while (pending.length) {
+      const model = pending.shift()!;
+      const provider = providerById(parseModelRef(model).provider);
+      if (!provider || exhausted[provider.id] || off.has(provider.id) || !providerKey(provider, process.env, storedKeys)) continue;
+      return model;
+    }
+    return null;
+  };
+
+  const attempt = async (model: string, controller: AbortController, left: number): Promise<AttemptOutcome<T>> => {
+    const provider = providerById(parseModelRef(model).provider)!;
+    const key = providerKey(provider, process.env, storedKeys)!;
     const started = Date.now();
-    const controller = new AbortController();
     const overall = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? 40_000, left - 3000));
     let firstToken: ReturnType<typeof setTimeout> | null = setTimeout(() => controller.abort(), options.firstTokenMs ?? 15_000);
     const splitter = new AnswerStreamSplitter();
@@ -445,7 +512,15 @@ export async function chatStream<T>(
             const delta = deltaText(payload);
             if (delta.error) { failure = `provider error: ${delta.error.slice(0, 200)}`; done = true; break; }
             if (delta.text) {
-              if (firstToken) { clearTimeout(firstToken); firstToken = null; }
+              if (firstToken) {
+                clearTimeout(firstToken);
+                firstToken = null;
+                // The first model to send words answers; any other model still working is stopped.
+                if (winner || (leader && leader !== controller)) { lost.add(controller); done = true; break; }
+                leader = controller;
+                wake();
+                for (const other of live) if (other !== controller) { lost.add(other); other.abort(); }
+              }
               const visible = splitter.push(delta.text);
               if (visible) options.onDelta(visible);
             }
@@ -454,26 +529,62 @@ export async function chatStream<T>(
           if (chunk.done) done = true;
         }
         try { await reader.cancel(); } catch { /* already closed */ }
+        if (lost.has(controller)) return { kind: "lost" };
         if (!failure) {
           const parts = splitter.finish();
           const value = parts.answer || parts.data ? options.finish(parts.answer, parts.data, parts.jsonOnly) : null;
-          if (!value) failure = parts.answer || parts.data ? "reply did not match the required format" : "empty reply";
-          else {
-            await recordCall(db, runInfo, model, true, status, Date.now() - started, null);
-            return { ok: true, data: value, model, attempts };
-          }
+          if (value) return { kind: "ok", value, status, latency: Date.now() - started };
+          failure = parts.answer || parts.data ? "reply did not match the required format" : "empty reply";
         }
       }
     } catch (error) {
+      if (lost.has(controller)) return { kind: "lost" };
       failure = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "too slow (timed out)" : "network error";
     } finally {
       clearTimeout(overall);
       if (firstToken) clearTimeout(firstToken);
     }
-    if (splitter.streamed) options.onReset();
-    await recordCall(db, runInfo, model, false, status, Date.now() - started, failure);
-    errors.push(`${model}: ${failure}`);
-  }
+    return { kind: "fail", failure: failure ?? "no answer", status, latency: Date.now() - started, streamed: splitter.streamed };
+  };
+
+  const lane = async (index: number) => {
+    if (index > 0) {
+      // Extra lanes start only if the first model is slow to begin answering.
+      await Promise.race([pause((options.staggerMs ?? 2500) * index), answering]);
+    }
+    for (;;) {
+      if (winner || leader) return;
+      const left = options.deadline - Date.now();
+      if (left < 6_000) { if (index === 0) errors.push("time limit reached"); return; }
+      const model = nextModel();
+      if (!model) return;
+      attempts += 1;
+      options.onAttempt?.(attempts);
+      const controller = new AbortController();
+      live.add(controller);
+      const outcome = await attempt(model, controller, left);
+      live.delete(controller);
+      if (outcome.kind === "lost") return; // another model answered; not a failure of this one
+      if (outcome.kind === "ok") {
+        winner = { value: outcome.value, model };
+        wake();
+        for (const other of live) { lost.add(other); other.abort(); }
+        await recordCall(db, runInfo, model, true, outcome.status, outcome.latency, null);
+        return;
+      }
+      if (leader === controller) {
+        leader = null;
+        if (outcome.streamed) options.onReset();
+      }
+      await recordCall(db, runInfo, model, false, outcome.status, outcome.latency, outcome.failure);
+      errors.push(`${model}: ${outcome.failure}`);
+    }
+  };
+
+  const lanes = Math.max(1, Math.min(options.lanes ?? 1, 3));
+  await Promise.all(Array.from({ length: lanes }, (_, index) => lane(index)));
+  const won = winner as { value: T; model: string } | null;
+  if (won) return { ok: true, data: won.value, model: won.model, attempts };
   return { ok: false, error: errors.join("; ").slice(0, 900) || "no free model available", attempts };
 }
 
