@@ -312,10 +312,12 @@ export async function fetchMessages(id: string, before?: string): Promise<Direct
   return list.reverse();
 }
 
+export const SINCE_PAGE = 100;
+
 export async function fetchMessagesSince(id: string, since: string | null): Promise<DirectMessage[]> {
   let query = supabase().from("dm_messages").select(MESSAGE_COLUMNS).eq("conversation_id", id);
   if (since) query = query.gte("created_at", since);
-  return rows<DirectMessage>("dm_messages", query.order("created_at", { ascending: true }).limit(100));
+  return rows<DirectMessage>("dm_messages", query.order("created_at", { ascending: true }).order("id", { ascending: true }).limit(SINCE_PAGE));
 }
 
 export async function fetchMessage(messageId: string): Promise<DirectMessage | null> {
@@ -345,8 +347,9 @@ export async function deleteMessage(messageId: string): Promise<void> {
   if (error) throw dmError("dm_delete", error);
 }
 
-export async function markConversationRead(id: string): Promise<void> {
-  await supabase().rpc("dm_mark_read", { p_conversation_id: id }).then(() => undefined, () => undefined);
+/** Marks read up to `throughId`, the newest message on screen; a message arriving meanwhile stays unread. */
+export async function markConversationRead(id: string, throughId: string): Promise<void> {
+  await supabase().rpc("dm_mark_read", { p_conversation_id: id, p_through: throughId }).then(() => undefined, () => undefined);
 }
 
 export async function setConversation(id: string, patch: { muted?: boolean; hidden?: boolean }): Promise<void> {

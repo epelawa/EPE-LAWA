@@ -21,7 +21,15 @@ import { siteUrl } from "./site";
  */
 
 export type PushTopic = "news" | "radio";
-export type FanoutResult = { sent: number; gone: number; failed: number };
+export type FanoutResult = {
+  sent: number;
+  gone: number;
+  failed: number;
+  /** Devices not tried because the caller's deadline passed (member pushes only). */
+  deferred?: number;
+  /** A device list could not be read, so some devices were not tried (member pushes only). */
+  lookupFailed?: boolean;
+};
 
 const MAX_DEVICES = 2000;
 const CONCURRENCY = 16;
@@ -153,12 +161,26 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
  * replies, mentions, follows and direct messages — queued by the database in
  * member_push_queue. The member's topic switches are not consulted here; the
  * database already applied notification_preferences before queuing.
+ *
+ * Each device list (browsers, legacy browsers, phones) is read on its own: one
+ * failing lookup is reported as `lookupFailed` and the other devices are still
+ * tried. Returns null only when no list could be read. After `deadline`, no
+ * new device is started; the rest are counted as `deferred`.
  */
-export async function fanoutPushToMember(db: SupabaseClient, userId: string, payload: WebPushPayload): Promise<FanoutResult | null> {
+export async function fanoutPushToMember(
+  db: SupabaseClient,
+  userId: string,
+  payload: WebPushPayload,
+  options: { deadline?: number } = {},
+): Promise<FanoutResult | null> {
   const targets = new Map<string, Target>();
   let failed = 0;
   let gone = 0;
   let sent = 0;
+  let deferred = 0;
+  let lookups = 0;
+  let lookupFailed = false;
+  const late = () => options.deadline !== undefined && Date.now() >= options.deadline;
   const useFcm = fcmSenderReady();
 
   const devices = await db
@@ -166,8 +188,9 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
     .select(useFcm ? "id,endpoint_enc,p256dh_enc,auth_enc,fcm_token_enc" : "id,endpoint_enc,p256dh_enc,auth_enc")
     .eq("user_id", userId)
     .limit(20);
-  if (devices.error) return null;
-  for (const row of (devices.data ?? []) as unknown as Record<string, unknown>[]) {
+  if (devices.error) lookupFailed = true;
+  else lookups += 1;
+  for (const row of (devices.error ? [] : devices.data ?? []) as unknown as Record<string, unknown>[]) {
     const id = String(row.id);
     const endpoint = openPushValue(String(row.endpoint_enc));
     const p256dh = openPushValue(String(row.p256dh_enc));
@@ -185,6 +208,8 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
     });
   }
   const legacy = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId).limit(20);
+  if (legacy.error) lookupFailed = true;
+  else lookups += 1;
   for (const row of legacy.error ? [] : legacy.data ?? []) {
     if (typeof row.endpoint !== "string" || typeof row.p256dh !== "string" || typeof row.auth !== "string") continue;
     if (targets.has(row.endpoint)) continue;
@@ -193,10 +218,12 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
   }
 
   const mobile = await db.from("mobile_devices").select("id,expo_push_token").eq("enabled", true).eq("user_id", userId).limit(20);
-  if (mobile.error) return null;
+  if (mobile.error) lookupFailed = true;
+  else lookups += 1;
+  if (!lookups) return null;
   const expoTokens: string[] = [];
   const retireExpo = new Map<string, () => PromiseLike<unknown>>();
-  for (const row of (mobile.data ?? []) as unknown as Record<string, unknown>[]) {
+  for (const row of (mobile.error ? [] : mobile.data ?? []) as unknown as Record<string, unknown>[]) {
     const id = String(row.id);
     const token = row.expo_push_token;
     if (!isExpoPushToken(token)) {
@@ -207,7 +234,8 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
     expoTokens.push(token);
     retireExpo.set(token, () => db.from("mobile_devices").delete().eq("id", id));
   }
-  if (expoTokens.length) {
+  if (expoTokens.length && late()) deferred += expoTokens.length;
+  else if (expoTokens.length) {
     const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: "community" }).catch(() => null);
     if (outcomes) {
       for (const [token, state] of outcomes) {
@@ -219,6 +247,7 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
   }
 
   for (const next of targets.values()) {
+    if (late()) { deferred += 1; continue; }
     try {
       if (next.fcmToken) {
         const outcome = await fcmDeliver(next.fcmToken, payload, siteUrl).catch(() => "failed" as const);
@@ -233,5 +262,5 @@ export async function fanoutPushToMember(db: SupabaseClient, userId: string, pay
       failed += 1;
     }
   }
-  return { sent, gone, failed };
+  return { sent, gone, failed, deferred, lookupFailed };
 }
