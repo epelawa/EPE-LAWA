@@ -1,9 +1,14 @@
 /**
  * Admin mode → Businesses. Three queues in one place: new directory listings
  * (publish / reject), ownership claims (approve / reject) and star reviews
- * (approve / hide). Editing a listing's details stays on the website.
+ * (approve / hide), plus the whole directory: search any listing to edit it, or
+ * add one. Editing opens the business editor (admin/business).
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { Button } from "../../src/components/ui/button";
+import { SearchBar } from "../../src/components/ui/search-bar";
+import { RowLink } from "../../src/features/admin/form";
 import { Linking, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../src/lib/supabase";
@@ -17,7 +22,8 @@ import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pi
 type Listing = { id: string; name: string; description: string | null; area: string | null; address: string | null; landmark: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; status: string; created_at: string; category: { label: string } | null };
 type Claim = { id: string; message: string | null; created_at: string; businesses: { name: string } | null };
 type Review = { id: string; business_id: string; rating: number; body: string | null; created_at: string };
-type Tab = "listings" | "claims" | "reviews";
+type Tab = "listings" | "claims" | "reviews" | "directory";
+type DirectoryRow = { id: string; name: string; area: string | null; status: string };
 
 export default function AdminBusinesses() {
   return (
@@ -49,6 +55,17 @@ function Businesses() {
       return rows.map((row) => ({ ...row, businessName: byId.get(row.business_id) ?? "Business" }));
     },
   });
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const directory = useQuery({
+    queryKey: ["admin", "biz-directory"],
+    enabled: tab === "directory",
+    queryFn: () => staffRows<DirectoryRow>(db.from("businesses").select("id,name,area,status").is("deleted_at", null).order("name").limit(1000) as never),
+  });
+  const found = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (directory.data ?? []).filter((row) => !needle || row.name.toLowerCase().includes(needle) || (row.area ?? "").toLowerCase().includes(needle)).slice(0, 200);
+  }, [directory.data, search]);
   const done = async (message: string, refetch: () => Promise<unknown>) => {
     haptic.success();
     showToast(message, { icon: "checkmark-circle-outline" });
@@ -57,8 +74,22 @@ function Businesses() {
   const counts = { listings: listings.data?.length ?? 0, claims: claims.data?.length ?? 0, reviews: reviews.data?.length ?? 0 };
 
   return (
-    <AdminScreen title="Businesses" subtitle="Directory listings, claims and reviews" onRefresh={() => Promise.all([listings.refetch(), claims.refetch(), reviews.refetch()])}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "listings", label: "Listings", count: counts.listings }, { value: "claims", label: "Claims", count: counts.claims }, { value: "reviews", label: "Reviews", count: counts.reviews }]} />
+    <AdminScreen title="Businesses" subtitle="Directory listings, claims and reviews" onRefresh={() => Promise.all([listings.refetch(), claims.refetch(), reviews.refetch(), tab === "directory" ? directory.refetch() : null])}>
+      <Segmented value={tab} onChange={setTab} options={[{ value: "listings", label: "Listings", count: counts.listings }, { value: "claims", label: "Claims", count: counts.claims }, { value: "reviews", label: "Reviews", count: counts.reviews }, { value: "directory", label: "All" }]} />
+
+      {tab === "directory" ? (
+        <Section title="Directory" note="Tap a listing to edit its details, logo, hours, badge or featuring." action={<Button label="Add" size="sm" icon="add" onPress={() => router.push("/admin/business" as never)} />}>
+          <SearchBar value={search} onChangeText={setSearch} placeholder="Search by name or area" />
+          {directory.isLoading ? <Loading /> : directory.error ? <Failed error={directory.error} onRetry={() => void directory.refetch()} /> : (
+            <Card>
+              {!found.length ? <Empty title="No listing matches" /> : null}
+              {found.map((row) => (
+                <RowLink key={row.id} title={row.name} note={row.area ?? undefined} right={<Pill label={row.status === "published" ? "Published" : row.status === "rejected" ? "Rejected" : "Waiting"} tone={row.status === "published" ? "success" : row.status === "rejected" ? "danger" : "warning"} />} onPress={() => router.push(`/admin/business?id=${row.id}` as never)} />
+              ))}
+            </Card>
+          )}
+        </Section>
+      ) : null}
 
       {tab === "listings" ? (
         listings.isLoading ? <Loading /> : listings.error ? <Failed error={listings.error} onRetry={() => void listings.refetch()} /> : (
@@ -114,6 +145,7 @@ function Businesses() {
 }
 
 function ListingCard({ biz, onDone }: { biz: Listing; onDone: (message: string) => Promise<void> }) {
+  const router = useRouter();
   const [verify, setVerify] = useState(false);
   const decide = async (status: "published" | "rejected" | "reviewing", note: string) => {
     await staffRpc("business_review_decide", { p_business_id: biz.id, p_status: status, p_note: note, p_evidence: null, p_verify: status === "published" && verify });
@@ -139,6 +171,7 @@ function ListingCard({ biz, onDone }: { biz: Listing; onDone: (message: string) 
       <Actions>
         <ReasonAction label="Publish" variant="primary" icon="checkmark-circle-outline" placeholder="Called the owner and confirmed…" onSubmit={(note) => decide("published", note)} />
         <ReasonAction label="Reject" variant="danger" icon="close-circle-outline" placeholder="Duplicate / not in Epe / not real…" onSubmit={(note) => decide("rejected", note)} />
+        <Button label="Edit details" size="sm" variant="ghost" icon="create-outline" onPress={() => router.push(`/admin/business?id=${biz.id}` as never)} />
         {biz.status === "submitted" ? <ReasonAction label="Mark reviewing" icon="time-outline" placeholder="Waiting for the owner to reply" onSubmit={(note) => decide("reviewing", note)} /> : null}
       </Actions>
     </Card>

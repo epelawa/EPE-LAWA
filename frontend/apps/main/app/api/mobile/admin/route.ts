@@ -13,6 +13,13 @@ import { sendTicketEmail } from "../../../../lib/support/tickets";
 import { SUPPORT_STATUSES } from "../../../../lib/support/rules";
 import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
 import { runDanger, type DangerAction } from "../../../../../admin/lib/danger";
+import { WEB_ACTIONS, formFromFields, isWebAction } from "../../../../lib/mobile-web-actions";
+import { outcomeFromError, outcomeFromResult, redirectTarget } from "../../../../lib/web-action-outcome";
+import { requestStagedUpload } from "../../../../../admin/lib/staged-upload-action";
+import { listBackups } from "../../../../../admin/lib/backup-r2";
+import { listBucket } from "../../../../../admin/lib/storage-r2";
+import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
+import { formAdminClient } from "../../../../lib/form-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +38,8 @@ export const maxDuration = 60;
  * website can never drift apart in what they allow.
  */
 const NO_STORE = { "cache-control": "no-store" };
-const MAX_BYTES = 16_000;
+// Story bodies and site pages travel through web.run, so the limit allows long text.
+const MAX_BYTES = 400_000;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 function reply(status: number, body: Record<string, unknown>) {
@@ -163,9 +171,26 @@ async function supportReply(body: Record<string, unknown>) {
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 
-async function allowedFor(action: MobileAdminAction): Promise<boolean> {
+async function hasAny(capabilities: readonly string[] | "full"): Promise<boolean> {
+  const db = await createStaffClient();
+  if (capabilities === "full") {
+    const { data, error } = await db.rpc("staff_full_admin");
+    return !error && data === true;
+  }
+  const checks = await Promise.all(capabilities.map((capability) => db.rpc("has_capability", { p_capability: capability })));
+  return checks.some((check) => !check.error && check.data === true);
+}
+
+async function allowedFor(action: MobileAdminAction, body: Record<string, unknown>): Promise<boolean> {
   const db = await createStaffClient();
   const needed = capabilityFor(action);
+  if (needed === "per-action") {
+    if (action === "web.run") return isWebAction(body.name) && await hasAny(WEB_ACTIONS[body.name].caps);
+    if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
+    if (action === "view.storage") return await hasAny("full");
+    // web.upload: requestStagedUpload itself requires an active staff role.
+    return true;
+  }
   const { data, error } = needed === "owner"
     ? await db.rpc("staff_roles_authorized")
     : await db.rpc("has_capability", { p_capability: needed });
@@ -175,6 +200,68 @@ async function allowedFor(action: MobileAdminAction): Promise<boolean> {
     return !full.error && full.data === true;
   }
   return false;
+}
+
+/** Runs one website admin action with the fields the website form would send. */
+async function runWebAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const name = body.name;
+  if (!isWebAction(name)) return { ok: false, message: "Unknown admin action." };
+  const form = formFromFields(body.fields);
+  if (!form) return { ok: false, message: "The form could not be read. Update the app and try again." };
+  const spec = WEB_ACTIONS[name];
+  const action = (await spec.load()) as unknown as (...args: unknown[]) => Promise<unknown>;
+  try {
+    const value = spec.call === "none" ? await action() : spec.call === "state" ? await action({ status: "idle", message: "" }, form) : await action(form);
+    return outcomeFromResult(value);
+  } catch (error) {
+    if (!redirectTarget(error)) console.error("mobile web action failed", { name, message: error instanceof Error ? error.message.slice(0, 120) : "unknown" });
+    return outcomeFromError(error);
+  }
+}
+
+async function backupsView() {
+  const listed = await listBackups();
+  if (listed.state === "unconfigured") return { ok: true, configured: false, backups: [] };
+  if (listed.state !== "ready") return { ok: false, message: "The backup store did not answer. Try again in a moment." };
+  return { ok: true, configured: true, backups: listed.backups.slice(0, 60).map((entry) => ({ key: entry.key, size: entry.size, uploaded: entry.uploaded, restorable: entry.restorable })) };
+}
+
+async function storageView() {
+  let databaseBytes = 0;
+  let tables: Array<{ name: string; bytes: number }> = [];
+  let jobs: unknown[] = [];
+  try {
+    const service = formAdminClient();
+    const [usage, jobRows] = await Promise.all([
+      service.rpc("storage_db_usage"),
+      service.from("storage_jobs").select("id,kind,scope,status,progress,stats,started_at,finished_at").order("started_at", { ascending: false }).limit(8),
+    ]);
+    const data = (usage.data ?? {}) as { database_bytes?: number; tables?: Array<{ name: string; bytes: number }> };
+    databaseBytes = Number(data.database_bytes ?? 0);
+    tables = Array.isArray(data.tables) ? data.tables.slice(0, 8) : [];
+    jobs = jobRows.data ?? [];
+  } catch { /* shown as unknown */ }
+  const areas = new Map<string, { bytes: number; count: number }>();
+  let filesReady = true;
+  for (const bucket of ["public", "private"] as const) {
+    const inventory = await listBucket(bucket);
+    if (inventory.state !== "ready") { filesReady = false; continue; }
+    for (const object of inventory.objects) {
+      const label = AREA_LABELS[areaOf(object.key)] ?? "Other";
+      const entry = areas.get(label) ?? { bytes: 0, count: 0 };
+      entry.bytes += object.size;
+      entry.count += 1;
+      areas.set(label, entry);
+    }
+  }
+  return {
+    ok: true,
+    databaseBytes,
+    tables,
+    jobs,
+    filesReady,
+    areas: [...areas.entries()].map(([label, entry]) => ({ label, ...entry })).sort((a, b) => b.bytes - a.bytes),
+  };
 }
 
 async function run(action: MobileAdminAction, body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -206,6 +293,13 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     }
     case "live.recording-delete": return result((await deleteRecording(form({ uid: str(body, "uid", 40) }))).status);
     case "alerts.send": return await sendAlert(body);
+    case "web.run": return await runWebAction(body);
+    case "web.upload": {
+      const target = await requestStagedUpload("image/webp", Number(body.bytes));
+      return target ? { ok: true, url: target.url, key: target.key } : { ok: false, message: "Photo uploads from the app are not switched on. Ask the owner to turn on direct uploads, or add the photo on the website." };
+    }
+    case "view.backups": return await backupsView();
+    case "view.storage": return await storageView();
     case "support.reply": return await supportReply(body);
     // The app moderates straight against Supabase; afterwards it asks for the cached Square pages to be rebuilt.
     case "forum.refresh": refreshPublic("forum"); return { ok: true };
@@ -245,7 +339,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return reply(200, await runWithStaffToken(token, async () => {
       // Each role sees only its own tools; the server checks the same thing.
-      if (!(await allowedFor(action as MobileAdminAction))) return { ok: false, message: "Your role does not allow this." };
+      if (!(await allowedFor(action as MobileAdminAction, body))) return { ok: false, message: "Your role does not allow this." };
       return await run(action as MobileAdminAction, body);
     }));
   } catch {

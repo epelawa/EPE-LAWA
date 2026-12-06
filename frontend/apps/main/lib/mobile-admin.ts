@@ -27,6 +27,13 @@ export const MOBILE_ADMIN_ACTIONS = [
   "danger.backups",
   "danger.news",
   "danger.data",
+  // Website admin actions run on the website's own code (lib/mobile-web-actions.ts).
+  "web.run",
+  // A signed address for one shrunk photo (WebP) sent straight to storage.
+  "web.upload",
+  // Read-only views that need a server secret.
+  "view.backups",
+  "view.storage",
 ] as const;
 
 export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];
@@ -49,7 +56,9 @@ export function cleanAppLink(raw: string): string | undefined {
  * What each action needs, checked on the server before it runs (the database and
  * the website actions check again). Owner-only actions check staff_roles_authorized.
  */
-export function capabilityFor(action: MobileAdminAction): "owner" | "admin.access" | "moderation.review" {
+export function capabilityFor(action: MobileAdminAction): "owner" | "admin.access" | "moderation.review" | "per-action" {
+  // web.run checks the listed action's own capabilities; uploads and views check theirs in the route.
+  if (action.startsWith("web.") || action.startsWith("view.")) return "per-action";
   // The danger zone is the owner's; alerts to everyone match the website's Broadcast desk (owner and Super admins).
   if (action.startsWith("danger.")) return "owner";
   if (action === "support.reply" || action === "forum.refresh") return "moderation.review";
