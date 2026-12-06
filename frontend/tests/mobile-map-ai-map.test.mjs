@@ -19,7 +19,12 @@ test("map page loads Leaflet only with subresource integrity", () => {
 
 test("map routes come from a real router and fall back honestly", () => {
   const page = html.mapHtml("dark");
-  assert.ok(page.includes("https://router.project-osrm.org/route/v1/driving/"), "routes come from the public OSRM router over https");
+  const router = page.match(/var url = "([^"]+)"/);
+  assert.ok(router, "the page builds a router URL");
+  const routerUrl = new URL(router[1]);
+  assert.equal(routerUrl.protocol, "https:");
+  assert.equal(routerUrl.host, "router.project-osrm.org");
+  assert.equal(routerUrl.pathname, "/route/v1/driving/");
   assert.match(page, /straight line/, "the fallback must say it is a straight line, not a route");
   assert.match(page, /ok: false, seconds: null/, "no travel time is reported without a real route");
 });
@@ -52,5 +57,7 @@ test("Map AI screen is the map + answer sheet layout and keeps its features", ()
   // Pins and routes only from coordinates the server sent.
   assert.match(answer, /typeof place\.latitude === "number"/);
   assert.match(answer, /without traffic/);
-  assert.ok(answer.includes("https://www.google.com/maps/dir/?api=1"), "directions open Google Maps over https");
+  const directions = answer.match(/`(https:\/\/[^`$]*\/maps\/dir\/\?api=1)/);
+  assert.ok(directions, "directions open Google Maps");
+  assert.equal(new URL(directions[1]).host, "www.google.com");
 });

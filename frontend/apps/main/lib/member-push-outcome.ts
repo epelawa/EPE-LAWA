@@ -22,4 +22,3 @@ export function pushOutcome(result: FanoutResult | null, createdAt: string, now 
   if (result.failed > 0 || result.lookupFailed) return old ? "failed" : "retry";
   return "skipped";
 }
-
