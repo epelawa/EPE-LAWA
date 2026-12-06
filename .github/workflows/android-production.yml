@@ -1,23 +1,17 @@
 name: Android production build (APK + AAB)
 
-# Signed PRODUCTION build of the Android app (not a preview).
-# One EAS build with the `production-release` profile runs
-# `:app:bundleRelease :app:assembleRelease`, so the AAB (Play Store) and the
-# APK (install on a phone) come from the same commit, the same upload key and
-# the same version. EAS gives every run a new build number (remote versioning,
-# autoIncrement), so each AAB can be uploaded to Google Play.
-#
-# Results:
-#   - Download both files from this run's "Artifacts" section on GitHub
-#     (epe-lawa-production-aab and epe-lawa-production-apk).
-#   - The EAS links are also listed in the run summary.
+# Signed PRODUCTION build of the Android app (not a preview): the AAB for
+# Google Play and an APK to install on a phone, signed with the same upload
+# key from EAS credentials. EAS gives every run a new build number (remote
+# versioning, autoIncrement), so each AAB can be uploaded to Google Play.
 #
 # Where it builds (input "builder"):
-#   - github (default): `eas build --local` on this GitHub runner. Free for this
+#   - expo (default): Expo's cloud builders. The job only starts the builds
+#     (production = AAB, production-apk = APK) and lists their Expo links.
+#   - github: `eas build --local` on this GitHub runner. Free for this
 #     public repository and does not use the Expo plan's monthly build quota.
 #     It still uses the production profile, the remote build number and the
 #     upload key from EAS credentials, so the files are identical in kind.
-#   - expo: Expo's cloud builders (counts against the Expo plan's quota).
 #
 # Requires the EXPO_TOKEN repository secret. Signing keys stay in EAS
 # credentials — never in this repository.
@@ -26,17 +20,12 @@ on:
   workflow_dispatch:
     inputs:
       builder:
-        description: "github = build on this runner (free, default); expo = Expo cloud (uses plan quota)"
+        description: "expo = build on Expo's servers (default); github = build on this runner"
         type: choice
         options:
-          - github
           - expo
-        default: github
-  # One-off: start the first production build from this branch (manual runs
-  # are not available to the automation). Removed in the next commit.
-  push:
-    branches: [arena/fe7d1ad2-epe-lawa]
-    paths: [.github/workflows/android-production.yml]
+          - github
+        default: expo
 
 permissions:
   contents: read
@@ -51,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BUILDER: ${{ github.event.inputs.builder || (github.event_name == 'push' && 'expo') || 'github' }}
+      BUILDER: ${{ github.event.inputs.builder || 'expo' }}
     defaults:
       run:
         working-directory: frontend/apps/mobile
