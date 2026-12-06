@@ -17,11 +17,6 @@ name: Android production build (APK + AAB)
 
 on:
   workflow_dispatch:
-  # One-off: start the first production build from this branch (manual runs
-  # are not available to the automation). Removed in the next commit.
-  push:
-    branches: [arena/fe7d1ad2-epe-lawa]
-    paths: [.github/workflows/android-production.yml]
 
 permissions:
   contents: read
