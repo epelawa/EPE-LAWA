@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { SubmitButton } from "@epelawa/ui";
 import Link from "../../components/site-link";
 import { formatLagosDateTime } from "../../lib/dates";
-import { moderateArticleComment, postArticleComment, reportArticleComment, resolveArticleCommentReport } from "./comment-actions";
+import { editArticleComment, moderateArticleComment, postArticleComment, reportArticleComment, resolveArticleCommentReport } from "./comment-actions";
 import { Notice, Panel } from "../../components/design-system";
 import CommentDeleteButton from "../../components/comment-delete-button";
 import { MessageCircleIcon } from "../../components/icons";
@@ -15,12 +15,15 @@ import GuestCommentForm from "../../components/guest-comment-form";
 import { useArticleViewer, useRefreshArticleViewer } from "./article-viewer";
 import styles from "./news.module.css";
 
-export type CommentRow = { id: string; parent_id: string | null; body: string; state: "visible" | "deleted" | "hidden"; created_at: string; guest_name: string | null };
+export type CommentRow = { id: string; parent_id: string | null; body: string; state: "visible" | "deleted" | "hidden"; created_at: string; guest_name: string | null; edited_at?: string | null };
 
 const notices: Record<string, string> = {
   submitted: "Your comment is visible to readers. Thank you for contributing.",
   reported: "Your report was sent privately to the moderation team.",
   deleted: "Your comment was deleted. Replies stay in the thread, but your words are gone.",
+  edited: "Your comment was updated. Readers see it marked \u201cEdited\u201d.",
+  "edit-denied": "Only the person who wrote a comment can edit it, and only while it is visible.",
+  "edit-unavailable": "That comment could not be updated. Refresh the page and try again.",
   "verify-email": "Verify your email address before posting or reporting.",
   invalid: "Check that your comment is between 1 and 4,000 characters.",
   "invalid-report": "Choose a valid report reason and check the note length.",
@@ -53,6 +56,18 @@ function CommentText({ comment, noun = "comment" }: { comment: CommentRow; noun?
     : comment.state === "hidden"
       ? <p className="ui-muted italic">This {noun} is hidden while it is reviewed.</p>
       : <p className="whitespace-pre-wrap leading-relaxed">{comment.body}</p>;
+}
+
+/** Your own comment: change the text in place. Saved through `comment_edit` and marked "Edited". */
+function EditForm({ slug, comment, noun = "comment" }: { slug: string; comment: CommentRow; noun?: string }) {
+  return <details className="ui-divider mt-2 pt-2">
+    <summary className="min-h-11 cursor-pointer py-2 font-medium">Edit {noun}</summary>
+    <form action={editArticleComment} className="ui-stack-sm mt-3 max-w-2xl">
+      <input type="hidden" name="slug" value={slug} /><input type="hidden" name="comment_id" value={comment.id} />
+      <label className={field}>Your {noun}<textarea className={textarea} name="body" required minLength={1} maxLength={4000} rows={3} defaultValue={comment.body} /></label>
+      <SubmitButton pendingLabel="Saving…" className="btn-secondary w-fit" useLegacyClasses>Save changes</SubmitButton>
+    </form>
+  </details>;
 }
 
 /** The ?comments= result after posting, reporting or deleting. Read in the browser so the story page stays cached. */
@@ -130,7 +145,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
     </Panel> : null}
     {error ? <Notice role="status">Comments are temporarily unavailable. Please try again later.</Notice> : null}
     {!error && sortedTop.length > 0 ? <ol className="ui-list ui-stack-sm">{sortedTop.map(comment => <li className="ui-card" key={comment.id}>
-      <p className="ui-meta mb-3">{who(comment, guestIds)} · <time dateTime={comment.created_at}>{stamp(comment.created_at)}</time></p>
+      <p className="ui-meta mb-3">{who(comment, guestIds)} · <time dateTime={comment.created_at}>{stamp(comment.created_at)}</time>{comment.state === "visible" && comment.edited_at ? " · Edited" : ""}</p>
       <CommentText comment={comment} />
       <div className={styles.commentActions}>
         {comment.state === "visible" ? <CommentVoteButton
@@ -139,7 +154,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
           initialCount={voteCounts.get(comment.id) ?? 0}
           initialVoted={ownVotes.has(comment.id)}
         /> : null}
-        {user && comment.state === "visible" && ownIds.has(comment.id) ? <CommentDeleteButton slug={slug} commentId={comment.id} /> : null}
+        {user && comment.state === "visible" && ownIds.has(comment.id) ? <><EditForm slug={slug} comment={comment} /><CommentDeleteButton slug={slug} commentId={comment.id} /></> : null}
         {!user && comment.state === "visible" && ownGuestIds.has(comment.id) ? <GuestDelete slug={slug} commentId={comment.id} /> : null}
         {user && comment.state === "visible" ? <details className="ui-divider mt-4 pt-3">
           <summary className="min-h-11 cursor-pointer py-2 font-medium">Report this comment</summary>
@@ -153,7 +168,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
       </div>
       {reviewer && comment.state !== "deleted" ? <ModerateForm slug={slug} comment={comment} /> : null}
       {replies.get(comment.id)?.length ? <ol className="ui-list ui-stack-sm ui-subtle mt-4 rounded-xl border p-4">{replies.get(comment.id)!.map(reply => <li key={reply.id} className="ui-item">
-        <p className="ui-meta mb-2">{who(reply, guestIds)} · <time dateTime={reply.created_at}>{stamp(reply.created_at)}</time></p>
+        <p className="ui-meta mb-2">{who(reply, guestIds)} · <time dateTime={reply.created_at}>{stamp(reply.created_at)}</time>{reply.state === "visible" && reply.edited_at ? " · Edited" : ""}</p>
         <CommentText comment={reply} noun="reply" />
         {reply.state === "visible" ? <div className={styles.commentActions}>
           {reply.state === "visible" ? <CommentVoteButton
@@ -162,7 +177,7 @@ export default function CommentThreadView({ articleId, slug, comments, guestComm
             initialCount={voteCounts.get(reply.id) ?? 0}
             initialVoted={ownVotes.has(reply.id)}
           /> : null}
-          {user && reply.state === "visible" && ownIds.has(reply.id) ? <CommentDeleteButton slug={slug} commentId={reply.id} compact /> : null}
+          {user && reply.state === "visible" && ownIds.has(reply.id) ? <><EditForm slug={slug} comment={reply} noun="reply" /><CommentDeleteButton slug={slug} commentId={reply.id} compact /></> : null}
           {!user && reply.state === "visible" && ownGuestIds.has(reply.id) ? <GuestDelete slug={slug} commentId={reply.id} /> : null}
         </div> : null}
         {reviewer && reply.state !== "deleted" ? <ModerateForm slug={slug} comment={reply} noun="reply" /> : null}

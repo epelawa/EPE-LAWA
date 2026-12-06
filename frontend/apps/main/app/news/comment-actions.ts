@@ -47,6 +47,20 @@ export async function deleteArticleComment(form: FormData) {
   back(slug, "deleted");
 }
 
+/** Edit your own visible comment (`comment_edit`: author only, 1–4,000 characters, audited, marked "Edited"). */
+export async function editArticleComment(form: FormData) {
+  const slug = value(form, "slug");
+  const commentId = value(form, "comment_id");
+  const body = value(form, "body");
+  if (!slug || !uuid.test(commentId) || body.length < 1 || body.length > 4000) back(slug || "", "invalid");
+  const { db } = await member(slug);
+  if (!(await formRateAllowance("member_comment", 30))) back(slug, "busy");
+  const { error } = await db.rpc("comment_edit", { p_comment_id: commentId, p_body: body });
+  if (error) back(slug, error.code === "42501" ? "edit-denied" : "edit-unavailable");
+  revalidatePath(`/news/${slug}`);
+  back(slug, "edited");
+}
+
 export async function reportArticleComment(form: FormData) {
   const slug = value(form, "slug");
   const commentId = value(form, "comment_id");

@@ -182,7 +182,8 @@ test("cached detail pages never cache a database failure", () => {
 
 test("reviewers can still restore hidden comments, read privately and never cached", () => {
   const viewer = read("frontend/apps/main/app/api/news/[id]/viewer/route.ts");
-  assert.match(viewer, /\.eq\("state", "hidden"\)/);
+  // Hidden rows come from a function that checks moderation.review and returns a guest flag, not author ids.
+  assert.match(viewer, /db\.rpc\("comment_hidden_for_review", \{ p_article_id: id \}\)/);
   assert.match(viewer, /isReviewer\s*\n?\s*\? await Promise\.all/);
   const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
   assert.doesNotMatch(thread, /"hidden"/);

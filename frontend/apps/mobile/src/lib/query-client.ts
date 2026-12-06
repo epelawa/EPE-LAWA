@@ -21,6 +21,8 @@ onlineManager.setEventListener((setOnline) =>
 
 function onAppStateChange(status: AppStateStatus) {
   if (Platform.OS !== "web") focusManager.setFocused(status === "active");
+  // Story views read offline or not yet sent go out when the app is back in front.
+  if (status === "active") void import("../features/news/comments").then(({ flushViews }) => flushViews()).catch(() => undefined);
 }
 AppState.addEventListener("change", onAppStateChange);
 
