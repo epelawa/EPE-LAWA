@@ -158,6 +158,17 @@ jobs:
           ls -l "$out/aab" "$out/apk"
           echo "RELEASE_DIR=$out" >> "$GITHUB_ENV"
 
+      - name: Check the Expo account and project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set +e
+          who=$(npx --yes eas-cli@latest whoami 2>&1 | grep -v '^npm warn' | tail -n 3 | tr '\n' ' ')
+          echo "::notice title=Expo account::$who"
+          info=$(npx --yes eas-cli@latest project:info 2>&1 | grep -v '^npm warn' | tail -n 6 | tr '\n' ' ')
+          echo "::notice title=Expo project::$info"
+          exit 0
+
       - name: Free disk space for the Android build
         if: env.BUILDER == 'github'
         working-directory: .
