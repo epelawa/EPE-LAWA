@@ -1,7 +1,11 @@
 /**
  * The page inside Map AI's map (a locked-down WebView running Leaflet).
  *
- * - Tiles: CARTO dark / CARTO streets (both OpenStreetMap data) or Esri imagery.
+ * - Tiles need no API key: Esri Dark Gray Canvas (night), OpenStreetMap
+ *   (streets) and Esri World Imagery with place labels (satellite). If a
+ *   provider keeps failing (blocked, offline, key now required) the page
+ *   switches to a backup layer instead of showing a broken map. CARTO is not
+ *   used: its basemaps now answer with an "API key required" image.
  * - Pins only for places the server sent coordinates for (verified or
  *   OpenStreetMap). Labels are set with textContent, never as HTML.
  * - Route: asks the public OSRM router for a real road route between the two
@@ -98,18 +102,52 @@ export function mapHtml(initialLayer: MapLayer): string {
   var CAR = '<svg viewBox="0 0 24 24"><path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.5 16c-.8 0-1.5-.7-1.5-1.5S5.7 13 6.5 13s1.5.7 1.5 1.5S7.3 16 6.5 16zm11 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>';
   var PIN = '<svg viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
   var map = L.map("map", { zoomControl: false, attributionControl: true }).setView(${center}, 13);
-  var OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-  var layers = {
-    dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' }),
-    streets: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' }),
-    satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri" })
+  var OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  var ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  function esri(path, options) {
+    return L.tileLayer(ESRI + path + "/MapServer/tile/{z}/{y}/{x}", Object.assign({ maxZoom: 19, maxNativeZoom: 16 }, options || {}));
+  }
+  // Every style is a group (base + optional labels) with a backup style.
+  var styles = {
+    dark: {
+      make: function () { return L.layerGroup([esri("Canvas/World_Dark_Gray_Base", { attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }), esri("Canvas/World_Dark_Gray_Reference")]); },
+      backup: "streets", light: false
+    },
+    streets: {
+      make: function () { return L.layerGroup([L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM })]); },
+      backup: "esriStreets", light: true
+    },
+    esriStreets: {
+      make: function () { return L.layerGroup([esri("World_Street_Map", { maxNativeZoom: 19, attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors" })]); },
+      backup: null, light: true
+    },
+    satellite: {
+      make: function () { return L.layerGroup([esri("World_Imagery", { maxNativeZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }), esri("Reference/World_Boundaries_and_Places", { maxNativeZoom: 19 })]); },
+      backup: "streets", light: false
+    }
   };
   var current = null;
+  var currentName = null;
   function setLayer(name) {
-    if (!layers[name]) return;
+    var style = styles[name];
+    if (!style) return;
     if (current) map.removeLayer(current);
-    current = layers[name].addTo(map);
-    document.body.className = name === "streets" ? "light" : "";
+    current = style.make();
+    currentName = name;
+    var loaded = 0, failed = 0;
+    current.eachLayer(function (tiles) {
+      tiles.on("tileload", function () { loaded += 1; });
+      tiles.on("tileerror", function () {
+        failed += 1;
+        // Several failures and nothing loaded: the provider is down or blocked.
+        if (failed >= 6 && loaded === 0 && currentName === name && style.backup) {
+          setLayer(style.backup);
+          send({ type: "layerFallback", from: name, to: style.backup });
+        }
+      });
+    });
+    current.addTo(map);
+    document.body.className = style.light ? "light" : "";
   }
   setLayer(${layer});
   var overlay = L.layerGroup().addTo(map);
