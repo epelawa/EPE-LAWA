@@ -79,8 +79,8 @@ No keystore, password or fingerprint is stored in this repository or the workspa
 ## 3. Version and build numbers
 
 - [DONE] `app.json` → `"version": "1.0.0"`. This is the **versionName** users see. Bump it for each public release (1.0.1, 1.1.0 …).
-- [DONE] `eas.json`: `appVersionSource: "remote"` + `production.autoIncrement: true`. EAS stores and increments the **versionCode** for you. Never lower it; Play rejects a versionCode it has already seen.
-- [ ] If a versionCode was ever used in a manual upload, sync it with `eas build:version:set -p android`.
+- [DONE] `eas.json`: `appVersionSource: "local"`, no auto-increment. Version numbers live in `app.json`: `expo.version` (1.0.0) and `expo.android.versionCode` (starts at 1). The AAB and the APK of one release carry the same numbers.
+- [ ] Before every later release, raise `android.versionCode` in `app.json` by one (and `version` for a new version). Never lower it; Play rejects a versionCode it has already seen.
 
 ---
 
@@ -410,7 +410,7 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 |---|---|---|
 | Signed AAB | ⚙️ Manual | `eas build -p android --profile production` after you create your key (§2) |
 | Package name `com.epelawa.mobile` | ✅ Pass | Permanent once published |
-| Versioning | ✅ Pass | `version` 1.0.0 in app.json; versionCode auto-incremented by EAS (`production` profile) |
+| Versioning | ✅ Pass | `version` 1.0.0 and `android.versionCode` 1 in app.json (`appVersionSource: local`); raised by hand for each release |
 | Target API 36 (required since 31 Aug 2026) | ✅ Pass | targetSdk 36, compileSdk 37, minSdk 24 |
 | 16 KB memory pages (updates from 1 Feb 2027) | ✅ Pass (expected) | RN 0.88 / Expo 58 ship 16 KB-aligned libraries; the new modules add no native `.so`. Confirm in Play Console → App bundle explorer after the first upload |
 | Edge-to-edge / predictive back (API 36) | ✅ Pass | Expo SDK 58 default; screens use safe-area insets |
@@ -436,6 +436,6 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 ### Reference facts
 - Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)
 - Supabase project `igqmybuiovaxqmrteebd` · Firebase `epelawa2026` · Vercel team `team_ieJzsCiKtLUIFGGHZKTX9apW`
-- Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, auto versionCode, channel `production`)
+- Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, versionCode from app.json, channel `production`), `production-apk` (signed APK, same numbers)
 - Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual, AAB)
 - Play rules used here: target API 36 (from 31 Aug 2026); 16 KB pages for updates from 1 Feb 2027; 12 testers for 14 days for personal accounts created after 13 Nov 2023; developer verification rolling out in 2027.

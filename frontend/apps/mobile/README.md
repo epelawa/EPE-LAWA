@@ -30,7 +30,7 @@ These are the same values the public website ships to every browser. No service-
 | `preview` | APK | Milestone installs on a physical Android device |
 | `production` | AAB | Play Store release; signed via EAS Secure Credentials |
 
-Android package identifier: `com.epelawa.mobile`. App version is managed remotely by EAS (`appVersionSource: remote`).
+Android package identifier: `com.epelawa.mobile`. Version numbers live in `app.json` (`appVersionSource: local`): `expo.version` (shown to people, e.g. 1.0.0) and `expo.android.versionCode` (the build number Google Play checks). Before every new release, raise `versionCode` by one (and `version` when it is a new version); Play rejects a build number it has already seen.
 
 ## CI/CD (GitHub Actions)
 
