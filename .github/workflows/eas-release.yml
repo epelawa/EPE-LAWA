@@ -1,12 +1,11 @@
 name: EAS Preview and Store Release
 
-# Pull requests to main and manual runs create preview builds.
+# Preview builds are MANUAL only (Actions → this workflow → Run workflow):
+# pull requests and pushes never start one, so no Expo build is used by accident.
 # A vX.Y.Z tag creates production builds and submits to the configured store tracks.
 # Current repository configuration targets Google Play internal testing and TestFlight.
 
 on:
-  pull_request:
-    branches: [main]
   push:
     tags:
       - "v*.*.*"
@@ -17,12 +16,12 @@ permissions:
 
 concurrency:
   group: eas-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   preview:
     name: Preview build (Android)
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
