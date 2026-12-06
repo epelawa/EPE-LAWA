@@ -24,7 +24,9 @@ import { formAdminClient } from "../../../../lib/form-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 // The danger zone may take up to 45 seconds on a big bucket.
-export const maxDuration = 60;
+// 300 s like the Storage page: storage.compress / storage.remove keep working in `after()`
+// for up to ~220 s, and `after()` shares this route's time budget.
+export const maxDuration = 300;
 
 /**
  * Admin mode of the Android app. Only the actions that need a server secret live

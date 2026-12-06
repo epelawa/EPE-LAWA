@@ -76,7 +76,12 @@ export async function POST(request: Request): Promise<Response> {
   const { data: before } = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
   const { data: updated, error } = await db.from("profiles").update({ avatar_key: stored.key }).eq("user_id", userId).select("avatar_key").maybeSingle();
   if (error || !updated) {
-    await deleteMediaObject(stored.key);
+    // A timeout can hide an update that did commit: only delete the new photo
+    // when the profile is confirmed not to point at it.
+    const check = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
+    const current = (check.data as { avatar_key?: string | null } | null)?.avatar_key;
+    if (!check.error && current === stored.key) return reply(200, { saved: true, avatar_key: stored.key });
+    if (!check.error) await deleteMediaObject(stored.key).catch(() => undefined);
     return reply(503, { saved: false, error: "We couldn’t save your profile photo. Please try again." });
   }
   // Remove the photo it replaced so old avatars don't pile up in storage.

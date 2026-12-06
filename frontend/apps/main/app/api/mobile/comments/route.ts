@@ -94,6 +94,9 @@ export async function POST(request: Request): Promise<Response> {
       key ? formAdminClient().rpc("article_like_state", { p_article_id: articleId, p_voter_key: key }) : Promise.resolve({ data: false }),
       db.rpc("article_like_total", { p_article_id: articleId }),
     ]);
+    // A failed read must not look like "none of these are yours / you voted on
+    // nothing": the app would cache that and hide Edit and Delete.
+    if (mine.error || ("error" in votes && votes.error) || likes.error) return reply(503, { ok: false, message: "That did not go through. Try again in a moment." });
     return reply(200, {
       ok: true,
       ownIds: ids(mine.data, "comment_my_ids"),

@@ -18,7 +18,8 @@ const SUPABASE_ANON_KEY = __ENV.SUPABASE_ANON_KEY || "";
 const PROFILE = __ENV.PROFILE || "smoke";
 
 if (!/^https:\/\//.test(BASE_URL)) throw new Error("Set BASE_URL to the https address to test.");
-if (/^https:\/\/(www\.)?epelawa\.com$/i.test(BASE_URL) && __ENV.I_MEAN_PRODUCTION !== "yes") {
+// Any address on the live host (with a port, path or trailing dot) is production.
+if (/^https:\/\/(www\.)?epelawa\.com\.?(:\d+)?(\/|$)/i.test(BASE_URL) && __ENV.I_MEAN_PRODUCTION !== "yes") {
   throw new Error("This is the live site. Test a preview deployment, or add -e I_MEAN_PRODUCTION=yes during a quiet hour.");
 }
 

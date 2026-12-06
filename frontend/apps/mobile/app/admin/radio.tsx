@@ -84,7 +84,9 @@ function ProgrammeForm({ programme, onClose }: { programme?: Programme; onClose:
   const [rights, setRights] = useState("");
   const { run, busy } = useWebAction([KEY]);
   const problem = !name.trim() ? "Give the programme a name." : status === "published" && rights.trim().length < 3 ? "Publishing needs a rights note (who owns the content)." : null;
-  const base = programme ? { id: programme.id, revision: String(programme.revision) } : {};
+  // Revision as opened: a newer save by someone else then fails with a conflict instead of being overwritten.
+  const [opened] = useState(programme?.revision);
+  const base = programme ? { id: programme.id, revision: String(opened) } : {};
   return (
     <Card tone="info">
       <Field label="Name" value={name} onChangeText={setName} maxLength={120} />
@@ -95,7 +97,7 @@ function ProgrammeForm({ programme, onClose }: { programme?: Programme; onClose:
       <Actions>
         <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("radio.programme-save", { ...base, name: name.trim(), description: description.trim(), publication_status: status, rights_note: rights.trim() }, { tag: "save" }).then((r) => { if (r) onClose(); })} />
         <Button label="Cancel" size="sm" variant="ghost" onPress={onClose} />
-        {programme ? <Button label="Delete" size="sm" variant="danger" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Delete ${programme.name}?`, message: "A programme still on the schedule cannot be deleted.", confirmLabel: "Delete", destructive: true }).then(async (ok) => { if (ok && await run("radio.programme-delete", { ...base, kind: "programme" }, { tag: "delete" })) onClose(); })} /> : null}
+        {programme ? <Button label="Delete" size="sm" variant="danger" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Delete ${programme.name}?`, message: "This also removes its time slots from the weekly schedule. A programme with recorded episodes cannot be deleted.", confirmLabel: "Delete", destructive: true }).then(async (ok) => { if (ok && await run("radio.programme-delete", { ...base, kind: "programme" }, { tag: "delete" })) onClose(); })} /> : null}
       </Actions>
     </Card>
   );
@@ -112,7 +114,8 @@ function SlotForm({ slot, programmes, onClose }: { slot?: Slot; programmes: Prog
   const { run, busy } = useWebAction([KEY]);
   const time = /^\d{2}:\d{2}$/;
   const problem = !programmeId ? "Choose a programme." : !time.test(starts) || !time.test(ends) ? "Write times like 07:00." : status === "published" && rights.trim().length < 3 ? "Publishing needs a rights note." : null;
-  const base = slot ? { id: slot.id, revision: String(slot.revision) } : {};
+  const [opened] = useState(slot?.revision);
+  const base = slot ? { id: slot.id, revision: String(opened) } : {};
   return (
     <Card tone="info">
       <Choice label="Programme" value={programmeId} onChange={setProgrammeId} options={programmes.map((p) => ({ value: p.id, label: p.name }))} />

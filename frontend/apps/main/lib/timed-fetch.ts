@@ -13,11 +13,18 @@ export const DB_FETCH_TIMEOUT_MS = 10_000;
 /** Scheduled jobs and digests run larger reads in the background. */
 export const DB_JOB_FETCH_TIMEOUT_MS = 25_000;
 
+/**
+ * The deadline aborts with an `AbortError`, not a `TimeoutError`: the Supabase
+ * client retries a `TimeoutError` (up to 3 more times with backoff, ~47 s in
+ * total) unless its own signal was aborted, but stops at once on an
+ * `AbortError`. So the limit really is the limit.
+ */
 export function timedFetch(timeoutMs: number = DB_FETCH_TIMEOUT_MS): typeof fetch {
   return (input, init) => {
-    const limit = AbortSignal.timeout(timeoutMs);
-    const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
-    return fetch(input, { ...init, signal });
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(new DOMException(`Database call took longer than ${timeoutMs} ms`, "AbortError")), timeoutMs);
+    const signal = init?.signal ? AbortSignal.any([init.signal, limit.signal]) : limit.signal;
+    return fetch(input, { ...init, signal }).finally(() => clearTimeout(timer));
   };
 }
 

@@ -3,7 +3,7 @@
  * came from and who owns the photo), ask for changes, or reject.
  */
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../src/lib/supabase";
 import { AppText } from "../../src/components/ui/text";
@@ -68,6 +68,9 @@ function SubmissionCard({ row, busy, run }: { row: Submission; busy: string | nu
       {row.visit_details ? <Meta>Visiting: {row.visit_details}</Meta> : null}
       {row.source_citation ? <Meta>Source: {row.source_citation}</Meta> : null}
       {row.media_rights ? <Meta>Photo rights: {row.media_rights}</Meta> : null}
+      {/* Check the cited source and the submitted photo before confirming them. Only https links open. */}
+      {httpsLink(row.source_url) ? <AppText variant="small" tone="accent" onPress={() => void Linking.openURL(httpsLink(row.source_url)!)} accessibilityRole="link">Open the source ↗</AppText> : null}
+      {httpsLink(row.media_url) ? <AppText variant="small" tone="accent" onPress={() => void Linking.openURL(httpsLink(row.media_url)!)} accessibilityRole="link">View the submitted photo ↗</AppText> : null}
       <Meta>{row.submitter_name ? `From ${row.submitter_name} · ` : ""}{when(row.submitted_at)}</Meta>
       {open ? (
         <>
@@ -93,6 +96,16 @@ function SubmissionCard({ row, busy, run }: { row: Submission; busy: string | nu
       </Actions>
     </Card>
   );
+}
+
+function httpsLink(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

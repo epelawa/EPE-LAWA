@@ -463,7 +463,9 @@ Website **and** app. Database: migrations `member_social_and_forum_upgrade`, `li
   instantly over private realtime channels, with a fallback refresh), edit within 24 hours, delete, mute, archive,
   block. Push and in-app alerts for new messages respect mute and the notification settings.
   Alerts never contain the message text ("<name> · Sent you a message"), and signing out of a browser
-  unlinks that browser from the member's personal alerts (news/radio alerts keep working there).
+  unlinks that browser from the member's personal alerts (news/radio alerts keep working there). Browsers that
+  subscribed before the device cookie existed get it on their first visit after the push-sync v2 release; until
+  that visit, and if the 2-second unlink at sign-out fails, the browser can still receive personal alerts.
 - [DONE] **Who can message me**: Everyone / People I follow / Nobody. Blocked members and members who opted out
   cannot start a conversation; the reason is shown plainly.
 - [DONE] New notification settings: *Social* (follows, mentions) and *Messages*, in-app and push, on web and phone.

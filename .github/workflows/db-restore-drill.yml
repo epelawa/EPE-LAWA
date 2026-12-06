@@ -175,7 +175,9 @@ jobs:
           if [ -z "${DATABASE_URL:-}" ] || ! command -v psql > /dev/null; then echo "::warning::Cannot record the result."; exit 0; fi
           OK=false
           [ "${DRILL_OK:-}" = "1" ] && OK=true
-          if [ -f drill/result.json ]; then RESULT=$(cat drill/result.json); else RESULT='{"tables":0,"rows":0,"mismatches":[]}'; fi
+          RESULT='{"tables":0,"rows":0,"mismatches":[]}'
+          # compare may have failed before writing JSON (empty or partial file): fall back, still record the failure.
+          if [ -s drill/result.json ] && python3 -c 'import json; json.load(open("drill/result.json"))' 2>/dev/null; then RESULT=$(cat drill/result.json); fi
           TABLES=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tables",0))')
           ROWS=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("rows",0))')
           MISMATCHES=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("mismatches",[])))')

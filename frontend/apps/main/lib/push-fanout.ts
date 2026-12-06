@@ -69,7 +69,9 @@ export async function fanoutPush(db: SupabaseClient, topic: PushTopic, payload: 
 
   // Legacy member subscriptions (before guest push existed).
   const prefs = await db.from("notification_preferences").select("user_id").eq(column, true).limit(MAX_DEVICES);
-  const userIds = prefs.error ? [] : (prefs.data ?? []).map((row) => String(row.user_id));
+  // A failed lookup is not "nobody opted in": report it so the caller retries.
+  if (prefs.error) return null;
+  const userIds = (prefs.data ?? []).map((row) => String(row.user_id));
   if (userIds.length) {
     const legacy = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").in("user_id", userIds).limit(MAX_DEVICES);
     for (const row of legacy.error ? [] : legacy.data ?? []) {

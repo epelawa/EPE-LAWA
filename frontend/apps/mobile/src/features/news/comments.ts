@@ -16,10 +16,11 @@ import { SERVER_BEHIND_MESSAGE, isServerBehind } from "../../lib/server-version"
 
 export * from "./comments-core";
 
+/** The newest 300 comments (buildThread puts them in order); new ones always show. */
 export async function fetchCommentThread(articleId: string): Promise<CommentThread> {
   const list = await rows<StoryComment>(
     "story_comments",
-    supabase().from("comments").select("id,parent_id,body,state,created_at,guest_name,edited_at").eq("article_id", articleId).order("created_at", { ascending: true }).limit(100),
+    supabase().from("comments").select("id,parent_id,body,state,created_at,guest_name,edited_at").eq("article_id", articleId).order("created_at", { ascending: false }).limit(300),
   );
   const visible = list.filter((comment) => comment.state === "visible").map((comment) => comment.id);
   const votes: Record<string, number> = {};

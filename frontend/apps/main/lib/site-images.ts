@@ -9,7 +9,9 @@
  *     site/ (it runs on its own when the photos change on main, or by hand).
  *  2. When its run is green, set NEXT_PUBLIC_SITE_IMAGES_FROM_R2=1 in Vercel
  *     (NEXT_PUBLIC_R2_PUBLIC_BASE_URL is already set) and redeploy.
- *  3. After checking the homepage, the local folders can be deleted.
+ *  3. After checking on a phone that the photos load from the R2 address, the
+ *     local folders can be deleted, in the same change as updating the "Site
+ *     images to R2" workflow (it reads them) and the local-file tests.
  * Until step 2 nothing changes: the paths stay on the website.
  */
 export const SITE_IMAGE_PREFIX = "site";

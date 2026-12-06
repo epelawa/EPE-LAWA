@@ -29,6 +29,8 @@ export default function AdminCareers() {
 function Careers() {
   const [tab, setTab] = useState<"jobs" | "applications">("jobs");
   const [editing, setEditing] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState<{ id: string; status: "accepted" | "rejected" } | null>(null);
+  const [reason, setReason] = useState("");
   const data = useQuery({
     queryKey: KEY,
     queryFn: async () => {
@@ -74,11 +76,46 @@ function Careers() {
               </View>
               {a.note ? <AppText variant="small" tone="muted">{a.note}</AppText> : null}
               <Meta>{when(a.created_at)}</Meta>
-              <Actions>
-                {APP_STATUS.filter((s) => s.value !== a.status).map((s) => (
-                  <Button key={s.value} label={s.label} size="sm" variant={s.value === "rejected" ? "ghost" : "secondary"} loading={busy === `${a.id}${s.value}`} disabled={Boolean(busy)} onPress={() => void run("careers.application", { application_id: a.id, status: s.value, note: "" }, { tag: `${a.id}${s.value}` })} />
-                ))}
-              </Actions>
+              {deciding?.id === a.id ? (
+                <View>
+                  <Field
+                    label={deciding.status === "accepted" ? "Why accept? (sent with the decision, 5+ characters)" : "Why reject? (sent with the decision, 5+ characters)"}
+                    value={reason}
+                    onChangeText={setReason}
+                    multiline
+                    maxLength={1000}
+                  />
+                  <Actions>
+                    <Button
+                      label={deciding.status === "accepted" ? "Accept" : "Reject"}
+                      size="sm"
+                      variant={deciding.status === "rejected" ? "danger" : "primary"}
+                      loading={busy === `${a.id}${deciding.status}`}
+                      disabled={Boolean(busy) || reason.trim().length < 5}
+                      onPress={() => void run("careers.application", { application_id: a.id, status: deciding.status, note: reason.trim() }, { tag: `${a.id}${deciding.status}` }).then((r) => { if (r) { setDeciding(null); setReason(""); } })}
+                    />
+                    <Button label="Cancel" size="sm" variant="ghost" onPress={() => { setDeciding(null); setReason(""); }} />
+                  </Actions>
+                </View>
+              ) : (
+                <Actions>
+                  {APP_STATUS.filter((s) => s.value !== a.status).map((s) => (
+                    <Button
+                      key={s.value}
+                      label={s.label}
+                      size="sm"
+                      variant={s.value === "rejected" ? "ghost" : "secondary"}
+                      loading={busy === `${a.id}${s.value}`}
+                      disabled={Boolean(busy)}
+                      onPress={() => {
+                        // Accepting or rejecting needs a reason (the database requires 5+ characters).
+                        if (s.value === "accepted" || s.value === "rejected") { setDeciding({ id: a.id, status: s.value }); setReason(""); return; }
+                        void run("careers.application", { application_id: a.id, status: s.value, note: "" }, { tag: `${a.id}${s.value}` });
+                      }}
+                    />
+                  ))}
+                </Actions>
+              )}
             </Card>
           ))}
         </Section>
@@ -95,6 +132,9 @@ function JobForm({ job, onClose }: { job?: Job; onClose: () => void }) {
   const [f, setF] = useState({ title: job?.title ?? "", department: job?.department ?? "", location: job?.location ?? "Epe, Lagos", description: job?.description ?? "", requirements: job?.requirements ?? "", apply_by: job?.apply_by ?? "" });
   const [type, setType] = useState(job?.employment_type ?? "full-time");
   const [status, setStatus] = useState(job?.status ?? "draft");
+  // The revision this form was opened with: a newer save by someone else then
+  // fails with a conflict instead of being overwritten by these older fields.
+  const [revision] = useState(job?.revision);
   const set = (key: keyof typeof f) => (value: string) => setF((s) => ({ ...s, [key]: value }));
   const { run, busy } = useWebAction([KEY]);
   const problem = f.title.trim().length < 3 ? "Give the job a title." : f.description.trim().length < 10 ? "Describe the job (10+ characters)." : f.apply_by && !/^\d{4}-\d{2}-\d{2}$/.test(f.apply_by) ? "Write the closing date as YYYY-MM-DD." : null;
@@ -110,7 +150,7 @@ function JobForm({ job, onClose }: { job?: Job; onClose: () => void }) {
       <Choice label="State" value={status} onChange={setStatus} options={[{ value: "draft", label: "Draft" }, { value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} />
       {problem ? <Meta>{problem}</Meta> : null}
       <Actions>
-        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("careers.save", { ...(job ? { id: job.id, revision: String(job.revision) } : {}), ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])), employment_type: type, status }, { tag: "save" }).then((r) => { if (r) onClose(); })} />
+        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("careers.save", { ...(job ? { id: job.id, revision: String(revision) } : {}), ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])), employment_type: type, status }, { tag: "save" }).then((r) => { if (r) onClose(); })} />
         <Button label="Cancel" size="sm" variant="ghost" onPress={onClose} />
       </Actions>
     </Card>

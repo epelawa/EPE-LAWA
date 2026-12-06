@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../src/lib/supabase";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
-import { confirmDialog } from "../../src/components/ui/dialog";
+import { confirmDialog, showToast } from "../../src/components/ui/dialog";
 import { openInApp } from "../../src/lib/browser";
 import { siteLink } from "../../src/lib/config";
 import { staffRows } from "../../src/features/admin/api";
@@ -106,9 +106,11 @@ function Story() {
   const [duration, setDuration] = useState<"1" | "6" | "24" | "48">("6");
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
-  // Fill the form once per loaded revision (pull-to-refresh after a save loads the new one).
+  // Fill the form once per loaded text version (a save makes a new version and
+  // loads it). Metadata changes such as "Mark as breaking" bump the article's
+  // revision but keep the same version, so unsaved edits and a picked photo stay.
   useEffect(() => {
-    const ref = articleId ? (story ? `${story.id}:${story.revision}` : null) : "new";
+    const ref = articleId ? (story ? `${story.id}:${story.current_version_id ?? story.revision}` : null) : "new";
     if (!ref || ref === loadedFor) return;
     if (version) {
       setTitle(version.title); setSummary(version.summary ?? ""); setBody(original.text); setBodyTouched(false); setRewrite(false);
@@ -306,6 +308,14 @@ function Story() {
                 <Actions>
                   <Button label="Delete forever" variant="danger" icon="trash-outline" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: "Delete this story forever?", message: "The story, its versions and its topics are removed. This cannot be undone.", confirmLabel: "Delete forever", destructive: true, icon: "trash-outline" }).then(async (ok) => {
                     if (!ok) return;
+                    // Someone may have saved a newer version while this was open: do not delete what you have not seen.
+                    const seen = story.revision;
+                    const latest = await supabase().from("articles").select("revision").eq("id", story.id).maybeSingle();
+                    if (latest.error || (latest.data as { revision?: number } | null)?.revision !== seen) {
+                      showToast(latest.error ? "Could not check the story. Try again." : "Someone changed this story. Check the new version first.", { icon: "alert-circle-outline" });
+                      void article.refetch();
+                      return;
+                    }
                     const result = await run("news.delete", { articleId: story.id, confirmDelete: "yes" }, { tag: "delete" });
                     if (result) router.back();
                   })} />

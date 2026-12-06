@@ -70,13 +70,27 @@ export async function resolvePublicSubmitter(f: FormData): Promise<SubmitterResu
         db.from("profiles").select("user_id,display_name").eq("user_id", user.id).is("deleted_at", null).maybeSingle(),
         db.from("member_bans").select("user_id,expires_at").eq("user_id", user.id).is("revoked_at", null).limit(5),
       ]);
+      // A failed lookup is not "no profile" / "no ban": saving it as a guest
+      // would lose the member's ownership of what they submitted.
+      if (profile.error || ban.error) throw new Error("submitter lookup failed");
       const now = Date.now();
       if ((ban.data ?? []).some((row: { expires_at: string | null }) => !row.expires_at || Date.parse(row.expires_at) > now)) {
         return { ok: false, message: "Your account cannot submit community content right now. Contact support if you think this is a mistake." };
       }
-      if (profile.data) {
-        memberId = profile.data.user_id as string;
-        displayName = (profile.data.display_name as string | null) ?? null;
+      let found = profile.data as { user_id: string; display_name: string | null } | null;
+      if (!found) {
+        // Confirmed accounts made before the profile trigger have none yet:
+        // create it (idempotent) so the submission belongs to the member.
+        const created = await db.rpc("member_profile_autocreate", { p_user_id: user.id });
+        if (!created.error && created.data) {
+          const again = await db.from("profiles").select("user_id,display_name").eq("user_id", user.id).is("deleted_at", null).maybeSingle();
+          if (again.error) throw new Error("submitter lookup failed");
+          found = again.data as typeof found;
+        }
+      }
+      if (found) {
+        memberId = found.user_id;
+        displayName = found.display_name ?? null;
       }
     } catch {
       return { ok: false, message: "Submissions are temporarily unavailable. Nothing was saved — please try again shortly." };

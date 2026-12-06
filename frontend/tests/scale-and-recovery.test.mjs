@@ -33,7 +33,8 @@ test("timed fetch cancels a stalled call and keeps the caller's own signal", asy
       init.signal.addEventListener("abort", () => reject(init.signal.reason));
     });
     const started = Date.now();
-    await assert.rejects(timedFetch(50)("https://example.invalid"), (error) => error.name === "TimeoutError");
+    // AbortError (not TimeoutError) so the Supabase client does not retry past the limit.
+    await assert.rejects(timedFetch(50)("https://example.invalid"), (error) => error.name === "AbortError" && /longer than 50 ms/.test(error.message));
     assert.ok(Date.now() - started < 2000);
     const caller = new AbortController();
     const pending = timedFetch(10_000)("https://example.invalid", { signal: caller.signal });
@@ -159,7 +160,7 @@ test("the overview is read defensively", () => {
 });
 
 test("homepage photos switch to R2 only when turned on, and only for the photo folders", () => {
-  assert.equal(siteImageBase(undefined, "https://media.example.com"), null);
+  assert.equal(siteImageBase("", "https://media.example.com"), null);
   assert.equal(siteImageBase("0", "https://media.example.com"), null);
   assert.equal(siteImageBase("1", "http://media.example.com"), null);
   assert.equal(siteImageBase("1", "https://user:pw@media.example.com"), null);

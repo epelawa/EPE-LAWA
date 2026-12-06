@@ -90,9 +90,13 @@ counts towards Vercel's data transfer; from R2 the same downloads cost nothing.
    redeploy. `lib/site-images.ts` then points every carousel photo at
    `<R2 base>/site/...`, and the page preconnects to that address so the first
    photo is not slowed by a new connection.
-4. After the homepage has been checked on a phone, delete the two folders in a
-   follow-up change. The tests that check the files exist locally need updating
-   at the same time.
+4. Check on a phone that the homepage photos really load from the R2 address
+   (open one photo in a new tab: it must not be on epelawa.com). If
+   `NEXT_PUBLIC_R2_PUBLIC_BASE_URL` is missing the site silently keeps using the
+   local photos, and deleting them would break the homepage.
+5. Only then delete the two folders, in a follow-up change that also updates
+   the **Site images to R2** workflow (its upload and size check read the local
+   folders) and the tests that check the files exist locally.
 
 Until step 3 nothing changes: the photos keep coming from the website.
 
@@ -108,7 +112,9 @@ message). Previews use the **live database**, so:
 - run only the read-only script below;
 - run between 01:00 and 05:00 Lagos time;
 - tell the newsroom first;
-- watch Admin → Backups → Health, and stop if connections pass 70%.
+- watch Admin → Backups → Health and **reload it every minute** (the page shows
+  one snapshot and does not refresh by itself), or watch Supabase → Reports →
+  Database live; stop if connections pass 70%.
 
 Never load-test sign-in, comments, forms, uploads or push: they send real email,
 hit real rate limits and write real rows.

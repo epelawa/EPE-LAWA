@@ -35,7 +35,11 @@ export default function MyBusinessesScreen() {
   const router = useRouter();
   const session = useAuth((state) => state.session);
   const gate = useAuthGate();
-  const [editing, setEditing] = useState<MyBusiness | null>(null);
+  const [editingState, setEditingState] = useState<{ owner: string; business: MyBusiness } | null>(null);
+  // Only the member who opened the sheet ever sees it (the session can end and
+  // another member sign in while this screen stays mounted).
+  const editing = editingState && editingState.owner === session?.user.id ? editingState.business : null;
+  const setEditing = (business: MyBusiness | null) => setEditingState(business && session ? { owner: session.user.id, business } : null);
   const list = useQuery({ queryKey: ["my-businesses", session?.user.id], queryFn: fetchMyBusinesses, enabled: Boolean(session) });
   const top = insets.top + DETAIL_BAR_HEIGHT + spacing.sm;
 

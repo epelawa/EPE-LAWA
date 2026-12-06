@@ -61,8 +61,9 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
   const nativeLogo = 260 * (590 / 1024);
   const logoScale = intro.interpolate({ inputRange: [0, 1], outputRange: [nativeLogo / logoWidth, 1] });
   const layerOpacity = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const layerScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
-  const layerLift = exit.interpolate({ inputRange: [0, 1], outputRange: [0, -24] });
+  // Reduced motion: a plain fade, no zoom or lift.
+  const layerScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion ? 1 : 1.04] });
+  const layerLift = exit.interpolate({ inputRange: [0, 1], outputRange: [0, reduceMotion ? 0 : -24] });
   const taglineShift = tagline.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
 
   return (

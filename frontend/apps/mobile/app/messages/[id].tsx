@@ -82,8 +82,8 @@ export default function ConversationScreen() {
   }, [id, read, userId]);
 
   const catchUp = useCallback(async () => {
+    let fromPeer = false;
     try {
-      let fromPeer = false;
       for (let page = 0; page < 5; page += 1) {
         const fresh = await fetchMessagesSince(id, synced.current?.created_at ?? null);
         if (!fresh.length) break;
@@ -92,8 +92,9 @@ export default function ConversationScreen() {
         if (fresh.some((message) => message.sender_id !== userId)) fromPeer = true;
         if (fresh.length < SINCE_PAGE) break;
       }
-      if (fromPeer) void read();
-    } catch { /* next event or timer retries */ }
+    } catch { /* next event or timer retries the rest */ }
+    // Pages that did arrive are acknowledged even when a later page failed.
+    if (fromPeer) void read().catch(() => undefined);
   }, [id, read, userId]);
 
   const refetchOne = useCallback(async (messageId: string) => {
