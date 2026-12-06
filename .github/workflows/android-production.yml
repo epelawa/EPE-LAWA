@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      BUILDER: ${{ github.event.inputs.builder || 'github' }}
+      BUILDER: ${{ github.event.inputs.builder || (github.event_name == 'push' && 'expo') || 'github' }}
     defaults:
       run:
         working-directory: frontend/apps/mobile
@@ -100,64 +100,6 @@ jobs:
             console.log(`::notice title=Production build::${a.name} ${a.version} (${a.android.package}), channel ${p.channel}`);
           '
 
-      - name: Build on Expo cloud (signed AAB + APK)
-        id: build
-        if: env.BUILDER == 'expo'
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          set -uo pipefail
-          if ! npx --yes eas-cli@latest build --profile production-release --platform android \
-               --non-interactive --wait --json > "$RUNNER_TEMP/build.json" 2> "$RUNNER_TEMP/build.err"; then
-            tail -n 60 "$RUNNER_TEMP/build.err"
-            reason=$({ grep -v '^npm warn' "$RUNNER_TEMP/build.err" || true; } | tail -c 2000 | tr '\r\n' '  ')
-            [ -n "${reason// /}" ] || reason="EAS exited without a message (check the Expo dashboard and the EXPO_TOKEN secret)."
-            echo "::error title=EAS production build failed::$reason"
-            exit 1
-          fi
-          node -e '
-            const fs = require("fs");
-            const raw = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-            const b = Array.isArray(raw) ? raw[0] : raw;
-            const out = [
-              `id=${b.id}`,
-              `status=${b.status}`,
-              `version=${b.appVersion ?? "?"}`,
-              `code=${b.appBuildVersion ?? "?"}`,
-              `aab=${b.artifacts?.applicationArchiveUrl ?? b.artifacts?.buildUrl ?? ""}`,
-              `apk=${b.artifacts?.buildArtifactsUrl ?? ""}`,
-            ];
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
-            if (b.status !== "FINISHED") { console.error(`::error::EAS build ${b.id} ended as ${b.status}: ${b.error?.message ?? ""}`); process.exit(1); }
-          ' "$RUNNER_TEMP/build.json"
-
-      - name: Download the AAB and APK
-        if: env.BUILDER == 'expo'
-        env:
-          AAB_URL: ${{ steps.build.outputs.aab }}
-          APK_URL: ${{ steps.build.outputs.apk }}
-          VERSION: ${{ steps.build.outputs.version }}
-          CODE: ${{ steps.build.outputs.code }}
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/release"
-          mkdir -p "$out/aab" "$out/apk" "$out/unpack"
-          name="epe-lawa-${VERSION}-build${CODE}"
-          if [ -z "$AAB_URL" ]; then echo "::error::EAS returned no AAB link."; exit 1; fi
-          curl -fsSL --retry 3 -o "$out/aab/$name.aab" "$AAB_URL"
-          if [ -n "$APK_URL" ]; then
-            # The APK travels as a build artifact: a .tar.gz holding app-release.apk.
-            curl -fsSL --retry 3 -o "$out/apk.tar.gz" "$APK_URL"
-            tar -xzf "$out/apk.tar.gz" -C "$out/unpack"
-            apk=$(find "$out/unpack" -name '*.apk' | head -n 1)
-            if [ -z "$apk" ]; then echo "::error::The build artifact holds no APK."; exit 1; fi
-            cp "$apk" "$out/apk/$name.apk"
-          else
-            echo "::error::EAS returned no APK artifact link."; exit 1
-          fi
-          ls -l "$out/aab" "$out/apk"
-          echo "RELEASE_DIR=$out" >> "$GITHUB_ENV"
-
       - name: Check the Expo account and project
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -168,6 +110,36 @@ jobs:
           info=$(npx --yes eas-cli@latest project:info 2>&1 | grep -v '^npm warn' | tail -n 6 | tr '\n' ' ')
           echo "::notice title=Expo project::$info"
           exit 0
+
+      - name: Start the production builds on Expo (AAB + APK)
+        id: build
+        if: env.BUILDER == 'expo'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -uo pipefail
+          slug=$(node -p 'require("./app.json").expo.slug')
+          owner=$(node -p 'require("./app.json").expo.owner')
+          status=0
+          # production = signed AAB for Google Play (new build number each run);
+          # production-apk = signed APK to install on a phone (same upload key).
+          for profile in production production-apk; do
+            if npx --yes eas-cli@latest build --profile "$profile" --platform android \
+                 --non-interactive --no-wait --json > "$RUNNER_TEMP/$profile.json" 2> "$RUNNER_TEMP/$profile.err"; then
+              id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/$profile.json")
+              url="https://expo.dev/accounts/$owner/projects/$slug/builds/$id"
+              kind=$([ "$profile" = production ] && echo "AAB (Google Play)" || echo "APK (install on a phone)")
+              echo "::notice title=$kind build started on Expo::$url"
+              echo "- **$kind** — profile \`$profile\`: $url" >> "$GITHUB_STEP_SUMMARY"
+            else
+              reason=$({ grep -v '^npm warn' "$RUNNER_TEMP/$profile.err" || true; } | tail -c 2000 | tr '\r\n' '  ')
+              [ -n "${reason// /}" ] || reason="EAS exited without a message (check the Expo dashboard and the EXPO_TOKEN secret)."
+              echo "::error title=Expo did not accept the $profile build::$reason"
+              status=1
+            fi
+          done
+          echo "Builds continue on Expo; download them from the links above or expo.dev → Builds." >> "$GITHUB_STEP_SUMMARY"
+          exit $status
 
       - name: Free disk space for the Android build
         if: env.BUILDER == 'github'
@@ -224,6 +196,7 @@ jobs:
           echo "::notice title=Production build ready — version $version (build $code)::Signed with the upload key (SHA-256 $sha256)"
 
       - name: Upload the AAB (Google Play)
+        if: env.BUILDER == 'github'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: epe-lawa-production-aab
@@ -232,6 +205,7 @@ jobs:
           retention-days: 30
 
       - name: Upload the APK (install on a phone)
+        if: env.BUILDER == 'github'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: epe-lawa-production-apk
@@ -242,21 +216,17 @@ jobs:
       - name: Summary
         if: always()
         env:
-          BUILD_ID: ${{ steps.build.outputs.id || 'built on the GitHub runner' }}
-          VERSION: ${{ steps.build.outputs.version || steps.local.outputs.version }}
-          CODE: ${{ steps.build.outputs.code || steps.local.outputs.code }}
+          BUILD_ID: ${{ env.BUILDER == 'expo' && 'see the Expo links above' || 'built on the GitHub runner' }}
+          VERSION: ${{ steps.local.outputs.version }}
+          CODE: ${{ steps.local.outputs.code }}
           SHA256: ${{ steps.local.outputs.sha256 }}
           SHA1: ${{ steps.local.outputs.sha1 }}
-          AAB_URL: ${{ steps.build.outputs.aab }}
-          APK_URL: ${{ steps.build.outputs.apk }}
         run: |
           {
             echo "## Android production build"
             echo "- Profile: \`production-release\` (signed store build, not a preview)"
             echo "- Version: ${VERSION:-?} (build ${CODE:-?}) — commit \`$GITHUB_SHA\`"
             echo "- Builder: ${BUILDER} — ${BUILD_ID:-not started}"
-            [ -n "${AAB_URL:-}" ] && echo "- AAB (Google Play): $AAB_URL"
-            [ -n "${APK_URL:-}" ] && echo "- APK (.tar.gz from EAS): $APK_URL"
             [ -n "${SHA256:-}" ] && echo "- Upload key SHA-256: \`$SHA256\`" && echo "- Upload key SHA-1: \`$SHA1\`"
             echo "- GitHub artifacts: **epe-lawa-production-aab** and **epe-lawa-production-apk** (bottom of this page)."
             echo "- Installing this APK: uninstall any Play Store or preview copy first (different signature)."
