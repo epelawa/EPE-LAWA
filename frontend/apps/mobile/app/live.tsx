@@ -23,7 +23,7 @@ import { haptic } from "../src/lib/haptics";
 import { siteLink } from "../src/lib/config";
 import { CameraPlayer, LivePlayer } from "../src/features/live/live-player";
 import { LiveReplays } from "../src/features/live/replays";
-import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, playableAs, tickerRoute, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
+import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, playableAs, tickerRoute, useActiveTicker, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
 
 export default function LiveScreen() {
   const insets = useSafeAreaInsets();
@@ -36,7 +36,7 @@ export default function LiveScreen() {
   const [visible, setVisible] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const broadcast = live.data?.broadcast ?? null;
-  const ticker = live.data?.ticker ?? [];
+  const ticker = useActiveTicker(live.data?.ticker);
   const status = broadcast ? (isOverdue(broadcast.startedAt, broadcast.maxMinutes, now) ? "ended" : broadcast.status) : null;
 
   useEffect(() => {

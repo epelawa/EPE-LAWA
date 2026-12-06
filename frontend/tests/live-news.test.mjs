@@ -52,7 +52,12 @@ test("live news is realtime-driven and frugal with Cloudflare minutes", () => {
   assert.match(web, /HIDDEN_UNLOAD_MS/);
   assert.doesNotMatch(web, /setInterval\([^)]*fetch/);
   const bar = read("frontend/apps/main/components/live-news-bar.tsx");
-  assert.doesNotMatch(bar, /setInterval/);
+  // The bar is realtime-driven. Its only timer is a slow safety resync (every 3+ minutes,
+  // visible tabs only) so an open page catches up if a realtime event was missed.
+  const resync = (/const RESYNC_MS = ([0-9_ *]+);/.exec(bar)?.[1] ?? "0").split("*").reduce((total, part) => total * Number(part.trim().replaceAll("_", "")), 1);
+  assert.ok(resync >= 3 * 60_000, "the safety resync is slow");
+  assert.match(bar, /setInterval\(\(\) => \{\n\s*if \(document\.visibilityState === "visible"\) void load\(true\);\n\s*\}, RESYNC_MS\)/);
+  assert.equal((bar.match(/setInterval/g) ?? []).length, 1, "no other polling");
   assert.match(read("frontend/apps/main/lib/csp.ts"), /https:\/\/\*\.cloudflarestream\.com/);
 });
 

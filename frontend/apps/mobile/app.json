@@ -56,6 +56,16 @@
             {
               "scheme": "https",
               "host": "epelawa.com",
+              "pathPrefix": "/members/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/messages"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
               "pathPrefix": "/events"
             },
             {

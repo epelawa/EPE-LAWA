@@ -19,7 +19,7 @@ type DeviceState = "checking" | "check-error" | "disabled" | "unsupported" | "de
 
 export const OPEN_NOTIFICATIONS_EVENT = "ep-open-notifications";
 const KIND_LABEL: Record<string, string> = {
-  comment_reply: "Comment reply", forum_reply: "Forum reply", news_published: "Newsroom",
+  comment_reply: "Comment reply", forum_reply: "Forum reply", forum_mention: "Mention", member_follow: "New follower", direct_message: "Message", news_published: "Newsroom",
   radio_live: "Radio", moderation: "Moderation", order_status: "Account",
 };
 const TOPIC_COPY: Record<keyof PushTopics, { label: string; hint: string }> = {

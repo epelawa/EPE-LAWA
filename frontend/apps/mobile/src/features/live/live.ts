@@ -7,12 +7,12 @@
  * no extra connection. When the app returns to the foreground it reads once,
  * in case a change happened while the phone was asleep.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { rows, run, supabase } from "../../lib/supabase";
 import { readJson, writeJson } from "../../lib/storage";
-import { cleanTicker, LIVE_COLUMNS, LIVE_QUERY_KEY, LIVE_TOPIC, toBroadcast, type LiveRow, type LiveSnapshot } from "./core";
+import { activeTicker, cleanTicker, LIVE_COLUMNS, LIVE_QUERY_KEY, LIVE_TOPIC, nextTickerExpiry, toBroadcast, type LiveRow, type LiveSnapshot, type TickerLine } from "./core";
 
 export * from "./core";
 
@@ -29,7 +29,7 @@ export async function fetchLiveSnapshot(previous?: LiveSnapshot): Promise<LiveSn
   const now = new Date().toISOString();
   const [live, ticker] = await Promise.allSettled([
     run<LiveRow>("live_broadcasts", db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle() as unknown as PromiseLike<{ data: LiveRow | null; error: null }>),
-    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone").eq("active", true).or(`expires_at.is.null,expires_at.gt."${now}"`).order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>),
+    rows<unknown>("news_ticker", db.from("news_ticker").select("id,text,url,tone,expires_at").eq("active", true).or(`expires_at.is.null,expires_at.gt."${now}"`).order("created_at", { ascending: false }).limit(8) as unknown as PromiseLike<{ data: unknown[] | null; error: null }>),
   ]);
   if (live.status === "rejected" && (ticker.status === "rejected" || !previous)) throw live.reason;
   if (ticker.status === "rejected" && !previous) throw ticker.reason;
@@ -117,6 +117,25 @@ export function useLiveNews() {
   useEffect(() => retainLiveChannel(client), [client]);
 
   return query;
+}
+
+/**
+ * The ticker lines still in date. One timer for the next expiry (no polling), so a
+ * headline leaves open screens on time even when no fresh snapshot arrives.
+ */
+export function useActiveTicker(lines: readonly TickerLine[] | undefined): TickerLine[] {
+  const [now, setNow] = useState(() => Date.now());
+  const list = lines ?? [];
+  const key = list.map((line) => `${line.id}:${line.expiresAt ?? ""}`).join("|");
+  useEffect(() => {
+    // Measured from the last `now`, so a line that expired since then fires at once.
+    const next = nextTickerExpiry(list, now);
+    if (next === null) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(Math.max(0, next - Date.now()) + 250, 2_147_000_000));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key captures the lines
+  }, [key, now]);
+  return activeTicker(list, now);
 }
 
 function randomId(): string {

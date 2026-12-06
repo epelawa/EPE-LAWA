@@ -9,7 +9,7 @@ import { useRouter, type Href } from "expo-router";
 import { colors, radius, spacing } from "../../theme";
 import { AppText } from "../../components/ui/text";
 import { haptic } from "../../lib/haptics";
-import { tickerRoute, useLiveNews, type TickerLine } from "./live";
+import { tickerRoute, useActiveTicker, useLiveNews, type TickerLine } from "./live";
 
 function Ticker({ lines }: { lines: TickerLine[] }) {
   const router = useRouter();
@@ -69,7 +69,7 @@ function Ticker({ lines }: { lines: TickerLine[] }) {
 /** The breaking ticker (the on-air card itself is HomeLive, at the top of Home). */
 export function LiveStrip() {
   const { data } = useLiveNews();
-  const ticker = data?.ticker ?? [];
+  const ticker = useActiveTicker(data?.ticker);
   if (!ticker.length) return null;
   return (
     <View style={styles.wrap}>

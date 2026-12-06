@@ -108,12 +108,16 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
     set({ flushing: true });
     let sent = 0;
     const refused: string[] = [];
+    let squareChanged = false;
     try {
       while (get().items.length) {
         const item = get().items[0]!;
         const outcome = item.kind === "rpc" ? await sendRpc(item) : actionSender ? await actionSender(item) : "network";
         if (outcome === "network") break;
-        if (outcome === "sent") sent += 1;
+        if (outcome === "sent") {
+          sent += 1;
+          if (item.name === "forum_report_resolve" && item.args.p_action !== "dismiss") squareChanged = true;
+        }
         else refused.push(plain[item.name] ?? "change");
         const rest = get().items.slice(1);
         set({ items: rest });
@@ -122,6 +126,8 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
     } finally {
       set({ flushing: false });
     }
+    // A queued hide or restore changed the public Square: ask the website to rebuild its cached pages.
+    if (squareChanged && actionSender) void actionSender({ id: "forum-refresh", at: Date.now(), kind: "action", name: "forum.refresh", args: {} }).catch(() => undefined);
     if (refused.length) {
       showToast(`${refused.length} offline change${refused.length === 1 ? "" : "s"} could not be saved (${refused.join(", ")}). Someone may have decided it already.`, { icon: "alert-circle-outline", durationMs: 6000 });
     } else if (sent) {

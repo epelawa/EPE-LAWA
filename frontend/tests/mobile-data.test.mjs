@@ -230,6 +230,14 @@ test("App Links: website URLs open the matching app screen; others stay on the w
   assert.equal(resolveDeepLink("https://epelawa.com/events"), "/events");
   assert.equal(resolveDeepLink("https://evil.example/news/x"), null);
   assert.equal(resolveDeepLink("epelawa://past-shows"), "/past-shows");
+  // Member profiles and private messages (website and in-app scheme).
+  assert.equal(resolveDeepLink("https://epelawa.com/members/ade_ola"), "/member/ade_ola");
+  assert.equal(resolveDeepLink("epelawa://member/ade_ola"), "/member/ade_ola");
+  assert.equal(resolveDeepLink("https://epelawa.com/messages"), "/messages");
+  assert.equal(resolveDeepLink("https://epelawa.com/messages/2b7c0b52-7f0e-4a51-9b4e-3a3f8b8e9c11"), "/messages/2b7c0b52-7f0e-4a51-9b4e-3a3f8b8e9c11");
+  assert.equal(resolveDeepLink("https://epelawa.com/messages/not-a-conversation"), null);
+  assert.equal(resolveDeepLink("https://epelawa.com/members/bad%20name"), null);
+  assert.ok(APP_LINK_PATHS.includes("/members/*") && APP_LINK_PATHS.includes("/messages"), "profiles and messages are universal links");
   const intent = mobile("app/+native-intent.tsx");
   assert.match(intent, /auth\\\/callback/);
   assert.match(intent, /return "\/";/);
@@ -239,6 +247,7 @@ test("App Links: website URLs open the matching app screen; others stay on the w
   const hosts = filter.data.map((d) => d.host);
   assert.ok(hosts.every((h) => h === "epelawa.com"), "never www");
   assert.ok(filter.data.some((d) => d.pathPrefix === "/events"), "event pages are verified on Android");
+  assert.ok(filter.data.some((d) => d.pathPrefix === "/members/") && filter.data.some((d) => d.pathPrefix === "/messages"), "profiles and messages are verified on Android");
   assert.ok(APP_LINK_PATHS.includes("/events"), "event pages are included in iOS universal links");
   assert.ok(app.ios.associatedDomains.includes("applinks:epelawa.com"));
 });

@@ -116,6 +116,12 @@ export async function markNotificationsRead(): Promise<void> {
  */
 const NOTIFICATION_PREFERENCE_KEYS = [
   "in_app_news",
+  "in_app_forum",
+  "in_app_social",
+  "in_app_messages",
+  "push_forum",
+  "push_social",
+  "push_messages",
 ] as const;
 
 export async function updateNotificationPreferences(data: FormData): Promise<void> {

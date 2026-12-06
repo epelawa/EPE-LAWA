@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,7 +28,8 @@ import { openInApp } from "../../src/lib/browser";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
-import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, replyToThread, reportPost, toggleReaction, voteInPoll } from "../../src/features/community/queries";
+import { BODY_MAX, NOTE_MAX, deleteOwnPost, fetchPoll, fetchThreadBySlug, markThreadRead, reactToPost, replyToThread, reportPost, voteInPoll } from "../../src/features/community/queries";
+import { applyReaction, cleanHandle, EMPTY_REACTIONS, REACTION_KINDS, reactionTotal, topReactions, type ReactionKind, type ReactionSummary } from "../../src/features/community/social";
 import { buildQuote, pollPercents, safePosts, segmentBody, splitQuote, withDaySeparators, type ChatItem } from "../../src/features/community/chat";
 import { RowBoundary } from "../../src/components/ui/row-boundary";
 import { BLOCKS_QUERY_KEY, blockMember, markBlocked, rememberBlock, useBlockList } from "../../src/features/community/blocks";
@@ -73,10 +74,22 @@ function RichBody({ text, own, onMention }: { text: string; own: boolean; onMent
   );
 }
 
-function Heart({ count, onPress }: { count: number; onPress: () => void }) {
+function summaryOf(post: SquarePost): ReactionSummary {
+  return (post.reaction as ReactionSummary | undefined) ?? EMPTY_REACTIONS;
+}
+
+/**
+ * One reaction per member. Tap: 👍 (or take yours back). Long-press: choose
+ * 👍 ❤️ 😂 💡 😢 🙏. Shows the most used emojis and the total.
+ */
+function Heart({ count, summary, onPress, onPick }: { count: number; summary: ReactionSummary; onPress: () => void; onPick: () => void }) {
   const scale = useRef(new Animated.Value(1)).current;
+  const top = topReactions(summary);
+  const mine = summary.mine ? REACTION_KINDS.find((entry) => entry.kind === summary.mine) : null;
   return (
     <Pressable
+      onLongPress={() => { haptic.select(); onPick(); }}
+      delayLongPress={300}
       onPress={() => {
         haptic.tap();
         Animated.sequence([
@@ -87,11 +100,11 @@ function Heart({ count, onPress }: { count: number; onPress: () => void }) {
       }}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={`Appreciate this post, ${count} so far`}
-      style={styles.action}
+      accessibilityLabel={mine ? `You reacted ${mine.label}. ${count} reactions. Tap to remove, long-press to change` : `React to this post, ${count} so far. Long-press for more reactions`}
+      style={[styles.action, mine ? styles.reactedChip : null]}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
-        <Ionicons name={count > 0 ? "heart" : "heart-outline"} size={15} color={count > 0 ? colors.danger : colors.inkMuted} />
+        {top.length ? <AppText variant="caption">{top.join("")}</AppText> : <Ionicons name="heart-outline" size={15} color={colors.inkMuted} />}
       </Animated.View>
       {count > 0 ? (
         <AppText variant="caption" style={styles.bold}>
@@ -108,6 +121,8 @@ function Message({
   own,
   first,
   onReact,
+  onPick,
+  onAuthor,
   onLongPress,
   onMention,
 }: {
@@ -116,6 +131,8 @@ function Message({
   own: boolean;
   first: boolean;
   onReact: () => void;
+  onPick: () => void;
+  onAuthor: () => void;
   onLongPress: () => void;
   onMention: (handle: string) => void;
 }) {
@@ -134,10 +151,12 @@ function Message({
     return (
       <Pressable onLongPress={onLongPress} delayLongPress={350} style={[styles.post, styles.opening]} accessibilityHint="Long-press for more actions">
         <View style={styles.postHead}>
-          <Avatar name={post.author.name} uri={publicMediaUrl(post.author.avatar_key)} size={36} />
+          <Pressable onPress={onAuthor} disabled={!post.author.handle} accessibilityRole="link" accessibilityLabel={`${post.author.name}'s profile`}>
+            <Avatar name={post.author.name} uri={publicMediaUrl(post.author.avatar_key)} size={36} />
+          </Pressable>
           <View style={styles.flex}>
             <View style={styles.nameLine}>
-              <AppText variant="small" style={styles.bold} numberOfLines={1}>
+              <AppText variant="small" style={styles.bold} numberOfLines={1} onPress={post.author.handle ? onAuthor : undefined}>
                 {post.author.name}
               </AppText>
               {post.author.verified ? <Ionicons name="checkmark-circle" size={14} color={colors.cobalt} accessibilityLabel="Verified" /> : null}
@@ -151,7 +170,7 @@ function Message({
         </View>
         <RichBody text={post.body} own={false} onMention={onMention} />
         <View style={styles.actions}>
-          <Heart count={post.reactions} onPress={onReact} />
+          <Heart count={post.reactions} summary={summaryOf(post)} onPress={onReact} onPick={onPick} />
           <Pressable onPress={onLongPress} hitSlop={8} accessibilityRole="button" accessibilityLabel="More actions" style={styles.action}>
             <Ionicons name="ellipsis-horizontal" size={16} color={colors.inkMuted} />
           </Pressable>
@@ -172,11 +191,11 @@ function Message({
   }
   return (
     <View style={[styles.row, own && styles.rowOwn, grouped && styles.rowGrouped]}>
-      {!own ? <View style={styles.avatarSlot}>{grouped ? null : <Avatar name={post.author.name} uri={publicMediaUrl(post.author.avatar_key)} size={30} />}</View> : null}
+      {!own ? <View style={styles.avatarSlot}>{grouped ? null : <Pressable onPress={onAuthor} disabled={!post.author.handle} accessibilityRole="link" accessibilityLabel={`${post.author.name}'s profile`}><Avatar name={post.author.name} uri={publicMediaUrl(post.author.avatar_key)} size={30} /></Pressable>}</View> : null}
       <Pressable onLongPress={onLongPress} delayLongPress={300} style={[styles.bubble, own ? styles.bubbleOwn : styles.bubbleOther]} accessibilityHint="Long-press to reply, copy, share or report">
         {!own && !grouped ? (
           <View style={styles.nameLine}>
-            <AppText variant="caption" tone="accent" style={styles.bold} numberOfLines={1}>
+            <AppText variant="caption" tone="accent" style={styles.bold} numberOfLines={1} onPress={post.author.handle ? onAuthor : undefined}>
               {post.author.name}
             </AppText>
             {post.author.verified ? <Ionicons name="checkmark-circle" size={12} color={colors.cobalt} accessibilityLabel="Verified" /> : null}
@@ -190,7 +209,7 @@ function Message({
         </View>
       </Pressable>
       <View style={styles.sideHeart}>
-        <Heart count={post.reactions} onPress={onReact} />
+        <Heart count={post.reactions} summary={summaryOf(post)} onPress={onReact} onPick={onPick} />
       </View>
     </View>
   );
@@ -299,6 +318,7 @@ export default function ThreadScreen() {
   const session = useAuth((s) => s.session);
   const userId = session?.user.id ?? null;
   const gate = useAuthGate();
+  const router = useRouter();
   const listRef = useRef<FlatList<ChatItem>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nearBottom = useRef(true);
@@ -307,7 +327,7 @@ export default function ThreadScreen() {
   const [pending, setPending] = useState<Pending[]>([]);
   const [unseen, setUnseen] = useState(0);
   const [voting, setVoting] = useState<string | null>(null);
-  const liked = useRef(new Set<string>());
+  const [picking, setPicking] = useState<SquarePost | null>(null);
 
   const hydrate = useSquareStore((s) => s.hydrate);
   const drafts = useSquareStore((s) => s.drafts);
@@ -369,20 +389,17 @@ export default function ThreadScreen() {
     }
   };
 
+  const setPostReaction = (postId: string, summary: ReactionSummary) =>
+    client.setQueryData(["thread", slug], (old: typeof thread.data) =>
+      old ? { ...old, posts: safePosts(old.posts).map((p) => (p.id === postId ? { ...p, reaction: summary, reactions: reactionTotal(summary) } : p)) } : old,
+    );
   const react = useMutation({
-    mutationFn: (postId: string) => toggleReaction(postId),
-    onMutate: (postId) => {
-      const delta = liked.current.has(postId) ? -1 : 1;
-      if (delta > 0) liked.current.add(postId);
-      else liked.current.delete(postId);
-      client.setQueryData(["thread", slug], (old: typeof thread.data) =>
-        old ? { ...old, posts: safePosts(old.posts).map((p) => (p.id === postId ? { ...p, reactions: Math.max(0, p.reactions + delta) } : p)) } : old,
-      );
+    // `kind` null = tap: 👍, or take back whatever you reacted with.
+    mutationFn: ({ postId, kind }: { postId: string; kind: ReactionKind | null; current: ReactionSummary }) => reactToPost(postId, kind),
+    onMutate: ({ postId, kind, current }) => {
+      setPostReaction(postId, applyReaction(current, kind ?? current.mine ?? "support"));
     },
-    onSuccess: (count, postId) => {
-      if (count === null) return;
-      client.setQueryData(["thread", slug], (old: typeof thread.data) => (old ? { ...old, posts: safePosts(old.posts).map((p) => (p.id === postId ? { ...p, reactions: count } : p)) } : old));
-    },
+    onSuccess: (summary, { postId }) => setPostReaction(postId, summary),
     onError: (error) => {
       void client.invalidateQueries({ queryKey: ["thread", slug] });
       void showDialog({ title: "Couldn’t save that", message: errorMessage(error), icon: "alert-circle", tone: "danger" });
@@ -424,10 +441,21 @@ export default function ThreadScreen() {
     setDraft(buildQuote(post.author.name, post.body) + draft);
     setTimeout(() => inputRef.current?.focus(), 250);
   };
-  const mention = (handle: string) => {
-    if (!session || thread.data?.state !== "open") return;
-    setDraft(`${draft}${draft && !draft.endsWith(" ") ? " " : ""}${handle} `);
-    inputRef.current?.focus();
+  // Tapping an @mention opens that member's profile (as on the website).
+  const mention = (handle: string) => openMember(handle);
+  const openMember = (handle: string | null | undefined) => {
+    const clean = cleanHandle(handle);
+    if (clean) router.push(`/member/${clean}` as Href);
+  };
+  const tapReact = (post: SquarePost) => {
+    if (!gate(intent)) return;
+    const current = summaryOf(post);
+    react.mutate({ postId: post.id, kind: current.mine ? current.mine : "support", current });
+  };
+  const pick = (post: SquarePost, kind: ReactionKind) => {
+    setPicking(null);
+    haptic.tap();
+    react.mutate({ postId: post.id, kind, current: summaryOf(post) });
   };
   const share = () => {
     if (!thread.data) return;
@@ -519,9 +547,8 @@ export default function ThreadScreen() {
             ) : null}
             {opening ? (
               <RowBoundary name="thread-opening">
-                <Message post={opening} grouped={false} own={false} first onReact={() => {
-                    if (gate(intent)) react.mutate(opening.id);
-                  }} onLongPress={() => setActionsFor(opening)} onMention={mention} />
+                <Message post={opening} grouped={false} own={false} first onReact={() => tapReact(opening)} onPick={() => { if (gate(intent)) setPicking(opening); }}
+                  onAuthor={() => openMember(opening.author.handle)} onLongPress={() => setActionsFor(opening)} onMention={mention} />
               </RowBoundary>
             ) : null}
             {poll.data ? <PollCard poll={poll.data} open={open} signedIn={Boolean(session)} onVote={(id) => void vote(id)} voting={voting} onSignIn={() => gate(intent)} /> : null}
@@ -549,9 +576,9 @@ export default function ThreadScreen() {
                 grouped={item.grouped}
                 own={Boolean(userId && item.post.author_id === userId)}
                 first={false}
-                onReact={() => {
-                  if (gate(intent)) react.mutate(item.post.id);
-                }}
+                onReact={() => tapReact(item.post)}
+                onPick={() => { if (gate(intent)) setPicking(item.post); }}
+                onAuthor={() => openMember(item.post.author.handle)}
                 onLongPress={() => {
                   haptic.select();
                   setActionsFor(item.post);
@@ -652,8 +679,45 @@ export default function ThreadScreen() {
         )}
       </View>
 
+      <Sheet visible={Boolean(picking)} onClose={() => setPicking(null)} title="React" subtitle="One reaction per member. Tap yours again to remove it.">
+        <View style={styles.pickerRow}>
+          {REACTION_KINDS.map((entry) => {
+            const current = picking ? summaryOf(picking) : EMPTY_REACTIONS;
+            const chosen = current.mine === entry.kind;
+            return (
+              <Pressable key={entry.kind} onPress={() => picking && pick(picking, entry.kind)} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${entry.label}${current.counts[entry.kind] ? `, ${current.counts[entry.kind]}` : ""}`} style={({ pressed }) => [styles.pickerItem, chosen && styles.pickerChosen, pressed && styles.pressedSoft]}>
+                <AppText style={styles.pickerEmoji}>{entry.emoji}</AppText>
+                <AppText variant="caption">{current.counts[entry.kind] ? current.counts[entry.kind] : entry.label}</AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+
       <Sheet visible={Boolean(actionsFor)} onClose={() => setActionsFor(null)} title={actionsFor ? actionsFor.author.name : undefined} subtitle={actionsFor ? relativeTime(actionsFor.created_at) : undefined}>
         <View style={styles.sheetBody}>
+          {actionsFor && !actionsFor.removed && session ? (
+            <View style={styles.pickerRow}>
+              {REACTION_KINDS.map((entry) => (
+                <Pressable key={entry.kind} onPress={() => { const post = actionsFor; setActionsFor(null); if (post) pick(post, entry.kind); }} accessibilityRole="button" accessibilityLabel={`React ${entry.label}`} style={({ pressed }) => [styles.pickerItem, summaryOf(actionsFor).mine === entry.kind && styles.pickerChosen, pressed && styles.pressedSoft]}>
+                  <AppText style={styles.pickerEmoji}>{entry.emoji}</AppText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {actionsFor?.author.handle ? (
+            <Button
+              label={`View ${actionsFor.author.name}'s profile`}
+              icon="person-circle-outline"
+              variant="secondary"
+              fullWidth
+              onPress={() => {
+                const handle = actionsFor.author.handle;
+                setActionsFor(null);
+                openMember(handle);
+              }}
+            />
+          ) : null}
           {open ? (
             <Button
               label="Reply with quote"
@@ -788,6 +852,12 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   actions: { flexDirection: "row", gap: spacing.xl },
   action: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 28 },
+  reactedChip: { backgroundColor: colors.mist, borderRadius: radius.pill, paddingHorizontal: 6 },
+  pickerRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.sm, paddingVertical: spacing.sm },
+  pickerItem: { alignItems: "center", justifyContent: "center", minWidth: 48, minHeight: 56, paddingHorizontal: spacing.xs, borderRadius: radius.md, gap: 2 },
+  pickerChosen: { backgroundColor: colors.mist, borderWidth: 1, borderColor: colors.cobalt },
+  pickerEmoji: { fontSize: 26, lineHeight: 32 },
+  pressedSoft: { opacity: 0.7 },
   firstReply: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
   day: { alignSelf: "center", backgroundColor: colors.mist, paddingHorizontal: spacing.md, paddingVertical: 3, borderRadius: 10, marginVertical: spacing.md },
   dayText: { fontWeight: "700", color: colors.inkSoft },

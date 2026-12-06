@@ -287,6 +287,21 @@
     },
     {
       "path": "/admin/emails"
+    },
+    {
+      "path": "/forum/following"
+    },
+    {
+      "path": "/members/:handle"
+    },
+    {
+      "path": "/members/:handle/connections"
+    },
+    {
+      "path": "/messages"
+    },
+    {
+      "path": "/messages/:id"
     }
   ]
 }

@@ -12,7 +12,7 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 
 | Area | Status |
 |---|---|
-| App features (News, Radio, Square/forum, Directory, People, Map AI, Weather, Live News, Emergency, Saved, Account) | **Done and merged** (PRs up to #381) |
+| App features (News, Radio, Square/forum, Directory, People, Map AI, Weather, Live News, Emergency, Saved, Account) | **Done and merged** (PRs up to #394; member social + forum upgrade in the PR after it, §20) |
 | Typecheck, unit and node tests, CI | Green (4 node tests fail **only in the sandbox**: 300, 302–304) |
 | Target API level | **targetSdk 36** (Play requires 36 for new apps since 31 Aug 2026), minSdk 24, compileSdk 37 ✅ |
 | Account deletion in the app | ✅ Password members: password + type DELETE. **Google members (fixed this audit):** sign in again, then delete within 15 minutes |
@@ -20,17 +20,20 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | Privacy policy covers the Android app | ✅ Section 2.6 added to `https://epelawa.com/privacy` |
 | Permissions trimmed for Play policy | ✅ Storage, READ_MEDIA_*, SYSTEM_ALERT_WINDOW and **AD_ID blocked**. Image pickers use the system Photo Picker |
 | AI-generated content: users can report answers (Play AI policy) | ✅ "Report answer" flag on every Map AI answer (new in this audit) → admin › Map corrections |
-| UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them |
+| UGC reporting (Play UGC policy) | ✅ Forum posts can be reported (`forum_reports`); admin › Moderation › Forum reviews them. Members can **block** each other (Square, profiles and private messages) |
 | Upload key | ❌ **Yours to create** with `eas credentials` (section 2). None is stored in the repo or workspace |
 | Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
 | Live on Home, past-show downloads, Data usage + Data Saver, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
 | Android native Google sign-in | ⚠️ Native flow is implemented; this Firebase config has only the web OAuth client. Add upload-key and Play App Signing SHA-1 Android OAuth clients, refresh `google-services.json`, then install a new preview build (§§2, 16) |
-| Push notifications on Android (FCM V1) | ⚠️ Code is ready; **you must upload the FCM V1 key to EAS** (section 10) |
-| Website Firebase web-push vars | ⚠️ The 7 `NEXT_PUBLIC_FIREBASE_*` Vercel vars are still `REPLACE_ME` (section 11) |
-| Crash reporting | ⚠️ None (only an on-device crash guard). Optional; see section 14 |
+| Push notifications on Android (FCM V1) | ✅ FCM V1 key uploaded to EAS (you, Nov 2026). Confirm with a test push on the first build (section 10) |
+| Website Firebase web-push vars, Cloudflare Stream, R2 direct uploads | ✅ Set in Vercel by you (Nov 2026): Firebase web config, Stream subdomain/token, R2 CORS + `R2_DIRECT_UPLOADS=1` (section 11) |
+| Secret rotation | ✅ Done by you (Nov 2026). Repository secret scan: clean (section 11.1) |
+| Crash reporting | ✅ Built in: app crashes are reported to admin (no third-party SDK) |
 
-**Bottom line:** the code is ready for a Play **closed test**. What is left is accounts, signing, the store listing,
-the Play Console declarations, 14 days of closed testing with 12+ testers, and rotating and setting the secrets.
+**Bottom line:** the code is ready for a Play **closed test**. Secrets, Vercel settings, R2 and the FCM key are done.
+What is left is all yours: the Play Console account and app (§§1, 5), the store listing and declarations (§§7, 9),
+the first signed build (§4 — one workflow run gives the AAB **and** the APK), 14 days of closed testing with 12+
+testers (§8), and the phone checks (§§4, 19).
 
 ---
 
@@ -92,7 +95,11 @@ Pick one option:
 - **B. From GitHub:**
   1. [ ] Add the repository secret **`EXPO_TOKEN`**: expo.dev → Account → Access tokens → create; then GitHub → Settings → Secrets and variables → Actions.
   2. [ ] Create the GitHub environment **`epe-lawa-android-release`** with required reviewers (Settings → Environments).
-  3. [ ] Run **Actions → "Android release build" → Run workflow**, or push a tag `mobile-v1.0.0`.
+  3. [ ] Run **Actions → "Android release build" → Run workflow** on `main` (mode **single**, the default).
+     One EAS build (profile `production-release`) makes the **signed AAB** for Play and the **signed APK** for phones,
+     both version **1.0.0 (build 1)** and signed with the same upload key. The run summary lists both links; the APK
+     comes as a `.tar.gz` — unpack it to get `app-release.apk`. Mode **separate** runs the old two builds
+     (`production` + `production-apk`) if you ever need them apart. Pushing a tag `mobile-v1.0.0` also works (single mode).
 - **Preview APK for phones (no Play needed):** Actions → **android-preview** (manual), or `eas build -p android --profile preview`.
 
 Checks before you upload:
@@ -217,14 +224,14 @@ General answers:
 | Personal info → **Email address** | Yes | Optional (account) | Account management, Developer communications (only if subscribed) | Sign-in, account emails, newsletter only if confirmed |
 | Personal info → **User IDs** | Yes | Optional | Account management, App functionality | Account ID |
 | Location → **Precise location** | Yes, **processed ephemerally** | Optional (permission) | App functionality | Rounded to ~110 m on the phone and sent with a Map AI question; not stored with the account. Weather uses fixed places |
-| Messages → **Other in-app messages** | Yes | Optional | App functionality | Square posts and replies (public by design) |
+| Messages → **Other in-app messages** | Yes | Optional | App functionality | Square posts and replies (public by design) **and private member-to-member messages** (visible only to the two members; kept until deleted or the account is deleted) |
 | Photos and videos → **Photos** | Yes | Optional | App functionality | Profile picture and business logo you choose (Photo Picker) |
 | App activity → **Other user-generated content** | Yes | Optional | App functionality | Business submissions, reports, Map AI questions and answer reports |
-| App activity → **App interactions** | Yes | Optional | App functionality, Analytics | Reactions, poll votes, Live likes, thread read marks, article view counts |
+| App activity → **App interactions** | Yes | Optional | App functionality, Analytics | Reactions, poll votes, Live likes, thread read marks, thread follows, member follows, article and thread view counts |
 | Device or other IDs | Yes | Optional (alerts) | App functionality | Expo / FCM **push token** when alerts are turned on |
 | Audio → Voice or sound recordings | **No** | — | — | Voice questions are turned into text on the phone by Android's speech service; only the text reaches us (it is listed above as Map AI questions) |
 | Financial, Health, Contacts, Calendar, Files, Web history, SMS | **No** | — | — | — |
-| App info and performance → Crash logs / Diagnostics | **No** today | — | — | Change this if you add Sentry or Crashlytics (section 14) |
+| App info and performance → **Crash logs** | Yes | Not optional (automatic, release builds only) | App functionality (fixing bugs) | Built-in reporter: error line, trimmed stack, app version and screen; **no** name, email or account id. Sent to our own website (Admin → App problems), not a third party |
 
 Saved articles, reading history, streaks, recent searches and Map AI history stay **on the phone only**. They are not collected.
 
@@ -264,7 +271,7 @@ Final permission list in the release manifest:
 - [DONE] Users must accept Terms and Guidelines. Sign-in and sign-up link to Terms, and the Guidelines ban abuse.
 - [DONE] In-app **report** on forum posts → admin moderation queue.
 - [DONE] In-app **report** on AI (Map AI) answers → admin › Map corrections.
-- [ ] Recommended: a **"Block user"** option in Square. Not built; Play lists blocking as a best practice, and reviewers sometimes ask for it.
+- [DONE] **Block member** in the Square, on member profiles and in private messages (blocked members cannot message you and their posts are hidden for you). Account → Security → Blocked members to undo.
 - [ ] Moderate reports regularly (within 24 hours is a good target). Remove illegal or hateful content and suspend repeat offenders.
 
 ---
@@ -272,29 +279,31 @@ Final permission list in the release manifest:
 ## 10. Push notifications (FCM V1)  [YOU]
 
 - [DONE] `google-services.json` for `com.epelawa.mobile` is in `frontend/apps/mobile/` (a public client config, safe to commit). `app.config.js` also accepts an EAS file env `GOOGLE_SERVICES_JSON`.
-- [ ] Firebase Console → Project settings → **Service accounts** → *Generate new private key*. This gives you a JSON file. **Never commit it.**
-- [ ] `eas credentials -p android` → production → **Google Service Account → Manage your FCM V1 service account key** → upload that JSON.
-  Without this, Expo cannot deliver pushes to Android.
-- [ ] Test with a preview build: turn alerts on in the app → Admin → send a test push. Also try the Expo push tool (https://expo.dev/notifications) with your token.
-- [ ] Known small gap: the push token is not removed on sign-out (guest alerts keep working). Optional fix later.
+- [DONE] FCM V1 service-account key generated and uploaded to EAS (you, Nov 2026). Never commit the JSON.
+- [ ] Test on the first signed APK: turn alerts on in the app → Admin → send a test push. Also send yourself a private
+  message and follow yourself from a second account — both arrive as pushes (channel *Community*) and open the right screen.
+- [DONE] The push token is removed on sign-out (guest alerts keep working).
 
 ---
 
 ## 11. Secrets and environment variables  [YOU — do these first]
 
-### 11.1 Rotate the leaked or shared secrets (they have appeared in chats or files)
-- [ ] **Firebase Admin key** (id starting `932c40f…`): Firebase → Service accounts → delete that key → generate a new one.
+### 11.1 Rotate the leaked or shared secrets — ✅ done by you (Nov 2026)
+Kept for reference, in case a key is ever shared again:
+- [DONE] **Firebase Admin key** (id starting `932c40f…`): Firebase → Service accounts → delete that key → generate a new one.
   Update Vercel `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (update the existing vars; do not create duplicates).
-- [ ] **Google OAuth client secret** (client `471449644624-e046…`): Google Cloud → Credentials → reset the secret → paste it into **Supabase → Auth → Providers → Google**.
-- [ ] Supabase `service_role` / `sb_secret_…` key: rotate it if it was ever pasted anywhere, then update Vercel and GitHub secrets.
-- [ ] Any Resend, OpenRouter, Cloudflare or R2 key that was shared in chat: rotate it.
+- [DONE] **Google OAuth client secret** (client `471449644624-e046…`): Google Cloud → Credentials → reset the secret → paste it into **Supabase → Auth → Providers → Google**.
+- [DONE] Supabase `service_role` / `sb_secret_…` key: rotate it if it was ever pasted anywhere, then update Vercel and GitHub secrets.
+- [DONE] Any Resend, OpenRouter, Cloudflare or R2 key that was shared in chat: rotate it.
 
 ### 11.2 Vercel (project `prj_iCr02kZMXVOclp2cww6KDPcdimPM`)
-- [ ] Replace the **7 placeholder** values (currently `REPLACE_ME…`) with the real Firebase **web app** config (Firebase → Project settings → Your apps → Web app):
+- [DONE] Replace the **7 placeholder** values (were `REPLACE_ME…`) with the real Firebase **web app** config (Firebase → Project settings → Your apps → Web app):
   `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID` (`epelawa2026`), `_STORAGE_BUCKET`, `_MESSAGING_SENDER_ID` (`751874381073`), `_APP_ID`, `_VAPID_KEY` (Cloud Messaging → Web Push certificates).
   Then **redeploy**.
-- [ ] Admin app, for Live News: set `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` (required) and a Cloudflare API token with **Stream:Edit** (`CLOUDFLARE_STREAM_API_TOKEN`, or reuse `CLOUDFLARE_API_TOKEN`).
+- [DONE] Admin app, for Live News: set `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` (required) and a Cloudflare API token with **Stream:Edit** (`CLOUDFLARE_STREAM_API_TOKEN`, or reuse `CLOUDFLARE_API_TOKEN`).
 - [ ] Confirm the following are set for **Production**: `DATABASE_URL`, Supabase URL and keys, `RESEND_*`, `AI_KEYS_SECRET`, `OPENROUTER…`, `PUSH_DISPATCH_SECRET`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `EMAIL_HEALTH_TOKEN`, `RESEND_WEBHOOK_SECRET`, `BACKUP_*`. They were confirmed present in this audit.
+
+- [DONE] R2 direct uploads: bucket CORS for `https://epelawa.com`, the R2 S3 keys, and `R2_DIRECT_UPLOADS=1`.
 
 ### 11.3 GitHub repository secrets
 - [ ] `EXPO_TOKEN` (for the Android workflows).
@@ -318,9 +327,9 @@ Final permission list in the release manifest:
 
 ## 13. Launch-day runbook
 
-1. Rotate the secrets (11.1) → update Vercel (11.2) → redeploy the website.
-2. `eas credentials` → keystore + FCM V1 key (2, 10).
-3. `eas build -p android --profile production` → manual upload to **Internal testing** (5).
+1. ~~Rotate the secrets (11.1) → update Vercel (11.2)~~ ✅ done. ~~FCM V1 key (10)~~ ✅ done.
+2. `eas credentials` → keystore (2), if EAS has not made one yet.
+3. **Actions → Android release build → Run workflow** (single) → AAB + APK 1.0.0 (build 1) → install the APK on your phones → upload the AAB by hand to **Internal testing** (5).
 4. Complete **every App content item** (9) and the store listing (7).
 5. Promote the same build to **Closed testing** → 12–20 testers for **14 days** (8) → ship one update during the test.
 6. Apply for production → about 7 days → **staged rollout** → watch vitals and reviews.
@@ -330,12 +339,19 @@ Final permission list in the release manifest:
 
 ## 14. Open items / recommended (not Play blockers)
 
-- [ ] **Crash reporting** (Sentry `@sentry/react-native` or Firebase Crashlytics). If you add it, update the Data safety form (Crash logs, Diagnostics) and privacy section 4.
-- [ ] **Block user** in Square (see 9.12).
-- [ ] **Backup retention period:** the privacy policy does not say how long database backups are kept. Decide (for example 30 days) and add it.
-- [ ] Remove the push token on sign-out.
-- [ ] Offline fallbacks for Map AI routes; a cron job for the Live auto cut-off.
-- [ ] Live News review leftovers from the last PR: strict audit write before reporting success; the ticker bar resync while the page stays open; the race at the end of a broadcast; the admin page being slow when Cloudflare is down; expired headlines staying on open pages.
+- [DONE] **Crash reporting**, built in (no third-party SDK). The Data safety form lists Crash logs (§9.7).
+- [DONE] **Block member** (see 9.12).
+- [DONE] **Backup retention period** stated in the privacy policy.
+- [DONE] Remove the push token on sign-out.
+- [DONE] A cron job for the Live auto cut-off (`live_end_overdue`, audited as `live.ended` with reason `time_limit`).
+- [ ] Offline fallbacks for Map AI routes (nice to have).
+- [DONE] **Forum pages refresh after moderation:** hiding, restoring, locking, pinning or removing in admin (web and the phone's admin mode, including queued offline actions) refreshes the cached forum, category, thread and Following pages straight away.
+- [DONE] **Live News review leftovers**, all five:
+  - strict audit: going live, pausing, ending, recordings and replays are written to the audit log **before** success is reported (the action fails if the audit write fails);
+  - the ticker bar resyncs while a page stays open (on reconnect, every few minutes and when the tab comes back);
+  - the end-of-broadcast race: a stale "go live" / "end" from an older page is refused with a clear "this show changed — refresh" message;
+  - the admin Live page stays fast when Cloudflare is down (short timeouts; the page shows the saved state and a warning);
+  - expired headlines drop off open pages and the app at their end time, without a reload.
 - [ ] `allowBackup="true"` is kept so users keep settings when they change phones. Secure-store data (session tokens) is excluded by the backup rules, so this is fine for review.
 - [ ] Consider an organization developer account and a D-U-N-S number if EPE LAWA becomes a registered company.
 
@@ -408,7 +424,7 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 
 | Requirement | Status | Notes |
 |---|---|---|
-| Signed AAB | ⚙️ Manual | `eas build -p android --profile production` after you create your key (§2) |
+| Signed AAB + APK | ⚙️ Manual | One run of **Android release build** (single mode) makes both, 1.0.0 (build 1), same upload key (§4) |
 | Package name `com.epelawa.mobile` | ✅ Pass | Permanent once published |
 | Versioning | ✅ Pass | `version` 1.0.0 and `android.versionCode` 1 in app.json (`appVersionSource: local`); raised by hand for each release |
 | Target API 36 (required since 31 Aug 2026) | ✅ Pass | targetSdk 36, compileSdk 37, minSdk 24 |
@@ -417,11 +433,11 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 | Minimal permissions | ✅ Pass | §9.11. No new permissions: downloads use the app's private folder; the data meter needs none |
 | Background audio declaration | ⚙️ Manual | Foreground service: Media playback + video (§9.10). Now also covers offline past-show playback |
 | Privacy policy | ✅ Pass | `https://epelawa.com/privacy` (2.6 Android app) |
-| Data safety form | ⚙️ Manual | §9.7 unchanged: the data meter, downloads and Data Saver keep everything on the phone |
+| Data safety form | ⚙️ Manual | §9.7 — now includes **Crash logs** and **private messages** (updated for this release) |
 | In-app and web account deletion | ✅ Pass | §9.8 |
 | Content rating (IARC) | ⚙️ Manual | §9.4 (news, UGC, unrestricted internet, location sharing in Emergency) |
 | News app declaration | ⚙️ Manual | §9.6 |
-| UGC moderation | ✅ Pass / ⚠️ | Reports + admin queue. **Block user still missing** (recommended, §9.12) |
+| UGC moderation | ✅ Pass | Reports + admin queue, member blocking (§9.12). Private messages: block, mute, report via the member's posts; messages are never public |
 | Rights to broadcast and offer downloads | ⚠️ Manual | Live News and past shows are your own content: OK. Third-party music/clips inside a broadcast need licences before offering the download. Relaying Radio Lagos / Guts FM / Eagle FM at low bitrate needs each station's written permission |
 | Icon, feature graphic, screenshots, descriptions | ⚙️ Manual | §7. Add screenshots of Live on Home, Past shows and Data usage |
 | Reviewer login | ⚙️ Manual | App access (§9.2): a test member account; Google sign-in is optional |
@@ -433,9 +449,50 @@ Quality trade-off: WebP q45 at phone width is sharp on a phone screen; fine deta
 
 ---
 
+## 20. Member social and forum upgrade (this release)
+
+Website **and** app. Database: migrations `member_social_and_forum_upgrade`, `live_news_audit_complete` and `social_wipe_and_fk_indexes` (all applied to production).
+
+**Members**
+- [DONE] **Public profiles** — `epelawa.com/members/<username>` and the app's member screen: photo, bio, verified tick,
+  join date, followers / following / discussions / replies / answers, and their latest discussions. Names and photos in
+  the forum link to them.
+- [DONE] **Follow / unfollow**, follower and following lists (paged), and a "Follows you" label. A follow sends the
+  other member a notification (if they allow it).
+- [DONE] **Private messages** — inbox with unread counts, live conversation (new messages, edits and "Seen" arrive
+  instantly over private realtime channels, with a fallback refresh), edit within 24 hours, delete, mute, archive,
+  block. Push and in-app alerts for new messages respect mute and the notification settings.
+- [DONE] **Who can message me**: Everyone / People I follow / Nobody. Blocked members and members who opted out
+  cannot start a conversation; the reason is shown plainly.
+- [DONE] New notification settings: *Social* (follows, mentions) and *Messages*, in-app and push, on web and phone.
+- [DONE] App: Messages button with an unread dot on the Square tab; *Your public profile* and *Messages* in Account;
+  links `epelawa.com/members/<username>` and `/messages` open the app (App Links).
+
+**10 new forum features**
+1. [DONE] Six reactions (👍 ❤️ 😂 💡 😢 🙏), one per member — tap for 👍, long-press (app) or the picker (web) to choose.
+2. [DONE] Edit your own post, with an "edited" marker (staff keep the earlier versions).
+3. [DONE] Quote reply.
+4. [DONE] @mentions with a notification to the member mentioned.
+5. [DONE] Follow or mute a discussion, and a **Following** feed.
+6. [DONE] Mark solved: the starter (or staff) picks the answer; the thread shows *Solved* and the answer badge.
+7. [DONE] **Trending** sort.
+8. [DONE] View counts.
+9. [DONE] Member profile links from every byline.
+10. [DONE] Messages link with an unread badge in the member bar and dashboard.
+
+**Phone checks for the closed test** (with two accounts)
+- [ ] Follow each other → both get the follow alert; counts change on both profiles.
+- [ ] Send, edit and delete a message; the other phone updates without refreshing; "Seen" appears.
+- [ ] Set *Who can message me* → Nobody; the other account sees the explanation instead of the Message button.
+- [ ] Block from a profile → the conversation shows as blocked and cannot receive new messages.
+- [ ] React with each emoji, change it, take it back; the counts match on the website.
+- [ ] Tap a push for a message → the conversation opens.
+
+---
+
 ### Reference facts
 - Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)
 - Supabase project `igqmybuiovaxqmrteebd` · Firebase `epelawa2026` · Vercel team `team_ieJzsCiKtLUIFGGHZKTX9apW`
-- Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, versionCode from app.json, channel `production`), `production-apk` (signed APK, same numbers)
-- Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual, AAB)
+- Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, versionCode from app.json, channel `production`), **`production-release`** (one build: signed AAB + signed APK artifact), `production-apk` (signed APK, same numbers)
+- Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual; default single build → AAB + APK)
 - Play rules used here: target API 36 (from 31 Aug 2026); 16 KB pages for updates from 1 Feb 2027; 12 testers for 14 days for personal accounts created after 13 Nov 2023; developer verification rolling out in 2027.

@@ -207,6 +207,8 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "live.recording-delete": return result((await deleteRecording(form({ uid: str(body, "uid", 40) }))).status);
     case "alerts.send": return await sendAlert(body);
     case "support.reply": return await supportReply(body);
+    // The app moderates straight against Supabase; afterwards it asks for the cached Square pages to be rebuilt.
+    case "forum.refresh": refreshPublic("forum"); return { ok: true };
     case "danger.files":
     case "danger.backups":
     case "danger.news":

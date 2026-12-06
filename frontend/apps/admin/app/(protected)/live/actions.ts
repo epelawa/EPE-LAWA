@@ -5,7 +5,7 @@ import { refreshPublic } from "../../../lib/public-refresh";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import {
-  audioDownloadStatus, createAudioDownload, createCameraUpload, deleteRecordings, deleteVideo, ensureLiveInput, finishCameraUpload,
+  audioDownloadStatus, cloudflareLooksDown, createAudioDownload, createCameraUpload, deleteRecordings, deleteVideo, ensureLiveInput, finishCameraUpload,
   KEEP_DAYS, setInputEnabled, videoDetails, videoPlayback, whipUrl,
 } from "../../../lib/cloudflare-stream";
 import type { LiveResult } from "./live-status";
@@ -163,8 +163,13 @@ export async function endBroadcast(form: FormData): Promise<LiveResult> {
   const row = await load(db, id);
   if (!row || row.status === "ended") return await finish("stale");
   const endedAt = new Date().toISOString();
-  const { error } = await db.from("live_broadcasts").update({ status: "ended", ended_at: endedAt, paused_at: null }).eq("id", id).neq("status", "ended");
+  // Conditional on the status we read: if the automatic cut-off, a second tap or another
+  // staff member ended (or resumed) it in between, nothing matches and this request stops,
+  // so ingest shutdown and recording clean-up run exactly once, with one end time.
+  const { data: flipped, error } = await db.from("live_broadcasts").update({ status: "ended", ended_at: endedAt, paused_at: null })
+    .eq("id", id).eq("status", row.status).select("id");
   if (error) return await finish("failed");
+  if (!flipped?.length) return await finish("stale");
   if (!row.cf_input_uid) return await finish("ended");
   const off = await shutDownInput(db, row.cf_input_uid, id, row.created_at);
   if (!row.record) await deleteRecordings(row.cf_input_uid, await recordingWindowStart(db, row), endedAt);
@@ -442,7 +447,8 @@ export async function deleteRecording(form: FormData): Promise<LiveResult> {
 /** Called by the page: flips "processing" past shows to ready once Cloudflare finishes (max 3 checks per load). */
 export async function refreshDownloadStatuses(rows: Array<{ id: string; video_uid: string; status: string }>): Promise<void> {
   const pending = rows.filter((row) => row.status === "processing").slice(0, 3);
-  if (!pending.length) return;
+  // Cloudflare just failed: do not make the desk wait on it again (next load retries).
+  if (!pending.length || cloudflareLooksDown()) return;
   const db = await createStaffClient();
   if (!(await allowed(db))) return;
   await Promise.all(pending.map(async (row) => {

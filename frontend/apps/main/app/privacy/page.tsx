@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   const intake = process.env.ENQUIRY_INTAKE_ENABLED === "true";
   return (
     <InformationPage title="Privacy notice" description="How EPE LAWA collects, uses, stores and protects your personal information.">
-      <p className="legal-date"><strong>Last updated:</strong> 4 December 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 6 December 2026</p>
 
       <SitePageNote page="privacy" label="A note from EPE LAWA" />
 
@@ -25,6 +25,7 @@ export default function PrivacyPage() {
       <h3>2.1 Information you give us directly</h3>
       <p><strong>Member accounts.</strong> When you create an account we collect your email address, password (stored only as a cryptographic hash), display name and handle. Sign-in is handled by our own account service.</p>
       <p><strong>Community content.</strong> Comments, forum posts, discussion titles and other material you choose to publish, together with your display name and handle.</p>
+      <p><strong>Private messages, follows and reactions.</strong> If you message another member, we store the messages, when they were sent, edited or read, and your mute and archive choices, so the conversation works on the website and in the app. Only you and the other member can read a conversation; it is not public and our staff do not browse it. Edited messages keep only the new text, a message you delete has its text erased (a “message deleted” note stays), and the whole conversation is deleted when either of you deletes their account. You can choose who may message you (everyone, members you follow, or nobody) and block any member. When you follow a member or a discussion, react to a post or are mentioned, we store that link to show counts and to send the notifications you allow in your notification settings.</p>
       <p><strong>Contributions and submissions.</strong> History, tourism and business contributions you send for review, including any source notes, media and rights information you provide.</p>
       <p><strong>Enquiries.</strong> {intake ? "When you use the contact, advertising or correction forms we store your name, email address, phone numbers you choose to share, and your message, privately, for staff review." : "Contact and support forms are currently unavailable, so no message can be submitted through them."}</p>
       <p><strong>Support tickets.</strong> When you open a support ticket we store your name, email address, the topic you choose, a short title and every message in the conversation, together with the ticket's status, priority and an internal summary. You reach your ticket through a private link that we email to you; we keep only a scrambled (hashed) form of the secret in that link. Anyone who has the link can read and reply to the ticket, so keep it private.</p>

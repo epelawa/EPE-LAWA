@@ -43,7 +43,31 @@ export function playbackFor(config: Pick<StreamConfig, "subdomain">, uid: string
   };
 }
 
+/**
+ * Circuit breaker for page loads. When Cloudflare times out or answers 5xx, the
+ * desk's optional reads (recordings library, download checks) are skipped for a
+ * minute instead of making every reload wait out the timeouts again. Actions
+ * (go live, end, delete) still always try. Per server instance; best effort.
+ */
+const OUTAGE_PAUSE_MS = 60_000;
+let outageUntil = 0;
+
+export function cloudflareLooksDown(now = Date.now()): boolean {
+  return now < outageUntil;
+}
+
+function noteOutcome(status: number): void {
+  if (status === 0 || status >= 500) outageUntil = Date.now() + OUTAGE_PAUSE_MS;
+  else outageUntil = 0;
+}
+
 async function call<T>(config: StreamConfig, path: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<{ ok: true; result: T } | { ok: false; status: number }> {
+  const result = await rawCall<T>(config, path, init, timeoutMs);
+  noteOutcome(result.ok ? 200 : result.status);
+  return result;
+}
+
+async function rawCall<T>(config: StreamConfig, path: string, init: RequestInit, timeoutMs: number): Promise<{ ok: true; result: T } | { ok: false; status: number }> {
   try {
     const response = await fetch(`${API}/accounts/${encodeURIComponent(config.account)}/stream${path}`, {
       ...init,
@@ -283,6 +307,7 @@ function toLibraryVideo(video: RawVideo): LibraryVideo | null {
 export async function listLibrary(inputs: string[], known: string[]): Promise<{ state: "ready"; videos: LibraryVideo[] } | Unconfigured | Unavailable> {
   const config = streamConfig();
   if ("state" in config) return config;
+  if (cloudflareLooksDown()) return { state: "unavailable" };
   const start = new Date(Date.now() - (KEEP_DAYS + 1) * 86_400_000).toISOString();
   const result = await call<RawVideo[]>(config, `?asc=false&start=${encodeURIComponent(start)}`, {}, 4_000);
   if (!result.ok || !Array.isArray(result.result)) return { state: "unavailable" };

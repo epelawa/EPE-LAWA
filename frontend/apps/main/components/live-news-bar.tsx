@@ -3,12 +3,18 @@
 import Link from "./site-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { LiveSnapshot } from "../lib/live-news-shared";
+import { activeTickerLines, nextTickerExpiry, type LiveSnapshot } from "../lib/live-news-shared";
 import styles from "./live-news-bar.module.css";
 
 const REFRESH_GAP_MS = 60_000;
 /** Event-driven refreshes share a 10 s edge-cache bucket, so a crowd of open pages still costs ~one DB read. */
 const BUCKET_MS = 10_000;
+/**
+ * Resync while the page stays open and visible. Realtime is best effort (a sleeping
+ * phone or a proxy can drop the socket without telling us), and an idle bar opens no
+ * socket at all, so a light re-read of the edge-cached snapshot catches anything missed.
+ */
+const RESYNC_MS = 3 * 60_000;
 
 /**
  * Site-wide TV-style strip: a red LIVE badge when a broadcast is on air and the
@@ -23,6 +29,7 @@ export default function LiveNewsBar() {
   const pathname = usePathname();
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [expired, setExpired] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const last = useRef(0);
   const issued = useRef(0);
   const loadRef = useRef<(fresh: boolean) => Promise<void>>(async () => {});
@@ -49,13 +56,30 @@ export default function LiveNewsBar() {
       if (document.visibilityState === "visible") void load();
     };
     document.addEventListener("visibilitychange", onVisible);
+    const resync = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load(true);
+    }, RESYNC_MS);
     return () => {
       alive = false;
+      window.clearInterval(resync);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
-  const showing = Boolean(snapshot && (snapshot.broadcast || snapshot.ticker.length));
+  // Drop each headline at its expiry time (one timer for the next one, not a poll).
+  const expiryKey = snapshot?.ticker.map((line) => line.expiresAt ?? "").join("|") ?? "";
+  const tickerLines = snapshot?.ticker;
+  useEffect(() => {
+    // Measured from the last `now`, so a line that expired in the meantime goes at once.
+    const next = nextTickerExpiry(tickerLines ?? [], now);
+    if (next === null) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(0, next - Date.now()) + 250, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- expiryKey stands for the lines
+  }, [expiryKey, now]);
+  const lines = activeTickerLines(snapshot?.ticker ?? [], now);
+
+  const showing = Boolean(snapshot && (snapshot.broadcast || lines.length));
 
   // Realtime only while something is on screen (status / ticker / end events).
   useEffect(() => {
@@ -92,7 +116,6 @@ export default function LiveNewsBar() {
 
   if (!snapshot || pathname?.startsWith("/admin")) return null;
   const live = snapshot.broadcast && snapshot.broadcast.id !== expired && pathname !== "/live" ? snapshot.broadcast : null;
-  const lines = snapshot.ticker;
   if (!live && !lines.length) return null;
   const label = lines[0]?.tone === "update" ? "Update" : lines[0]?.tone === "live" ? "Live" : "Breaking";
 
