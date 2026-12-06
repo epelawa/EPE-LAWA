@@ -2,11 +2,14 @@
 
 import { useActionState, useState } from "react";
 import BrandedDialog from "../../../components/branded-dialog";
+import { useMember } from "../../../lib/use-member";
 import { submitBusinessClaim, type ClaimState } from "../claim-actions";
 
 const initialState: ClaimState = { status: "idle", message: "" };
 
-export default function ClaimBusinessModal({ businessId, slug, signedIn }: { businessId: string; slug: string; signedIn: boolean }) {
+export default function ClaimBusinessModal({ businessId, slug }: { businessId: string; slug: string }) {
+  // The profile page is cached for everyone, so sign-in is read in the browser.
+  const { signedIn } = useMember();
   const [state, action, pending] = useActionState(submitBusinessClaim, initialState);
   const [open, setOpen] = useState(false);
 

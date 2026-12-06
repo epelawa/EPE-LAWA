@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase";
 import { formRateAllowance, formRateMessage } from "../../lib/form-server";
 
@@ -32,7 +31,6 @@ export async function submitBusinessClaim(_prev: ClaimState, form: FormData): Pr
     return { status: "error", message: text };
   }
   if (slug) {
-    revalidatePath(`/business-directory/${slug}`);
     redirect(`/business-directory/${encodeURIComponent(slug)}?claim=sent`);
   }
   return { status: "success", message: "Your claim was sent to the team. They will verify your connection and confirm by email." };

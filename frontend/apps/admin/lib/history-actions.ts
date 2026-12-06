@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { adminRedirect as nextRedirect } from "./admin-redirect";
 import { createStaffClient } from "./supabase";
 import { adminHref } from "./admin-path";
@@ -65,7 +66,7 @@ export async function decideHistoryContribution(formData: FormData): Promise<voi
   }
 
   revalidatePath(adminHref("/itan-ilu-mi/review"));
-  revalidatePath("/itan-ilu-mi");
+  refreshPublic("history");
   return await staffRedirect(`/itan-ilu-mi/review?result=${resultError ? "stale" : "saved"}`);
 }
 

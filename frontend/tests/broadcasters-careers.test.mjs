@@ -80,13 +80,14 @@ test('the public careers page lists open jobs and applications submit through th
   assert.match(page, /pageMetadata\(\{\s*\n\s*title: "Careers"/);
   assert.match(page, /from\("open_job_postings"\)/);
   assert.match(page, /\.order\("published_at", \{ ascending: false \}\)/);
-  assert.match(page, /currentSubmitterHint\(\)/);
+  // Cached page: no per-visitor session read; the form reads sign-in in the browser.
+  assert.doesNotMatch(page, /currentSubmitterHint|getUser|cookies\(\)/);
   assert.match(page, /<ApplicationForm jobId=\{job\.id\}/);
 
   assert.match(form, /useActionState\(submitJobApplication/);
   assert.match(form, /<input type="hidden" name="job_id" value=\{jobId\} \/>/);
   assert.doesNotMatch(form, /HumanCheck/);
-  assert.match(form, /<GuestContactFields signedIn=\{signedIn\} accountEmail=\{accountEmail\} \/>/);
+  assert.match(form, /<GuestContactFields \/>/);
   assert.match(form, /<SubmitButton pendingLabel="Sending\u2026"/);
 
   assert.match(actions, /"use server";/);
@@ -96,7 +97,8 @@ test('the public careers page lists open jobs and applications submit through th
   assert.match(actions, /formAdminClient\(\)/);
   assert.match(actions, /\.eq\("status", "open"\)/, 'applications are only accepted while the job is open');
   assert.match(actions, /\.from\("job_applications"\)\.insert\(/);
-  assert.match(actions, /revalidatePath\("\/careers"\)/);
+  // Applications are private, so sending one never rebuilds the cached public careers page.
+  assert.doesNotMatch(actions, /revalidatePath/);
 
   assert.match(css, /\.list/);
   assert.match(css, /\.head/);
@@ -113,7 +115,7 @@ test('admin can manage the roster and jobs with the right capabilities', async (
     read('frontend/apps/admin/lib/capability-groups.ts'),
   ]);
 
-  assert.match(bcPage, /capability", "radio\.manage"/);
+  assert.match(bcPage, /p_capability: "radio\.manage"/, "has_capability counts roles as well as single grants");
   assert.match(bcPage, /rpc\("broadcaster_save"|from\("broadcasters"\)/);
   assert.match(bcActions, /uploadPhoto/);
   assert.match(bcActions, /media\/broadcasters\//);
@@ -122,7 +124,7 @@ test('admin can manage the roster and jobs with the right capabilities', async (
   assert.doesNotMatch(bcPage, /from "next\/image"/, 'remote photos render as plain img in admin too');
   assert.match(bcPage, /@next\/next\/no-img-element/);
 
-  assert.match(careersPage, /capability", "careers\.manage"/);
+  assert.match(careersPage, /p_capability: "careers\.manage"/, "has_capability counts roles as well as single grants");
   assert.match(careersPage, /from\("job_applications"\)/);
   assert.match(careersPage, /decideApplication/);
   assert.match(careersActions, /deadline-past/);

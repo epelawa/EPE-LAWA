@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { BellIcon } from "./icons";

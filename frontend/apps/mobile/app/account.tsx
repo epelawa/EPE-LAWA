@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, gradients, radius, spacing } from "../src/theme";
@@ -107,10 +107,13 @@ export default function AccountScreen() {
   const adminAccess = useAdminMode((s) => (s.userId === (session?.user.id ?? null) ? s.access : "unknown"));
   const startInAdmin = useAdminMode((s) => s.startInAdmin);
   const setStartInAdmin = useAdminMode((s) => s.setStartInAdmin);
-  // Staff only: re-check if launch could not (offline). Members never see the admin rows.
-  useEffect(() => {
-    if (session?.user.id) void useAdminMode.getState().check(session.user.id);
-  }, [session?.user.id]);
+  // Ask again every time Account opens: someone the owner just made staff gets the
+  // admin rows (and the "Open in admin mode" switch) without signing out.
+  // Members never see the admin rows.
+  const userId = session?.user.id ?? null;
+  useFocusEffect(useCallback(() => {
+    if (userId) void useAdminMode.getState().check(userId, { force: true });
+  }, [userId]));
   const notifications = useNotificationStore();
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);

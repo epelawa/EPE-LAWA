@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import StaffSiteHeader from "../../../admin/components/site-header";
-import { staffNavigation } from "../../../admin/lib/navigation";
+import { filterNavigationByCapabilities, staffNavigation } from "../../../admin/lib/navigation";
 import { createClient } from "../../../admin/lib/supabase";
 import "./admin-shell.css";
 import "../../../admin/app/staff-feedback.css";
@@ -14,14 +14,23 @@ export const metadata: Metadata = {
   alternates: { canonical: "/admin" },
 };
 
+/**
+ * The staff menu for this person: only the links their role opens (an Editor sees
+ * the newsroom, a Community manager events, map, history, tourism and Who is Who).
+ * If the capabilities cannot be read, only the dashboard is shown.
+ */
 async function navigationForRequest() {
   try {
     const db = await createClient();
-    const { data: canManageStaff, error } = await db.rpc("staff_roles_authorized");
-    return staffNavigation(!error && canManageStaff === true);
+    const [{ data: canManageStaff, error }, mine] = await Promise.all([
+      db.rpc("staff_roles_authorized"),
+      db.rpc("staff_my_capabilities"),
+    ]);
+    const capabilities = !mine.error && Array.isArray(mine.data) ? mine.data.filter((entry: unknown): entry is string => typeof entry === "string") : [];
+    return filterNavigationByCapabilities(staffNavigation(!error && canManageStaff === true), capabilities);
   } catch (error) {
     if (!(error instanceof Error) || error.message !== "Unauthorized") throw error;
-    return staffNavigation(false);
+    return filterNavigationByCapabilities(staffNavigation(false), []);
   }
 }
 

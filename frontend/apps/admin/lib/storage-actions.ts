@@ -16,7 +16,7 @@ const back = (result: string) => `${adminHref("/storage")}?result=${encodeURICom
 /** Same gate as the AI and Roles desks: only the primary administrators. */
 async function primaryAdmin() {
   const db = await createStaffClient();
-  const check = await db.rpc("staff_roles_authorized");
+  const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
   const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   return { userId: session?.user?.id ?? null };

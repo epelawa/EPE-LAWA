@@ -1,10 +1,12 @@
 import "../auth/auth.css";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import AccountShell from "../../components/account-shell";
 import { SignInForm } from "../auth/auth-forms";
 import { safeAuthNext } from "../../lib/safe-auth-next";
 
 export const metadata = { title: "Sign in" };
+// Strict per-visit script policy (lib/csp.ts): never cached as static HTML.
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string; next?: string | string[]; google_error?: string }> }) {
   const { reason, next, google_error: googleError } = await searchParams;

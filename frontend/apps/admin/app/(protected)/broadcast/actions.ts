@@ -37,7 +37,7 @@ export async function broadcast(form: FormData) {
   if (!title || title.length > 140 || !body || body.length > 1000 || form.get("confirm") !== "yes") throw new Error("Enter a message and confirm the audience.");
   if (!inApp && !push) return await redirect(adminHref("/broadcast?status=error&reason=channel"));
 
-  const authorized = await db.rpc("staff_roles_authorized");
+  const authorized = await db.rpc("staff_full_admin");
   if (authorized.error || authorized.data !== true) return await redirect(adminHref("/broadcast?status=error&reason=forbidden"));
 
   const link = cleanLink(String(form.get("url") ?? ""));

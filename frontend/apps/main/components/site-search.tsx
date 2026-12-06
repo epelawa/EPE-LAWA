@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SearchIcon } from "./icons";
 import { OPEN_SEARCH_EVENT, trapTabKey, type OpenSearchDetail } from "../lib/site-search-events";
@@ -56,6 +56,8 @@ export default function SiteSearch() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("all");
   const [status, setStatus] = useState<Status>("idle");
+  // True when the last search was refused because this network searched too often.
+  const [busy, setBusy] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
   const [total, setTotal] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -131,7 +133,8 @@ export default function SiteSearch() {
         const response = await fetch(`/api/search?${params.toString()}`, { signal: controller.signal, headers: { accept: "application/json" } });
         const data: { state?: string; total?: number; groups?: Group[] } = await response.json().catch(() => ({}));
         if (id !== requestRef.current) return;
-        if (!response.ok || data.state !== "ok" || !Array.isArray(data.groups)) { setStatus("error"); setGroups([]); setTotal(0); return; }
+        if (!response.ok || data.state !== "ok" || !Array.isArray(data.groups)) { setBusy(response.status === 429); setStatus("error"); setGroups([]); setTotal(0); return; }
+        setBusy(false);
         const answerTotal = typeof data.total === "number" ? data.total : 0;
         rememberAnswer(cacheKey, { at: Date.now(), total: answerTotal, groups: data.groups });
         setGroups(data.groups);
@@ -253,8 +256,8 @@ export default function SiteSearch() {
             {category !== "all" ? <button type="button" className="btn-secondary" onClick={() => setCategory("all")}>Search everything</button> : null}
           </div> : null}
           {status === "error" ? <div className={styles.state} role="alert">
-            <p className={styles.stateTitle}>Search is unavailable right now.</p>
-            <p className={styles.stateText}>Nothing is shown rather than a partial or guessed result.</p>
+            <p className={styles.stateTitle}>{busy ? "Too many searches from this network." : "Search is unavailable right now."}</p>
+            <p className={styles.stateText}>{busy ? "Please wait a few minutes, then try again." : "Nothing is shown rather than a partial or guessed result."}</p>
             <button type="button" className="btn-secondary" onClick={() => setAttempt((count) => count + 1)}>Try again</button>
           </div> : null}
           {status === "ok" ? groups.map((group) => <section key={group.key} className={styles.group} aria-labelledby={`${titleId}-${group.key}`}>

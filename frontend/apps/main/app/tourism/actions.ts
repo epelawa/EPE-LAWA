@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseTourismContribution } from "../../lib/tourism-contribution-input";
 import { formAdminClient, formRateAllowance } from "../../lib/form-server";
@@ -42,6 +41,5 @@ export async function submitTourismContribution(data: FormData) {
     redirect("/tourism?submission=error#contribute-title");
   }
 
-  revalidatePath("/tourism");
   redirect("/tourism?submission=sent#contribute-title");
 }

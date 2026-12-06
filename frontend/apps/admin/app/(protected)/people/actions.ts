@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
+import { uploadedFile } from "../../../lib/staged-upload";
 import { adminHref } from "../../../lib/admin-path";
 
 const val = (form: FormData, key: string) => {
@@ -15,7 +17,7 @@ const uuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
 
 async function finish(error?: string): Promise<never> {
   revalidatePath(adminHref("/people"));
-  revalidatePath("/who-is-who");
+  refreshPublic("people");
   return await redirect(adminHref(`/people${error ? `?error=${encodeURIComponent(error)}` : "?updated=1"}`));
 }
 
@@ -45,8 +47,9 @@ export async function savePerson(form: FormData): Promise<void> {
   }
 
   let portraitKey = val(form, "portrait_key") || null;
-  const portraitFile = form.get("portrait_file");
-  if (portraitFile instanceof File && portraitFile.size > 0) {
+  const portraitFile = await uploadedFile(form, "portrait_file");
+  if (portraitFile === "unreadable") return await finish("portrait-unreadable");
+  if (portraitFile) {
     if ((val(form, "portrait_alt") || "").length < 3) return await finish("portrait-alt-required");
     const uploaded = await uploadPortrait(portraitFile);
     if (uploaded.startsWith("portrait-")) return await finish(uploaded);

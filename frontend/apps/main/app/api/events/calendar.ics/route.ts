@@ -1,4 +1,4 @@
-import { createClient } from "../../../../lib/supabase";
+import { publicDb } from "../../../../lib/supabase-public";
 import { calendarFile, type CalendarEvent } from "../../../../lib/event-calendar";
 import { siteUrl } from "../../../../lib/site";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(): Promise<Response> {
   let events: CalendarEvent[] = [];
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("events")
       .select("id,slug,title,description,venue,starts_at,ends_at")

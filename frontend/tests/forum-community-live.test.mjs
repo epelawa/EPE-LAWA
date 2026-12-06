@@ -29,13 +29,18 @@ test('reading a thread pings the read API silently after a short dwell', async (
 
 test('the community home personalises, counts unread, searches, and floats the composer', async () => {
   const home = await read('frontend/apps/main/app/forum/page.tsx');
-  assert.match(home, /forum_unread_threads/);
-  assert.match(home, /unreadByCategory/);
+  // The page is shared (cached); the greeting and unread counts load in the browser.
+  const member = await read('frontend/apps/main/app/forum/forum-member.tsx');
+  assert.match(member, /forum_unread_threads/);
+  assert.match(member, /unreadByCategory/);
+  assert.match(home, /<ForumMemberProvider withProfile withCategories>/);
+  assert.match(home, /<ForumUnreadPill categoryId=\{category\.id\} \/>/);
   assert.match(home, /styles\.fab/);
   assert.match(home, /href="\/forum\/new"/);
   assert.match(home, /ilike\("title"/);
   assert.match(home, /No forum categories are available/);
-  assert.match(home, /styles\.welcome/);
+  assert.match(member, /styles\.welcome/);
+  assert.match(home, /<ForumWelcome \/>/);
   const css = await read('frontend/apps/main/app/forum/forum.module.css');
   assert.match(css, /\.unreadPill/);
   assert.match(css, /\.unreadDot/);

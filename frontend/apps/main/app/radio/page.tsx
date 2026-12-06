@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import RadioPlayer from "../../components/radio-player";
 import RadioListenButton from "../../components/radio-listen-button";
 import RadioSchedule, { type RadioScheduleSlot } from "../../components/radio-schedule";
@@ -8,10 +8,12 @@ import { ArrowRightIcon } from "../../components/icons";
 import styles from "./radio-page.module.css";
 import { pageMetadata } from "../../lib/metadata";
 import { PUBLIC_SCHEDULE_COLUMNS, publicScheduleSlot } from "../../lib/radio-schedule";
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { lagosNow, onAirSlotId } from "./programmes/on-air";
 
-export const dynamic = "force-dynamic";
+// Served from the CDN cache. "On air now" depends on the clock, so the page is rebuilt
+// at most once a minute (only when someone visits), and at once when the schedule changes.
+export const revalidate = 60;
 export const metadata: Metadata = pageMetadata({
   title: "EPE LAWA Radio",
   description: "The sound of Epe. Listen to Radio Lagos 107.5 FM, Guts FM 104.9 and Eagle FM 102.5 on EPE LAWA, see the programme guide in WAT and get on-air notifications.",
@@ -22,7 +24,7 @@ export default async function RadioPage() {
   let slots: RadioScheduleSlot[] = [];
   let unavailable = false;
   try {
-    const db = await createClient();
+    const db = publicDb();
     const { data, error } = await db.from("radio_schedule").select(PUBLIC_SCHEDULE_COLUMNS).eq("publication_status", "published").eq("programmes.publication_status", "published").eq("programmes.is_active", true).order("day_of_week").order("starts_at").limit(200);
     if (error) unavailable = true;
     else slots = (data ?? []).map(publicScheduleSlot);

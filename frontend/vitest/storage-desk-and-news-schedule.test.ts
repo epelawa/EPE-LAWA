@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { cleanNewsTimes, latestNewsSlot, newsDue, nextNewsSlot, storiesOwed } from "../apps/main/lib/ai/news-schedule";
-import { areaOf, cleanupCandidates, compressionSideFor, formatBytes, isImageObject, parseObjectPage, pieSlices, type StoredObject } from "../apps/admin/lib/storage-plan";
+import { areaOf, cleanupCandidates, compressionSideFor, formatBytes, isImageObject, parseObjectPage, pieSlices, stagedLeftovers, type StoredObject } from "../apps/admin/lib/storage-plan";
 import { compressImageToMaximum } from "../packages/image-optimizer/src/optimize";
 
 const at = (iso: string) => Date.parse(iso);
@@ -61,6 +61,19 @@ describe("storage cleanup keeps everything the site uses", () => {
   it("deletes only old, unreferenced site uploads — never backups, recent uploads or files of unknown age", () => {
     const keep = new Set(["media/covers/2026-11/used.webp"]);
     expect(cleanupCandidates(objects, keep, now).map((entry) => entry.key)).toEqual(["media/covers/2026-11/orphan.webp"]);
+  });
+
+  it("removes direct-upload copies only after a day, and nothing else under incoming/", () => {
+    const now = at("2026-11-27T12:00:00Z");
+    const id = "0b9f3c1e-2a4d-4c6b-8e7f-1a2b3c4d5e6f";
+    const objects: StoredObject[] = [
+      { key: `incoming/2026/11/${id}.webp`, size: 10, uploaded: "2026-11-25T12:00:00Z", contentType: "image/webp" },
+      { key: `incoming/2026/11/${id.replace("0b", "1c")}.webp`, size: 10, uploaded: "2026-11-27T11:00:00Z", contentType: "image/webp" },
+      { key: "incoming/notes.txt", size: 10, uploaded: "2026-11-01T00:00:00Z", contentType: "text/plain" },
+      { key: `incoming/2026/11/${id}.webp`.replace("incoming", "media"), size: 10, uploaded: "2026-11-01T00:00:00Z", contentType: "image/webp" },
+      { key: `incoming/2026/11/${id.replace("0b", "2d")}.webp`, size: 10, uploaded: null, contentType: "image/webp" },
+    ];
+    expect(stagedLeftovers(objects, now).map((object) => object.key)).toEqual([`incoming/2026/11/${id}.webp`]);
   });
 
   it("groups files by site area for the chart", () => {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import { PageFrame, PageIntro, Panel } from "../../../components/design-system";
 import ConfirmForm from "./confirm-form";
 export const metadata: Metadata = { title: "Confirm newsletter", robots: { index: false, follow: false }, referrer: "no-referrer" };

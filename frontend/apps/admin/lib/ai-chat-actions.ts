@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
+import { refreshPublic } from "./public-refresh";
 import { createStaffClient } from "./supabase";
 import { readAdminSessionFromCookies } from "./supabase-access";
 import { formAdminClient } from "../../main/lib/form-server";
@@ -35,7 +36,7 @@ type ArticleRow = { id: string; revision: number; published_version_id: string |
 
 async function primaryAdmin(): Promise<{ db: Staff; userId: string } | null> {
   const db = await createStaffClient();
-  const check = await db.rpc("staff_roles_authorized");
+  const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
   const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   const userId = session?.user?.id ?? null;
@@ -247,8 +248,8 @@ async function runSteps(db: Staff, steps: PlanStep[]): Promise<{ lines: string[]
   }
   if (steps.some((step) => step.type !== "reply_ticket" && step.type !== "set_ticket_status")) {
     revalidatePath(adminHref("/newsroom"));
-    revalidatePath("/news");
-    revalidatePath("/");
+    // Story pages are cached: refresh the homepage, the list and every story page.
+    refreshPublic("news");
   }
   if (steps.some((step) => step.type === "reply_ticket" || step.type === "set_ticket_status")) revalidatePath(adminHref("/support"));
   if (steps.some((step) => step.type === "delete_member")) revalidatePath(adminHref("/members"));

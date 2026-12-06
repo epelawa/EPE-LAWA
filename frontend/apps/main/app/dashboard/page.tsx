@@ -1,7 +1,7 @@
 import { AutoPager, SubmitButton } from "@epelawa/ui";
 import { NotificationSoundSettings } from "../../components/notification-sound";
 import NotificationLiveRefresh from "../../components/notification-live-refresh";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -50,7 +50,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-type DashboardSearchParams = { tab?: string; q?: string | string[]; category?: string | string[]; page?: string | string[]; after?: string | string[] };
+type DashboardSearchParams = { tab?: string; notice?: string; q?: string | string[]; category?: string | string[]; page?: string | string[]; after?: string | string[] };
 type NotificationRow = {
   id: string;
   kind: string;
@@ -198,7 +198,7 @@ function notificationStamp(value: string) {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : formatLagosDateTime(date.toISOString()) ?? "Date unavailable";
 }
 
-function DashboardNotifications({ notifications, error, preferences }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null }) {
+function DashboardNotifications({ notifications, error, preferences, busy = false }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null; busy?: boolean }) {
   const unread = notifications.filter((row) => !row.read_at).length;
   return <section className={`${styles.panel} ${styles.notificationsPanel}`} aria-labelledby="notifications-title">
     <header className={styles.notificationsHeading}>
@@ -208,6 +208,7 @@ function DashboardNotifications({ notifications, error, preferences }: { notific
       </div>
       {unread > 0 ? <form action={markNotificationsRead}><SubmitButton pendingLabel="Marking…" className="btn-secondary" useLegacyClasses>Mark all as read</SubmitButton></form> : <span className={styles.handle}>All read</span>}
     </header>
+    {busy ? <p className={styles.error} role="alert">Too many changes from this network in the last hour. Nothing was changed — please wait a while and try again.</p> : null}
     <NotificationSoundSettings />
     {preferences ? <NotificationPreferencesPanel preferences={preferences} /> : null}
     {error
@@ -382,7 +383,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
         </header> : null}
         {activeTab === "home" ? <DashboardHomeNews client={supabase} />
           : activeTab === "discover" ? <DashboardDiscoverNews client={supabase} query={query} category={category} page={page} />
-            : activeTab === "notifications" ? <DashboardNotifications notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: false, push_news: false, push_radio: false, push_comments: false, push_forum: false })} />
+            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: false, push_news: false, push_radio: false, push_comments: false, push_forum: false })} />
               : activeTab === "saved" ? <DashboardSaved /> : <div className={styles.grid}>
                 <section className={styles.panel} aria-labelledby="profile-title">
                   <div className={styles.profileIdentity}><span className={styles.profileAvatar} aria-hidden="true">{publicMediaUrl(profile.avatar_key) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={publicMediaUrl(profile.avatar_key) ?? ""} alt="" width={56} height={56} style={{ borderRadius: "inherit" }} /> : profile.display_name.trim().slice(0, 1).toUpperCase()}</span><div><h2 id="profile-title">{profile.display_name}</h2><span className={styles.handle}>@{profile.handle}</span>{profile.created_at ? <span className={styles.helper}>Member since {formatPublishedDate(profile.created_at)}</span> : null}</div></div>

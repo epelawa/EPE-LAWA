@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import AccountShell from "../../../components/account-shell";
 import AdminLoginForm from "../../../components/admin-login-form";
 import { safeAdminNextPath } from "../../../../admin/lib/admin-path";

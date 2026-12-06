@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import type { NavItem } from "../lib/navigation";
 import { MOBILE_GROUPS } from "../lib/mobile-navigation";
 import LanguageSwitch from "./language-switch";
+import { useSiteLanguage } from "../lib/use-site-language";
 import { type SiteLanguage, fullNavLabel, navGroupLabel, navLabel } from "../lib/i18n-messages";
 import { ArrowRightIcon, ArrowUpRightIcon } from "./icons";
 import { BrandLockup } from "./brand";
@@ -25,7 +26,9 @@ function isCurrent(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
 }
 
-export default function SiteHeader({ items, lang = "en" }: { items: NavItem[]; lang?: SiteLanguage }) {
+export default function SiteHeader({ items }: { items: NavItem[] }) {
+  // Cached pages render in English; the visitor's language is read in the browser.
+  const lang: SiteLanguage = useSiteLanguage();
   const pathname = usePathname() ?? "/";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(MOBILE_GROUPS[0]?.label ?? null);

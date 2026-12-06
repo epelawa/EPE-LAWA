@@ -11,6 +11,10 @@
  * gets a dashboard with only their sections. The same checks guard every admin
  * screen and every server action, so hiding a section is a convenience, never
  * the protection.
+ *
+ * A "no" is not kept for long: when the owner makes a member staff, the
+ * Account screen asks again each time it opens (and when the app comes back to
+ * the foreground), so the admin rows appear without signing out.
  */
 import { create } from "zustand";
 import { readJson, writeJson } from "../../lib/storage";
@@ -30,23 +34,35 @@ export type Capabilities = Partial<Record<AdminCapability, boolean>>;
 
 type Saved = { startInAdmin: boolean };
 
+/** How long an answer is trusted before asking the database again: a "no" briefly, a "yes" a little longer. */
+export const NO_ACCESS_RECHECK_MS = 60_000;
+export const ACCESS_RECHECK_MS = 5 * 60_000;
+
 type AdminModeStore = {
   loaded: boolean;
+  /** When the current answer was learned (ms); 0 before the first answer. */
+  checkedAt: number;
   /** Who the capabilities belong to; a different signed-in member re-checks. */
   userId: string | null;
   access: "unknown" | "yes" | "no";
   capabilities: Capabilities;
   startInAdmin: boolean;
   load: () => Promise<void>;
-  check: (userId: string | null) => Promise<boolean>;
+  /** force: ask the database even if a fresh answer is cached (Account screen, app resumed). */
+  check: (userId: string | null, options?: { force?: boolean }) => Promise<boolean>;
   setStartInAdmin: (on: boolean) => void;
   reset: () => void;
 };
 
-let inFlight: Promise<boolean> | null = null;
+// One check at a time per member: a check still running for someone who has since
+// signed out is never handed to (or saved for) the next member.
+let inFlight: { userId: string; promise: Promise<boolean> } | null = null;
+/** The member the latest check was for (null after sign-out or reset). */
+let currentMember: string | null = null;
 
 export const useAdminMode = create<AdminModeStore>((set, get) => ({
   loaded: false,
+  checkedAt: 0,
   userId: null,
   access: "unknown",
   capabilities: {},
@@ -56,14 +72,20 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
     const saved = await readJson<Partial<Saved>>(FILE, {});
     set({ loaded: true, startInAdmin: saved?.startInAdmin === true });
   },
-  check: async (userId) => {
+  check: async (userId, options) => {
+    currentMember = userId;
     if (!userId) {
-      set({ userId: null, access: "no", capabilities: {} });
+      set({ userId: null, access: "no", capabilities: {}, checkedAt: Date.now() });
       return false;
     }
-    if (get().userId === userId && get().access !== "unknown") return get().access === "yes";
-    if (inFlight) return await inFlight;
-    inFlight = (async () => {
+    const current = get();
+    const age = Date.now() - current.checkedAt;
+    const fresh = (current.access === "yes" && age < ACCESS_RECHECK_MS) || (current.access === "no" && age < NO_ACCESS_RECHECK_MS);
+    if (!options?.force && current.userId === userId && fresh) {
+      return current.access === "yes";
+    }
+    if (inFlight?.userId === userId) return await inFlight.promise;
+    const run = (async () => {
       try {
         const db = supabase();
         const capabilities: Capabilities = {};
@@ -79,23 +101,29 @@ export const useAdminMode = create<AdminModeStore>((set, get) => ({
         }
         // Any staff capability opens admin mode; each section checks its own.
         const allowed = Object.values(capabilities).some(Boolean);
-        set({ userId, access: allowed ? "yes" : "no", capabilities });
+        // Signed out or switched account meanwhile: the answer belongs to nobody on screen.
+        if (currentMember !== userId) return false;
+        set({ userId, access: allowed ? "yes" : "no", capabilities, checkedAt: Date.now() });
         return allowed;
       } catch {
         // Offline or a database hiccup: stay "unknown" so the next look tries again.
-        set({ userId, access: "unknown" });
+        if (currentMember === userId) set({ userId, access: "unknown", capabilities: {} });
         return false;
-      } finally {
-        inFlight = null;
       }
     })();
-    return await inFlight;
+    inFlight = { userId, promise: run };
+    // Cleared after the assignment above, even if the work failed straight away.
+    void run.finally(() => { if (inFlight?.promise === run) inFlight = null; });
+    return await run;
   },
   setStartInAdmin: (on) => {
     set({ startInAdmin: on });
     void writeJson(FILE, { startInAdmin: on } satisfies Saved);
   },
-  reset: () => set({ userId: null, access: "unknown", capabilities: {} }),
+  reset: () => {
+    currentMember = null;
+    set({ userId: null, access: "unknown", capabilities: {}, checkedAt: 0 });
+  },
 }));
 
 /** Full admins (owner, Super admin) can do everything; everyone else what their role covers. */

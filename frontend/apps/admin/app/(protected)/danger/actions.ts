@@ -1,5 +1,6 @@
 "use server";
 import "server-only";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -17,6 +18,8 @@ export async function runDangerAction(form: FormData) {
   } catch {
     outcome = { ok: false, message: "Something went wrong on the server. Nothing more was changed. Try again in a moment." };
   }
+  // Removing stories or data changes public pages everywhere.
+  if (outcome.ok && (action === "news" || action === "data" || action === "files")) refreshPublic("everything");
   const query = new URLSearchParams({ done: action, ok: outcome.ok ? "1" : "0", note: outcome.message.slice(0, 400) });
   return await redirect(adminHref(`/danger?${query.toString()}`));
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import type { Metadata } from "next";
 import { PageFrame, PageIntro, Panel } from "../../../components/design-system";
 import { RadioReminderSettings } from "../../../components/radio-reminder";

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
 import { createStaffClient } from "./supabase";
@@ -57,6 +58,8 @@ async function save(kind: "category" | "byline", formData: FormData): Promise<vo
   revalidatePath(adminHref("/newsroom/settings"));
   revalidatePath(adminHref("/newsroom/new"));
   revalidatePath(adminHref("/newsroom"));
+  // Bylines and categories show on story and author pages.
+  refreshPublic("news");
   return await destination(kind, "saved");
 }
 export async function saveNewsroomCategory(formData: FormData): Promise<void> {

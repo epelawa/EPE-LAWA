@@ -39,3 +39,37 @@
 @media (max-width: 720px) {
   .chartRow { grid-template-columns: 1fr; }
 }
+
+/* Photos not used anywhere: a compact grid of thumbnails with the file name under each. */
+.unplacedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unplacedItem {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.unplacedItem img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--ui-surface-muted, #eef2f8);
+}
+
+.unplacedName {
+  overflow: hidden;
+  font-size: 0.78rem;
+  color: var(--ui-muted, #5b6478);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

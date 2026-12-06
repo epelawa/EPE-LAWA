@@ -1,6 +1,5 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { deliverResendMessage, emailShell, outgoingMailConfig } from "../../lib/auth-mail-hook";
 import { CONTACT_EMAIL } from "../../lib/site-identity";
@@ -75,7 +74,6 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
       }, config);
       acknowledgementStatus = "accepted";
     } catch { console.error("Enquiry acknowledgement delivery unavailable."); }
-    revalidatePath("/support");
     return { status:"success", message:`Your ${meta.label} has been received. Your ticket number is ${ticket.reference}. Please keep it for reference. Our team will get back to you soon.`, ticket: ticket.reference, acknowledgement: acknowledgementStatus };
   } catch { return { status:"error", message:"We couldn't accept your enquiry. Please try again later." }; }
 }

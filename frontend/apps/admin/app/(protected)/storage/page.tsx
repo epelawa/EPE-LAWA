@@ -9,6 +9,8 @@ import { lagosExact } from "../../../lib/lagos-time";
 import { listBucket, type Inventory } from "../../../lib/storage-r2";
 import { AREA_LABELS, areaOf, formatBytes, pieSlices, R2_FREE_BYTES, SUPABASE_FREE_BYTES, type Slice } from "../../../lib/storage-plan";
 import { checkUnusedFiles, compressAllImages, removeUnusedFiles } from "../../../lib/storage-actions";
+import { UNPLACED_LIMIT } from "../../../lib/storage-jobs";
+import { publicMediaUrl } from "../../../../main/lib/media";
 import { formAdminClient } from "../../../../main/lib/form-server";
 import styles from "./storage.module.css";
 
@@ -20,7 +22,7 @@ export const maxDuration = 300;
 type Job = { id: string; kind: string; scope: string; status: string; progress: string | null; stats: Record<string, unknown>; started_at: string; finished_at: string | null };
 
 const messages: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
-  denied: { tone: "danger", text: "Only the primary administrators can clean or compress storage." },
+  denied: { tone: "danger", text: "Only the owner and Super admins can clean or compress storage." },
   failed: { tone: "danger", text: "The job could not be started. Try again." },
   busy: { tone: "warning", text: "Another storage job is still running. Wait for it to finish below." },
   confirm: { tone: "warning", text: "Removal was not confirmed, so nothing was deleted." },
@@ -57,10 +59,10 @@ function bucketTotal(inventory: Inventory): number {
 
 export default async function StoragePage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="Storage" description="Database and file storage." />
-      <EmptyPanel title={access.error ? "Access could not be verified" : "Primary administrators only"} description="Storage cleanup deletes files, so only the primary administrators can use it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title={access.error ? "Access could not be verified" : "Owner and Super admins only"} description="Storage cleanup deletes files, so only the owner and Super admins can use it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   const { result } = await searchParams;
@@ -207,6 +209,8 @@ export default async function StoragePage({ searchParams }: { searchParams: Prom
         </Panel>
       </div>
 
+      <UnplacedImages job={latestCheck ?? null} />
+
       <Panel className="ui-stack">
         <SectionHeading title="Storage jobs" description="Live progress of cleanups and compressions." />
         <LiveRefresh active={running} />
@@ -227,4 +231,38 @@ export default async function StoragePage({ searchParams }: { searchParams: Prom
       </Panel>
     </PageFrame>
   );
+}
+
+/**
+ * Photos that were uploaded but are not used on any page, from the latest check.
+ * Staff can open each one to decide whether to use it somewhere or let the
+ * cleanup remove it. Only the public bucket is shown (private files have no web address).
+ */
+function UnplacedImages({ job }: { job: Job | null }) {
+  const keys = job && Array.isArray(job.stats.unplaced_images) ? (job.stats.unplaced_images as unknown[]).filter((key): key is string => typeof key === "string") : null;
+  if (!job || keys === null) {
+    return <Panel className="ui-stack-sm">
+      <SectionHeading title="Photos not used anywhere" description="Press “Check what would go” above to list uploaded photos that no page uses." />
+    </Panel>;
+  }
+  const items = keys.map((key) => ({ key, url: publicMediaUrl(key) }));
+  return <Panel className="ui-stack-sm">
+    <SectionHeading title="Photos not used anywhere" description={`From the check on ${lagosExact(job.started_at)}. Open a photo to see it full size. Photos uploaded in the last 24 hours are never removed.`} />
+    {items.length === 0
+      ? <p className="ui-muted">Every uploaded photo is used on the site.</p>
+      : <>
+        <ul className={styles.unplacedGrid}>
+          {items.map((item) => <li key={item.key} className={styles.unplacedItem}>
+            {item.url
+              ? <a href={item.url} target="_blank" rel="noreferrer" title={item.key}>
+                <img src={`/api/media/thumb?key=${encodeURIComponent(item.key)}&w=320`} alt="" loading="lazy" width={160} height={120} />
+                <span className="sr-only">Open {item.key}</span>
+              </a>
+              : <span className="ui-meta">No web address</span>}
+            <span className={styles.unplacedName}>{item.key.split("/").pop()}</span>
+          </li>)}
+        </ul>
+        {keys.length >= UNPLACED_LIMIT ? <p className="ui-meta">Showing the newest {UNPLACED_LIMIT}. Remove unused files, then check again to see the rest.</p> : null}
+      </>}
+  </Panel>;
 }

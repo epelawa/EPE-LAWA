@@ -1,4 +1,4 @@
-import { createClient } from "./supabase";
+import { publicDb } from "./supabase-public";
 import { publishedNewsCover } from "./published-news-cover";
 import { loadEngagementMap } from "./article-engagement";
 
@@ -45,7 +45,7 @@ function creditedCover(row: PublishedStoryRow): StoryCover | null {
 /** Read only the verified public article projection; errors never masquerade as an empty newsroom. */
 export async function getLatestStories(limit = 3): Promise<PublicListResult<LatestStory>> {
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const count = Math.max(0, Math.min(Math.trunc(limit), 20));
     if (!count) return { state: "ok", items: [] };
     const columns = "id,slug,title,summary,published_at,is_breaking,breaking_until,category_label,author_name,cover_url,cover_alt";
@@ -80,7 +80,7 @@ export type HomeBreakingStory = { slug: string; title: string; published_at: str
 /** Breaking stories are independent of the latest-three list and may be older. */
 export async function getHomeBreakingStories(now: number): Promise<PublicListResult<HomeBreakingStory>> {
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const result = await supabase.from("published_articles").select("slug,title,published_at,breaking_until")
       .eq("is_breaking", true).gt("breaking_until", new Date(now).toISOString())
       .order("published_at", { ascending:false, nullsFirst:false }).order("slug", {ascending:true}).limit(20);

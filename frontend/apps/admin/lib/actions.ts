@@ -1,6 +1,7 @@
 "use server";
 import { articleTags, articleTagsError } from "./news-hashtags";
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "./public-refresh";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { after } from "next/server";
 import { createClient, createStaffClient } from "./supabase";
@@ -10,6 +11,7 @@ import { publicMediaUrl } from "../../main/lib/media";
 import { pushSenderReady } from "../../main/lib/web-push-send";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
 import { deleteMediaObject, mediaExtensionFor, putMediaObject } from "./media-r2";
+import { hasUploadedFile, STAGED_UNREADABLE_MESSAGE, uploadedFile } from "./staged-upload";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -80,9 +82,9 @@ const COVER_UPLOAD_ERRORS: Record<string, string> = {
   invalid: "An uploaded cover needs alt text, credit, a safe HTTPS source page and a license URL.",
   storage_failed: "The image could not be stored right now. Check your connection and try again.",
 };
-function coverUploadFile(formData: FormData): File | null {
-  const value = formData.get("coverUpload");
-  return value instanceof File && value.size > 0 && value.name.trim() !== "" ? value : null;
+/** The cover sent with the form, or the one the browser uploaded straight to storage. */
+function coverUploadFile(formData: FormData): Promise<File | null | "unreadable"> {
+  return uploadedFile(formData, "coverUpload");
 }
 type UploadedCoverMetadata = { state: "ok"; fields: CoverFields } | { state: "error"; message: string };
 function uploadedCoverMetadata(formData: FormData): UploadedCoverMetadata {
@@ -174,7 +176,7 @@ function coverFields(formData: FormData): CoverFields | null {
 }
 function invalidCover(formData: FormData): boolean {
   const linkedUrl = rawText(formData, "coverUrl");
-  const upload = coverUploadFile(formData);
+  const upload = hasUploadedFile(formData, "coverUpload");
   if (linkedUrl && upload) return true;
   if (upload) return uploadedCoverMetadata(formData).state === "error";
   return coverFields(formData) === null;
@@ -255,7 +257,8 @@ async function createArticleCore(formData: FormData): Promise<{ status: "error" 
   const tagError = articleTagsError(tagsRaw);
   if (tagError) return { status: "error", message: tagError };
   const tags = articleTags(tagsRaw);
-  const coverUpload = coverUploadFile(formData);
+  const coverUpload = await coverUploadFile(formData);
+  if (coverUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (coverUpload && rawText(formData, "coverUrl")) return { status: "error", message: "Choose only one cover source: a link or an upload, not both." };
   let cover: CoverFields | null = null;
   if (coverUpload) {
@@ -314,8 +317,7 @@ export async function createArticle(formData: FormData): Promise<void> {
     const supabase = await createStaffClient();
     const published = await autoPublishArticle(supabase, result.articleId);
     if (published) {
-      revalidatePath("/news");
-      revalidatePath("/");
+      refreshPublic("news");
       return await redirect(adminHref(`/newsroom/${result.articleId}?published=1`));
     }
     return await redirect(adminHref(`/newsroom/${result.articleId}?created=1`));
@@ -328,8 +330,7 @@ export async function createArticleWithFeedback(formData: FormData): Promise<{ s
   const supabase = await createStaffClient();
   const published = await autoPublishArticle(supabase, result.articleId);
   if (published) {
-    revalidatePath("/news");
-    revalidatePath("/");
+    refreshPublic("news");
   }
   return { ...result, published };
 }
@@ -345,7 +346,8 @@ async function saveDraftCore(formData: FormData): Promise<EditResult> {
   if (invalidCover(formData)) return { status: "error", message: "Check the cover source, alt text and credit details." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
-  const coverUpload = coverUploadFile(formData);
+  const coverUpload = await coverUploadFile(formData);
+  if (coverUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (coverUpload) {
     const stored = await storeCoverUpload(formData, coverUpload);
     if ("error" in stored) return { status: "error", message: stored.error };
@@ -407,7 +409,8 @@ async function reviseArticleCore(formData: FormData): Promise<EditResult> {
   if (invalidCover(formData)) return { status: "error", message: "Check the cover source, alt text and credit details." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
-  const revisionUpload = coverUploadFile(formData);
+  const revisionUpload = await coverUploadFile(formData);
+  if (revisionUpload === "unreadable") return { status: "error", message: STAGED_UNREADABLE_MESSAGE };
   if (revisionUpload) {
     const stored = await storeCoverUpload(formData, revisionUpload);
     if ("error" in stored) return { status: "error", message: stored.error };
@@ -450,8 +453,7 @@ async function publishAfterSave(result: EditResult, outcome: "saved" | "revised"
   const supabase = await createStaffClient();
   const published = await autoPublishArticle(supabase, result.articleId, result.revision);
   if (!published) return result;
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return { ...result, outcome: "published" };
 }
 
@@ -501,8 +503,7 @@ export async function publishAllDrafts(): Promise<void> {
     if (await autoPublishArticle(supabase, article.id, article.revision)) published += 1;
   }
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(`${adminHref("/newsroom")}?published=${published}`);
 }
 export async function unpublishArticle(formData: FormData): Promise<void> {
@@ -529,8 +530,7 @@ async function deleteArticleCore(formData: FormData): Promise<void> {
     return await fail(`/newsroom/${articleId}?error=delete`);
   }
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(adminHref("/newsroom?deleted=1"));
 }
 export async function deleteArticle(formData: FormData): Promise<void> {
@@ -566,8 +566,7 @@ async function articleTransition(
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
-  revalidatePath("/");
+  refreshPublic("news");
   return await redirect(adminHref(`/newsroom/${articleId}?${outcome}=1`));
 }
 
@@ -595,7 +594,7 @@ export async function setArticleBreaking(formData: FormData): Promise<void> {
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
   revalidatePath(adminHref("/newsroom"));
-  revalidatePath("/news");
+  refreshPublic("news");
   revalidatePath("/dashboard");
   return await redirect(adminHref(`/newsroom/${articleId}?breaking=1`));
 }
@@ -627,6 +626,6 @@ export async function saveArticleTags(formData: FormData): Promise<void> {
     return await fail(`/newsroom/${articleId}?error=tags`);
   }
   revalidatePath(adminHref(`/newsroom/${articleId}`));
-  revalidatePath("/news");
+  refreshPublic("news");
   return await redirect(adminHref(`/newsroom/${articleId}?tags=1`));
 }

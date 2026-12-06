@@ -1,4 +1,4 @@
-import { createClient } from "../../../../../lib/supabase";
+import { publicDb } from "../../../../../lib/supabase-public";
 import { calendarFile, type CalendarEvent } from "../../../../../lib/event-calendar";
 import { siteUrl } from "../../../../../lib/site";
 
@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 140) return new Response("Not found", { status: 404 });
   let event: CalendarEvent | null = null;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("events")
       .select("id,slug,title,description,venue,starts_at,ends_at")

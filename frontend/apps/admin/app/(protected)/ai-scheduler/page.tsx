@@ -28,7 +28,7 @@ type Run = { id: string; job: string; trigger: string; started_at: string; finis
 const messages: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
   saved: { tone: "success", text: "AI settings saved and recorded in AI processes." },
   failed: { tone: "danger", text: "The settings could not be saved. Check the values and try again." },
-  denied: { tone: "danger", text: "Only the primary administrators can change the AI." },
+  denied: { tone: "danger", text: "Only the owner and Super admins can change the AI." },
   "past-time": { tone: "warning", text: "Scheduled switch-on and shutdown times must be in the future." },
   window: { tone: "warning", text: "Daily working hours need a start and an end time that differ." },
   custom: { tone: "warning", text: "A custom value is outside its limits, so nothing was saved. The allowed range is shown under each field." },
@@ -57,10 +57,10 @@ function statusTone(status: string): "success" | "warning" | "danger" | "neutral
 
 export default async function AiSchedulerPage({ searchParams }: { searchParams: Promise<{ result?: string; summary?: string }> }) {
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="AI Scheduler" description="The EPE LAWA AI desk." />
-      <EmptyPanel title={access.error ? "Access could not be verified" : "Primary administrators only"} description="The AI can publish and send email on the site's behalf, so only the primary administrators can steer it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title={access.error ? "Access could not be verified" : "Owner and Super admins only"} description="The AI can publish and send email on the site's behalf, so only the owner and Super admins can steer it." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   const { result, summary } = await searchParams;

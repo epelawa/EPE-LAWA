@@ -32,8 +32,14 @@ test("saving a story scopes every write to the signed-in member", async () => {
   assert.match(action, /redirect\(`\/login\?next=/);
   assert.match(button, /name="intent"/);
   assert.match(button, /aria-pressed=\{saved\}/);
-  assert.match(article, /<SaveArticleButton[\s\S]*saved=\{saved\}/);
-  assert.match(article, /from\("saved_articles"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("article_id", article\.id\)/);
+  // Story pages are cached for everyone: the saved state comes from the private viewer read in the browser.
+  const controls = await read("frontend/apps/main/app/news/[slug]/reader-controls.tsx");
+  const viewer = await read("frontend/apps/main/app/api/news/[id]/viewer/route.ts");
+  assert.match(article, /<ArticleSaveControl articleId=\{article\.id\}/);
+  assert.match(controls, /<SaveArticleButton[\s\S]*saved=\{saved\}/);
+  assert.match(controls, /if \(!viewer\?\.signedIn\) return null/);
+  assert.match(viewer, /from\("saved_articles"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("article_id", id\)/);
+  assert.match(viewer, /"Cache-Control": "private, no-store, max-age=0"/);
   assert.match(page, /from\("saved_articles"\)/);
   assert.doesNotMatch(page, /Saving isn’t available yet/);
 });

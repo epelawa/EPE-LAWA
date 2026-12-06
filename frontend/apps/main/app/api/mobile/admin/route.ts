@@ -1,4 +1,5 @@
 import { createStaffClient, runWithStaffToken } from "../../../../../admin/lib/supabase";
+import { refreshPublic } from "../../../../lib/public-refresh";
 import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
 import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
 import {
@@ -122,8 +123,8 @@ async function sendAlert(body: Record<string, unknown>) {
   const push = body.push === true;
   if (!title || title.length > 140 || !text || text.length > 1000) return { ok: false, message: "Write a title (up to 140 characters) and a message (up to 1,000)." };
   if (!inApp && !push) return { ok: false, message: "Choose at least one way to send it." };
-  const authorized = await db.rpc("staff_roles_authorized");
-  if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a role administrator can message everyone." };
+  const authorized = await db.rpc("staff_full_admin");
+  if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a Super admin can message everyone." };
   const link = cleanAppLink(str(body, "url", 400));
   let members = -1;
   if (inApp) {
@@ -210,7 +211,13 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "danger.backups":
     case "danger.news":
     case "danger.data":
-      return await runDanger(await createStaffClient(), action.slice("danger.".length) as DangerAction, body.confirm);
+    {
+      const danger = action.slice("danger.".length) as DangerAction;
+      const outcome = await runDanger(await createStaffClient(), danger, body.confirm);
+      // Same as the website button: removing stories or data changes cached public pages everywhere.
+      if (outcome.ok && danger !== "backups") refreshPublic("everything");
+      return outcome;
+    }
   }
 }
 

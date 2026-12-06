@@ -6,11 +6,16 @@ const root = new URL('../../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
 test('News comments are rendered from published article scope with anonymous member identity', async () => {
-  const [page, component, migration] = await Promise.all([
+  const [page, thread, view, migration] = await Promise.all([
     read('frontend/apps/main/app/news/[slug]/page.tsx'),
     read('frontend/apps/main/app/news/comment-thread.tsx'),
+    read('frontend/apps/main/app/news/comment-thread-view.tsx'),
     read('backend/supabase/migrations/20261107213000_news_comment_workflow.sql'),
   ]);
+  // The public part renders with the cached story page (no session); the reader's own state is read in the browser.
+  assert.doesNotMatch(thread, /createClient|getUser|cookies\(\)|readGuestKey/);
+  assert.match(view, /useArticleViewer\(\)/);
+  const component = `${thread}\n${view}`;
   assert.match(page, /CommentThread articleId=\{article\.id\}/);
   assert.match(page, /"id,slug,title/);
   assert.match(component, /Community member/);

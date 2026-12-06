@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../components/site-link";
 import OpenSearchButton from "../components/open-search-button";
 import FocusedPageControls from "../components/focused-page-controls";
 import { EmptyPanel, PageFrame, PageIntro } from "../components/design-system";

@@ -24,8 +24,8 @@ function statusLine(query: Search): { tone: "ok" | "error"; text: string } | nul
 export default async function BroadcastPage({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams;
   const db = await createStaffClient();
-  const { data, error } = await db.rpc("staff_roles_authorized");
-  if (error || data !== true) return <PageFrame><PageIntro title="Broadcast" description="Restricted to the primary administrator." /></PageFrame>;
+  const { data, error } = await db.rpc("staff_full_admin");
+  if (error || data !== true) return <PageFrame><PageIntro title="Broadcast" description="For the owner and Super admins." /></PageFrame>;
   const line = statusLine(query);
   return (
     <PageFrame>

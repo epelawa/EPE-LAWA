@@ -49,7 +49,8 @@ export function cleanAppLink(raw: string): string | undefined {
  * the website actions check again). Owner-only actions check staff_roles_authorized.
  */
 export function capabilityFor(action: MobileAdminAction): "owner" | "admin.access" | "moderation.review" {
-  if (action.startsWith("danger.") || action === "alerts.send") return "owner";
+  // The danger zone is the owner's; alerts to everyone match the website's Broadcast desk (owner and Super admins).
+  if (action.startsWith("danger.")) return "owner";
   if (action === "support.reply") return "moderation.review";
   return "admin.access";
 }

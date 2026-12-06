@@ -1,7 +1,7 @@
 /**
  * Admin mode → Alert everyone. One message to all members: a push alert to every
  * phone and browser with news alerts on, an in-app message in their inbox, or both.
- * Only the owner or a role administrator can send (checked by the server).
+ * The owner and Super admins can send (checked by the server).
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ import { AdminGate, AdminScreen, Banner, Card, Meta, Section, ToggleRow, type To
 
 export default function AdminAlerts() {
   return (
-    <AdminGate capability="staff.roles.manage">
+    <AdminGate capability="admin.access">
       <Alerts />
     </AdminGate>
   );

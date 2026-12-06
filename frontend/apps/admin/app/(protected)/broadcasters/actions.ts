@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { createStaffClient } from "../../../lib/supabase";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
+import { uploadedFile } from "../../../lib/staged-upload";
 import { adminHref } from "../../../lib/admin-path";
 
 const val = (form: FormData, key: string) => {
@@ -13,7 +15,7 @@ const val = (form: FormData, key: string) => {
 
 async function finish(error?: string): Promise<never> {
   revalidatePath(adminHref("/broadcasters"));
-  revalidatePath("/broadcasters");
+  refreshPublic("broadcasters");
   return await redirect(adminHref(`/broadcasters${error ? `?error=${encodeURIComponent(error)}` : "?updated=1"}`));
 }
 
@@ -45,8 +47,9 @@ export async function saveBroadcaster(form: FormData): Promise<void> {
   if (id && !Number.isSafeInteger(revision)) return await finish("invalid");
 
   let photoKey = val(form, "photo_key") || null;
-  const photoFile = form.get("photo_file");
-  if (photoFile instanceof File && photoFile.size > 0) {
+  const photoFile = await uploadedFile(form, "photo_file");
+  if (photoFile === "unreadable") return await finish("photo-unreadable");
+  if (photoFile) {
     if (photoAlt.length < 3) return await finish("photo-alt-required");
     const uploaded = await uploadPhoto(photoFile);
     if (uploaded.startsWith("photo-")) return await finish(uploaded);

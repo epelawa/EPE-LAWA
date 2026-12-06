@@ -18,7 +18,7 @@ type Message = { id: string; role: "admin" | "ai"; content: string; action_id: s
 type Action = { id: string; status: string; needs_confirm: boolean; created_at: string };
 
 const RESULTS: Record<string, { tone: "neutral" | "success" | "warning" | "danger"; text: string }> = {
-  denied: { tone: "danger", text: "Only the primary administrators can use the AI chat." },
+  denied: { tone: "danger", text: "Only the owner and Super admins can use the AI chat." },
   empty: { tone: "warning", text: "Type an instruction or a question first." },
   unavailable: { tone: "danger", text: "The AI chat is unavailable right now (server key missing). Nothing was changed." },
   stale: { tone: "warning", text: "That plan was already confirmed, cancelled or expired." },
@@ -47,13 +47,13 @@ function contentLines(content: string) {
   });
 }
 
-/** Admin ↔ AI chat (owner brief, turn 26): primary administrators only, Epe Division content only. */
+/** Admin ↔ AI chat (owner brief, turn 26): owner and Super admins only, Epe Division content only. */
 export default async function AiChatPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="AI chat" description="Talk to the AI about articles and support tickets." />
-      <EmptyPanel title={access.error ? "Access could not be verified" : "Primary administrators only"} description="The AI chat is restricted to the primary administrators." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title={access.error ? "Access could not be verified" : "Owner and Super admins only"} description="The AI chat is for the owner and Super admins." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   const { result } = await searchParams;

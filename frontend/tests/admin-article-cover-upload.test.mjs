@@ -22,12 +22,12 @@ test('Server actions store uploaded covers in R2 and register them in the media 
 test('Only one cover source is accepted and every path handles uploads', async () => {
   const source = await readFile(actions, 'utf8');
   assert.match(source, /Choose only one cover source: a link or an upload, not both\./);
-  assert.match(source, /invalidCover[\s\S]*?coverUploadFile/);
+  assert.match(source, /invalidCover[\s\S]*?hasUploadedFile\(formData, "coverUpload"\)/);
   for (const rpc of ['article_create_with_cover', 'article_draft_update_with_cover', 'article_revise_with_cover']) {
     assert.match(source, new RegExp(rpc));
   }
-  const uploadWiring = source.match(/coverUploadFile\(formData\)/g) ?? [];
-  assert.ok(uploadWiring.length >= 4, 'upload plumbbed through create, draft and revise paths');
+  const uploadWiring = source.match(/await coverUploadFile\(formData\)/g) ?? [];
+  assert.ok(uploadWiring.length >= 3, 'upload plumbed through create, draft and revise paths');
 });
 
 test('Cover fields offer device upload only when R2 is configured and keep honest fallback copy', async () => {

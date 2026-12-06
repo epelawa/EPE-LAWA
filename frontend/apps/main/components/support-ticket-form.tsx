@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useId, useState } from "react";
-import Link from "next/link";
+import Link from "./site-link";
 import { openSupportTicket, findSupportTicket, type TicketFormState, type ReplyState } from "../app/support/actions";
 import { SUPPORT_CATEGORIES } from "../lib/support/rules";
 import { pushToast } from "./toast";

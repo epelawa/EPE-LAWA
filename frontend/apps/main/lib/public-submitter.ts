@@ -97,17 +97,6 @@ export async function resolvePublicSubmitter(f: FormData): Promise<SubmitterResu
   return { ok: true, submitter: { userId: null, memberId: null, name: formName, email: formEmail, guest: true } };
 }
 
-/** Lightweight read used by pages to decide whether to show name/email fields. */
-export async function currentSubmitterHint(): Promise<{ signedIn: boolean; email: string | null }> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    return { signedIn: Boolean(data.user), email: data.user?.email ?? null };
-  } catch {
-    return { signedIn: false, email: null };
-  }
-}
-
 export function randomSlugSuffix(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, "0")).join("");
 }

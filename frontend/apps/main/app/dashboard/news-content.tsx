@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../components/site-link";
 import type { createClient } from "../../lib/supabase";
 import { formatPublishedDate } from "../../lib/dates";
 import { publishedNewsCover } from "../../lib/published-news-cover";

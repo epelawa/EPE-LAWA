@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./site-link";
 import { controlError } from "@epelawa/ui";
 import { submitEnquiry, type EnquiryState } from "../app/enquiry/actions";
 import { pushToast } from "./toast";

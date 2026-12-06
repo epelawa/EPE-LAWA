@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../components/site-link";
 import AccountShell from "../../../components/account-shell";
 
 export const metadata = { title: "All set", robots: { index: false, follow: false } };

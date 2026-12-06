@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { subscribeLiveHome, type LiveHomePayload } from "../lib/live-home-feed";
 import styles from "./home-live-pill.module.css";
 
-type LatestPayload = { latest?: { state?: string; items?: { slug: string; publishedAt: string | null }[] } };
-
-const POLL_MS = 30_000;
 
 /**
  * Live news: when stories publish while someone is reading, the list updates
@@ -23,7 +21,6 @@ export default function HomeLivePill({ since, label = "story" }: { since: number
 
   useEffect(() => {
     let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
     let hideNote: ReturnType<typeof setTimeout>;
 
     const typing = () => {
@@ -55,39 +52,27 @@ export default function HomeLivePill({ since, label = "story" }: { since: number
       hideNote = setTimeout(() => setAdded(0), 8000);
     };
 
-    const poll = async () => {
-      if (document.visibilityState === "visible") {
-        try {
-          const response = await fetch("/api/live/home", { cache: "no-store" });
-          if (response.ok && alive) {
-            const data: LatestPayload = await response.json();
-            const items = data?.latest?.state === "ok" && Array.isArray(data.latest.items) ? data.latest.items : null;
-            if (items) {
-              if (!known.current) {
-                // First look: everything already published before this page rendered is known.
-                known.current = new Set(items.filter((item) => !item.publishedAt || Date.parse(item.publishedAt) <= since).map((item) => item.slug));
-              }
-              const fresh = items.filter((item) => item.slug && !known.current!.has(item.slug) && item.publishedAt && Date.parse(item.publishedAt) > since);
-              for (const item of fresh) known.current.add(item.slug);
-              if (fresh.length) pending.current = [...pending.current, ...fresh.map((item) => item.slug)];
-              apply();
-            }
-          }
-        } catch { /* best-effort; the page still works */ }
+    const receive = (data: LiveHomePayload) => {
+      if (!alive) return;
+      const items = data?.latest?.state === "ok" && Array.isArray(data.latest.items) ? data.latest.items : null;
+      if (!items) return;
+      if (!known.current) {
+        // First look: everything already published before this page rendered is known.
+        known.current = new Set(items.filter((item) => !item.publishedAt || Date.parse(item.publishedAt) <= since).map((item) => item.slug));
       }
-      if (alive) timer = setTimeout(poll, POLL_MS);
+      const fresh = items.filter((item) => item.slug && !known.current!.has(item.slug) && item.publishedAt && Date.parse(item.publishedAt) > since);
+      for (const item of fresh) known.current.add(item.slug);
+      if (fresh.length) pending.current = [...pending.current, ...fresh.map((item) => item.slug)];
+      apply();
     };
 
-    const onVisible = () => { if (document.visibilityState === "visible") { clearTimeout(timer); void poll(); } };
     const onBlur = () => window.setTimeout(apply, 50);
-    timer = setTimeout(poll, 15_000);
-    document.addEventListener("visibilitychange", onVisible);
+    const unsubscribe = subscribeLiveHome(receive);
     document.addEventListener("focusout", onBlur);
     return () => {
       alive = false;
-      clearTimeout(timer);
+      unsubscribe();
       clearTimeout(hideNote);
-      document.removeEventListener("visibilitychange", onVisible);
       document.removeEventListener("focusout", onBlur);
     };
   }, [since, router]);

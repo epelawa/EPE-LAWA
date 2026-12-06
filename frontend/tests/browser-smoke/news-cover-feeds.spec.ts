@@ -15,7 +15,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     await expect(firstHome).toHaveAttribute("src", "https://images.example.com/test-cover.jpg");
     await expect(page.locator(".home-story-card").nth(1).locator("img")).toHaveAttribute("data-news-fallback", "true");
     await expect(page.locator(".home-story-card").first().getByText("Illustrative image.")).toHaveCount(0);
-    await page.context().addCookies([{ name: "sb-localhost-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: app, httpOnly: true, sameSite: "Lax" }]);
+    await page.context().addCookies([{ name: "sb-localhost-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: app, httpOnly: false, sameSite: "Lax" }]);
     await page.goto("/dashboard?tab=discover");
     const story = page.getByRole("link", { name: "Read: Test story 1", exact: true });
     await expect(story.locator("img")).toHaveAttribute("src", "https://images.example.com/test-cover.jpg");
@@ -28,7 +28,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
 test("a broken linked image is replaced with the site logo", async ({ page, request }) => {
   await request.post(`${fixture}/__smoke__/mode`, { data: { mode: "news-many" } });
   await page.route("https://images.example.com/test-cover.jpg", route => route.abort());
-  await page.context().addCookies([{ name: "sb-localhost-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: app, httpOnly: true, sameSite: "Lax" }]);
+  await page.context().addCookies([{ name: "sb-localhost-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: app, httpOnly: false, sameSite: "Lax" }]);
   await page.goto("/dashboard?tab=discover");
   const image = page.getByRole("link", { name: "Read: Test story 1", exact: true }).locator("img");
   await image.scrollIntoViewIfNeeded();

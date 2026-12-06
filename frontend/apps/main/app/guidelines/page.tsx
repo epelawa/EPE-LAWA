@@ -1,6 +1,6 @@
 import InformationPage from "../../components/information-page";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../components/site-link";
 import { pageMetadata } from "../../lib/metadata";
 
 import SitePageNote from "../../components/site-page-note";

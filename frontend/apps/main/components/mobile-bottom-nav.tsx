@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./site-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { mobileNavigationCurrentState, shouldRenderMobileNavigation } from "../lib/navigation";
 import type { MobileNavigationKey } from "../lib/navigation";

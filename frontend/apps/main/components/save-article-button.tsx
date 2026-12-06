@@ -11,14 +11,17 @@ export default function SaveArticleButton({
   slug,
   saved,
   className,
+  onSubmit,
 }: {
   articleId: string;
   slug: string;
   saved: boolean;
   className?: string;
+  /** Lets a client parent show the new state straight away. */
+  onSubmit?: () => void;
 }) {
   return (
-    <form action={toggleSavedArticle} className={className}>
+    <form action={toggleSavedArticle} className={className} onSubmit={onSubmit}>
       <input type="hidden" name="articleId" value={articleId} />
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="intent" value={saved ? "remove" : "save"} />

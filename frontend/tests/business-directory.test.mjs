@@ -60,7 +60,7 @@ test('staff can publish a directory listing directly — guarded, audited, no dr
   assert.match(staffMigration, /grant execute on function public\.business_staff_create\([^)]*\) to authenticated/);
   assert.doesNotMatch(staffAction, /\.from\("businesses"\)\.(insert|update|upsert|delete)/);
   assert.match(staffAction, /rpc\("business_staff_create"/);
-  assert.match(staffAction, /revalidatePath\("\/business-directory"\)/);
+  assert.match(staffAction, /refreshPublic\("business"\)/);
   assert.match(staffPage, /BusinessCreateForm/);
   assert.match(staffPage, /Add a business/);
   assert.doesNotMatch(staffPage, /from\("businesses"\)\.insert/);

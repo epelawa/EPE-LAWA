@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase";
 
 export async function submitBusinessReview(form: FormData) {
@@ -19,6 +18,5 @@ export async function submitBusinessReview(form: FormData) {
 
   const { error } = await db.from("business_reviews").insert({ business_id: id, author_id: user.id, rating, body: body || null });
   if (error) redirect(`/business-directory?business_error=${encodeURIComponent(error.code === "23505" ? "already-reviewed" : "review-unavailable")}`);
-  revalidatePath("/business-directory");
   redirect("/business-directory?review=sent");
 }

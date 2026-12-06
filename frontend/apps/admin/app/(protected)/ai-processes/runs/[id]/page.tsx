@@ -46,10 +46,10 @@ function link(row: Activity): { href: string; label: string } | null {
 export default async function AiRunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = await createStaffClient();
-  const access = await db.rpc("staff_roles_authorized");
+  const access = await db.rpc("staff_full_admin");
   if (access.error || access.data !== true) {
     return <PageFrame><PageIntro title="AI run" description="Live view of one AI run." />
-      <EmptyPanel title="Primary administrators only" description="The AI audit is restricted to the primary administrators." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
+      <EmptyPanel title="Owner and Super admins only" description="The AI audit is for the owner and Super admins." actions={<Link href={adminHref("/")}>Back to dashboard</Link>} />
     </PageFrame>;
   }
   if (!/^[0-9a-f-]{36}$/i.test(id)) {

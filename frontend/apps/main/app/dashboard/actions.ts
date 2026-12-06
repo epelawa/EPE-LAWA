@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase";
+import { formRateAllowance } from "../../lib/form-server";
 import { deleteMediaObject, storeAvatarDataUrl } from "../../lib/media-r2";
 
 export type MemberProfileState = {
@@ -98,6 +99,7 @@ export async function markNotificationsRead(): Promise<void> {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login?next=%2Fdashboard");
+  if (!(await formRateAllowance("notification_update", 60))) redirect("/dashboard?tab=notifications&notice=busy");
   const result = await supabase
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
@@ -120,6 +122,7 @@ export async function updateNotificationPreferences(data: FormData): Promise<voi
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login?next=%2Fdashboard");
+  if (!(await formRateAllowance("notification_update", 60))) redirect("/dashboard?tab=notifications&notice=busy");
   const preferences: Partial<Record<(typeof NOTIFICATION_PREFERENCE_KEYS)[number], boolean>> = {};
   for (const key of NOTIFICATION_PREFERENCE_KEYS) preferences[key] = data.get(key) === "on";
   const result = await supabase

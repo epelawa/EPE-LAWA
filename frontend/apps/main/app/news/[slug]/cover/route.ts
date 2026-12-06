@@ -1,4 +1,4 @@
-import { createClient } from "../../../../lib/supabase";
+import { publicDb } from "../../../../lib/supabase-public";
 import { publishedNewsCover } from "../../../../lib/published-news-cover";
 import { fetchPublicBytes } from "../../../../lib/ai/safe-fetch";
 
@@ -35,7 +35,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (!slug || slug.length > 200) return notFound();
   let coverUrl: string | undefined;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data } = await supabase.from("published_articles").select("cover_url,cover_alt").eq("slug", slug).maybeSingle();
     coverUrl = data ? publishedNewsCover(data)?.url : undefined;
   } catch {

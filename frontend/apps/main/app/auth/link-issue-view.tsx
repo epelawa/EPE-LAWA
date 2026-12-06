@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../components/site-link";
 import FocusedPageControls from "../../components/focused-page-controls";
 import ResendVerificationForm from "./resend-verification-form";
 

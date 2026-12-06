@@ -78,12 +78,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     const { data: canManageStaff, error } = await db.rpc("staff_roles_authorized");
     const allNavItems = staffNavigation(!error && canManageStaff === true);
     identity = await loadIdentity();
-    // Filter navigation based on user's capabilities
-    if (identity?.capabilities) {
-      navigation = filterNavigationByCapabilities(allNavItems, identity.capabilities);
-    } else {
-      navigation = allNavItems;
-    }
+    // Only the links this person's role opens; with no answer, only the dashboard.
+    navigation = filterNavigationByCapabilities(allNavItems, identity?.capabilities ?? []);
   } catch (error) {
     if (!(error instanceof Error) || error.message !== "Unauthorized") throw error;
   }

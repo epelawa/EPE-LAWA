@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { resolvePublicSubmitter, validateGuestContact } from "../../lib/public-submitter";
 import { storeSubmissionImage } from "../../lib/media-r2";
@@ -79,7 +78,6 @@ export async function submitHistoryContribution(_prev: HistoryFormState, formDat
   } catch {
     console.error("history contribution mail unavailable; check the review queue.");
   }
-  try { revalidatePath("/itan-ilu-mi"); } catch { /* best effort */ }
   const base = "Your account was received privately for review. Submission does not mean it has been approved or published.";
   return { status: "success", message: image.state === "failed" ? `${base} ${image.message}` : base };
 }

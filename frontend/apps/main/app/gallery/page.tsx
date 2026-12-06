@@ -1,7 +1,7 @@
-import Link from "next/link";
+import Link from "../../components/site-link";
 import type { Metadata } from "next";
 import { pageMetadata } from "../../lib/metadata";
-import { createClient } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { ImageIcon } from "../../components/icons";
 import { EmptyPanel, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, TextLink } from "../../components/design-system";
 import GalleryLightboxGrid, { type LightboxPhoto } from "./lightbox-grid";
@@ -31,7 +31,7 @@ export default async function GalleryPage() {
   let photos: GalleryPhoto[] = [];
   let failed = false;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const { data, error } = await supabase
       .from("media_assets")
       .select("id,title,credit,alt_text,provider,bucket,object_key,created_at")

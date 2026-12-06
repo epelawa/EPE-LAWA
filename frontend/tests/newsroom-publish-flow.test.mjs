@@ -36,8 +36,8 @@ test("direct publish is capability- and revision-checked server-side, and revali
   assert.match(editPage, /name="revision"/);
   assert.match(actions, /rpcName: "article_publish" \| "article_unpublish"/);
   assert.match(actions, /p_expected_revision: revision/);
-  assert.match(actions, /revalidatePath\("\/news"\)/);
-  assert.match(actions, /revalidatePath\("\/"\)/);
+  // refreshPublic("news") marks the homepage, the news list and every story page stale (lib/public-refresh.ts).
+  assert.match(actions, /refreshPublic\("news"\)/);
   assert.match(schema, /perform public\.require_capability\('article\.publish'\)/);
   assert.match(schema, /p_expected_revision/);
   assert.match(schema, /'publication_mode',\s*v_publication_mode/);
@@ -132,7 +132,7 @@ test("create, draft-save and revise actions chain the article_publish RPC after 
   const publishChains = (actions.match(/autoPublishArticle\(supabase/g) ?? []).length;
   assert.ok(publishChains >= 4, `expected publish-after-save in create/save/revise plus feedback variants, got ${publishChains}`);
   assert.match(actions, /outcome: "published"/);
-  assert.match(actions, /revalidatePath\("\/news"\)/);
+  assert.match(actions, /refreshPublic\("news"\)/);
 });
 
 test("breaking controls use published pointers and guarded revision RPC with bounded durations", async () => {

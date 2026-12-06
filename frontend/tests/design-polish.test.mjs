@@ -75,7 +75,7 @@ test("public shell stays light and the all-viewport drawer is account-only", () 
   const heroManifest = JSON.parse(read("frontend/apps/main/lib/hero-images.json"));
   const mastheadActions = header.match(/<div className="masthead-actions">([\s\S]*?)<\/div>/)?.[1] ?? "";
 
-	assert.match(layout, /<html lang=\{siteLanguage === "yo" \? "yo" : "en"\} data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
+	assert.match(layout, /<html lang="en" data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
   assert.doesNotMatch(header, /ThemeToggle|Appearance|appearance|Member dashboard/);
 	assert.doesNotMatch(mastheadActions, /ThemeToggle/);
 	assert.match(header, /renderLink\("\/auth", "Create account", "btn-primary"\)/);
@@ -251,7 +251,7 @@ test("article page controls are rounded rectangles, not pills", () => {
 
 test("comment controls are rounded rectangles, not pills", () => {
   const news = read("frontend/apps/main/app/news/news.module.css");
-  const thread = read("frontend/apps/main/app/news/comment-thread.tsx");
+  const thread = read("frontend/apps/main/app/news/comment-thread-view.tsx");
 
   const badge = news.match(/\.commentCountBadge \{[^}]*\}/)?.[0] ?? "";
   assert.match(badge, /border-radius: 12px;/);

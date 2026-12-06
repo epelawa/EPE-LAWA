@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import NewsNavigationReset from "../../components/news-navigation-reset";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient, SupabaseConfigurationError } from "../../lib/supabase";
+import Link from "../../components/site-link";
+import { SupabaseConfigurationError } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
+import MemberNewsRedirect from "../../components/member-news-redirect";
 import { formatPublishedDate } from "../../lib/dates";
 import { publishedNewsCover } from "../../lib/published-news-cover";
 import { absoluteUrl } from "../../lib/site";
@@ -93,22 +94,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const hasSearchOrCategory = Boolean(query || tag);
   const needsReset = hasSearchOrCategory || page > 1;
   const start = (page - 1) * PAGE_SIZE;
-  let supabase: Awaited<ReturnType<typeof createClient>>;
-  try { supabase = await createClient(); }
+  let supabase: ReturnType<typeof publicDb>;
+  try { supabase = publicDb(); }
   catch (error) { if (!(error instanceof SupabaseConfigurationError)) throw error; return <NewsError />; }
-
-  // Members use their Discover feed; direct article links remain canonical and shareable.
-  let member = false;
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    member = !error && Boolean(data.user);
-  } catch { /* Public news remains available when the session cannot be checked. */ }
-  if (member) {
-    const target = new URLSearchParams({ tab: "discover" });
-    if (query) target.set("q", query);
-    if (page > 1) target.set("page", String(page));
-    redirect(`/dashboard?${target.toString()}`);
-  }
 
   let articleQuery = supabase.from("published_articles")
     .select("id,slug,title,summary,published_at,is_breaking,breaking_until,author_name,category_slug,category_label,cover_url,cover_alt,tags")
@@ -149,6 +137,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   return <>
     <PageFrame className={`${styles.newsPage} ui-stack`}>
       <Suspense fallback={null}><NewsNavigationReset /></Suspense>
+      <Suspense fallback={null}><MemberNewsRedirect /></Suspense>
       <header className={styles.pageHeader}>
         <div className={styles.headingCopy}>
           <h1 className={styles.pageTitle}>{heading}</h1>

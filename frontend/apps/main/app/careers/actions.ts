@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { resolvePublicSubmitter } from "../../lib/public-submitter";
 
@@ -44,6 +43,5 @@ export async function submitJobApplication(_previous: ApplicationState, f: FormD
     return fail("Your application could not be saved. Please try again in a moment.");
   }
 
-  try { revalidatePath("/careers"); } catch { /* cache revalidation is best effort */ }
   return { status: "success", message: "Application received. Our team reviews every application and will reach out through the contact details you provided." };
 }

@@ -1,6 +1,7 @@
 "use server";
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import {
@@ -25,7 +26,7 @@ type Db = Awaited<ReturnType<typeof createStaffClient>>;
 
 async function finish(status: string): Promise<LiveResult> {
   revalidatePath(adminHref("/live"));
-  revalidatePath("/live");
+  refreshPublic("live");
   return { status };
 }
 

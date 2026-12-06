@@ -50,7 +50,7 @@ export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Prom
     db.from("comment_reports").select("id", head).eq("state", "open"),
     db.from("ai_activity").select("id", head).eq("outcome", "escalated").is("resolved_at", null),
     db.from("ai_runs").select("id", head).eq("status", "running").neq("job", "tick").gte("started_at", since),
-    db.rpc("staff_roles_authorized"),
+    db.rpc("staff_full_admin"),
   ]);
   const isPrimary = !primary.error && primary.data === true;
   let storageRunning: number | null = null;

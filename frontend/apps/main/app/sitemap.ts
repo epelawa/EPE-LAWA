@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl, isIndexingAllowed } from "../lib/site";
-import { createClient } from "../lib/supabase";
+import { publicDb } from "../lib/supabase-public";
 
 /**
  * Only public pages that actually render content. Members pages, the status reference
@@ -104,7 +104,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: STATIC_PAGE_META[pathname].priority,
   }));
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     const [articleResult, destinationResult, businessResult, personResult] = await Promise.all([
       supabase.from("published_articles").select("slug,published_at")
         .not("published_at", "is", null).order("published_at", { ascending: false, nullsFirst: false })

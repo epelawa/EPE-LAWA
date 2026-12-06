@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { createClient } from "../../lib/supabase";
+import Link from "../../components/site-link";
+import { publicDb } from "../../lib/supabase-public";
 import { PageFrame, PageIntro, Panel, SectionHeading, EmptyPanel, Notice, StatusBadge } from "../../components/design-system";
 import ContributeForm from "./contribute-form";
 import { publicMediaUrl } from "../../lib/media";
@@ -38,20 +38,13 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
   let records: RecordRow[] = [];
   let sources: SourceRow[] = [];
   let failed = false;
-  let signedIn = false;
-  let accountEmail: string | null = null;
   try {
-    const supabase = await createClient();
+    const supabase = publicDb();
     let recordQuery = supabase.from("history_records").select("id,title,account,published_at,community,category,family_name,lineage_description,image_key,image_alt");
     const safeQuery = query.replace(/[^\p{L}\p{N} '-]/gu, " ").trim();
     if (safeQuery) recordQuery = recordQuery.or(buildOrIlikeContains(["family_name", "community"], safeQuery));
     if (category) recordQuery = recordQuery.eq("category", category);
-    const [recordsResult, authResult] = await Promise.all([
-      recordQuery.order("published_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + PAGE_SIZE),
-      supabase.auth.getUser(),
-    ]);
-    signedIn = Boolean(authResult.data.user);
-    accountEmail = authResult.data.user?.email ?? null;
+    const recordsResult = await recordQuery.order("published_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + PAGE_SIZE);
     if (recordsResult.error) {
       console.error("history public read failed", { code: recordsResult.error.code });
       failed = true;
@@ -110,7 +103,7 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
       <SectionHeading title="Contribute an account" description="Anyone can contribute — signing in is optional. Submissions, photos and evidence stay private until staff review and verify them. Please identify the source and publication rights, and never submit another person’s private contact details." id="contribute-heading" />
       <Notice tone="neutral">You can attach one photograph (a document, place, object or family picture). Video is not accepted. Photos are reviewed privately and published only if staff approve them with the record.</Notice>
       <Panel>
-        <ContributeForm signedIn={signedIn} accountEmail={accountEmail} />
+        <ContributeForm />
       </Panel>
     </section>
   </PageFrame>;

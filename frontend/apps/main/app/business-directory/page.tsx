@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import DirectoryLoading from "./directory-loading";
-import Link from "next/link";
-import { createClient } from "../../lib/supabase";
+import Link from "../../components/site-link";
+import { publicDb } from "../../lib/supabase-public";
 import { pageMetadata } from "../../lib/metadata";
 import { SearchIcon } from "../../components/icons";
 import { BusinessCard } from "../../components/business/business-ui";
@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 async function readDirectory(query: DirectoryQuery) {
-  const db = await createClient();
+  const db = publicDb();
   let list = db.from("published_businesses").select(SUMMARY_COLUMNS, { count: "exact" });
   const term = searchTerm(query.q);
   if (term) {

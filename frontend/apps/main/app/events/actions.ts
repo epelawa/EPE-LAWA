@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
 import { resolvePublicSubmitter, slugifyTitle } from "../../lib/public-submitter";
 import { storeSubmissionImage } from "../../lib/media-r2";
@@ -90,7 +89,6 @@ export async function submitEvent(_prev: EventSubmitState, form: FormData): Prom
   } catch {
     console.error("event submission mail unavailable; check the review queue.");
   }
-  try { revalidatePath("/events"); } catch { /* cache refresh is best effort */ }
 
   const base = "Your event was sent to the desk. Every submission is reviewed before it appears on the community calendar.";
   return { status: "success", message: image.state === "failed" ? `${base} ${image.message}` : base };

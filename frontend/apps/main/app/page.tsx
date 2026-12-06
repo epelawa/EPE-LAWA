@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../components/site-link";
 import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, CompassIcon, BuildingIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon } from "../components/icons";
 import { formatPublishedDate } from "../lib/dates";
 import { getLatestStories, getHomeBreakingStories, type LatestStory, type HomeBreakingStory, type PublicListResult } from "../lib/home-data";
@@ -26,10 +26,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" }, languages: { en: "/", "x-default": "/" } },
 };
 
-// The homepage component does not await anything before rendering the hero. readSiteLanguage()
-// always resolves "en" while full Yoruba is unavailable, so awaiting it only added a suspension
-// point in front of the hero. If Yoruba is re-enabled, read the language without suspending the
-// hero (for example inside a child Suspense boundary).
+// The homepage is cached on the CDN, so it renders in English; a Yorùbá choice is applied in the
+// browser by <YorubaTranslator>.
 const HOME_LANGUAGE: SiteLanguage = "en";
 
 // Staff assign businesses on the admin Ads desk; without this the prerendered

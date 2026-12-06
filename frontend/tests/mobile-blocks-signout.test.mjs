@@ -58,7 +58,7 @@ test("signing out detaches this phone from the member's push alerts", () => {
 
 test("the website footer links to account deletion", () => {
   const footer = read("frontend/apps/main/components/news-footer.tsx");
-  assert.match(footer, /href="\/delete-account">\{t\(lang, "footer\.deleteAccount"\)\}/);
+  assert.match(footer, /href="\/delete-account"><SiteText k="footer\.deleteAccount" \/>/);
   const messages = read("frontend/apps/main/lib/i18n-messages.ts");
   assert.equal((messages.match(/"footer\.deleteAccount"/g) ?? []).length, 2);
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { createClient, SupabaseConfigurationError } from "../../lib/supabase";
+import Link from "../../components/site-link";
+import { SupabaseConfigurationError } from "../../lib/supabase";
+import { publicDb } from "../../lib/supabase-public";
 import { formatIsoDay } from "../../lib/dates";
 import { publicMediaUrl } from "../../lib/media";
 import { FilterIcon, SearchIcon, UsersIcon } from "../../components/icons";
@@ -54,8 +55,8 @@ export default async function WhoIsWhoPage({ searchParams }: { searchParams: Pro
   const communityFilter = ["eko_epe", "ijebu_epe", "other"].includes(requestedCommunity) ? requestedCommunity : "";
   const page = safePage(filters.page);
   const start = (page - 1) * PAGE_SIZE;
-  let supabase: Awaited<ReturnType<typeof createClient>>;
-  try { supabase = await createClient(); } catch (error) {
+  let supabase: ReturnType<typeof publicDb>;
+  try { supabase = publicDb(); } catch (error) {
     if (!(error instanceof SupabaseConfigurationError)) throw error;
     return <PageFrame className="ui-stack"><PageIntro title="Who is Who" description="A sourced directory of people and public office holders."/><EmptyPanel title="The directory is not configured" description="We cannot load public profiles right now. No profile information is being guessed." actions={<Link href="/" className="btn-secondary">Return to the homepage</Link>}/></PageFrame>;
   }

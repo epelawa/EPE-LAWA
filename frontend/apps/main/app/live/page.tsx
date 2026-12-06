@@ -6,8 +6,10 @@ import LiveViewer from "./live-viewer";
 import Replays from "./replays";
 import styles from "./live.module.css";
 
-export const dynamic = "force-dynamic";
-/** One read per request, shared by the link preview (metadata) and the page. */
+// Served from the CDN cache: refreshed when a broadcast starts or ends (lib/public-refresh.ts)
+// and at least every 30 seconds. The player then follows the broadcast live in the browser.
+export const revalidate = 30;
+/** One read per render, shared by the link preview (metadata) and the page. */
 const getLiveSnapshot = cache(readLiveSnapshot);
 
 /** Link previews say what is on air right now (WhatsApp, Facebook, X read these tags). */

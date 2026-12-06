@@ -85,6 +85,16 @@ export function cleanupCandidates(objects: StoredObject[], inUse: Set<string>, n
   );
 }
 
+/** Photos staff upload straight to storage wait here until their form is saved; the saved copy goes under media/. */
+export const STAGED_PREFIX = "incoming/";
+const STAGED_KEY = /^incoming\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.webp$/;
+
+/** Staged photos older than a day: their form was saved (the photo was copied to media/) or abandoned. */
+export function stagedLeftovers(objects: StoredObject[], now = Date.now()): StoredObject[] {
+  const cutoff = now - CLEANUP_GRACE_HOURS * 3600_000;
+  return objects.filter((object) => STAGED_KEY.test(object.key) && object.uploaded !== null && Date.parse(object.uploaded) < cutoff);
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];

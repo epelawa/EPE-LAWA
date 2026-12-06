@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { compressImageToMaximum, MAXIMUM_COMPRESSION_SIDE, MAXIMUM_COMPRESSION_SMALL_SIDE } from "@epelawa/image-optimizer/optimize";
-import { cleanupCandidates, compressionSideFor, formatBytes, isImageObject, MEDIA_PREFIX, type StoredObject } from "./storage-plan";
+import { cleanupCandidates, compressionSideFor, formatBytes, isImageObject, MEDIA_PREFIX, STAGED_PREFIX, stagedLeftovers, type StoredObject } from "./storage-plan";
 import { listBucket, readObject, removeObject, replaceObject, type BucketName } from "./storage-r2";
 
 /**
@@ -25,6 +25,9 @@ const KEYS_PER_CHECK = 1000;
 
 type JobKind = "cleanup" | "compress";
 type Stats = Record<string, number | string | string[] | boolean>;
+
+/** How many unused photos a check lists by name on the Storage page. */
+export const UNPLACED_LIMIT = 200;
 
 async function progress(db: SupabaseClient, id: string, text: string, stats?: Stats) {
   await db.from("storage_jobs").update({ progress: text.slice(0, 300), updated_at: new Date().toISOString(), ...(stats ? { stats } : {}) }).eq("id", id);
@@ -90,8 +93,19 @@ export async function runStorageCleanup(db: SupabaseClient, id: string, options:
 
     const plan: { bucket: BucketName; object: StoredObject }[] = [];
     for (const [bucket, objects] of listed) for (const object of cleanupCandidates(objects, used)) plan.push({ bucket, object });
+    // Leftover direct-upload copies (incoming/): never referenced by the site, removed after a day.
+    if (options.buckets.includes("public")) {
+      const incoming = await listBucket("public", STAGED_PREFIX);
+      if (incoming.state === "ready") for (const object of stagedLeftovers(incoming.objects)) plan.push({ bucket: "public", object });
+    }
     const planBytes = plan.reduce((sum, entry) => sum + entry.object.size, 0);
-    const base: Stats = { scanned: all.length, in_use: all.filter((object) => used.has(object.key)).length, unused: plan.length, unused_bytes: planBytes, dry_run: options.dryRun, sample: plan.slice(0, 12).map((entry) => entry.object.key) };
+    const base: Stats = { scanned: all.length, in_use: all.filter((object) => used.has(object.key)).length, unused: plan.length, unused_bytes: planBytes, dry_run: options.dryRun, sample: plan.slice(0, 12).map((entry) => entry.object.key),
+      // Photos in the public bucket that nothing uses, newest first, so staff can look before removing.
+      unplaced_images: plan
+        .filter((entry) => entry.bucket === "public" && entry.object.key.startsWith(MEDIA_PREFIX) && isImageObject(entry.object))
+        .sort((a, b) => (b.object.uploaded ?? "").localeCompare(a.object.uploaded ?? ""))
+        .slice(0, UNPLACED_LIMIT)
+        .map((entry) => entry.object.key) };
     if (options.dryRun) {
       return await finish(db, id, "success", `${plan.length} unused file${plan.length === 1 ? "" : "s"} (${formatBytes(planBytes)}) could be removed. ${base.in_use} file${base.in_use === 1 ? " is" : "s are"} in use and will stay.`, base);
     }

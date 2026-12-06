@@ -109,9 +109,10 @@ test("staff login return hints are relative, same-origin, and cannot select logi
   }
 
   const editorialActions = read("frontend/apps/admin/lib/actions.ts");
-  assert.match(editorialActions, /revalidatePath\("\/news"\)/, "public article cache paths remain public");
-  assert.match(editorialActions, /revalidatePath\("\/"\)/, "public homepage cache remains public");
-  assert.match(read("frontend/apps/admin/lib/tourism-actions.ts"), /revalidatePath\("\/tourism"\)/, "public tourism route remains public");
+  assert.match(editorialActions, /refreshPublic\("news"\)/, "public article cache paths remain public");
+  const refresh = read("frontend/apps/admin/lib/public-refresh.ts");
+  assert.match(refresh, /news: \["\/", "\/news", "\/news\/\[slug\]"/, "story edits refresh the homepage, the list and every story page");
+  assert.match(read("frontend/apps/admin/lib/tourism-actions.ts"), /refreshPublic\("tourism"\)/, "public tourism route remains public");
 });
 
 test("every admin page is mounted on epelawa.com/admin (Live News and Map corrections included)", async () => {

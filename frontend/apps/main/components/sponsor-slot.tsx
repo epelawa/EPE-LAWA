@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { createClient } from "../lib/supabase";
+import Link from "./site-link";
+import { publicDb } from "../lib/supabase-public";
 import { logoDisplayUrl } from "../lib/media";
 import styles from "./sponsor-slot.module.css";
 import SponsorLogo from "./sponsor-logo";
@@ -19,7 +19,7 @@ export type Sponsor = SponsorCard;
 /** Staff-selected businesses on the admin Ads desk drive every banner slot. */
 export async function readSponsors(limit = 12): Promise<Sponsor[]> {
   try {
-    const db = await createClient();
+    const db = publicDb();
     const { data, error } = await db
       .from("business_ad_carousel")
       .select("business_id,slug,name,category_label,area,logo_key,description")

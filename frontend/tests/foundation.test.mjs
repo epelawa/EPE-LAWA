@@ -72,13 +72,21 @@ test('main has honest indexable metadata, working public links and security head
       assert.equal(response.headers.get('x-frame-options'), 'DENY', path);
       assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', path);
       assert.equal(response.headers.get('permissions-policy'), 'camera=(self), microphone=(self), geolocation=(self)', path); // Turn 5 location + Turn 28 voice input + Turn 70 Live studio camera on /map
+      assert.equal(response.headers.get('access-control-allow-origin'), 'https://epelawa.com', path);
+      // Static images skip the proxy (proxy.ts matcher), so they carry the next.config headers above but no CSP,
+      // which only applies to documents anyway.
+      if (path.endsWith('.png')) continue;
       const csp = response.headers.get('content-security-policy') || '';
       assert.match(csp, /frame-ancestors 'none'/, path);
-      assert.match(csp, /script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/, path);
+      // Public pages are cached on the CDN, so they cannot carry a per-request nonce (lib/csp.ts).
+      assert.match(csp, /script-src 'self' 'unsafe-inline'(?: 'unsafe-eval')?;/, path);
+      assert.doesNotMatch(csp, /'nonce-/, path);
       assert.doesNotMatch(csp, /plerdy/i, path);
       assert.equal(response.headers.get('content-security-policy-report-only'), null, 'CSP is enforced');
-      assert.equal(response.headers.get('access-control-allow-origin'), 'https://epelawa.com', path);
     }
+    // Sign-in and staff pages render per request and keep the strict nonce policy; the theme script is allowed by hash.
+    const strict = (await fetch(base + '/login', { redirect: 'manual' })).headers.get('content-security-policy') || '';
+    assert.match(strict, /script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic' 'sha256-[A-Za-z0-9+/=]+'/);
     const response = await fetch(base);
     assert.equal(response.status, 200);
     const html = await response.text();
@@ -238,7 +246,7 @@ test('homepage hero gallery is sourced, responsive, eager and resource-aware', a
     { slug: 'fish-statue-epe', author: 'Kwadoskii', source: 'https://commons.wikimedia.org/wiki/File:Fish_Statue_Epe.jpg' },
   ]);
   assert.equal(manifest.slice(2).length, 52, 'all existing credited Commons photos must remain');
-  assert.match(layout, /<html lang=\{siteLanguage === "yo" \? "yo" : "en"\} data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
+  assert.match(layout, /<html lang="en" data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
   assert.equal(new Set(manifest.map((slide) => slide.slug)).size, 54);
   assert.equal(new Set(manifest.map((slide) => slide.source)).size, 54);
   const creditsPage = await readProjectFile('frontend/apps/main/app/photo-credits/page.tsx');
@@ -246,7 +254,7 @@ test('homepage hero gallery is sourced, responsive, eager and resource-aware', a
   assert.match(creditsPage, /href=\{image\.source\}/);
   assert.match(creditsPage, /href=\{image\.licenseUrl\}/);
   const footer = await readProjectFile('frontend/apps/main/components/news-footer.tsx');
-  assert.match(footer, /href="\/photo-credits">\{t\(lang, "footer.photoCredits"\)\}/);
+  assert.match(footer, /href="\/photo-credits"><SiteText k="footer\.photoCredits" \/>/);
 
   const documentedSources = [...credits.matchAll(/- Source: \[[^\]]+\]\((https:\/\/commons\.wikimedia\.org\/wiki\/[^)]+)\)/g)].map((match) => match[1]).sort();
   assert.deepEqual(manifest.map((slide) => slide.source).sort(), documentedSources);

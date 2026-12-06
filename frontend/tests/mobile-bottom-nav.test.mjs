@@ -23,8 +23,10 @@ test('mobile bottom navigation matches the dashboard tabs and uses only mounted 
   assert.ok(tabs,'dashboard tabs declaration exists');
   assert.equal([...tabs[0].matchAll(/\{ key: "(?:home|discover|saved|profile)", href:/g)].length,4);
   assert.match(nav,/aria-current=\{current\}/);
-  assert.match(layout,/async function AuthenticatedMobileNavigation\(\)[\s\S]*?supabase\.auth\.getUser\(\)[\s\S]*?if \(error \|\| !user\) return null[\s\S]*?return <MobileBottomNav\s*\/>/);
-  assert.match(layout,/<AuthenticatedMobileNavigation\s*\/>/);
+  // Pages are cached for everyone, so the members-only tab bar checks sign-in in the browser.
+  const memberNav=read('../apps/main/components/member-mobile-nav.tsx');
+  assert.match(memberNav,/return useMember\(\)\.signedIn \? <MobileBottomNav \/> : null;/);
+  assert.match(layout,/<MemberMobileNav\s*\/>/);
   assert.doesNotMatch(dashboard,/MobileBottomNav/);
   assert.match(dashboard,/if \(authError \|\| !user\) redirect/);
 });

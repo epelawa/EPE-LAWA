@@ -1,5 +1,7 @@
 "use client";
 
+import { compressFileInput, holdFormUntil } from "@epelawa/image-optimizer/browser";
+import { resetStagedUpload, stageDirectUpload } from "./direct-upload";
 import { useEffect, useRef, useState } from "react";
 import BrandedDialog from "./branded-dialog";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
@@ -83,8 +85,16 @@ export default function NewsCoverUrlFields({ idPrefix, initial = {}, uploadAvail
                 accept="image/jpeg,image/png,image/webp,image/avif"
                 data-autofocus
                 onChange={(event) => {
-                  const file = event.currentTarget.files?.[0] ?? null;
+                  const input = event.currentTarget;
+                  const file = input.files?.[0] ?? null;
                   releaseUploadPreview();
+                  resetStagedUpload(input);
+                  // The cover is shrunk to WebP on this device before the story is saved (and, when
+                  // direct uploads are on, sent straight to storage); Save waits for both.
+                  if (file) void holdFormUntil(input, compressFileInput(input).then(async (sent) => {
+                    if (sent && input.files?.[0] === sent) await stageDirectUpload(input, sent);
+                    return sent;
+                  })).then((sent) => { if (sent && sent !== file) setUploadName(sent.name); });
                   if (file) {
                     previewBlob.current = URL.createObjectURL(file);
                     setUploadPreview(previewBlob.current);
@@ -97,7 +107,7 @@ export default function NewsCoverUrlFields({ idPrefix, initial = {}, uploadAvail
                   setPreviewFailed(false);
                 }}
               />
-              <span id={labelId("upload-help")} className="ui-meta">JPEG, PNG, WebP or AVIF, up to 26 MB. The upload happens through the EPE LAWA server; covers are served from the image-storage domain.</span>
+              <span id={labelId("upload-help")} className="ui-meta">JPEG, PNG, WebP or AVIF, up to 25 MB. Large photos are made smaller on this device before upload.</span>
             </div>
           </BrandedDialog>
           {uploadPreview && !previewFailed ? <img className={styles.preview} src={uploadPreview} alt="" loading="eager" decoding="async" onLoad={() => setPreviewFailed(false)} onError={() => setPreviewFailed(true)} /> : null}

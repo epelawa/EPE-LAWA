@@ -1,11 +1,21 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMember } from "../../../lib/use-member";
 import { submitHistoryCorrection, type CorrectionState } from "./actions";
 
 const initial: CorrectionState = { status: "idle", message: "" };
 
-export default function CorrectionForm({ accountEmail, defaultRecord = "" }: { accountEmail: string | null; defaultRecord?: string }) {
+/** The form with the record named in the link (?record=…) filled in. */
+export function CorrectionFormFromLink() {
+  const record = useSearchParams().get("record");
+  return <CorrectionForm defaultRecord={record ? record.slice(0, 300) : ""} />;
+}
+
+export default function CorrectionForm({ defaultRecord = "" }: { defaultRecord?: string }) {
+  // Signed-in readers get their account email filled in (read in the browser; they can change it).
+  const accountEmail = useMember().email;
   const [state, action, pending] = useActionState(submitHistoryCorrection, initial);
   const form = useRef<HTMLFormElement>(null);
   const outcome = useRef<HTMLParagraphElement>(null);
@@ -26,7 +36,7 @@ export default function CorrectionForm({ accountEmail, defaultRecord = "" }: { a
     <div className="ui-field"><label className="label" htmlFor="correction-message">What should change?</label><textarea className="input" id="correction-message" name="message" rows={6} maxLength={5000} aria-invalid={invalid("message")} placeholder="Explain what is wrong and include any source we can check." /></div>
     <div className="ui-form-grid">
       <div className="ui-field"><label className="label" htmlFor="correction-name">Your name</label><input className="input" id="correction-name" name="sender_name" autoComplete="name" maxLength={100} aria-invalid={invalid("sender_name")} /></div>
-      <div className="ui-field"><label className="label" htmlFor="correction-email">Your email</label><input className="input" id="correction-email" name="sender_email" type="email" autoComplete="email" maxLength={254} defaultValue={accountEmail ?? ""} aria-invalid={invalid("sender_email")} /></div>
+      <div className="ui-field"><label className="label" htmlFor="correction-email">Your email</label><input className="input" id="correction-email" name="sender_email" type="email" autoComplete="email" maxLength={254} key={accountEmail ?? "guest"} defaultValue={accountEmail ?? ""} aria-invalid={invalid("sender_email")} /></div>
     </div>
     <p className="ui-meta">Signing in is optional. We use your email only to reply about this request. See our <a className="ui-text-link" href="/privacy">privacy notice</a>.</p>
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>

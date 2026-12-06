@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../../components/site-link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../lib/supabase.client";
 import { LIVE_COLUMNS, toBroadcast, type LiveBroadcast, type TickerLine } from "../../lib/live-news-shared";

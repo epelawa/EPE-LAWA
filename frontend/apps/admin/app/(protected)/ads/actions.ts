@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshPublic } from "../../../lib/public-refresh";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
@@ -9,8 +10,7 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 async function finish(status: "assigned" | "removed" | "denied" | "invalid" | "failed" | "partial"): Promise<never> {
   revalidatePath(adminHref("/ads"));
-  revalidatePath("/");
-  revalidatePath("/business-directory");
+  refreshPublic("ads");
   return await redirect(adminHref(`/ads?ads=${status}`));
 }
 

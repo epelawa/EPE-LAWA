@@ -9,7 +9,9 @@ const consoleMigration = await readFile(new URL('backend/supabase/migrations/202
 const createMigration = await readFile(new URL('backend/supabase/migrations/20261107224000_people_create_achievements.sql', root), 'utf8');
 
 test('staff directory fails closed without people.manage and omits contributor identity/consent', () => {
-  assert.match(page, /staff_capability_grants/);
+  // has_capability counts roles (Community manager) as well as single grants.
+  assert.match(page, /rpc\("has_capability", \{ p_capability: "people\.manage" \}\)/);
+  assert.doesNotMatch(page, /staff_capability_grants/);
   assert.match(page, /people\.manage/);
   assert.match(page, /No records are shown/);
   assert.doesNotMatch(page, /contributor_name|contributor_consent_recorded_at|submitted_email|submitted_by/);
