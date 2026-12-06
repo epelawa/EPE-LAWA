@@ -116,6 +116,7 @@ jobs:
         if: env.BUILDER == 'expo'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_BUILD_NO_EXPO_GO_WARNING: "true"
         run: |
           set -uo pipefail
           slug=$(node -p 'require("./app.json").expo.slug')
@@ -123,16 +124,33 @@ jobs:
           status=0
           # production = signed AAB for Google Play (new build number each run);
           # production-apk = signed APK to install on a phone (same upload key).
+          #
+          # A new Expo project has no Android upload key yet, and EAS refuses to
+          # create one in --non-interactive mode. The AAB build therefore runs in
+          # a pseudo-terminal that answers "yes" (generate the key on Expo); once
+          # the key exists both builds are plain non-interactive builds.
           for profile in production production-apk; do
-            if npx --yes eas-cli@latest build --profile "$profile" --platform android \
-                 --non-interactive --no-wait --json > "$RUNNER_TEMP/$profile.json" 2> "$RUNNER_TEMP/$profile.err"; then
-              id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/$profile.json")
-              url="https://expo.dev/accounts/$owner/projects/$slug/builds/$id"
-              kind=$([ "$profile" = production ] && echo "AAB (Google Play)" || echo "APK (install on a phone)")
+            kind=$([ "$profile" = production ] && echo "AAB (Google Play)" || echo "APK (install on a phone)")
+            if [ "$profile" = production ]; then
+              yes | script -qefc "npx --yes eas-cli@latest build --profile $profile --platform android --no-wait" "$RUNNER_TEMP/$profile.log" > /dev/null 2>&1
+              rc=$?
+              log=$(sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$RUNNER_TEMP/$profile.log" | tr -d '\r')
+              url=$(grep -oE "https://expo\.dev/accounts/[^ ]+/builds/[0-9a-f-]{36}" <<< "$log" | tail -n 1)
+              grep -iE "keystore|versionCode|credentials" <<< "$log" | tail -n 6 | cut -c1-300 | while IFS= read -r l; do echo "::notice title=Signing / version::$l"; done
+            else
+              url=""
+              if npx --yes eas-cli@latest build --profile "$profile" --platform android \
+                   --non-interactive --no-wait --json > "$RUNNER_TEMP/$profile.json" 2> "$RUNNER_TEMP/$profile.log"; then
+                id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/$profile.json")
+                url="https://expo.dev/accounts/$owner/projects/$slug/builds/$id"
+              fi
+              log=$(cat "$RUNNER_TEMP/$profile.log")
+            fi
+            if [ -n "$url" ]; then
               echo "::notice title=$kind build started on Expo::$url"
               echo "- **$kind** — profile \`$profile\`: $url" >> "$GITHUB_STEP_SUMMARY"
             else
-              reason=$({ grep -v '^npm warn' "$RUNNER_TEMP/$profile.err" || true; } | tail -c 2000 | tr '\r\n' '  ')
+              reason=$({ grep -v '^npm warn' <<< "$log" || true; } | grep -v '^\s*$' | tail -c 2000 | tr '\n' ' ')
               [ -n "${reason// /}" ] || reason="EAS exited without a message (check the Expo dashboard and the EXPO_TOKEN secret)."
               echo "::error title=Expo did not accept the $profile build::$reason"
               status=1
