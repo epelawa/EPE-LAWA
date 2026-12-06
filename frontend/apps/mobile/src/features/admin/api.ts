@@ -11,6 +11,7 @@
 import { supabase } from "../../lib/supabase";
 import { siteRequest } from "../../lib/http";
 import { AppError } from "../../lib/errors";
+import { SERVER_BEHIND_MESSAGE, isServerBehind } from "../../lib/server-version";
 import { onlineManager } from "@tanstack/react-query";
 import { QUEUEABLE_ACTIONS, QUEUEABLE_RPCS, announceQueued, isNetworkFailure, registerActionSender, useOfflineQueue } from "./offline-queue";
 
@@ -48,6 +49,7 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
     throw new AdminError("The server did not answer. Try again in a moment.");
   }
   const data = response.data;
+  if (isServerBehind(response.status, data?.message)) throw new AdminError(SERVER_BEHIND_MESSAGE);
   if (!data) throw new AdminError("The server sent an empty answer. Try again.");
   if (response.status === 401 || response.status === 403) throw new AdminError(data.message ?? "This account does not have admin access.");
   return data;
@@ -56,6 +58,8 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
 /** Plain-language text for a database refusal. */
 export function refusal(error: { message?: string; code?: string } | null): string {
   const message = error?.message ?? "";
+  // "permission denied for table x" is a missing database grant, not the person's role.
+  if (/permission denied for (table|view|relation|sequence|function|schema)/i.test(message)) return "This part of the database is not open to staff yet (a setup problem, not your role). The nightly self-check repairs it; tell the owner if it lasts.";
   if (/forbidden|permission|not allowed|denied|42501/i.test(message) || error?.code === "42501") return "Your role does not allow this.";
   if (/stale|changed|not found|no rows/i.test(message)) return "This item changed meanwhile. Pull down to refresh.";
   return "That did not save. Check your connection and try again.";

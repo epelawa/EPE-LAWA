@@ -147,3 +147,24 @@ jobs:
       - name: Clean up local dump
         if: always()
         run: rm -rf out
+
+  # The database repairs itself every 30 minutes (pg_cron job epe-ops-self-heal).
+  # This nightly run is the independent second path: if pg_cron stops, or the
+  # check keeps finding things it cannot fix, this job turns red and lists them.
+  self-heal:
+    name: Database self-check
+    needs: backup
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Run the self-check (repairs grants, owner access, stuck jobs, scheduled jobs)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Missing secret DATABASE_URL"; exit 1; fi
+          python3 scripts/ops/self_heal.py

@@ -9,7 +9,9 @@ export type OpsDrill = {
   id: number; backup_key: string; ok: boolean; tables: number; restored_rows: number;
   mismatches: { table: string; expected: number; restored: number }[]; seconds: number | null; detail: string | null; run_url: string | null; created_at: string;
 };
-export type OpsOverview = { checkedAt: string | null; metrics: OpsMetric[]; alerts: OpsAlert[]; drills: OpsDrill[] };
+export type SelfHealItem = { kind: string; text: string };
+export type SelfHeal = { ranAt: string; source: string; repaired: SelfHealItem[]; problems: SelfHealItem[]; repairsWeek: number };
+export type OpsOverview = { checkedAt: string | null; metrics: OpsMetric[]; alerts: OpsAlert[]; drills: OpsDrill[]; selfHeal: SelfHeal | null };
 
 const LEVELS: OpsLevel[] = ["ok", "warning", "critical", "unknown"];
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -55,7 +57,52 @@ export function readOpsOverview(raw: unknown): OpsOverview {
     run_url: safeRunUrl(d.run_url),
     created_at: text(d.created_at, 40),
   }));
-  return { checkedAt: text(data.checked_at, 40) || null, metrics, alerts, drills };
+  return { checkedAt: text(data.checked_at, 40) || null, metrics, alerts, drills, selfHeal: readSelfHeal(data.self_heal) };
+}
+
+const SELF_HEAL_TEXT: Record<string, string> = {
+  grant: "Re-opened a table the staff screens read",
+  owner_reactivated: "Re-activated an owner account",
+  staff_profile_created: "Created a member profile for a staff account",
+  member_profile_created: "Created missing member profiles (needed to comment and vote)",
+  storage_jobs_closed: "Closed stuck storage jobs",
+  ai_runs_closed: "Closed stuck AI runs",
+  scheduled_pushes_requeued: "Requeued scheduled notifications",
+  cron_reenabled: "Switched a scheduled job back on",
+  capabilities_added: "Added missing permissions to the roles list",
+  policy_without_grant: "A table has rules but staff cannot read it",
+  grant_table_missing: "A table the apps expect no longer exists",
+  staff_profile_failed: "Could not create a staff member profile",
+  member_profile_failed: "Could not create a member profile",
+  member_push_stuck: "Member notifications stuck for over a day",
+  auth_email_stuck: "Sign-in emails stuck for over a day",
+  cron_missing: "A scheduled job is missing",
+  cron_failing: "A scheduled job keeps failing",
+};
+
+/** One line per self-check finding: "Closed stuck AI runs (2)", "A scheduled job keeps failing: epe-…". */
+export function selfHealItemText(raw: Record<string, unknown>): string {
+  const kind = text(raw.kind, 60);
+  const base = SELF_HEAL_TEXT[kind] ?? (kind.replace(/_/g, " ") || "Unknown finding");
+  const subject = text(raw.table, 80) || text(raw.job, 80);
+  const count = num(raw.count) ?? num(raw.failures_day);
+  return `${base}${subject ? `: ${subject}` : ""}${count !== null ? ` (${count})` : ""}`;
+}
+
+export function readSelfHeal(raw: unknown): SelfHeal | null {
+  const data = record(raw);
+  const ranAt = text(data.ran_at, 40);
+  if (!ranAt) return null;
+  const items = (value: unknown) => list(value).map(record).slice(0, 30).map((item) => ({ kind: text(item.kind, 60), text: selfHealItemText(item) }));
+  return { ranAt, source: text(data.source, 20), repaired: items(data.repaired), problems: items(data.problems), repairsWeek: num(data.repairs_week) ?? 0 };
+}
+
+/** Headline for the self-check panel. */
+export function selfHealSummary(selfHeal: SelfHeal | null): { tone: "success" | "warning" | "danger"; text: string } {
+  if (!selfHeal) return { tone: "warning", text: "The self-check has not run yet. It runs every 30 minutes." };
+  if (selfHeal.problems.length) return { tone: "danger", text: `${selfHeal.problems.length} thing(s) need a person. Everything else was checked and is fine.` };
+  const week = selfHeal.repairsWeek;
+  return { tone: "success", text: week ? `All good. ${week} fix(es) applied automatically in the last 7 days.` : "All good. Nothing has needed fixing in the last 7 days." };
 }
 
 /** "33.2 MB", "16.7 %", "4 alerts". */

@@ -70,6 +70,14 @@ export async function POST(request: Request): Promise<Response> {
     return reply(503, { ok: false, message: "That did not go through. Try again in a moment." });
   }
 
+  // Comments, votes and reports point at the member's profile row. Accounts
+  // made in the app (or before the profile trigger) may not have one yet, and
+  // then every write fails with a foreign-key error. Make sure it exists first;
+  // it is idempotent and only ever touches the caller's own row.
+  if (action !== "state" && action !== "like") {
+    try { await db.rpc("ensure_my_profile"); } catch { /* the write below reports any real problem */ }
+  }
+
   const articleId = text(body.articleId);
   const commentId = text(body.commentId);
   const slug = text(body.slug);

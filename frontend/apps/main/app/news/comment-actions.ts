@@ -18,6 +18,9 @@ async function member(slug: string) {
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user) redirect(`/login?next=${encodeURIComponent(`/news/${slug}#comments`)}`);
   if (!user.email_confirmed_at) back(slug, "verify-email");
+  // Comments and reports reference the member's profile row; older accounts
+  // may not have one yet. Idempotent and limited to the caller's own row.
+  try { await db.rpc("ensure_my_profile"); } catch { /* the write reports any real problem */ }
   return { db, user };
 }
 export async function postArticleComment(form: FormData) {

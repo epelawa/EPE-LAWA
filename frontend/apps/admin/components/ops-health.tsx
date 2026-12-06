@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Alert, SubmitButton } from "@epelawa/ui";
 import { requestRestoreTest, type ActionState } from "../app/(protected)/backups/actions";
-import { metricValueText, restoreTestSummary, type OpsOverview } from "../../main/lib/ops-overview";
+import { metricValueText, restoreTestSummary, selfHealSummary, type OpsOverview } from "../../main/lib/ops-overview";
 import styles from "../app/(protected)/backups/backups.module.css";
 
 const IDLE: ActionState = { status: "idle", message: "" };
@@ -30,6 +30,7 @@ export default function OpsHealth({ overview, canTest, dispatchConfigured }: { o
     );
   }
   const summary = restoreTestSummary(overview.drills);
+  const heal = selfHealSummary(overview.selfHeal);
   return (
     <section className={styles.panel} aria-labelledby="health-heading">
       <div className={styles.panelHead}>
@@ -58,6 +59,27 @@ export default function OpsHealth({ overview, canTest, dispatchConfigured }: { o
           </li>
         ))}
       </ul>
+
+      <h3 className={styles.subhead}>Self-check</h3>
+      <p className={styles.muted}>
+        Every 30 minutes the database checks itself: the tables staff screens read, the owner accounts, stuck jobs and the scheduled jobs.
+        It fixes what it safely can and lists the rest here.{overview.selfHeal ? ` Last run ${when(overview.selfHeal.ranAt)}.` : ""}
+      </p>
+      <Alert variant={heal.tone === "success" ? "success" : heal.tone === "danger" ? "error" : "warning"}>{heal.text}</Alert>
+      {overview.selfHeal && (overview.selfHeal.problems.length || overview.selfHeal.repaired.length) ? (
+        <ul className={styles.list}>
+          {overview.selfHeal.problems.map((item, index) => (
+            <li key={`p${index}`} className={styles.item} data-level="critical">
+              <div className={styles.itemMain}><span className={styles.itemName}>Needs a person</span><span className={styles.itemMeta}>{item.text}</span></div>
+            </li>
+          ))}
+          {overview.selfHeal.repaired.map((item, index) => (
+            <li key={`r${index}`} className={styles.item}>
+              <div className={styles.itemMain}><span className={styles.itemName}>Fixed automatically</span><span className={styles.itemMeta}>{item.text}</span></div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {overview.drills.length ? (
         <>

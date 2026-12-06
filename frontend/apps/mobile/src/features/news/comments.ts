@@ -12,6 +12,7 @@ import { siteRequest } from "../../lib/http";
 import { rows, supabase } from "../../lib/supabase";
 import { readJson, writeJson } from "../../lib/storage";
 import { buildThread, newViewerKey, queueView, type CommentThread, type ReaderState, type StoryComment } from "./comments-core";
+import { SERVER_BEHIND_MESSAGE, isServerBehind } from "../../lib/server-version";
 
 export * from "./comments-core";
 
@@ -41,6 +42,7 @@ type Result<T> = { ok: boolean; message?: string } & Partial<T>;
 export async function commentAction<T extends object = object>(accessToken: string, action: string, payload: Record<string, unknown>): Promise<Result<T>> {
   const response = await siteRequest<Result<T>>("/api/mobile/comments", { method: "POST", accessToken, body: { action, ...payload }, source: `comments_${action}` });
   const data = response.data;
+  if (isServerBehind(response.status, data?.message)) throw new Error(SERVER_BEHIND_MESSAGE);
   if (!response.ok || !data?.ok) throw new Error(data?.message ?? (response.status === 401 ? "Your session ended. Sign in again." : "That did not go through. Try again in a moment."));
   return data;
 }

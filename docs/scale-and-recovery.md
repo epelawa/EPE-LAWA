@@ -151,3 +151,37 @@ the pooler is the first limit to watch.
 | Date | Profile | Deployment | p95 page | p95 API | Errors | First limit hit | Fix |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | |
+
+## 6. Self-check (every 30 minutes + nightly)
+
+The database checks and repairs itself. `public.ops_self_heal(source)`
+(service role only) runs from pg_cron job `epe-ops-self-heal` at :23 and :53
+every hour, and again from the `self-heal` job in `db-backup.yml` after the
+nightly backup (an independent path if pg_cron itself stops).
+
+**Fixes automatically**
+
+- Read grants listed in `ops_expected_grants` (staff desks, comment votes,
+  polls…) that went missing, e.g. after a table was recreated.
+- Owner accounts (`info.epelawa`, `admin.epelawa`) that are no longer active staff.
+- Missing member profiles for staff and for every confirmed member (comments,
+  comment votes and reports need one). The AI actor account is skipped.
+- Storage jobs and AI runs with no progress for 2 hours; scheduled pushes
+  claimed by a sender that died 30 minutes ago.
+- Switched-off `epe-*` cron jobs; capabilities that functions or policies check
+  but that do not exist yet.
+
+**Reports (needs a person)**: read policies whose role has no grant at all,
+listed tables that no longer exist, missing or failing (3+ in a day) cron jobs,
+member pushes or auth emails stuck for a day, profiles that could not be made.
+Admins get one notification a day while problems remain.
+
+**Where to look**: Backups & health on the website and in the app shows the
+last run. The workflow page lists fixes and problems; the job is red while
+problems remain (exit 1) and when it could not run (exit 2).
+
+**Needs**: repository secret `DATABASE_URL` (the same one the backup uses).
+
+**Run by hand**: `select public.ops_self_heal('manual');` in the SQL editor, or
+`DATABASE_URL=… python3 scripts/ops/self_heal.py`. To render a saved result:
+`python3 scripts/ops/self_heal.py --report result.json`.

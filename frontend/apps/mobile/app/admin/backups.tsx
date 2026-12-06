@@ -67,6 +67,28 @@ function Backups() {
                   <Meta>{when(alert.created_at)}</Meta>
                 </Card>
               ))}
+              <AppText variant="subtitle">Self-check</AppText>
+              <Meta>Every 30 minutes the database checks the tables staff screens read, the owner accounts, stuck jobs and scheduled jobs, and fixes what it safely can.</Meta>
+              {(() => {
+                const heal = ops.data.selfHeal;
+                if (!heal) return <Banner tone="warning" text="The self-check has not run yet." />;
+                return (
+                  <>
+                    <Banner
+                      tone={heal.problems.length ? "danger" : "success"}
+                      text={heal.problems.length
+                        ? `${heal.problems.length} thing(s) need a person. Last run ${when(heal.ranAt)}.`
+                        : `All good. Last run ${when(heal.ranAt)}.${heal.repairsWeek ? ` ${heal.repairsWeek} fix(es) applied automatically this week.` : ""}`}
+                    />
+                    {heal.problems.map((line, index) => (
+                      <Card key={`heal-p${index}`}><Pill label="Needs a person" tone="danger" /><AppText variant="small">{line}</AppText></Card>
+                    ))}
+                    {heal.repaired.map((line, index) => (
+                      <Card key={`heal-r${index}`}><Pill label="Fixed" tone="success" /><AppText variant="small">{line}</AppText></Card>
+                    ))}
+                  </>
+                );
+              })()}
               {can(capabilities, "backup.create") ? (
                 <Button label="Run restore test" size="sm" variant="secondary" icon="flask-outline" loading={busy === "test"} disabled={Boolean(busy)} onPress={() => void run("backups.restore_test", {}, { tag: "test" })} />
               ) : null}

@@ -155,7 +155,7 @@ test("the overview is read defensively", () => {
   assert.equal(restoreTestSummary(overview.drills).tone, "success");
   assert.equal(restoreTestSummary([]).tone, "warning");
   assert.equal(restoreTestSummary([{ ...overview.drills[0], ok: false, detail: "2 tables differ" }]).tone, "danger");
-  assert.deepEqual(readOpsOverview(null), { checkedAt: null, metrics: [], alerts: [], drills: [] });
+  assert.deepEqual(readOpsOverview(null), { checkedAt: null, metrics: [], alerts: [], drills: [], selfHeal: null });
 });
 
 test("homepage photos switch to R2 only when turned on, and only for the photo folders", () => {

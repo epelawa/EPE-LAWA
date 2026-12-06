@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = join(import.meta.dirname, "..", "apps", "mobile");
+const read = (path) => readFileSync(join(root, path), "utf8");
+const html = await import("../apps/mobile/src/features/map-ai/map-html.ts");
+
+test("map page loads Leaflet only with subresource integrity", () => {
+  const page = html.mapHtml("dark");
+  assert.match(page, /leaflet@1\.9\.4\/dist\/leaflet\.js" integrity="sha384-[A-Za-z0-9+/=]{64}"/);
+  assert.match(page, /leaflet@1\.9\.4\/dist\/leaflet\.css" integrity="sha384-[A-Za-z0-9+/=]{64}"/);
+  assert.match(page, /OpenStreetMap/, "map tiles must credit OpenStreetMap");
+  // Place names are untrusted text: set with textContent, never innerHTML.
+  assert.match(page, /label\.textContent = pin\.name/);
+  assert.doesNotMatch(page, /innerHTML\s*=\s*pin/);
+});
+
+test("map routes come from a real router and fall back honestly", () => {
+  const page = html.mapHtml("dark");
+  assert.match(page, /router\.project-osrm\.org\/route\/v1\/driving/);
+  assert.match(page, /straight line/, "the fallback must say it is a straight line, not a route");
+  assert.match(page, /ok: false, seconds: null/, "no travel time is reported without a real route");
+});
+
+test("map events from the page are parsed defensively", () => {
+  assert.deepEqual(html.parseMapEvent('{"type":"ready"}'), { type: "ready" });
+  assert.deepEqual(html.parseMapEvent('{"type":"route","ok":true,"seconds":180,"meters":1200,"via":"Lagos Road"}'), { type: "route", ok: true, seconds: 180, meters: 1200, via: "Lagos Road" });
+  assert.equal(html.parseMapEvent('{"type":"route","meters":"far"}'), null);
+  assert.equal(html.parseMapEvent("not json"), null);
+  assert.equal(html.parseMapEvent('{"type":"navigate","url":"https://evil.example"}'), null);
+  const script = html.commandScript({ type: "focus", lat: 6.5, lng: 3.9 });
+  assert.match(script, /^window\.__epeMap && window\.__epeMap\(\{/);
+  assert.doesNotMatch(html.commandScript({ type: "data", pins: [{ name: "a\u2028b", lat: 1, lng: 2, verified: true }], user: null, route: null, padBottom: 0 }), /\u2028/);
+});
+
+test("map WebView is locked down like the live player", () => {
+  const view = read("src/features/map-ai/map-view.tsx");
+  for (const prop of ["originWhitelist={[MAP_BASE_URL]}", "onShouldStartLoadWithRequest", "setSupportMultipleWindows={false}", "javaScriptCanOpenWindowsAutomatically={false}", "allowFileAccess={false}", "geolocationEnabled={false}", 'mediaCapturePermissionGrantType="deny"', "incognito"]) {
+    assert.ok(view.includes(prop), `map WebView must set ${prop}`);
+  }
+  assert.match(view, /parseMapEvent\(event\.nativeEvent\.data\)/);
+});
+
+test("Map AI screen is the map + answer sheet layout and keeps its features", () => {
+  const screen = read("app/map-ai/index.tsx");
+  for (const piece of ["<AskMapView", "PanResponder", "<AskAnswer", 'placeholder="Ask a question"', "voice.start()", "setHistoryOpen(true)", "newChat", "useMyLocation", "reportAnswer", "toggleSpeak", "retry", "waiting", '<StatusBar style="light"']) {
+    assert.ok(screen.includes(piece), `Map AI screen lost ${piece}`);
+  }
+  const answer = read("src/features/map-ai/ask-answer.tsx");
+  // Pins and routes only from coordinates the server sent.
+  assert.match(answer, /typeof place\.latitude === "number"/);
+  assert.match(answer, /without traffic/);
+  assert.match(answer, /google\.com\/maps\/dir\/\?api=1/);
+});

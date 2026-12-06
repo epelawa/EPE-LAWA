@@ -210,3 +210,22 @@ export function directionsHref(address: string | null, area: string | null): str
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
     : null;
 }
+
+/** A business on the Ads desk carousel (staff choose and order them). */
+export type SponsoredBusiness = { businessId: string; slug: string; name: string; category: string | null; area: string | null; description: string | null; logoKey: string | null };
+
+/**
+ * The "Sponsored" carousel — the same public view (business_ad_carousel) the
+ * website's sponsor banners read, in the order the Ads desk set. Only active
+ * slots on published listings appear; an error simply hides the carousel.
+ */
+export async function fetchSponsoredBusinesses(limit = 8): Promise<SponsoredBusiness[]> {
+  type Row = { business_id: string | null; slug: string | null; name: string | null; category_label: string | null; area: string | null; description: string | null; logo_key: string | null };
+  const list = await rows<Row>(
+    "sponsored_businesses",
+    supabase().from("business_ad_carousel").select("business_id,slug,name,category_label,area,description,logo_key").order("position", { ascending: true }).limit(Math.max(1, Math.min(limit, 20))),
+  );
+  return list
+    .filter((row): row is Row & { business_id: string; slug: string; name: string } => Boolean(row.business_id && row.slug && row.name))
+    .map((row) => ({ businessId: row.business_id, slug: row.slug, name: row.name, category: row.category_label, area: row.area, description: row.description, logoKey: row.logo_key }));
+}
