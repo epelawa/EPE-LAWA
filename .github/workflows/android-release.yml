@@ -26,7 +26,7 @@ jobs:
   release:
     name: Android release / EAS AAB
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 110
     environment: epe-lawa-android-release
     defaults:
       run:
@@ -65,31 +65,76 @@ jobs:
           fi
           echo "EXPO_TOKEN present."
 
-      - name: Build production AAB (EAS)
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          npx --yes eas-cli@latest build \
-            --profile production \
-            --platform android \
-            --non-interactive \
-            --no-wait
-          echo "Production AAB submitted to EAS."
-          echo "Track status: 'eas build:list --limit 1' or the Expo dashboard."
-          echo "Signing credentials are managed by EAS Secure Credentials."
+      - name: Install EAS CLI
+        run: npm install --global eas-cli@latest
 
-      - name: Build installable APK (EAS, same signing key)
+      # Both builds are signed with the same key from EAS Secure Credentials. Version
+      # name and build number come from app.json (appVersionSource: local), so every
+      # build of one version carries the same numbers.
+      - name: Start the signed AAB and APK builds (EAS)
+        id: start
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          set -euo pipefail
-          npx --yes eas-cli@latest build \
-            --profile production-apk \
-            --platform android \
-            --non-interactive \
-            --no-wait
-          echo "Installable APK submitted to EAS."
+          set -uo pipefail
+          status=0
+          for profile in production production-apk; do
+            if eas build --profile "$profile" --platform android --non-interactive --no-wait --json > "$RUNNER_TEMP/$profile.json" 2> "$RUNNER_TEMP/$profile.err"; then
+              id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/$profile.json")
+              echo "::notice title=EAS $profile build started::Build $id"
+              echo "${profile//-/_}=$id" >> "$GITHUB_OUTPUT"
+            else
+              # Logs of finished runs are not always downloadable; the reason stays visible as an annotation.
+              cat "$RUNNER_TEMP/$profile.err"
+              reason=$(grep -v '^npm warn' "$RUNNER_TEMP/$profile.err" | tail -c 2500 | tr '\r\n' '  ')
+              echo "::error title=EAS did not accept the $profile build::$reason"
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: Wait for the builds and publish the download links
+        if: always() && (steps.start.outputs.production != '' || steps.start.outputs.production_apk != '')
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          AAB_ID: ${{ steps.start.outputs.production }}
+          APK_ID: ${{ steps.start.outputs.production_apk }}
+        run: |
+          set -uo pipefail
+          deadline=$(( $(date +%s) + 95 * 60 ))
+          pending="$AAB_ID $APK_ID"
+          failed=0
+          while [ -n "${pending// /}" ]; do
+            still=""
+            for id in $pending; do
+              if ! eas build:view "$id" --json > "$RUNNER_TEMP/$id.json" 2> "$RUNNER_TEMP/$id.err"; then still="$still $id"; continue; fi
+              line=$(node -e '
+                const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+                const kind = b.buildProfile === "production" ? "AAB (Play Store)" : "APK (install on a phone)";
+                const url = b.artifacts?.applicationArchiveUrl || b.artifacts?.buildUrl || "";
+                console.log([b.status, kind, b.appVersion ?? "?", b.appBuildVersion ?? "?", url, (b.error?.message ?? "").replace(/\s+/g, " ")].join("\t"));
+              ' "$RUNNER_TEMP/$id.json")
+              IFS=$'\t' read -r state kind version code url message <<< "$line"
+              case "$state" in
+                FINISHED)
+                  echo "::notice title=$kind ready — version $version (build $code)::$url"
+                  echo "- **$kind** — version $version (build $code): $url" >> "$GITHUB_STEP_SUMMARY" ;;
+                ERRORED|CANCELED)
+                  echo "::error title=$kind build $state::$message (EAS build $id)"
+                  echo "- **$kind** — $state: $message" >> "$GITHUB_STEP_SUMMARY"
+                  failed=1 ;;
+                *) still="$still $id" ;;
+              esac
+            done
+            pending="$still"
+            [ -z "${pending// /}" ] && break
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::warning title=Builds still running on EAS::$pending — they continue on Expo and appear on the Expo dashboard when done."
+              break
+            fi
+            sleep 60
+          done
+          exit $failed
 
       - name: Release summary
         run: |
@@ -100,5 +145,6 @@ jobs:
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               echo "- Tag: ${GITHUB_REF#refs/tags/}"
             fi
-            echo "- Status is visible on the Expo dashboard / eas build:list."
+            echo "- Version and build number: app.json (expo.version, android.versionCode)."
+            echo "- Download links are listed above once EAS finishes; status is also on the Expo dashboard."
           } >> "$GITHUB_STEP_SUMMARY"

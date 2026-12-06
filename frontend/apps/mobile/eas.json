@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 15.0.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
@@ -43,7 +43,6 @@
     "production": {
       "node": "22.23.5",
       "pnpm": "10.34.9",
-      "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
       },
