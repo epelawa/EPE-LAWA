@@ -19,7 +19,7 @@ test("map page loads Leaflet only with subresource integrity", () => {
 
 test("map routes come from a real router and fall back honestly", () => {
   const page = html.mapHtml("dark");
-  assert.match(page, /router\.project-osrm\.org\/route\/v1\/driving/);
+  assert.ok(page.includes("https://router.project-osrm.org/route/v1/driving/"), "routes come from the public OSRM router over https");
   assert.match(page, /straight line/, "the fallback must say it is a straight line, not a route");
   assert.match(page, /ok: false, seconds: null/, "no travel time is reported without a real route");
 });
@@ -52,5 +52,5 @@ test("Map AI screen is the map + answer sheet layout and keeps its features", ()
   // Pins and routes only from coordinates the server sent.
   assert.match(answer, /typeof place\.latitude === "number"/);
   assert.match(answer, /without traffic/);
-  assert.match(answer, /google\.com\/maps\/dir\/\?api=1/);
+  assert.ok(answer.includes("https://www.google.com/maps/dir/?api=1"), "directions open Google Maps over https");
 });
