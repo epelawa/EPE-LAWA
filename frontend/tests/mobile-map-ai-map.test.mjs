@@ -67,8 +67,8 @@ test("map tiles need no API key and fall back instead of showing a broken map", 
   // CARTO basemaps now return an "API key required" image instead of the map.
   assert.doesNotMatch(page, /cartocdn|basemaps\.carto/);
   const tileHosts = [...page.matchAll(/"(https:\/\/[^"{]+)/g)].map((m) => new URL(m[1]).host);
-  assert.ok(tileHosts.includes("server.arcgisonline.com"), "Esri night, street and satellite tiles");
-  assert.ok(tileHosts.includes("tile.openstreetmap.org"), "OpenStreetMap street tiles");
+  assert.ok(tileHosts.some((host) => host === "server.arcgisonline.com"), "Esri night, street and satellite tiles");
+  assert.ok(tileHosts.some((host) => host === "tile.openstreetmap.org"), "OpenStreetMap street tiles");
   assert.match(page, /Canvas\/World_Dark_Gray_Base/);
   assert.match(page, /Reference\/World_Boundaries_and_Places/, "satellite has place labels");
   assert.match(page, /failed >= 6 && loaded === 0/, "a failing provider switches to the backup style");
