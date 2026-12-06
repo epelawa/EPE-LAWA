@@ -73,9 +73,13 @@ test("the website does not ship unused full-size photos", () => {
   assert.deepEqual(tooLarge, [], "no single public file over 1 MB");
 });
 
-test("the phone splash files live with the phone app, not at the repository root", () => {
+test("the phone splash is the white animated logo; no launch video ships", () => {
   assert.equal(existsSync(repo("EPE_LAWA_Splash_HD.mp4")), false);
   assert.equal(existsSync(repo("EPE_LAWA_Splash_final_frame.png")), false);
-  assert.ok(existsSync(repo("frontend/apps/mobile/assets/splash/splash-video.mp4")));
-  assert.ok(existsSync(repo("frontend/apps/mobile/assets/splash/splash-final-frame.png")));
+  assert.equal(existsSync(repo("frontend/apps/mobile/assets/splash/splash-video.mp4")), false);
+  assert.equal(existsSync(repo("frontend/apps/mobile/src/components/ui/launch-video.tsx")), false);
+  const config = readFileSync(repo("frontend/apps/mobile/app.json"), "utf8");
+  assert.doesNotMatch(config, /#0A1C3D/i, "no navy launch or icon background");
+  assert.match(config, /"backgroundColor": "#FAF9F5"/, "white like the app icon");
+  assert.match(readFileSync(repo("frontend/apps/mobile/src/components/ui/animated-splash.tsx"), "utf8"), /LAUNCH_WHITE = "#FAF9F5"/);
 });
