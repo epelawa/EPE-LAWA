@@ -51,7 +51,7 @@ function Events() {
               <Meta>{event.submitter_name ? `From ${event.submitter_name}` : "From a reader"}{event.submitter_email ? ` (${event.submitter_email})` : ""} · {when(event.created_at)}</Meta>
               <Actions>
                 {event.status === "submitted" ? <Button label="Publish" size="sm" icon="checkmark-circle-outline" loading={busy === event.id} disabled={Boolean(busy)} onPress={() => void decide(event.id, "published")} /> : null}
-                {event.status !== "rejected" ? <ReasonAction label={event.status === "published" ? "Take down" : "Reject"} variant="danger" minLength={2} placeholder="Not in Epe / missing date / duplicate" onSubmit={async (note) => { await decide(event.id, "rejected", note); }} /> : null}
+                {event.status !== "rejected" ? <ReasonAction label={event.status === "published" ? "Take down" : "Reject"} variant="danger" minLength={2} placeholder="Shown to the member who sent it: e.g. missing date" onSubmit={async (note) => { await decide(event.id, "rejected", note); }} /> : null}
               </Actions>
             </Card>
           ))}

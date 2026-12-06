@@ -21,6 +21,8 @@ export const DEEP_LINK_ROUTES = {
   events: "/events",
   member: "/member",
   messages: "/messages",
+  notifications: "/notifications",
+  "my-businesses": "/my-businesses",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
@@ -65,6 +67,16 @@ function socialRoute(first: string, rest: string[]): string | null | undefined {
   return undefined;
 }
 
+/**
+ * Account pages: the website's dashboard is where notifications live, and its
+ * "businesses" sub-page lists a member's own listings (business decisions link there).
+ */
+function accountRoute(first: string, rest: string[]): string | null | undefined {
+  if (first !== "dashboard") return undefined;
+  if (!rest.length) return DEEP_LINK_ROUTES.notifications;
+  return rest.length === 1 && rest[0] === "businesses" ? DEEP_LINK_ROUTES["my-businesses"] : null;
+}
+
 function pathOf(raw: string): string | null {
   const value = raw.trim();
   if (/^https?:\/\//i.test(value)) {
@@ -89,6 +101,8 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   const [first = "", ...rest] = parts;
   const social = socialRoute(first, rest);
   if (social !== undefined) return social;
+  const account = accountRoute(first, rest);
+  if (account !== undefined) return account;
 
   for (const alias of WEB_ALIASES) {
     const head = parts.slice(0, alias.prefix.length);
@@ -102,7 +116,7 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   if (!first || !(first in DEEP_LINK_ROUTES)) return null;
   if (rest.length > 1) return null;
   // Tab roots never take segments; detail routes take exactly one.
-  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows" || first === "events") {
+  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows" || first === "events" || first === "notifications" || first === "my-businesses") {
     return rest.length ? null : DEEP_LINK_ROUTES[first as DeepLinkRoute];
   }
   if (!rest.length) return null;

@@ -170,7 +170,7 @@ function ListingCard({ biz, onDone }: { biz: Listing; onDone: (message: string) 
       <ToggleRow label="Also mark as verified" note="Only if you confirmed it is a real, operating business" value={verify} onChange={setVerify} />
       <Actions>
         <ReasonAction label="Publish" variant="primary" icon="checkmark-circle-outline" placeholder="Called the owner and confirmed…" onSubmit={(note) => decide("published", note)} />
-        <ReasonAction label="Reject" variant="danger" icon="close-circle-outline" placeholder="Duplicate / not in Epe / not real…" onSubmit={(note) => decide("rejected", note)} />
+        <ReasonAction label="Reject" variant="danger" icon="close-circle-outline" placeholder="Shown to the owner, who can fix and resend: e.g. add a phone number" onSubmit={(note) => decide("rejected", note)} />
         <Button label="Edit details" size="sm" variant="ghost" icon="create-outline" onPress={() => router.push(`/admin/business?id=${biz.id}` as never)} />
         {biz.status === "submitted" ? <ReasonAction label="Mark reviewing" icon="time-outline" placeholder="Waiting for the owner to reply" onSubmit={(note) => decide("reviewing", note)} /> : null}
       </Actions>
