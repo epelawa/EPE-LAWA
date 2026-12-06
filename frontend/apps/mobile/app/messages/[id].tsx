@@ -18,7 +18,7 @@ import { publicMediaUrl } from "../../src/lib/media";
 import { haptic } from "../../src/lib/haptics";
 import { errorMessage } from "../../src/lib/errors";
 import {
-  deleteMessage, EDIT_WINDOW_MS, editMessage, fetchConversationInfo, fetchMessage, fetchMessages, fetchMessagesSince, INBOX_KEY, markConversationRead,
+  deleteMessage, EDIT_WINDOW_MS, editMessage, fetchConversationInfo, fetchMessage, fetchMessages, fetchMessagesSince, INBOX_KEY, markConversationRead, SINCE_PAGE,
   mergeMessages, MESSAGE_BLOCK_COPY, MESSAGE_MAX, MESSAGE_PAGE, sendMessage, setConversation, UNREAD_KEY, type DirectMessage,
 } from "../../src/features/community/social";
 import { usePrivateTopic } from "../../src/features/community/social-live";
@@ -50,7 +50,10 @@ export default function ConversationScreen() {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<DirectMessage | null>(null);
   const [sending, setSending] = useState(false);
-  const latest = useRef<string | null>(null);
+  // Catch-up cursor: the newest message from an in-order fetch. My own send or
+  // an edit (fetched one by one) does not move it, so nothing that arrived
+  // just before is skipped.
+  const synced = useRef<DirectMessage | null>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => { if (!userId) gate(`/messages/${id}`); }, [gate, id, userId]);
@@ -62,26 +65,34 @@ export default function ConversationScreen() {
     void client.invalidateQueries({ queryKey: UNREAD_KEY });
   }, [client]);
 
-  const read = useCallback(async () => { await markConversationRead(id); refreshCounts(); }, [id, refreshCounts]);
-
-  useEffect(() => { latest.current = messages.at(-1)?.created_at ?? latest.current; }, [messages]);
+  const read = useCallback(async () => {
+    const through = synced.current?.id;
+    if (!through) return;
+    await markConversationRead(id, through);
+    refreshCounts();
+  }, [id, refreshCounts]);
 
   useEffect(() => {
     if (!id || !userId) return;
     let alive = true;
     fetchMessages(id)
-      .then((page) => { if (!alive) return; setMessages(page); setHasOlder(page.length === MESSAGE_PAGE); setLoaded(true); void read(); })
+      .then((page) => { if (!alive) return; synced.current = page.at(-1) ?? null; setMessages(page); setHasOlder(page.length === MESSAGE_PAGE); setLoaded(true); void read(); })
       .catch((error) => { if (alive) { setLoadError(error); setLoaded(true); } });
     return () => { alive = false; };
   }, [id, read, userId]);
 
   const catchUp = useCallback(async () => {
     try {
-      const fresh = await fetchMessagesSince(id, latest.current);
-      if (fresh.length) {
+      let fromPeer = false;
+      for (let page = 0; page < 5; page += 1) {
+        const fresh = await fetchMessagesSince(id, synced.current?.created_at ?? null);
+        if (!fresh.length) break;
+        synced.current = fresh.at(-1) ?? synced.current;
         setMessages((current) => mergeMessages(current, fresh));
-        if (fresh.some((message) => message.sender_id !== userId)) void read();
+        if (fresh.some((message) => message.sender_id !== userId)) fromPeer = true;
+        if (fresh.length < SINCE_PAGE) break;
       }
+      if (fromPeer) void read();
     } catch { /* next event or timer retries */ }
   }, [id, read, userId]);
 

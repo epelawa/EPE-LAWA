@@ -18,6 +18,7 @@ import {
 } from "../../lib/auth-email/service";
 import { safeAuthNext } from "../../lib/safe-auth-next";
 import { waitAtMost } from "../../lib/bounded-wait";
+import { unlinkPushDevice } from "../../lib/push-signout";
 export type { AuthState } from "../../lib/auth-otp";
 const genericError = "We couldn’t complete that request. Check your details and try again.";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -419,13 +420,20 @@ export async function completePasswordReset(_state: AuthState, data: FormData): 
   } catch { return { status: "error", message: genericError }; }
   redirect(done);
 }
+/** This browser stops receiving the member's personal alerts (other devices stay linked). */
+async function unlinkThisBrowser(supabase: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    const { data } = await supabase.auth.getUser();
+    await unlinkPushDevice(data?.user?.id);
+  } catch { /* Sign-out never waits on push clean-up. */ }
+}
 export async function signOut() {
-  try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* Always return to a signed-out screen. */ }
+  try { const supabase = await createClient(); await unlinkThisBrowser(supabase); await supabase.auth.signOut(); } catch { /* Always return to a signed-out screen. */ }
   try { (await cookies()).delete(ACTIVITY_COOKIE.member); } catch { /* A missing cookie store must not block sign-out. */ }
   redirect("/login");
 }
 export async function signOutEverywhere() {
-  try { const supabase = await createClient(); await supabase.auth.signOut({ scope: "global" }); } catch { /* Always return to a signed-out screen. */ }
+  try { const supabase = await createClient(); await unlinkThisBrowser(supabase); await supabase.auth.signOut({ scope: "global" }); } catch { /* Always return to a signed-out screen. */ }
   try { (await cookies()).delete(ACTIVITY_COOKIE.member); } catch { /* A missing cookie store must not block sign-out. */ }
   redirect("/login?signed-out=all");
 }

@@ -10,6 +10,12 @@ import styles from "../../members/social.module.css";
 
 const COLUMNS = "id,conversation_id,sender_id,body,created_at,edited_at,deleted_at";
 const POLL_MS = 15_000;
+const PAGE = 100;
+
+function lastOf(rows: DirectMessage[]): { at: string; id: string } | null {
+  const last = rows.at(-1);
+  return last ? { at: last.created_at, id: last.id } : null;
+}
 const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const dayFormat = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
@@ -35,10 +41,11 @@ export default function Conversation({ info: initialInfo, initialMessages, userI
   const [menuBusy, setMenuBusy] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const latestRef = useRef<string | null>(initialMessages.at(-1)?.created_at ?? null);
+  // Catch-up cursor: the newest message loaded by an in-order fetch. Messages
+  // fetched one by one (my own send, an edit) do not move it, so a message that
+  // arrived just before mine is still picked up by the next catch-up.
+  const syncedRef = useRef<{ at: string; id: string } | null>(lastOf(initialMessages));
   const stickToBottom = useRef(true);
-
-  useEffect(() => { latestRef.current = messages.at(-1)?.created_at ?? latestRef.current; }, [messages]);
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = bodyRef.current;
@@ -49,18 +56,27 @@ export default function Conversation({ info: initialInfo, initialMessages, userI
 
   const markRead = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
-    await db.rpc("dm_mark_read", { p_conversation_id: info.id });
+    // Read only up to what is on screen: a message arriving meanwhile stays unread.
+    const through = syncedRef.current?.id;
+    if (!through) return;
+    await db.rpc("dm_mark_read", { p_conversation_id: info.id, p_through: through });
   }, [db, info.id]);
 
   const fetchNew = useCallback(async () => {
-    let request = db.from("dm_messages").select(COLUMNS).eq("conversation_id", info.id).order("created_at", { ascending: true }).limit(100);
-    if (latestRef.current) request = request.gte("created_at", latestRef.current);
-    const { data } = await request;
-    const rows = (data ?? []) as DirectMessage[];
-    if (rows.length) {
+    let fromPeer = false;
+    for (let page = 0; page < 5; page += 1) {
+      let request = db.from("dm_messages").select(COLUMNS).eq("conversation_id", info.id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(PAGE);
+      if (syncedRef.current) request = request.gte("created_at", syncedRef.current.at);
+      const { data, error: fetchError } = await request;
+      if (fetchError) break;
+      const rows = (data ?? []) as DirectMessage[];
+      if (!rows.length) break;
+      syncedRef.current = lastOf(rows);
       setMessages((current) => mergeMessages(current, rows));
-      if (rows.some((row) => row.sender_id !== userId)) void markRead();
+      if (rows.some((row) => row.sender_id !== userId)) fromPeer = true;
+      if (rows.length < PAGE) break;
     }
+    if (fromPeer) void markRead();
   }, [db, info.id, markRead, userId]);
 
   const refetchOne = useCallback(async (id: string) => {
