@@ -1,0 +1,176 @@
+name: Android production build (APK + AAB)
+
+# Signed PRODUCTION build of the Android app — not a preview.
+# One EAS build with the `production-release` profile runs
+# `:app:bundleRelease :app:assembleRelease`, so the AAB (Play Store) and the
+# APK (install on a phone) come from the same commit, the same upload key and
+# the same version. EAS gives every run a new build number (remote versioning,
+# autoIncrement), so each AAB can be uploaded to Google Play.
+#
+# Results:
+#   - Download both files from this run's "Artifacts" section on GitHub
+#     (epe-lawa-production-aab and epe-lawa-production-apk).
+#   - The EAS links are also listed in the run summary.
+#
+# Requires the EXPO_TOKEN repository secret. Signing keys stay in EAS
+# credentials — never in this repository.
+
+on:
+  workflow_dispatch:
+  # One-off: start the first production build from this branch (manual runs
+  # are not available to the automation). Removed in the next commit.
+  push:
+    branches: [arena/fe7d1ad2-epe-lawa]
+    paths: [.github/workflows/android-production.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Production AAB + APK (EAS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript gate
+        run: pnpm typecheck
+
+      - name: Check Expo access token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repository secret is not set (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Check the production profile
+        run: |
+          node -e '
+            const p = require("./eas.json").build["production-release"];
+            if (!p) { console.error("::error::eas.json has no production-release profile."); process.exit(1); }
+            if (p.distribution === "internal" || p.developmentClient) { console.error("::error::production-release must be a store build, not internal/dev."); process.exit(1); }
+            if (!/bundleRelease/.test(p.android?.gradleCommand ?? "") || !/assembleRelease/.test(p.android?.gradleCommand ?? "")) { console.error("::error::production-release must build both the AAB and the APK."); process.exit(1); }
+            const a = require("./app.json").expo;
+            console.log(`::notice title=Production build::${a.name} ${a.version} (${a.android.package}), channel ${p.channel}`);
+          '
+
+      - name: Build on EAS (signed AAB + APK)
+        id: build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -uo pipefail
+          if ! npx --yes eas-cli@latest build --profile production-release --platform android \
+               --non-interactive --wait --json > "$RUNNER_TEMP/build.json" 2> "$RUNNER_TEMP/build.err"; then
+            tail -n 60 "$RUNNER_TEMP/build.err"
+            reason=$({ grep -v '^npm warn' "$RUNNER_TEMP/build.err" || true; } | tail -c 2000 | tr '\r\n' '  ')
+            [ -n "${reason// /}" ] || reason="EAS exited without a message (check the Expo dashboard and the EXPO_TOKEN secret)."
+            echo "::error title=EAS production build failed::$reason"
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const b = Array.isArray(raw) ? raw[0] : raw;
+            const out = [
+              `id=${b.id}`,
+              `status=${b.status}`,
+              `version=${b.appVersion ?? "?"}`,
+              `code=${b.appBuildVersion ?? "?"}`,
+              `aab=${b.artifacts?.applicationArchiveUrl ?? b.artifacts?.buildUrl ?? ""}`,
+              `apk=${b.artifacts?.buildArtifactsUrl ?? ""}`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+            if (b.status !== "FINISHED") { console.error(`::error::EAS build ${b.id} ended as ${b.status}: ${b.error?.message ?? ""}`); process.exit(1); }
+          ' "$RUNNER_TEMP/build.json"
+
+      - name: Download the AAB and APK
+        env:
+          AAB_URL: ${{ steps.build.outputs.aab }}
+          APK_URL: ${{ steps.build.outputs.apk }}
+          VERSION: ${{ steps.build.outputs.version }}
+          CODE: ${{ steps.build.outputs.code }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out/aab" "$out/apk" "$out/unpack"
+          name="epe-lawa-${VERSION}-build${CODE}"
+          if [ -z "$AAB_URL" ]; then echo "::error::EAS returned no AAB link."; exit 1; fi
+          curl -fsSL --retry 3 -o "$out/aab/$name.aab" "$AAB_URL"
+          if [ -n "$APK_URL" ]; then
+            # The APK travels as a build artifact: a .tar.gz holding app-release.apk.
+            curl -fsSL --retry 3 -o "$out/apk.tar.gz" "$APK_URL"
+            tar -xzf "$out/apk.tar.gz" -C "$out/unpack"
+            apk=$(find "$out/unpack" -name '*.apk' | head -n 1)
+            if [ -z "$apk" ]; then echo "::error::The build artifact holds no APK."; exit 1; fi
+            cp "$apk" "$out/apk/$name.apk"
+          else
+            echo "::error::EAS returned no APK artifact link."; exit 1
+          fi
+          ls -l "$out/aab" "$out/apk"
+          echo "RELEASE_DIR=$out" >> "$GITHUB_ENV"
+
+      - name: Upload the AAB (Google Play)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: epe-lawa-production-aab
+          path: ${{ env.RELEASE_DIR }}/aab/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the APK (install on a phone)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: epe-lawa-production-apk
+          path: ${{ env.RELEASE_DIR }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        if: always()
+        env:
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          VERSION: ${{ steps.build.outputs.version }}
+          CODE: ${{ steps.build.outputs.code }}
+          AAB_URL: ${{ steps.build.outputs.aab }}
+          APK_URL: ${{ steps.build.outputs.apk }}
+        run: |
+          {
+            echo "## Android production build"
+            echo "- Profile: \`production-release\` (signed store build, not a preview)"
+            echo "- Version: ${VERSION:-?} (build ${CODE:-?}) — commit \`$GITHUB_SHA\`"
+            echo "- EAS build: ${BUILD_ID:-not started}"
+            [ -n "${AAB_URL:-}" ] && echo "- AAB (Google Play): $AAB_URL"
+            [ -n "${APK_URL:-}" ] && echo "- APK (.tar.gz from EAS): $APK_URL"
+            echo "- GitHub artifacts: **epe-lawa-production-aab** and **epe-lawa-production-apk** (bottom of this page)."
+            echo "- Installing this APK: uninstall any Play Store or preview copy first (different signature)."
+          } >> "$GITHUB_STEP_SUMMARY"
