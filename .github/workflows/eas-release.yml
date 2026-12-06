@@ -1,0 +1,165 @@
+name: EAS Preview and Store Release
+
+# Pull requests to main and manual runs create preview builds.
+# A vX.Y.Z tag creates production builds and submits to the configured store tracks.
+# Current repository configuration targets Google Play internal testing and TestFlight.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  preview:
+    name: Preview build (Android + iOS)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies from the workspace lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Expo access token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repository secret is not set."
+            exit 1
+          fi
+
+      - name: Build preview for Android and iOS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --profile preview --platform all --non-interactive --no-wait
+
+  release:
+    name: Production build and store submission
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies from the workspace lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Expo access token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repository secret is not set."
+            exit 1
+          fi
+
+      - name: Validate release tag and EAS submission configuration
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          PLAY_STORE_FIRST_UPLOAD_DONE: ${{ vars.GOOGLE_PLAY_FIRST_UPLOAD_DONE }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#v}"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags must use the vX.Y.Z format (for example v1.4.0)."
+            exit 1
+          fi
+          if [[ "${PLAY_STORE_FIRST_UPLOAD_DONE:-}" != "true" ]]; then
+            echo "::error::The first Google Play upload must be made manually. After it is uploaded, set the repository variable GOOGLE_PLAY_FIRST_UPLOAD_DONE=true before creating a release tag."
+            exit 1
+          fi
+          node - "$VERSION" <<'NODE'
+          const fs = require('node:fs');
+          const version = process.argv[2];
+          const eas = JSON.parse(fs.readFileSync('eas.json', 'utf8'));
+          const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          if (!app.expo || typeof app.expo.version !== 'string') {
+            console.error('::error::app.json must define expo.version.');
+            process.exit(1);
+          }
+          if (eas.cli?.appVersionSource !== 'remote' || eas.build?.production?.autoIncrement !== true) {
+            console.error('::error::Production must keep remote app versioning and autoIncrement: true.');
+            process.exit(1);
+          }
+          const submit = eas.submit?.production;
+          if (!submit) {
+            console.error('::error::eas.json must define submit.production.');
+            process.exit(1);
+          }
+          if (submit.android?.track !== 'internal') {
+            console.error('::error::Expected the current Android internal-testing track; review before changing the automated release target.');
+            process.exit(1);
+          }
+          if (!/^\d+$/.test(String(submit.ios?.ascAppId ?? ''))) {
+            console.error('::error::Set submit.production.ios.ascAppId in frontend/apps/mobile/eas.json before creating a release tag; CI will not start a production build without it.');
+            process.exit(1);
+          }
+          console.log(`Validated release version ${version} and EAS profiles.`);
+          NODE
+
+      - name: Set app version from git tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#v}"
+          jq --arg version "$VERSION" '.expo.version = $version' app.json > app.tmp.json
+          mv app.tmp.json app.json
+          echo "Using app version $VERSION from tag $RELEASE_TAG."
+
+      - name: Build signed production apps and auto-submit
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        # EAS uses the production submit profile; build numbers increment remotely.
+        # Android is configured for internal testing; iOS submission goes to TestFlight.
+        run: npx --yes eas-cli@latest build --profile production --platform all --non-interactive --no-wait --auto-submit
