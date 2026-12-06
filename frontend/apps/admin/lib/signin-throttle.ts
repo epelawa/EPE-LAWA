@@ -4,6 +4,7 @@
 // under the node test runner.)
 import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { timedGlobal } from "../../main/lib/timed-fetch";
 
 /**
  * Per-account sign-in throttle, shared by the member sign-in (main app) and the
@@ -60,7 +61,7 @@ function throttleClient() {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }
 
 /**

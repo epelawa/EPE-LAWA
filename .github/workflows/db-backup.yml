@@ -38,10 +38,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install PostgreSQL client
+      - name: Install PostgreSQL 17 client
+        # The live database runs PostgreSQL 17. The runner's default client is
+        # older, and an older pg_dump/pg_restore refuses a newer server or archive.
         run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
       - name: Validate secrets are present
         env:
@@ -139,3 +147,24 @@ jobs:
       - name: Clean up local dump
         if: always()
         run: rm -rf out
+
+  # The database repairs itself every 30 minutes (pg_cron job epe-ops-self-heal).
+  # This nightly run is the independent second path: if pg_cron stops, or the
+  # check keeps finding things it cannot fix, this job turns red and lists them.
+  self-heal:
+    name: Database self-check
+    needs: backup
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Run the self-check (repairs grants, owner access, stuck jobs, scheduled jobs)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Missing secret DATABASE_URL"; exit 1; fi
+          python3 scripts/ops/self_heal.py

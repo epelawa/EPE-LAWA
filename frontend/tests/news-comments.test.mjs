@@ -20,7 +20,7 @@ test('News comments are rendered from published article scope with anonymous mem
   assert.match(page, /"id,slug,title/);
   assert.match(component, /Community member/);
   // guest_name is the optional name a signed-out commenter chose; members stay anonymous.
-  assert.match(component, /select\("id,parent_id,body,state,created_at,guest_name"\)/);
+  assert.match(component, /select\("id,parent_id,body,state,created_at,guest_name,edited_at"\)/);
   assert.doesNotMatch(component, /select\([^)]*guest_key[^)]*\)[^;]*createClient/);
   assert.doesNotMatch(component, /select\([^)]*(email|display_name|author_name)/i);
   assert.match(component, /aria-label="Comments"/);

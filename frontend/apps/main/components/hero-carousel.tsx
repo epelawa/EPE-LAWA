@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { preload } from "react-dom";
+import { preconnect, preload } from "react-dom";
 import heroImages from "../lib/hero-images.json";
 import { afterFirstInteraction } from "../lib/first-interaction";
+import { siteImageOrigin, siteImageUrl } from "../lib/site-images";
 
 type ImageVariant = { src: string; width: number };
 /** `medium` is optional: it lets a phone (about 412px at 1.75x) take a 960px file instead of 1280px. */
@@ -27,7 +28,13 @@ export type HeroSlide = {
 export const HERO_SLIDES = heroImages as unknown as readonly HeroSlide[];
 const MAX_HERO_SLIDES = 60;
 const INITIAL_SLIDE = 0;
-const slides = HERO_SLIDES.slice(0, MAX_HERO_SLIDES);
+/** Points every variant at R2 when NEXT_PUBLIC_SITE_IMAGES_FROM_R2 is on (see lib/site-images.ts). */
+function hostedFormat(format: ImageFormat): ImageFormat {
+  const host = (variant: ImageVariant): ImageVariant => ({ ...variant, src: siteImageUrl(variant.src) });
+  return { small: host(format.small), ...(format.medium ? { medium: host(format.medium) } : {}), large: host(format.large) };
+}
+const slides = HERO_SLIDES.slice(0, MAX_HERO_SLIDES).map((slide) => ({ ...slide, avif: hostedFormat(slide.avif), webp: hostedFormat(slide.webp), fallbackSrc: siteImageUrl(slide.fallbackSrc) }));
+const IMAGE_ORIGIN = siteImageOrigin();
 const IMAGE_SIZES = "100vw";
 const ROTATION_DELAY_MS = 7200;
 
@@ -124,6 +131,7 @@ export default function HeroCarousel({ children }: { children: ReactNode }) {
   // srcset/sizes lets the browser start it with the document instead of after the header markup
   // and stylesheets (PageSpeed "LCP request discovery"). Browsers without AVIF skip it by type.
   const first = slides[INITIAL_SLIDE];
+  if (first && IMAGE_ORIGIN) preconnect(IMAGE_ORIGIN);
   if (first) preload(first.avif.large.src, { as: "image", type: "image/avif", imageSrcSet: responsiveSrcSet(first.avif), imageSizes: IMAGE_SIZES, fetchPriority: "high" });
   return (
     <>

@@ -7,6 +7,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { getAdminAccessForSession, readAdminSessionFromCookies } from "./supabase-access";
+import { timedGlobal } from "../../main/lib/timed-fetch";
 
 function tokenClient(token: string) {
   const url = process.env.SUPABASE_URL;
@@ -16,7 +17,7 @@ function tokenClient(token: string) {
   }
   return createSupabaseClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: timedGlobal({ Authorization: `Bearer ${token}` }),
   });
 }
 
@@ -28,9 +29,20 @@ function tokenClient(token: string) {
  * Only server code can enter the scope; a browser can never set it.
  */
 const bearerScope = new AsyncLocalStorage<ReturnType<typeof tokenClient>>();
+const bearerUser = new AsyncLocalStorage<string>();
 
-export async function runWithStaffToken<T>(token: string, task: () => Promise<T>): Promise<T> {
-  return await bearerScope.run(tokenClient(token), task);
+export async function runWithStaffToken<T>(token: string, task: () => Promise<T>, userId?: string | null): Promise<T> {
+  const scoped = () => bearerScope.run(tokenClient(token), task);
+  return userId ? await bearerUser.run(userId, scoped) : await scoped();
+}
+
+/**
+ * The signed-in staff member's id when the request came from the Android app
+ * (the token was verified by the route before entering the scope). Actions that
+ * read the user id from the admin cookies use this first.
+ */
+export function scopedStaffUserId(): string | null {
+  return bearerUser.getStore() ?? null;
 }
 
 export async function createClient() {

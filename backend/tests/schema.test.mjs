@@ -1356,6 +1356,60 @@ test('the owner deletes any account except their own; records the person made st
   assert.equal((await rows("select count(*)::int n from public.member_bans where issued_by = $1 and reason = 'fixture'", [U.admin]))[0].n, 1, 'the record stays, handed to the owner');
 });
 
+test('social: one reaction per member, "people I follow" holds until the first message, read cursor, no edits across a block', async () => {
+  // Earlier tests leave a short fixture ban on member two.
+  await db.query('delete from public.member_bans where user_id = any($1::uuid[])', [[U.m1, U.m2]]);
+  const categoryId = (await rows('select id from public.forum_categories limit 1'))[0].id;
+  const threadId = await as(U.m1, async () => (await rows(
+    "select public.forum_create_thread($1, 'Reactions and messages', 'A thread for the social rules test.', null, null, null) as id",
+    [categoryId],
+  ))[0].id);
+  const postId = (await rows('select id from public.forum_posts where thread_id = $1 order by created_at limit 1', [threadId]))[0].id;
+
+  // Reactions: changing kind replaces the member's reaction; the toggle follows the same rule.
+  const mine = async () => rows('select kind from public.forum_reactions where post_id = $1 and user_id = $2', [postId, U.m2]);
+  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'love')`), null);
+  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'laugh')`), null);
+  assert.deepEqual((await mine()).map((r) => r.kind), ['laugh']);
+  assert.equal(await asFails(U.m2, `select public.forum_react_toggle('${postId}')`), null);
+  assert.deepEqual((await mine()).map((r) => r.kind), ['support']);
+  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'support')`), null, 'the same kind again takes it back');
+  assert.equal((await mine()).length, 0);
+  await db.query("insert into public.forum_reactions (post_id, user_id, kind) values ($1, $2, 'love')", [postId, U.m2]);
+  assert.match(await fails(`insert into public.forum_reactions (post_id, user_id, kind) values ('${postId}', '${U.m2}', 'sad')`) ?? '', /unique|duplicate/i,
+    'the database itself allows one reaction per member and post');
+  await db.query('delete from public.forum_reactions where post_id = $1', [postId]);
+
+  // "People I follow" applies until the first message, even in a conversation opened earlier.
+  const conversation = await as(U.m1, async () => (await rows(`select public.dm_open('${U.m2}') as id`))[0].id);
+  await db.query("update public.profiles set message_policy = 'following' where user_id = $1", [U.m2]);
+  assert.match(await asFails(U.m1, `select public.dm_send('${conversation}', 'Hello there')`) ?? '', /following_only/);
+  const info = await as(U.m1, async () => (await rows(`select public.dm_conversation_info('${conversation}') as j`))[0].j);
+  assert.equal(info.send_block, 'following_only', 'the conversation screen shows the same rule');
+  await db.query("update public.profiles set message_policy = 'everyone' where user_id = $1", [U.m2]);
+  const first = await as(U.m1, async () => (await rows(`select public.dm_send('${conversation}', 'Hello there') as id`))[0].id);
+  await db.query("update public.profiles set message_policy = 'following' where user_id = $1", [U.m2]);
+  const second = await as(U.m1, async () => (await rows(`select public.dm_send('${conversation}', 'Still talking') as id`))[0].id);
+  assert.ok(second, 'an established conversation continues');
+
+  // Alerts never carry the private text.
+  const alerts = await rows("select body from public.notifications where user_id = $1 and kind = 'direct_message'", [U.m2]);
+  assert.ok(alerts.length > 0 && alerts.every((a) => a.body === 'Sent you a message'));
+
+  // Read only up to what the reader loaded: the newer message stays unread.
+  assert.equal(await asFails(U.m2, `select public.dm_mark_read('${conversation}', '${first}')`), null);
+  assert.equal(await as(U.m2, async () => (await rows('select public.dm_unread_total() as n'))[0].n), 1);
+  assert.equal(await asFails(U.m2, `select public.dm_mark_read('${conversation}', '${second}')`), null);
+  assert.equal(await as(U.m2, async () => (await rows('select public.dm_unread_total() as n'))[0].n), 0);
+
+  // A block in either direction stops edits; deleting stays possible.
+  await db.query('insert into public.member_blocks (blocker_id, blocked_id) values ($1, $2)', [U.m2, U.m1]);
+  assert.match(await asFails(U.m1, `select public.dm_message_edit('${second}', 'Changed text')`) ?? '', /blocked/);
+  assert.equal(await asFails(U.m1, `select public.dm_message_delete('${second}')`), null);
+  await db.query('delete from public.member_blocks where blocker_id = $1 and blocked_id = $2', [U.m2, U.m1]);
+  await db.query("update public.profiles set message_policy = 'everyone' where user_id = $1", [U.m2]);
+});
+
 test('danger zone: owner only, exact phrase, and "delete everything" keeps accounts, staff, roles and settings', async () => {
   for (const fn of ['admin_danger_delete_all_news', 'admin_danger_wipe_content']) {
     assert.match(await asFails(U.editor, `select public.${fn}('DELETE ALL DATA')`) ?? '', /forbidden/, fn);

@@ -16,6 +16,12 @@ const VIEWER_READS_PER_NETWORK = 600;
  * tools. Story pages are cached on the CDN, so this small private read is the
  * only per-visitor request (browsers only; never cached).
  */
+/** `comment_my_ids` returns a set of uuids; PostgREST may give plain strings or `{ comment_my_ids }` rows. */
+function ownIds(rows: unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => typeof row === "string" ? row : String((row as { comment_my_ids?: string; id?: string }).comment_my_ids ?? (row as { id?: string }).id ?? "")).filter(Boolean);
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400, headers: PRIVATE });
@@ -36,7 +42,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     const [saved, own, reviewer, votes, liked, guestOwn] = await Promise.all([
       user ? db.from("saved_articles").select("id", { count: "exact", head: true }).eq("article_id", id) : Promise.resolve(null),
-      user ? db.from("comments").select("id").eq("author_id", user.id).eq("article_id", id).limit(200) : Promise.resolve(null),
+      // Members cannot read author ids (they stay anonymous); this returns only this reader's own ids.
+      user ? db.rpc("comment_my_ids", { p_article_id: id }) : Promise.resolve(null),
       user ? db.rpc("has_capability", { p_capability: "moderation.review" }) : Promise.resolve(null),
       votedIds(user?.id ?? null, guestKey, visibleIds),
       likedState(voterKey),
@@ -51,12 +58,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
             if (result.error) throw result.error;
             return (result.data ?? []) as ArticleReport[];
           }),
-        // Read with the reviewer's own session (staff read policy), only for this story.
-        db.from("comments").select("id,parent_id,body,state,created_at,guest_name,author_id").eq("article_id", id).eq("state", "hidden").order("created_at", { ascending: true }).limit(100)
+        // Read with the reviewer's own session (the function checks moderation.review), only for this story.
+        db.rpc("comment_hidden_for_review", { p_article_id: id })
           .then((result) => {
             if (result.error) throw result.error;
-            return ((result.data ?? []) as (Omit<HiddenComment, "guest"> & { author_id: string | null })[])
-              .map(({ author_id, ...row }) => ({ ...row, guest: author_id === null }));
+            return (result.data ?? []) as HiddenComment[];
           }),
       ])
       : [[] as ArticleReport[], [] as HiddenComment[]];
@@ -89,7 +95,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       email: user?.email ?? null,
       saved: Boolean(user) && (saved?.count ?? 0) > 0,
       liked,
-      ownCommentIds: ((own?.data ?? []) as { id: string }[]).map((row) => String(row.id)),
+      ownCommentIds: ownIds(own?.data),
       ownGuestCommentIds: guestOwn,
       votedCommentIds: votes,
       reviewer: isReviewer,

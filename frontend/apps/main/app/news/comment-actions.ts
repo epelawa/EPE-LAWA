@@ -18,6 +18,9 @@ async function member(slug: string) {
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user) redirect(`/login?next=${encodeURIComponent(`/news/${slug}#comments`)}`);
   if (!user.email_confirmed_at) back(slug, "verify-email");
+  // Comments and reports reference the member's profile row; older accounts
+  // may not have one yet. Idempotent and limited to the caller's own row.
+  try { await db.rpc("ensure_my_profile"); } catch { /* the write reports any real problem */ }
   return { db, user };
 }
 export async function postArticleComment(form: FormData) {
@@ -45,6 +48,20 @@ export async function deleteArticleComment(form: FormData) {
   if (error) back(slug, error.code === "42501" ? "delete-denied" : "delete-unavailable");
   revalidatePath(`/news/${slug}`);
   back(slug, "deleted");
+}
+
+/** Edit your own visible comment (`comment_edit`: author only, 1–4,000 characters, audited, marked "Edited"). */
+export async function editArticleComment(form: FormData) {
+  const slug = value(form, "slug");
+  const commentId = value(form, "comment_id");
+  const body = value(form, "body");
+  if (!slug || !uuid.test(commentId) || body.length < 1 || body.length > 4000) back(slug || "", "invalid");
+  const { db } = await member(slug);
+  if (!(await formRateAllowance("member_comment", 30))) back(slug, "busy");
+  const { error } = await db.rpc("comment_edit", { p_comment_id: commentId, p_body: body });
+  if (error) back(slug, error.code === "42501" ? "edit-denied" : "edit-unavailable");
+  revalidatePath(`/news/${slug}`);
+  back(slug, "edited");
 }
 
 export async function reportArticleComment(form: FormData) {

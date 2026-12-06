@@ -27,6 +27,9 @@ import { haptic } from "../../src/lib/haptics";
 import { useReadAloud } from "../../src/features/news/read-aloud";
 import { bodyParagraphs, quoteText } from "../../src/features/news/plain-text";
 import { loadPositions, recordReadingDay, savePosition } from "../../src/features/library/habits";
+import { CommentSection } from "../../src/features/news/comment-section";
+import { CorrectionPrompt } from "../../src/features/news/correction-sheet";
+import { recordView } from "../../src/features/news/comments";
 
 export default function ArticleScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
@@ -79,6 +82,8 @@ export default function ArticleScreen() {
     if (!loaded) return;
     void recordReadingDay();
     useLibrary.getState().markRead(loaded);
+    // Counts toward the story's views (once per reader per day, like the website), sent in batches.
+    recordView(loaded.id);
   }, [loaded]);
 
   useEffect(() => {
@@ -278,6 +283,9 @@ export default function ArticleScreen() {
               Open on epelawa.com
             </AppText>
           </Pressable>
+
+          <CorrectionPrompt articleId={story.id} slug={story.slug} />
+          <CommentSection articleId={story.id} slug={story.slug} />
 
           {related.data && related.data.length > 0 ? (
             <View style={styles.related}>

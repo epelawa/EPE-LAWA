@@ -66,7 +66,7 @@ export function backupDispatchConfigured(): boolean {
 }
 
 export async function dispatchBackupWorkflow(
-  workflowFile: "db-backup.yml" | "db-restore.yml",
+  workflowFile: "db-backup.yml" | "db-restore.yml" | "db-restore-drill.yml",
   inputs: Record<string, string>,
 ): Promise<DispatchResult> {
   const token = normaliseDispatchToken(process.env.BACKUP_DISPATCH_TOKEN);
@@ -79,7 +79,7 @@ export async function dispatchBackupWorkflow(
     if (!repo || !isCanonicalRepo(repo)) missing.push("BACKUP_WORKFLOW_REPO");
     return { ok: false, reason: "unconfigured", missing };
   }
-  if (workflowFile !== "db-backup.yml" && workflowFile !== "db-restore.yml") {
+  if (workflowFile !== "db-backup.yml" && workflowFile !== "db-restore.yml" && workflowFile !== "db-restore-drill.yml") {
     return { ok: false, reason: "rejected", status: 0, detail: "Unknown workflow." };
   }
 

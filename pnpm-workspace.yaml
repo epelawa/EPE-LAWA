@@ -42,3 +42,7 @@ overrides:
   # reanimated 4.7.1 peers react-native-worklets 0.13.x; pin the release that
   # is older than EAS's pnpm minimumReleaseAge supply-chain cutoff.
   'react-native-worklets': '0.13.1'
+  # GHSA (moderate, x2): minimatch <11.0.8 glob-part amplification and
+  # escape() mismatch. Reached only through expo > @expo/fingerprint, which
+  # uses the unchanged Minimatch class API; 11.0.8+ is the fix.
+  '@expo/fingerprint>minimatch': '^11.0.8'

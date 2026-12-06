@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-send";
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPush } from "../../../../lib/push-fanout";
+import { DB_JOB_FETCH_TIMEOUT_MS, timedGlobal } from "../../../../lib/timed-fetch";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,7 +26,7 @@ function serviceClient() {
   if (!url || !key) return null;
   const parsed = URL.parse(url);
   if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal(undefined, DB_JOB_FETCH_TIMEOUT_MS) });
 }
 
 type QueuedSend = { id: string; kind: string; title: string; body: string; url: string | null };
@@ -46,6 +47,16 @@ export async function POST() {
     const kind = row.kind === "news_published" ? "news_published" : "radio_live";
     const payload: WebPushPayload = { title: row.title, body: row.body, kind, url: row.url ?? undefined };
     const result = await fanoutPush(db, kind === "news_published" ? "news" : "radio", payload);
+    if (!result) {
+      // The audience could not be read (slow or failed lookup). Put it back in
+      // the queue so the next tick tries again; give up 30 minutes after it was due.
+      const due = await db.from("push_scheduled_sends").select("due_at").eq("id", row.id).maybeSingle();
+      const dueAt = Date.parse(String((due.data as { due_at?: string } | null)?.due_at ?? ""));
+      if (Number.isFinite(dueAt) && Date.now() - dueAt < 30 * 60_000) {
+        await db.from("push_scheduled_sends").update({ status: "pending", claimed_at: null }).eq("id", row.id).eq("status", "sending");
+        continue;
+      }
+    }
     await db.from("push_scheduled_sends").update({
       status: result ? "sent" : "failed",
       finished_at: new Date().toISOString(),

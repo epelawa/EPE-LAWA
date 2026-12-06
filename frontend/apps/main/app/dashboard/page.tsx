@@ -64,6 +64,7 @@ type NotificationPreferences = {
   in_app_news: boolean; in_app_radio: boolean; in_app_comments: boolean; in_app_forum: boolean;
   push_news: boolean; push_radio: boolean; push_comments: boolean; push_forum: boolean;
   in_app_social?: boolean; push_social?: boolean; in_app_messages?: boolean; push_messages?: boolean;
+  in_app_submissions?: boolean; push_submissions?: boolean;
 };
 
 const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
@@ -71,12 +72,16 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
   { key: "in_app_forum", title: "Forum replies and mentions", description: "Replies in discussions you follow, @mentions and chosen answers." },
   { key: "in_app_social", title: "New followers", description: "When a member starts following you." },
   { key: "in_app_messages", title: "Direct messages", description: "New private messages from other members." },
+  { key: "in_app_comments", title: "Replies to your comments", description: "When someone replies to a comment you left on a story." },
+  { key: "in_app_submissions", title: "Your submissions", description: "Decisions on business listings and events you sent us." },
 ];
 
 const pushPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: "push_messages", title: "Direct messages", description: "Alert your phone or browser when someone messages you." },
   { key: "push_forum", title: "Forum replies and mentions", description: "Alert your devices about replies and @mentions." },
   { key: "push_social", title: "New followers", description: "Alert your devices when someone follows you." },
+  { key: "push_comments", title: "Replies to your comments", description: "Alert your devices when someone replies to your comment." },
+  { key: "push_submissions", title: "Your submissions", description: "Alert your devices when we publish or decline your listing or event." },
 ];
 
 function PreferenceRow({ name, title, description, checked }: { name: string; title: string; description: string; checked: boolean }) {
@@ -100,7 +105,7 @@ function NotificationPreferencesPanel({ preferences }: { preferences: Notificati
       </fieldset>
       <fieldset className={styles.prefsGroup}>
         <legend>Phone and browser alerts</legend>
-        {pushPreferenceRows.map((row) => <PreferenceRow key={row.key} name={row.key} title={row.title} description={row.description} checked={preferences[row.key] ?? row.key === "push_messages"} />)}
+        {pushPreferenceRows.map((row) => <PreferenceRow key={row.key} name={row.key} title={row.title} description={row.description} checked={preferences[row.key] ?? (row.key === "push_messages" || row.key === "push_submissions")} />)}
       </fieldset>
       <SubmitButton pendingLabel="Saving…" className="btn-primary" useLegacyClasses>Save preferences</SubmitButton>
     </form>
@@ -125,6 +130,8 @@ const notificationKinds: Record<string, string> = {
   radio_live: "Radio",
   moderation: "Moderation",
   admin_message: "EPE LAWA message",
+  business_status: "Your listing",
+  event_status: "Your event",
 };
 
 function DashboardTabs({ active }: { active: DashboardTab }) {
@@ -378,7 +385,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
   const unreadCount = notifications.filter((row) => !row.read_at).length;
   const { data: preferenceRow, error: preferencesError } = await supabase
     .from("notification_preferences")
-    .select("in_app_news,in_app_radio,in_app_comments,in_app_forum,push_news,push_radio,push_comments,push_forum,in_app_social,push_social,in_app_messages,push_messages")
+    .select("in_app_news,in_app_radio,in_app_comments,in_app_forum,push_news,push_radio,push_comments,push_forum,in_app_social,push_social,in_app_messages,push_messages,in_app_submissions,push_submissions")
     .eq("user_id", user.id)
     .maybeSingle();
   if (preferencesError) console.error("notification_preferences read failed", { code: preferencesError.code });
@@ -400,7 +407,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
         </header> : null}
         {activeTab === "home" ? <DashboardHomeNews client={supabase} />
           : activeTab === "discover" ? <DashboardDiscoverNews client={supabase} query={query} category={category} page={page} />
-            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true })} />
+            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true })} />
               : activeTab === "saved" ? <DashboardSaved /> : <div className={styles.grid}>
                 <section className={styles.panel} aria-labelledby="profile-title">
                   <div className={styles.profileIdentity}><span className={styles.profileAvatar} aria-hidden="true">{publicMediaUrl(profile.avatar_key) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={publicMediaUrl(profile.avatar_key) ?? ""} alt="" width={56} height={56} style={{ borderRadius: "inherit" }} /> : profile.display_name.trim().slice(0, 1).toUpperCase()}</span><div><h2 id="profile-title">{profile.display_name}</h2><span className={styles.handle}>@{profile.handle}</span>{profile.created_at ? <span className={styles.helper}>Member since {formatPublishedDate(profile.created_at)}</span> : null}</div></div>
@@ -409,7 +416,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
                     return <div className="ui-stack-sm"><p className={styles.helper}>Profile strength</p><div role="progressbar" aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className={styles.strengthTrack}><span style={{ width: `${percent}%` }} /></div><p className={styles.helper}>{percent === 100 ? "Your profile is complete." : profile.avatar_key ? "Your profile is nearly complete." : "Add a profile photo to complete your profile."}</p></div>; })()}
                   <h2>Public profile</h2>
                   <p className={styles.helper}>Your display name and handle appear beside your posts. Keep private contact details out of your public name.</p>
-                  <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/messages">Messages</Link> · <Link className="ui-text-link" href="/forum/following">Following feed</Link></p>
+                  <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/messages">Messages</Link> · <Link className="ui-text-link" href="/forum/following">Following feed</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
                   <ProfileEditor displayName={profile.display_name} handle={profile.handle} />
                   <SecurityCard email={user.email ?? "your email address"} memberSince={profile.created_at ? formatPublishedDate(profile.created_at) : null} />
                   <AppealsPanel />

@@ -71,3 +71,21 @@
   .item { flex-direction: column; align-items: stretch; }
   .restoreButton { width: 100%; }
 }
+
+/* Health & restore tests */
+.subhead { margin: 22px 0 0; font-size: 1rem; }
+.metrics { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.metric {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-left-width: 4px;
+  border-radius: 14px;
+  background: hsl(var(--secondary) / .35);
+}
+.metric[data-level="ok"] { border-left-color: hsl(142 55% 38%); }
+.metric[data-level="warning"], .item[data-level="warning"] { border-left: 4px solid hsl(38 92% 45%); }
+.metric[data-level="critical"], .item[data-level="critical"] { border-left: 4px solid hsl(0 72% 48%); }
+.metricLabel { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.metricValue { font-size: 1.15rem; }

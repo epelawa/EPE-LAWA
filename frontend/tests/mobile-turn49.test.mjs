@@ -11,7 +11,7 @@ test("the root layout mounts the branded dialog/share hosts and offline cache (n
     assert.ok(layout.includes(piece), `layout is missing ${piece}`);
   }
   assert.ok(!layout.includes("MaintenanceGate"), "maintenance is website-only; the app never shows it");
-  const splash = mobile("src/components/ui/launch-video.tsx");
+  const splash = mobile("src/components/ui/animated-splash.tsx");
   assert.ok(!/Animated\.loop/.test(splash), "the launch splash plays once and never loops");
 });
 

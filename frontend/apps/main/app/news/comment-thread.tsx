@@ -11,7 +11,7 @@ type Props = { articleId: string; slug: string };
  */
 export async function CommentThread({ articleId, slug }: Props) {
   const db = publicDb();
-  const { data, error } = await db.from("comments").select("id,parent_id,body,state,created_at,guest_name").eq("article_id", articleId).order("created_at", { ascending: true }).limit(100);
+  const { data, error } = await db.from("comments").select("id,parent_id,body,state,created_at,guest_name,edited_at").eq("article_id", articleId).order("created_at", { ascending: true }).limit(100);
   const comments = (data ?? []) as CommentRow[];
   // Which comments came from guests at all (labelling). A service-role read of ids only; guest keys never leave the server.
   const guestCommentIds: string[] = [];

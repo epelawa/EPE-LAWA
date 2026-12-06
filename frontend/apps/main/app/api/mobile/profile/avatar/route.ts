@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "../../../../../lib/supabase";
 import { deleteMediaObject, storeAvatarDataUrl } from "../../../../../lib/media-r2";
 import { formRateAllowance, formRateLimitedMessage, formRateUnavailableMessage } from "../../../../../lib/form-server";
+import { timedGlobal } from "../../../../../lib/timed-fetch";
 
 export const runtime = "nodejs";
 
@@ -31,7 +32,7 @@ function bearer(request: Request): string | null {
 function memberClient(jwt: string) {
   const { url, key } = publicConfig();
   return createClient(url, key, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
+    global: timedGlobal({ Authorization: `Bearer ${jwt}` }),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
@@ -75,7 +76,12 @@ export async function POST(request: Request): Promise<Response> {
   const { data: before } = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
   const { data: updated, error } = await db.from("profiles").update({ avatar_key: stored.key }).eq("user_id", userId).select("avatar_key").maybeSingle();
   if (error || !updated) {
-    await deleteMediaObject(stored.key);
+    // A timeout can hide an update that did commit: only delete the new photo
+    // when the profile is confirmed not to point at it.
+    const check = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
+    const current = (check.data as { avatar_key?: string | null } | null)?.avatar_key;
+    if (!check.error && current === stored.key) return reply(200, { saved: true, avatar_key: stored.key });
+    if (!check.error) await deleteMediaObject(stored.key).catch(() => undefined);
     return reply(503, { saved: false, error: "We couldn’t save your profile photo. Please try again." });
   }
   // Remove the photo it replaced so old avatars don't pile up in storage.

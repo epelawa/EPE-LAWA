@@ -278,6 +278,8 @@ export default function AccountScreen() {
           <Group label="Village Square">
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
             <Row icon="chatbubbles-outline" label="Messages" note="Private conversations with other members" onPress={() => router.push("/messages" as Href)} />
+            <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" onPress={() => router.push("/notifications" as Href)} />
+            <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
           </Group>
         ) : null}
 

@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
 import { refreshPublic } from "./public-refresh";
-import { createStaffClient } from "./supabase";
+import { createStaffClient, scopedStaffUserId } from "./supabase";
 import { readAdminSessionFromCookies } from "./supabase-access";
 import { formAdminClient } from "../../main/lib/form-server";
 import { chatJson, unlimitedBudget, type ChatMessage } from "../../main/lib/ai/openrouter";
@@ -38,7 +38,8 @@ async function primaryAdmin(): Promise<{ db: Staff; userId: string } | null> {
   const db = await createStaffClient();
   const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
-  const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
+  const appUser = scopedStaffUserId();
+  const session = appUser ? { user: { id: appUser } } : readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   const userId = session?.user?.id ?? null;
   return userId ? { db, userId } : null;
 }

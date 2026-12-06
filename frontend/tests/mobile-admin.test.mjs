@@ -96,7 +96,8 @@ test("mobile admin API: bearer token, admin access re-checked, unchanged website
   assert.match(route, /getAdminAccessForToken\(token\)/);
   assert.match(route, /runWithStaffToken\(token/);
   assert.match(route, /"cache-control": "no-store"/);
-  assert.match(route, /allowedFor\(action as MobileAdminAction\)/);
+  assert.match(route, /allowedFor\(action as MobileAdminAction, body\)/);
+  assert.equal(capabilityFor("web.run"), "per-action", "website actions are checked against their own capabilities");
   assert.equal(capabilityFor("danger.data"), "owner");
   assert.equal(capabilityFor("alerts.send"), "admin.access", "alerts follow the website's Broadcast desk: owner and Super admins");
   assert.equal(capabilityFor("support.reply"), "moderation.review");

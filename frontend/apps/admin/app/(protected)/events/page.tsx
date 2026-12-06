@@ -91,7 +91,7 @@ export default async function EventsReviewPage({ searchParams }: { searchParams:
                       <form action={decideEvent} className="ui-stack-sm">
                         <input type="hidden" name="event_id" value={row.id} />
                         <div className="ui-field">
-                          <label className="label" htmlFor={`note-${row.id}`}>Staff note (required to reject)</label>
+                          <label className="label" htmlFor={`note-${row.id}`}>Reason (required to reject). A member who submitted the event sees it.</label>
                           <textarea className="input" id={`note-${row.id}`} name="note" rows={2} maxLength={1000} />
                         </div>
                         <div className="ui-actions">

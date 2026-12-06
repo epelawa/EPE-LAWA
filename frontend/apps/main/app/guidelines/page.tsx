@@ -43,17 +43,18 @@ export default function GuidelinesPage() {
         service quality, or promise that details will never change.
       </p>
       <p>
-        The site does not currently accept correction reports for business details or verification
-        marks. A secure report channel is coming soon; do not post private information publicly.
+        To report wrong business details or question a verification mark, open a{" "}
+        <Link href="/support">support ticket</Link> and choose &ldquo;Business directory listing&rdquo;.
+        A reviewer checks every report; do not post private information publicly.
       </p>
 
       <h2>Community history contributions</h2>
       <p>
         Community history submissions remain private while they are reviewed. Contributors should
         provide provenance and confirm they have permission to share the information and media.
-        Sensitive family details are not published by default. A correction or removal-request channel
-        is not currently available, so do not assume a published record can be changed through the
-        Contact page.
+        Sensitive family details are not published by default. To correct a published record or ask
+        for something to be removed, use the <Link href="/itan-ilu-mi/correction">history correction
+        form</Link>; reviewers record what changed and why.
       </p>
 
       <h2>Digital Village Square rules</h2>
@@ -78,9 +79,11 @@ export default function GuidelinesPage() {
 
       <h2>Corrections and reports</h2>
       <p>
-        General correction and page-level report intake is currently unavailable. The Contact page
-        shows the current status but does not receive or store messages. Please do not include private
-        information in public posts while a secure channel is being configured. <Link href="/contact">Check contact availability</Link>.
+        Every story has a correction form underneath it, on the website and in the app; an editor
+        reviews each report and dated corrections appear with the story. Comments can be reported
+        privately to the moderators from the comment itself. For anything else, open a{" "}
+        <Link href="/support">support ticket</Link>. Please do not include private information in
+        public posts.
       </p>
     </InformationPage>
   );

@@ -56,10 +56,18 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
           done
 
-      - name: Install PostgreSQL client
+      - name: Install PostgreSQL 17 client
+        # The live database runs PostgreSQL 17. The runner's default client is
+        # older, and an older pg_dump/pg_restore refuses a newer server or archive.
         run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
       - name: Configure AWS CLI for R2
         env:

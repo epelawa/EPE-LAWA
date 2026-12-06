@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { ScrollView } from "../../src/components/ui/scroll";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { AppText } from "../../src/components/ui/text";
 import { SearchBar } from "../../src/components/ui/search-bar";
-import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
-import { AnswerBody } from "../../src/features/map-ai/answer";
+import { goBack } from "../../src/components/ui/detail-header";
+import { openPlace } from "../../src/features/map-ai/answer";
+import { AskAnswer, ask, pinsFor, routeFor } from "../../src/features/map-ai/ask-answer";
+import { AskMapView, type MapViewHandle, type RouteResult } from "../../src/features/map-ai/map-view";
+import type { MapLayer, MapPoint } from "../../src/features/map-ai/map-html";
 import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { searchAreas } from "../../src/features/map-ai/areas";
-import type { AssistantEvent, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
-import { colors, radius, shadow, spacing, tileGradients } from "../../src/theme";
+import type { AssistantEvent, AssistantPlace, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
+import { colors, radius, shadow, spacing } from "../../src/theme";
 import { Sheet } from "../../src/components/ui/sheet";
-import { IconButton } from "../../src/components/ui/icon-button";
 import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { useMapAiHistory } from "../../src/features/map-ai/history";
@@ -331,201 +333,332 @@ export default function MapAiScreen() {
   const areas = searchAreas(areaQuery, 10);
   const needsLocation = messages.some((m) => m.role === "assistant" && m.reply?.needsLocation) && !location;
 
+  // ---- Map + sheet --------------------------------------------------------
+  // The newest answer drives the map: its places become pins and, when there
+  // is a start and an end, the real road route is drawn between them.
+  const latestReply = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const message = messages[i]!;
+      if (message.role === "assistant") return message.reply ?? null;
+    }
+    return null;
+  }, [messages]);
+  const userPoint: MapPoint | null = location?.source === "gps" && typeof location.latitude === "number" && typeof location.longitude === "number" ? { lat: location.latitude, lng: location.longitude } : null;
+  const pins = useMemo(() => pinsFor(latestReply), [latestReply]);
+  const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint?.lat, userPoint?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
+  const [layer, setLayer] = useState<MapLayer>("dark");
+  const mapRef = useRef<MapViewHandle>(null);
+  const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
+
+  const { height: windowHeight } = useWindowDimensions();
+  const [containerHeight, setContainerHeight] = useState(windowHeight);
+  const snaps = useMemo(() => {
+    const max = Math.max(320, containerHeight - insets.top - spacing.sm);
+    return { low: Math.min(max, Math.round(containerHeight * 0.4)), mid: Math.min(max, Math.round(containerHeight * 0.58)), max };
+  }, [containerHeight, insets.top]);
+  const sheetHeight = useRef(new Animated.Value(Math.round(windowHeight * 0.58))).current;
+  const heightNow = useRef(Math.round(windowHeight * 0.58));
+  const [restingHeight, setRestingHeight] = useState(Math.round(windowHeight * 0.58));
+  useEffect(() => {
+    const id = sheetHeight.addListener(({ value }) => { heightNow.current = value; });
+    return () => sheetHeight.removeListener(id);
+  }, [sheetHeight]);
+
+  const snapTo = useCallback((target: number) => {
+    setRestingHeight(target);
+    Animated.spring(sheetHeight, { toValue: target, useNativeDriver: false, damping: 22, stiffness: 220, mass: 0.8 }).start();
+  }, [sheetHeight]);
+  // First question: give the answer room. Keyboard / rotation: stay inside the screen.
+  useEffect(() => { if (restingHeight > snaps.max) snapTo(snaps.max); }, [snaps.max, restingHeight, snapTo]);
+
+  const dragStart = useRef(0);
+  const pan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderGrant: () => { dragStart.current = heightNow.current; sheetHeight.stopAnimation(); },
+    onPanResponderMove: (_, g) => { sheetHeight.setValue(Math.max(snaps.low * 0.6, Math.min(snaps.max, dragStart.current - g.dy))); },
+    onPanResponderRelease: (_, g) => {
+      const projected = heightNow.current - g.vy * 160;
+      const options = [snaps.low, snaps.mid, snaps.max];
+      const target = options.reduce((best, value) => (Math.abs(value - projected) < Math.abs(best - projected) ? value : best), options[0]!);
+      haptic.select();
+      snapTo(target);
+    },
+  }), [sheetHeight, snaps, snapTo]);
+
+  const cycleSheet = () => snapTo(restingHeight >= snaps.max - 4 ? snaps.low : restingHeight >= snaps.mid - 4 ? snaps.max : snaps.mid);
+
+  const showPlace = useCallback((place: AssistantPlace) => {
+    if (typeof place.latitude === "number" && typeof place.longitude === "number") {
+      if (restingHeight > snaps.mid) snapTo(snaps.mid);
+      mapRef.current?.focus({ lat: place.latitude, lng: place.longitude });
+    } else {
+      openPlace(place);
+    }
+  }, [restingHeight, snaps.mid, snapTo]);
+
+  const onPinPress = useCallback((name: string) => {
+    haptic.select();
+    showToast(name, { icon: "location-outline" });
+  }, []);
+
+  const layerOrder: MapLayer[] = ["dark", "streets", "satellite"];
+  const layerName = { dark: "Night map", streets: "Street map", satellite: "Satellite" } as const;
+
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <DetailHeader
-        title="Map AI"
-        right={
-          <View style={styles.headerActions}>
-            <IconButton icon="time-outline" label="Past conversations" tone="light" dot={false} onPress={() => setHistoryOpen(true)} />
-            {messages.length ? <IconButton icon="create-outline" label="New conversation" tone="light" onPress={newChat} /> : null}
-          </View>
-        }
-      />
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.thread, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        {messages.length === 0 ? (
-          <View style={styles.intro}>
-            <LinearGradient colors={[...tileGradients.blue]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.introCard}>
-              <View style={styles.introIcon}>
-                <Ionicons name="sparkles" size={26} color={colors.white} />
-              </View>
-              <AppText variant="headline" tone="inverse">
-                Where do you want to go?
-              </AppText>
-              <AppText variant="small" tone="inverseMuted">
-                Ask for routes, fares, opening hours or places anywhere in Epe Division. English, Yorùbá and Pidgin all work.
-              </AppText>
-            </LinearGradient>
-            <AppText variant="label" tone="accent">
-              Try asking
-            </AppText>
-            {SUGGESTIONS.map((suggestion) => (
-              <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-                <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.royalSteel} />
-                <AppText variant="body" style={styles.flex}>
-                  {suggestion}
-                </AppText>
-                <Ionicons name="arrow-forward" size={16} color={colors.silver} />
+      <StatusBar style="light" />
+      <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} />
+
+        {/* Map controls */}
+        <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+          <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
+            <Ionicons name="arrow-back" size={22} color={colors.white} />
+          </Pressable>
+          <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel={location ? `Your area: ${location.label}. Change` : "Choose your area"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
+            <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={ask.accent} />
+            <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? location.label : "Set your area"}</AppText>
+            <Ionicons name="chevron-down" size={14} color={ask.muted} />
+          </Pressable>
+          <View style={styles.flex} />
+          <Pressable
+            onPress={() => {
+              const next = layerOrder[(layerOrder.indexOf(layer) + 1) % layerOrder.length]!;
+              haptic.select();
+              setLayer(next);
+              showToast(layerName[next], { icon: "layers-outline" });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Map style: ${layerName[layer]}. Change`}
+            style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="layers-outline" size={22} color={colors.white} />
+          </Pressable>
+        </View>
+        <Animated.View style={[styles.mapSide, { bottom: Animated.add(sheetHeight, spacing.md) }]} pointerEvents="box-none">
+          {pins.length ? (
+            <Pressable onPress={() => mapRef.current?.fit()} accessibilityRole="button" accessibilityLabel="Show all places" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
+              <Ionicons name="scan-outline" size={21} color={colors.white} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => {
+              if (userPoint) mapRef.current?.focus(userPoint);
+              else void useMyLocation();
+            }}
+            disabled={locating}
+            accessibilityRole="button"
+            accessibilityLabel={userPoint ? "Show my location" : "Use my location"}
+            style={({ pressed }) => [styles.mapButton, styles.locateButton, pressed && styles.pressed]}
+          >
+            {locating ? <ActivityIndicator size="small" color={ask.accent} /> : <Ionicons name={userPoint ? "locate" : "locate-outline"} size={22} color={ask.accent} />}
+          </Pressable>
+        </Animated.View>
+
+        {/* The answer sheet */}
+        <Animated.View style={[styles.sheet, { height: sheetHeight, maxHeight: snaps.max }]}>
+          <View {...pan.panHandlers}>
+            <Pressable onPress={cycleSheet} accessibilityRole="adjustable" accessibilityLabel="Resize answer panel" accessibilityHint="Drag up or down, or tap to change the size" style={styles.handleArea}>
+              <View style={styles.handle} />
+            </Pressable>
+            <View style={styles.sheetHead}>
+              <Ionicons name="sparkles" size={22} color={ask.accent} />
+              <AppText variant="headline" style={styles.sheetTitle}>Map AI</AppText>
+              <View style={styles.flex} />
+              <Pressable onPress={() => setHistoryOpen(true)} accessibilityRole="button" accessibilityLabel="Past conversations" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
+                <Ionicons name="time-outline" size={20} color={ask.text} />
               </Pressable>
-            ))}
+              <Pressable onPress={newChat} disabled={!messages.length} accessibilityRole="button" accessibilityLabel="New conversation" style={({ pressed }) => [styles.headButton, !messages.length && styles.dim, pressed && styles.pressed]}>
+                <Ionicons name="create-outline" size={20} color={ask.text} />
+              </Pressable>
+              <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Close Map AI" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
+                <Ionicons name="close" size={21} color={ask.text} />
+              </Pressable>
+            </View>
           </View>
-        ) : null}
 
-        {messages.map((message, index) =>
-          message.role === "user" ? (
-            <View key={index} style={styles.userBubble}>
-              <AppText variant="body" tone="inverse">
-                {message.text}
-              </AppText>
-            </View>
-          ) : (
-            <View key={index} style={styles.botRow}>
-              <View style={styles.botAvatar}>
-                <Ionicons name="navigate" size={14} color={colors.white} />
-              </View>
-              <View style={styles.botBubble}>
-                <AppText variant="body" selectable>
-                  {message.text}
+          <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
+            {messages.length === 0 ? (
+              <View style={styles.intro}>
+                <AppText variant="title" style={styles.introTitle}>Where do you want to go?</AppText>
+                <AppText variant="small" style={styles.introText}>
+                  Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.
                 </AppText>
-                {message.reply ? <AnswerBody reply={message.reply} onFollowUp={(q) => void send(q)} /> : null}
-                <View style={styles.answerActions}>
-                  {message.reply?.cached ? (
-                    <View style={styles.instant} accessibilityLabel="Instant answer from recent questions">
-                      <Ionicons name="flash" size={11} color={colors.success} />
-                      <AppText variant="caption" style={styles.instantText}>
-                        Instant
-                      </AppText>
-                    </View>
-                  ) : null}
-                  <View style={styles.flex} />
-                  <Pressable onPress={() => toggleSpeak(index, message)} hitSlop={8} accessibilityRole="button" accessibilityLabel={speakingIndex === index ? "Stop reading" : "Read answer aloud"} style={styles.answerAction}>
-                    <Ionicons name={speakingIndex === index ? "stop-circle-outline" : "volume-high-outline"} size={17} color={colors.royalSteel} />
+                {SUGGESTIONS.map((suggestion) => (
+                  <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+                    <Ionicons name="navigate-circle-outline" size={20} color={ask.accent} />
+                    <AppText variant="body" style={[styles.flex, styles.lightText]}>{suggestion}</AppText>
+                    <Ionicons name="arrow-up-outline" size={16} color={ask.muted} style={styles.diagonal} />
                   </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      void Clipboard.setStringAsync(plainAnswer(message)).then(() => showToast("Answer copied", { icon: "copy-outline" }));
-                    }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Copy answer"
-                    style={styles.answerAction}
-                  >
-                    <Ionicons name="copy-outline" size={16} color={colors.royalSteel} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => openShare({ title: "Map AI · EPE LAWA", url: siteLink("/map"), text: plainAnswer(message) })}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Share answer"
-                    style={styles.answerAction}
-                  >
-                    <Ionicons name="share-social-outline" size={16} color={colors.royalSteel} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => void reportAnswer(index, message)}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Report answer"
-                    style={styles.answerAction}
-                  >
-                    <Ionicons name="flag-outline" size={16} color={colors.royalSteel} />
-                  </Pressable>
-                  {index === messages.length - 1 && !streaming ? (
-                    <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask again" style={styles.answerAction}>
-                      <Ionicons name="refresh" size={16} color={colors.royalSteel} />
-                    </Pressable>
-                  ) : null}
-                </View>
+                ))}
               </View>
-            </View>
-          ),
-        )}
+            ) : null}
 
-        {streaming ? (
-          <View style={styles.botRow}>
-            <View style={styles.botAvatar}>
-              <Ionicons name="navigate" size={14} color={colors.white} />
-            </View>
-            <View style={styles.botBubble}>
-              {streamText ? (
-                <AppText variant="body">{streamText}</AppText>
-              ) : (
-                <View style={styles.statusRow}>
-                  <ActivityIndicator size="small" color={colors.royalSteel} />
-                  <AppText variant="small" tone="muted">
-                    {statusLine || "Thinking…"}
-                  </AppText>
+            {messages.map((message, index) =>
+              message.role === "user" ? (
+                <View key={index} style={styles.userBubble}>
+                  <AppText variant="body" style={styles.lightText}>{message.text}</AppText>
                 </View>
+              ) : (
+                <View key={index} style={styles.answerBlock}>
+                  <AskAnswer
+                    reply={message.reply ?? null}
+                    text={message.text}
+                    route={index === latestAnswerIndex ? route : null}
+                    routeResult={index === latestAnswerIndex ? routeResult : null}
+                    onPlace={showPlace}
+                    onFollowUp={(q) => void send(q)}
+                  />
+                  <View style={styles.answerActions}>
+                    {message.reply?.cached ? (
+                      <View style={styles.instant} accessibilityLabel="Instant answer from recent questions">
+                        <Ionicons name="flash" size={11} color={colors.successSoft} />
+                        <AppText variant="caption" style={styles.instantText}>Instant</AppText>
+                      </View>
+                    ) : null}
+                    <View style={styles.flex} />
+                    <Pressable onPress={() => toggleSpeak(index, message)} hitSlop={8} accessibilityRole="button" accessibilityLabel={speakingIndex === index ? "Stop reading" : "Read answer aloud"} style={styles.answerAction}>
+                      <Ionicons name={speakingIndex === index ? "stop-circle-outline" : "volume-high-outline"} size={18} color={ask.muted} />
+                    </Pressable>
+                    <Pressable onPress={() => void Clipboard.setStringAsync(plainAnswer(message)).then(() => showToast("Answer copied", { icon: "copy-outline" }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Copy answer" style={styles.answerAction}>
+                      <Ionicons name="copy-outline" size={17} color={ask.muted} />
+                    </Pressable>
+                    <Pressable onPress={() => openShare({ title: "Map AI · EPE LAWA", url: siteLink("/map"), text: plainAnswer(message) })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share answer" style={styles.answerAction}>
+                      <Ionicons name="share-social-outline" size={17} color={ask.muted} />
+                    </Pressable>
+                    <Pressable onPress={() => void reportAnswer(index, message)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report answer" style={styles.answerAction}>
+                      <Ionicons name="flag-outline" size={17} color={ask.muted} />
+                    </Pressable>
+                    {index === messages.length - 1 && !streaming ? (
+                      <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask again" style={styles.answerAction}>
+                        <Ionicons name="refresh" size={17} color={ask.muted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              ),
+            )}
+
+            {streaming ? (
+              <View style={styles.answerBlock} accessibilityLiveRegion="polite">
+                {streamText ? (
+                  <AppText variant="body" style={styles.streamText}>{streamText}</AppText>
+                ) : (
+                  <View style={styles.statusRow}>
+                    <ActivityIndicator size="small" color={ask.accent} />
+                    <AppText variant="small" style={styles.mutedText}>{statusLine || "Thinking…"}</AppText>
+                  </View>
+                )}
+              </View>
+            ) : null}
+
+            {waiting ? (
+              <View style={styles.notice} accessibilityLiveRegion="polite">
+                <View style={styles.noticeHead}>
+                  <Ionicons name="cloud-offline-outline" size={18} color={ask.accent} />
+                  <AppText variant="small" style={[styles.flex, styles.lightText]}>You are offline. I will ask “{waiting.question}” as soon as you are back online.</AppText>
+                  <Pressable onPress={() => setWaiting(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel this question">
+                    <AppText variant="small" style={styles.link}>Cancel</AppText>
+                  </Pressable>
+                </View>
+                {waitingSaved.length ? (
+                  <>
+                    <AppText variant="small" style={styles.mutedText}>Meanwhile, from answers saved on this phone:</AppText>
+                    {waitingSaved.map((item) => (
+                      <View key={`${item.conversationId}-${item.question}`} style={styles.savedAnswer}>
+                        <AppText variant="small" style={[styles.lightText, styles.bold]}>You asked: {item.question}</AppText>
+                        <AppText variant="small" style={styles.mutedText} numberOfLines={8}>{plainAnswer(item.answer)}</AppText>
+                        <AppText variant="caption" style={styles.mutedText}>Saved {relativeTime(new Date(item.updatedAt).toISOString())} · may be out of date</AppText>
+                      </View>
+                    ))}
+                  </>
+                ) : (
+                  <AppText variant="small" style={styles.mutedText}>Nothing saved on this phone matches this question yet.</AppText>
+                )}
+              </View>
+            ) : null}
+
+            {error ? (
+              <View style={styles.errorBox} accessibilityLiveRegion="polite">
+                <Ionicons name="alert-circle-outline" size={18} color={colors.dangerSoft} />
+                <AppText variant="small" style={[styles.flex, styles.errorText]}>{error}</AppText>
+                {lastQuestion && !streaming ? (
+                  <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Try again">
+                    <AppText variant="small" style={styles.link}>Try again</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
+            {needsLocation ? (
+              <Pressable onPress={() => void useMyLocation()} style={styles.notice} accessibilityRole="button">
+                <View style={styles.noticeHead}>
+                  <Ionicons name="locate" size={18} color={ask.accent} />
+                  <AppText variant="small" style={[styles.flex, styles.link]}>Share your approximate location for nearby answers</AppText>
+                </View>
+              </Pressable>
+            ) : null}
+            {locationNote ? <AppText variant="caption" style={styles.mutedText}>{locationNote}</AppText> : null}
+          </ScrollView>
+
+          <View style={[styles.composer, { paddingBottom: insets.bottom + spacing.sm }]}>
+            {voice.error ? <AppText variant="caption" style={styles.mutedText} onPress={voice.clearError}>{voice.error}</AppText> : null}
+            {voice.state === "listening" ? (
+              <View style={styles.listening} accessibilityLiveRegion="polite">
+                <View style={styles.recDot} />
+                <AppText variant="caption" style={styles.listeningText}>Listening… speak your question, it sends when you stop</AppText>
+              </View>
+            ) : null}
+            <View style={styles.inputPill}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Ask a question"
+                placeholderTextColor={ask.muted}
+                multiline
+                maxLength={500}
+                style={styles.input}
+                accessibilityLabel="Question for Map AI"
+                onFocus={() => { if (restingHeight < snaps.mid) snapTo(snaps.mid); }}
+                onSubmitEditing={() => void send(draft)}
+                blurOnSubmit
+                returnKeyType="send"
+              />
+              {streaming ? (
+                <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop answer" style={[styles.inputButton, styles.stop]}>
+                  <Ionicons name="stop" size={16} color={colors.white} />
+                </Pressable>
+              ) : voice.state === "listening" ? (
+                <Pressable onPress={voice.stop} accessibilityRole="button" accessibilityLabel="Stop listening" style={[styles.inputButton, styles.stop]}>
+                  <Ionicons name="mic" size={20} color={colors.white} />
+                </Pressable>
+              ) : draft.trim() ? (
+                <Pressable onPress={() => void send(draft)} accessibilityRole="button" accessibilityLabel="Send question" style={[styles.inputButton, styles.sendOn]}>
+                  <Ionicons name="arrow-up" size={20} color={colors.midnight} />
+                </Pressable>
+              ) : (
+                <Pressable onPress={() => { haptic.tap(); void voice.start(); }} accessibilityRole="button" accessibilityLabel="Ask with your voice" style={styles.inputButton}>
+                  <Ionicons name="mic" size={22} color={ask.text} />
+                </Pressable>
               )}
             </View>
           </View>
-        ) : null}
+        </Animated.View>
+      </View>
 
-        {waiting ? (
-          <View style={styles.waiting} accessibilityLiveRegion="polite">
-            <View style={styles.waitingHead}>
-              <Ionicons name="cloud-offline-outline" size={18} color={colors.royalSteel} />
-              <AppText variant="small" style={styles.flex}>
-                You are offline. I will ask “{waiting.question}” as soon as you are back online.
-              </AppText>
-              <Pressable onPress={() => setWaiting(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel this question">
-                <AppText variant="small" tone="accent" style={styles.bold}>Cancel</AppText>
-              </Pressable>
-            </View>
-            {waitingSaved.length ? (
-              <>
-                <AppText variant="small" tone="muted">Meanwhile, from answers saved on this phone:</AppText>
-                {waitingSaved.map((item) => (
-                  <View key={`${item.conversationId}-${item.question}`} style={styles.savedAnswer}>
-                    <AppText variant="small" style={styles.bold}>You asked: {item.question}</AppText>
-                    <AppText variant="small" tone="soft" numberOfLines={8}>{plainAnswer(item.answer)}</AppText>
-                    <AppText variant="caption" tone="muted">Saved {relativeTime(new Date(item.updatedAt).toISOString())} · may be out of date</AppText>
-                  </View>
-                ))}
-              </>
-            ) : (
-              <AppText variant="small" tone="muted">Nothing saved on this phone matches this question yet.</AppText>
-            )}
-          </View>
-        ) : null}
-
-        {error ? (
-          <View style={styles.error} accessibilityLiveRegion="polite">
-            <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
-            <AppText variant="small" tone="danger" style={styles.flex}>
-              {error}
-            </AppText>
-            {lastQuestion && !streaming ? (
-              <Pressable onPress={retry} hitSlop={8} accessibilityRole="button" accessibilityLabel="Try again">
-                <AppText variant="small" tone="accent" style={styles.bold}>
-                  Try again
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        {needsLocation ? (
-          <Pressable onPress={() => void useMyLocation()} style={styles.locationAsk} accessibilityRole="button">
+      <Sheet visible={showAreaPicker} onClose={() => setShowAreaPicker(false)} title="Choose your area" subtitle="Answers will be tailored to this area. Nothing is saved.">
+        <View style={styles.sheetBody}>
+          <Pressable
+            onPress={() => { setShowAreaPicker(false); void useMyLocation(); }}
+            accessibilityRole="button"
+            style={styles.area}
+          >
             <Ionicons name="locate" size={18} color={colors.royalSteel} />
-            <AppText variant="small" tone="accent" style={styles.flex}>
-              Share your approximate location for nearby answers
-            </AppText>
-          </Pressable>
-        ) : null}
-      </ScrollView>
-
-      <View style={[styles.composer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <View style={styles.locationBar}>
-          <Pressable onPress={() => void useMyLocation()} disabled={locating} accessibilityRole="button" accessibilityLabel="Use my location" style={styles.locationPill}>
-            {locating ? <ActivityIndicator size="small" color={colors.royalSteel} /> : <Ionicons name={location?.source === "gps" ? "locate" : "locate-outline"} size={14} color={colors.royalSteel} />}
-            <AppText variant="caption" tone="accent" numberOfLines={1} style={styles.bold}>
-              {location ? location.label : "Use my location"}
-            </AppText>
+            <View style={styles.flex}>
+              <AppText variant="body">Use my location</AppText>
+              <AppText variant="caption">Approximate (about 110 m), only for your questions</AppText>
+            </View>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -533,87 +666,15 @@ export default function MapAiScreen() {
               haptic.select();
               history.setPref("autoLocation", next);
               if (next && !location) void useMyLocation();
-              showToast(next ? "Auto-location on — Map AI will use your approximate area each time" : "Auto-location off", { icon: next ? "locate" : "locate-outline" });
             }}
             accessibilityRole="switch"
             accessibilityState={{ checked: history.autoLocation }}
-            accessibilityLabel="Always use my location"
-            style={[styles.locationPill, history.autoLocation && styles.pillOn]}
+            style={styles.area}
           >
-            <Ionicons name={history.autoLocation ? "flash" : "flash-outline"} size={13} color={history.autoLocation ? colors.white : colors.royalSteel} />
-            <AppText variant="caption" tone={history.autoLocation ? "inverse" : "accent"} style={styles.bold}>
-              Auto
-            </AppText>
+            <Ionicons name="flash-outline" size={18} color={colors.royalSteel} />
+            <AppText variant="body" style={styles.flex}>Always use my location when I open Map AI</AppText>
+            <Ionicons name={history.autoLocation ? "toggle" : "toggle-outline"} size={30} color={history.autoLocation ? colors.royalSteel : colors.silver} />
           </Pressable>
-          <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel="Choose an area" style={styles.locationPill}>
-            <Ionicons name="map-outline" size={14} color={colors.royalSteel} />
-            <AppText variant="caption" tone="accent" style={styles.bold}>
-              Choose area
-            </AppText>
-          </Pressable>
-        </View>
-        {voice.error ? (
-          <AppText variant="caption" tone="muted" onPress={voice.clearError}>
-            {voice.error}
-          </AppText>
-        ) : null}
-        {voice.state === "listening" ? (
-          <View style={styles.listening} accessibilityLiveRegion="polite">
-            <View style={styles.recDot} />
-            <AppText variant="caption" tone="danger" style={styles.bold}>
-              Listening… speak your question, it sends when you stop
-            </AppText>
-          </View>
-        ) : null}
-        {locationNote ? (
-          <AppText variant="caption" tone="muted">
-            {locationNote}
-          </AppText>
-        ) : null}
-        <View style={styles.inputRow}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Ask Map AI…"
-            placeholderTextColor={colors.silver}
-            multiline
-            maxLength={500}
-            style={styles.input}
-            accessibilityLabel="Question for Map AI"
-            onSubmitEditing={() => void send(draft)}
-            blurOnSubmit
-            returnKeyType="send"
-          />
-          {streaming ? (
-            <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop answer" style={[styles.send, styles.stop]}>
-              <Ionicons name="stop" size={16} color={colors.white} />
-            </Pressable>
-          ) : voice.state === "listening" ? (
-            <Pressable onPress={voice.stop} accessibilityRole="button" accessibilityLabel="Stop listening" style={[styles.send, styles.stop]}>
-              <Ionicons name="mic" size={20} color={colors.white} />
-            </Pressable>
-          ) : draft.trim() ? (
-            <Pressable onPress={() => void send(draft)} accessibilityRole="button" accessibilityLabel="Send question" style={styles.send}>
-              <Ionicons name="arrow-up" size={20} color={colors.white} />
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => {
-                haptic.tap();
-                void voice.start();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Ask with your voice"
-              style={[styles.send, styles.mic]}
-            >
-              <Ionicons name="mic-outline" size={21} color={colors.white} />
-            </Pressable>
-          )}
-        </View>
-      </View>
-
-      <Sheet visible={showAreaPicker} onClose={() => setShowAreaPicker(false)} title="Choose your area" subtitle="Answers will be tailored to this area. Nothing is saved.">
-        <View style={styles.sheetBody}>
           <SearchBar value={areaQuery} onChangeText={setAreaQuery} placeholder="Search towns in Epe Division" />
           <ScrollView style={styles.areaList} keyboardShouldPersistTaps="handled">
             {areas.map((area) => (
@@ -723,42 +784,57 @@ export default function MapAiScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.cloud },
+  screen: { flex: 1, backgroundColor: ask.sheet },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
-  pressed: { opacity: 0.85 },
-  thread: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
+  dim: { opacity: 0.4 },
+  pressed: { opacity: 0.8 },
+  diagonal: { transform: [{ rotate: "45deg" }] },
+  lightText: { color: ask.text },
+  mutedText: { color: ask.muted },
+  link: { color: ask.accent, fontWeight: "700" },
+  // map controls
+  mapTop: { position: "absolute", left: spacing.md, right: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  mapSide: { position: "absolute", right: spacing.md, gap: spacing.sm, alignItems: "flex-end" },
+  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(23,38,74,0.92)", alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: ask.line, ...shadow.raised },
+  locateButton: { width: 56, height: 56, borderRadius: 18 },
+  areaChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "55%", height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: "rgba(23,38,74,0.92)", borderWidth: StyleSheet.hairlineWidth, borderColor: ask.line },
+  areaChipText: { color: ask.text, fontWeight: "600", flexShrink: 1 },
+  // sheet
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: ask.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden", ...shadow.raised },
+  handleArea: { alignItems: "center", paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: "rgba(166,178,197,0.5)" },
+  sheetHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  sheetTitle: { color: ask.text },
+  headButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: ask.card, alignItems: "center", justifyContent: "center" },
+  thread: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.lg },
   intro: { gap: spacing.sm },
-  introCard: { borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm, marginBottom: spacing.md, ...shadow.raised },
-  introIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
-  suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  userBubble: { alignSelf: "flex-end", maxWidth: "85%", backgroundColor: colors.royalSteel, borderRadius: radius.lg, borderBottomRightRadius: 4, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  botRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  botAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center", marginTop: 2 },
-  botBubble: { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg, borderTopLeftRadius: 4, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  introTitle: { color: ask.text },
+  introText: { color: ask.muted, marginBottom: spacing.xs },
+  suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: ask.card, borderRadius: radius.lg, padding: spacing.md },
+  userBubble: { alignSelf: "flex-end", maxWidth: "88%", backgroundColor: ask.raised, borderRadius: 22, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  answerBlock: { gap: spacing.sm },
+  streamText: { color: ask.text, lineHeight: 24 },
   statusRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
-  waiting: { gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
-  waitingHead: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  savedAnswer: { gap: 4, backgroundColor: colors.white, borderRadius: radius.sm, padding: spacing.sm },
-  locationAsk: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
-  composer: { backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-  locationBar: { flexDirection: "row", gap: spacing.sm },
-  locationPill: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "60%", paddingHorizontal: spacing.md, minHeight: 32, borderRadius: radius.pill, backgroundColor: colors.mist },
-  inputRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
-  input: { flex: 1, minHeight: 46, maxHeight: 120, backgroundColor: colors.cloud, borderRadius: 23, paddingHorizontal: spacing.lg, paddingTop: 12, paddingBottom: 12, fontSize: 15, color: colors.ink },
-  send: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  sendOff: { backgroundColor: colors.silver },
+  answerActions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  answerAction: { minWidth: 30, minHeight: 30, alignItems: "center", justifyContent: "center" },
+  instant: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(38,97,74,0.45)", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  instantText: { color: colors.successSoft, fontWeight: "800", fontSize: 10 },
+  notice: { gap: spacing.sm, backgroundColor: ask.card, borderRadius: radius.md, padding: spacing.md },
+  noticeHead: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
+  savedAnswer: { gap: 4, backgroundColor: ask.raised, borderRadius: radius.sm, padding: spacing.sm },
+  errorBox: { flexDirection: "row", gap: spacing.sm, backgroundColor: "rgba(167,53,69,0.28)", borderRadius: radius.md, padding: spacing.md },
+  errorText: { color: colors.dangerSoft },
+  composer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.xs, backgroundColor: ask.sheet, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ask.line },
+  inputPill: { flexDirection: "row", alignItems: "flex-end", backgroundColor: ask.card, borderRadius: 28, paddingLeft: spacing.lg, paddingRight: 6, minHeight: 56 },
+  input: { flex: 1, maxHeight: 120, paddingTop: 16, paddingBottom: 16, fontSize: 16, color: ask.text },
+  inputButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginBottom: 6 },
+  sendOn: { backgroundColor: ask.accent },
   stop: { backgroundColor: colors.danger },
-  mic: { backgroundColor: colors.navy },
-  headerActions: { flexDirection: "row", gap: spacing.xs },
-  answerActions: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: 2 },
-  answerAction: { minWidth: 28, minHeight: 28, alignItems: "center", justifyContent: "center" },
-  instant: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.successSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8 },
-  instantText: { color: colors.success, fontWeight: "800", fontSize: 10 },
-  pillOn: { backgroundColor: colors.royalSteel },
   listening: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
+  listeningText: { color: colors.dangerSoft, fontWeight: "700" },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },
+  // light modal sheets (history, area picker)
   prefRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   historyEmpty: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xl },
   centerText: { textAlign: "center" },

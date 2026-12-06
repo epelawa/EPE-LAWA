@@ -44,7 +44,12 @@ export const useAuth = create<AuthStore>((set, get) => ({
     const db = supabase();
     if (!subscription) {
       subscription = db.auth.onAuthStateChange((_event, session) => {
-        const changed = session?.user.id !== get().session?.user.id;
+        const previous = get().session?.user.id;
+        const changed = session?.user.id !== previous;
+        // Signed out or a different account: drop everything cached for the
+        // previous person (admin lists, drafts, inbox) so the next account on
+        // this phone never sees it. Public screens simply load again.
+        if (changed && previous) void import("../lib/query-client").then(({ queryClient }) => queryClient.clear()).catch(() => undefined);
         set({ session, ready: true, ...(changed ? { profile: null } : {}) });
         if (session && changed) void get().refreshProfile();
       }).data.subscription;

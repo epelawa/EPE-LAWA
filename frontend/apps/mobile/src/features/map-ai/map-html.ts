@@ -1,0 +1,198 @@
+/**
+ * The page inside Map AI's map (a locked-down WebView running Leaflet).
+ *
+ * - Tiles: CARTO dark / CARTO streets (both OpenStreetMap data) or Esri imagery.
+ * - Pins only for places the server sent coordinates for (verified or
+ *   OpenStreetMap). Labels are set with textContent, never as HTML.
+ * - Route: asks the public OSRM router for a real road route between the two
+ *   points and draws it; if that fails it draws a dashed straight line and
+ *   says so. Times are free-flow driving times, which the app labels as such.
+ * - Talks to the app with small JSON messages both ways; nothing else leaves
+ *   the page and it cannot navigate anywhere.
+ */
+
+export const MAP_BASE_URL = "https://epelawa.com/";
+
+/** Epe town centre, used until there is something to show. */
+export const EPE_CENTER = { lat: 6.5841, lng: 3.9834 };
+
+const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+const LEAFLET_JS_SRI = "sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH";
+const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+const LEAFLET_CSS_SRI = "sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H";
+
+export type MapLayer = "dark" | "streets" | "satellite";
+export type MapPoint = { lat: number; lng: number };
+export type MapPin = MapPoint & { name: string; verified: boolean };
+export type MapRouteRequest = { from: MapPoint & { name: string }; to: MapPoint & { name: string } };
+
+/** Messages the app sends to the page. */
+export type MapCommand =
+  | { type: "data"; pins: MapPin[]; user: MapPoint | null; route: MapRouteRequest | null; padBottom: number }
+  | { type: "focus"; lat: number; lng: number; zoom?: number }
+  | { type: "layer"; layer: MapLayer }
+  | { type: "pad"; bottom: number }
+  | { type: "fit" };
+
+/** Messages the page sends to the app. */
+export type MapEvent =
+  | { type: "ready" }
+  | { type: "failed" }
+  | { type: "pin"; name: string }
+  | { type: "route"; ok: boolean; seconds: number | null; meters: number; via: string };
+
+export function parseMapEvent(raw: string): MapEvent | null {
+  try {
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    if (data.type === "ready" || data.type === "failed") return { type: data.type };
+    if (data.type === "pin" && typeof data.name === "string") return { type: "pin", name: data.name.slice(0, 200) };
+    if (data.type === "route" && typeof data.meters === "number" && Number.isFinite(data.meters)) {
+      const seconds = typeof data.seconds === "number" && Number.isFinite(data.seconds) ? data.seconds : null;
+      return { type: "route", ok: data.ok === true, seconds, meters: data.meters, via: typeof data.via === "string" ? data.via.slice(0, 200) : "" };
+    }
+  } catch {
+    // Not one of ours.
+  }
+  return null;
+}
+
+/** JavaScript that hands one command to the page (JSON is valid JS; line separators escaped). */
+export function commandScript(command: MapCommand): string {
+  const json = JSON.stringify(command).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  return `window.__epeMap && window.__epeMap(${json}); true;`;
+}
+
+export function mapHtml(initialLayer: MapLayer): string {
+  const center = JSON.stringify(EPE_CENTER);
+  const layer = JSON.stringify(initialLayer);
+  return `<!doctype html>
+<html><head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<link rel="stylesheet" href="${LEAFLET_CSS}" integrity="${LEAFLET_CSS_SRI}" crossorigin="anonymous" />
+<style>
+  html, body, #map { margin: 0; height: 100%; width: 100%; background: #0A1023; }
+  .leaflet-container { background: #0A1023; font-family: -apple-system, Roboto, sans-serif; }
+  .leaflet-control-attribution { background: rgba(10,16,35,.6) !important; color: #A6B2C5 !important; font-size: 9px; }
+  .leaflet-control-attribution a { color: #A7C5F5 !important; }
+  .pin { display: flex; align-items: center; gap: 6px; transform: translate(-14px, -14px); white-space: nowrap; }
+  .pin-dot { width: 28px; height: 28px; border-radius: 14px; background: #F25F5C; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  .pin-dot.verified { background: #26A269; }
+  .pin-dot svg { width: 14px; height: 14px; fill: #fff; }
+  .pin-label { color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 6px #000; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .light .pin-label { color: #0A1023; text-shadow: 0 0 3px #fff, 0 0 6px #fff; }
+  .me { width: 18px; height: 18px; border-radius: 9px; background: #477FE0; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(71,127,224,.25); transform: translate(-9px, -9px); }
+  .bubble { transform: translate(-50%, -120%); background: #1A56DB; color: #fff; border-radius: 8px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-size: 13px; line-height: 1.2; white-space: nowrap; }
+  .bubble b { display: flex; align-items: center; gap: 5px; font-size: 15px; }
+  .bubble svg { width: 16px; height: 16px; fill: #fff; }
+  .bubble small { display: block; opacity: .9; font-size: 11px; }
+  .bubble.straight { background: #5A6A86; }
+</style>
+</head><body>
+<div id="map"></div>
+<script src="${LEAFLET_JS}" integrity="${LEAFLET_JS_SRI}" crossorigin="anonymous"></script>
+<script>
+(function () {
+  function send(message) { try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (e) {} }
+  if (!window.L) { send({ type: "failed" }); return; }
+  var CAR = '<svg viewBox="0 0 24 24"><path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.5 16c-.8 0-1.5-.7-1.5-1.5S5.7 13 6.5 13s1.5.7 1.5 1.5S7.3 16 6.5 16zm11 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>';
+  var PIN = '<svg viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
+  var map = L.map("map", { zoomControl: false, attributionControl: true }).setView(${center}, 13);
+  var OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  var layers = {
+    dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' }),
+    streets: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' }),
+    satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri" })
+  };
+  var current = null;
+  function setLayer(name) {
+    if (!layers[name]) return;
+    if (current) map.removeLayer(current);
+    current = layers[name].addTo(map);
+    document.body.className = name === "streets" ? "light" : "";
+  }
+  setLayer(${layer});
+  var overlay = L.layerGroup().addTo(map);
+  var padBottom = 0;
+  var lastBounds = null;
+  var routeToken = 0;
+
+  function pinIcon(pin) {
+    var wrap = document.createElement("div"); wrap.className = "pin";
+    var dot = document.createElement("div"); dot.className = "pin-dot" + (pin.verified ? " verified" : ""); dot.innerHTML = PIN;
+    var label = document.createElement("div"); label.className = "pin-label"; label.textContent = pin.name;
+    wrap.appendChild(dot); wrap.appendChild(label);
+    return L.divIcon({ html: wrap, className: "", iconSize: [0, 0] });
+  }
+  function fit() {
+    if (!lastBounds) return;
+    var options = { paddingTopLeft: [40, 60], paddingBottomRight: [40, 40 + padBottom], maxZoom: 16 };
+    if (lastBounds.getNorthEast().equals(lastBounds.getSouthWest())) map.setView(lastBounds.getCenter(), 15, { animate: true });
+    else map.fitBounds(lastBounds, options);
+  }
+  function km(meters) { return meters >= 1000 ? (meters / 1000).toFixed(meters >= 10000 ? 0 : 1) + " km" : Math.round(meters / 10) * 10 + " m"; }
+  function minutes(seconds) { var m = Math.max(1, Math.round(seconds / 60)); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"; }
+  function bubble(at, top, bottom, straight) {
+    var box = document.createElement("div"); box.className = "bubble" + (straight ? " straight" : "");
+    var title = document.createElement("b"); title.innerHTML = straight ? "" : CAR;
+    title.appendChild(document.createTextNode(top));
+    var sub = document.createElement("small"); sub.textContent = bottom;
+    box.appendChild(title); box.appendChild(sub);
+    L.marker(at, { icon: L.divIcon({ html: box, className: "", iconSize: [0, 0] }), interactive: false, zIndexOffset: 1000 }).addTo(overlay);
+  }
+  function straightLine(route) {
+    var a = L.latLng(route.from.lat, route.from.lng), b = L.latLng(route.to.lat, route.to.lng);
+    var meters = a.distanceTo(b);
+    L.polyline([a, b], { color: "#A7C5F5", weight: 4, opacity: .9, dashArray: "8 10" }).addTo(overlay);
+    bubble(L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2), km(meters), "straight line", true);
+    send({ type: "route", ok: false, seconds: null, meters: meters, via: "" });
+  }
+  function drawRoute(route) {
+    var token = ++routeToken;
+    var url = "https://router.project-osrm.org/route/v1/driving/" + route.from.lng + "," + route.from.lat + ";" + route.to.lng + "," + route.to.lat + "?overview=full&geometries=geojson&alternatives=false&steps=false";
+    var timer = setTimeout(function () { if (token === routeToken) { routeToken++; straightLine(route); } }, 8000);
+    fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      if (token !== routeToken) return;
+      clearTimeout(timer);
+      var best = data && data.routes && data.routes[0];
+      if (!best || !best.geometry || !best.geometry.coordinates || best.geometry.coordinates.length < 2) { straightLine(route); return; }
+      var line = best.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+      L.polyline(line, { color: "#00E5FF", weight: 12, opacity: .22, lineCap: "round" }).addTo(overlay);
+      L.polyline(line, { color: "#00E5FF", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
+      bubble(line[Math.floor(line.length / 2)], minutes(best.duration), km(best.distance), false);
+      lastBounds = lastBounds ? lastBounds.extend(L.latLngBounds(line)) : L.latLngBounds(line);
+      fit();
+      var via = (best.legs && best.legs[0] && best.legs[0].summary) || "";
+      send({ type: "route", ok: true, seconds: best.duration, meters: best.distance, via: String(via) });
+    }).catch(function () { if (token === routeToken) { clearTimeout(timer); straightLine(route); } });
+  }
+
+  window.__epeMap = function (command) {
+    if (!command || typeof command !== "object") return;
+    if (command.type === "layer") { setLayer(command.layer); return; }
+    if (command.type === "pad") { padBottom = Math.max(0, Number(command.bottom) || 0); fit(); return; }
+    if (command.type === "fit") { fit(); return; }
+    if (command.type === "focus") { map.flyTo([command.lat, command.lng], command.zoom || 16, { duration: .6 }); return; }
+    if (command.type !== "data") return;
+    routeToken++;
+    overlay.clearLayers();
+    padBottom = Math.max(0, Number(command.padBottom) || 0);
+    var points = [];
+    (command.pins || []).forEach(function (pin) {
+      var marker = L.marker([pin.lat, pin.lng], { icon: pinIcon(pin), keyboard: false }).addTo(overlay);
+      marker.on("click", function () { send({ type: "pin", name: pin.name }); });
+      points.push([pin.lat, pin.lng]);
+    });
+    if (command.user) {
+      L.marker([command.user.lat, command.user.lng], { icon: L.divIcon({ html: '<div class="me"></div>', className: "", iconSize: [0, 0] }), interactive: false }).addTo(overlay);
+      points.push([command.user.lat, command.user.lng]);
+    }
+    lastBounds = points.length ? L.latLngBounds(points) : null;
+    if (lastBounds) fit(); else map.setView(${center}, 13);
+    if (command.route) drawRoute(command.route);
+  };
+  send({ type: "ready" });
+})();
+</script>
+</body></html>`;
+}

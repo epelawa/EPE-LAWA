@@ -20,7 +20,9 @@ export type PushResult =
 export const ONBOARDING_KEY = "epelawa-push-onboarding";
 const STATE_KEY = "epelawa-push-state";
 const TOPICS_KEY = "epelawa-push-topics";
-const SYNC_KEY = "epelawa-push-synced";
+// v2: every subscribed browser syncs once more after this release, which sets
+// the httpOnly device cookie sign-out needs to unlink it from the member.
+const SYNC_KEY = "epelawa-push-synced-v2";
 const SYNC_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 
 function storeTopics(topics: PushTopics) {

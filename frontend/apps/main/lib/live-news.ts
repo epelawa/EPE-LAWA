@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase";
 import { toBroadcast, toReplay, LIVE_COLUMNS, REPLAY_COLUMNS, type LiveReplay, type LiveRow, type LiveSnapshot, type ReplayRow, type TickerLine } from "./live-news-shared";
+import { timedGlobal } from "./timed-fetch";
 
 export * from "./live-news-shared";
 
@@ -11,7 +12,7 @@ export * from "./live-news-shared";
  */
 function anonClient() {
   const { url, key } = publicConfig();
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }
 
 export async function getLiveSnapshot(): Promise<LiveSnapshot> {

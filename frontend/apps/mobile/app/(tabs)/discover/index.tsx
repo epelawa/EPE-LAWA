@@ -16,6 +16,7 @@ import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { BusinessRow, PersonRow } from "../../../src/components/content/directory-cards";
 import { Fab } from "../../../src/components/ui/fab";
 import { DISCOVER_PAGE_SIZE, fetchBusinessCategories, fetchPeopleDirectory, searchBusinesses, searchPeople } from "../../../src/features/discover/queries";
+import { SponsoredCarousel } from "../../../src/components/content/sponsored-carousel";
 
 type Segment = "businesses" | "people";
 
@@ -92,6 +93,7 @@ export default function DiscoverScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.white} />
         </LinearGradient>
       </Pressable>
+      {segment === "businesses" && !q && !category ? <View style={styles.bleed}><SponsoredCarousel inset={spacing.lg} /></View> : null}
       {segment === "businesses" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
           <Chip label="All" selected={!category} onPress={() => setCategory("")} />

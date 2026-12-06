@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   preview:
-    name: Preview build (Android + iOS)
+    name: Preview build (Android)
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -59,10 +59,13 @@ jobs:
             exit 1
           fi
 
-      - name: Build preview for Android and iOS
+      # Android only: iOS internal builds need Apple Developer credentials (ad hoc
+      # provisioning) that are not set up in EAS yet, and a non-interactive iOS
+      # build fails at once. Switch back to --platform all once they exist.
+      - name: Build preview for Android
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build --profile preview --platform all --non-interactive --no-wait
+        run: npx --yes eas-cli@latest build --profile preview --platform android --non-interactive --no-wait
 
   release:
     name: Production build and store submission

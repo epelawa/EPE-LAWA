@@ -1,4 +1,4 @@
-import { createStaffClient, runWithStaffToken } from "../../../../../admin/lib/supabase";
+import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
 import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
 import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
@@ -13,11 +13,20 @@ import { sendTicketEmail } from "../../../../lib/support/tickets";
 import { SUPPORT_STATUSES } from "../../../../lib/support/rules";
 import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
 import { runDanger, type DangerAction } from "../../../../../admin/lib/danger";
+import { WEB_ACTIONS, formFromFields, isWebAction } from "../../../../lib/mobile-web-actions";
+import { outcomeFromError, outcomeFromResult, redirectTarget } from "../../../../lib/web-action-outcome";
+import { requestStagedUpload } from "../../../../../admin/lib/staged-upload-action";
+import { listBackups } from "../../../../../admin/lib/backup-r2";
+import { listBucket } from "../../../../../admin/lib/storage-r2";
+import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
+import { formAdminClient } from "../../../../lib/form-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 // The danger zone may take up to 45 seconds on a big bucket.
-export const maxDuration = 60;
+// 300 s like the Storage page: storage.compress / storage.remove keep working in `after()`
+// for up to ~220 s, and `after()` shares this route's time budget.
+export const maxDuration = 300;
 
 /**
  * Admin mode of the Android app. Only the actions that need a server secret live
@@ -31,7 +40,8 @@ export const maxDuration = 60;
  * website can never drift apart in what they allow.
  */
 const NO_STORE = { "cache-control": "no-store" };
-const MAX_BYTES = 16_000;
+// Story bodies and site pages travel through web.run, so the limit allows long text.
+const MAX_BYTES = 400_000;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 function reply(status: number, body: Record<string, unknown>) {
@@ -163,9 +173,26 @@ async function supportReply(body: Record<string, unknown>) {
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 
-async function allowedFor(action: MobileAdminAction): Promise<boolean> {
+async function hasAny(capabilities: readonly string[] | "full"): Promise<boolean> {
+  const db = await createStaffClient();
+  if (capabilities === "full") {
+    const { data, error } = await db.rpc("staff_full_admin");
+    return !error && data === true;
+  }
+  const checks = await Promise.all(capabilities.map((capability) => db.rpc("has_capability", { p_capability: capability })));
+  return checks.some((check) => !check.error && check.data === true);
+}
+
+async function allowedFor(action: MobileAdminAction, body: Record<string, unknown>): Promise<boolean> {
   const db = await createStaffClient();
   const needed = capabilityFor(action);
+  if (needed === "per-action") {
+    if (action === "web.run") return isWebAction(body.name) && await hasAny(WEB_ACTIONS[body.name].caps);
+    if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
+    if (action === "view.storage" || action === "view.ai") return await hasAny("full");
+    // web.upload: requestStagedUpload itself requires an active staff role.
+    return true;
+  }
   const { data, error } = needed === "owner"
     ? await db.rpc("staff_roles_authorized")
     : await db.rpc("has_capability", { p_capability: needed });
@@ -175,6 +202,88 @@ async function allowedFor(action: MobileAdminAction): Promise<boolean> {
     return !full.error && full.data === true;
   }
   return false;
+}
+
+/** Runs one website admin action with the fields the website form would send. */
+async function runWebAction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const name = body.name;
+  if (!isWebAction(name)) return { ok: false, message: "Unknown admin action." };
+  const form = formFromFields(body.fields);
+  if (!form) return { ok: false, message: "The form could not be read. Update the app and try again." };
+  const spec = WEB_ACTIONS[name];
+  const action = (await spec.load()) as unknown as (...args: unknown[]) => Promise<unknown>;
+  try {
+    const value = spec.call === "none" ? await action() : spec.call === "state" ? await action({ status: "idle", message: "" }, form) : await action(form);
+    return outcomeFromResult(value);
+  } catch (error) {
+    if (!redirectTarget(error)) console.error("mobile web action failed", { name, message: error instanceof Error ? error.message.slice(0, 120) : "unknown" });
+    return outcomeFromError(error);
+  }
+}
+
+async function backupsView() {
+  const listed = await listBackups();
+  if (listed.state === "unconfigured") return { ok: true, configured: false, backups: [] };
+  if (listed.state !== "ready") return { ok: false, message: "The backup store did not answer. Try again in a moment." };
+  return { ok: true, configured: true, backups: listed.backups.slice(0, 60).map((entry) => ({ key: entry.key, size: entry.size, uploaded: entry.uploaded, restorable: entry.restorable })) };
+}
+
+async function storageView() {
+  let databaseBytes = 0;
+  let tables: Array<{ name: string; bytes: number }> = [];
+  let jobs: unknown[] = [];
+  try {
+    const service = formAdminClient();
+    const [usage, jobRows] = await Promise.all([
+      service.rpc("storage_db_usage"),
+      service.from("storage_jobs").select("id,kind,scope,status,progress,stats,started_at,finished_at").order("started_at", { ascending: false }).limit(8),
+    ]);
+    const data = (usage.data ?? {}) as { database_bytes?: number; tables?: Array<{ name: string; bytes: number }> };
+    databaseBytes = Number(data.database_bytes ?? 0);
+    tables = Array.isArray(data.tables) ? data.tables.slice(0, 8) : [];
+    jobs = jobRows.data ?? [];
+  } catch { /* shown as unknown */ }
+  const areas = new Map<string, { bytes: number; count: number }>();
+  let filesReady = true;
+  for (const bucket of ["public", "private"] as const) {
+    const inventory = await listBucket(bucket);
+    if (inventory.state !== "ready") { filesReady = false; continue; }
+    for (const object of inventory.objects) {
+      const label = AREA_LABELS[areaOf(object.key)] ?? "Other";
+      const entry = areas.get(label) ?? { bytes: 0, count: 0 };
+      entry.bytes += object.size;
+      entry.count += 1;
+      areas.set(label, entry);
+    }
+  }
+  return {
+    ok: true,
+    databaseBytes,
+    tables,
+    jobs,
+    filesReady,
+    areas: [...areas.entries()].map(([label, entry]) => ({ label, ...entry })).sort((a, b) => b.bytes - a.bytes),
+  };
+}
+
+/** The person's own AI chat (owner and Super admins), newest 60 messages, oldest first. */
+async function aiView() {
+  const userId = scopedStaffUserId();
+  if (!userId) return { ok: false, message: "Sign in again to open the AI chat." };
+  try {
+    const service = formAdminClient();
+    const [pref, read] = await Promise.all([
+      service.from("ai_admin_chat_prefs").select("auto_confirm").eq("admin_id", userId).maybeSingle(),
+      service.from("ai_admin_chat_messages").select("id,role,content,action_id,created_at").eq("admin_id", userId).order("created_at", { ascending: false }).limit(60),
+    ]);
+    if (read.error) return { ok: false, message: "The chat could not be loaded. Try again in a moment." };
+    const messages = ((read.data ?? []) as Array<{ id: string; role: string; content: string; action_id: string | null; created_at: string }>).reverse();
+    const ids = [...new Set(messages.map((m) => m.action_id).filter((id): id is string => Boolean(id)))];
+    const acts = ids.length ? await service.from("ai_admin_chat_actions").select("id,status,needs_confirm").in("id", ids) : { data: [] };
+    return { ok: true, autoConfirm: (pref.data as { auto_confirm?: boolean } | null)?.auto_confirm === true, messages, actions: acts.data ?? [] };
+  } catch {
+    return { ok: false, message: "The AI chat is not set up on this deployment." };
+  }
 }
 
 async function run(action: MobileAdminAction, body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -206,6 +315,14 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     }
     case "live.recording-delete": return result((await deleteRecording(form({ uid: str(body, "uid", 40) }))).status);
     case "alerts.send": return await sendAlert(body);
+    case "web.run": return await runWebAction(body);
+    case "web.upload": {
+      const target = await requestStagedUpload("image/webp", Number(body.bytes));
+      return target ? { ok: true, url: target.url, key: target.key } : { ok: false, message: "Photo uploads from the app are not switched on. Ask the owner to turn on direct uploads, or add the photo on the website." };
+    }
+    case "view.backups": return await backupsView();
+    case "view.storage": return await storageView();
+    case "view.ai": return await aiView();
     case "support.reply": return await supportReply(body);
     // The app moderates straight against Supabase; afterwards it asks for the cached Square pages to be rebuilt.
     case "forum.refresh": refreshPublic("forum"); return { ok: true };
@@ -245,9 +362,9 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return reply(200, await runWithStaffToken(token, async () => {
       // Each role sees only its own tools; the server checks the same thing.
-      if (!(await allowedFor(action as MobileAdminAction))) return { ok: false, message: "Your role does not allow this." };
+      if (!(await allowedFor(action as MobileAdminAction, body))) return { ok: false, message: "Your role does not allow this." };
       return await run(action as MobileAdminAction, body);
-    }));
+    }, access.userId));
   } catch {
     return reply(500, { ok: false, message: "Something went wrong on the server. Try again in a moment." });
   }

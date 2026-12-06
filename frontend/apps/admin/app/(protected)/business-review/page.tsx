@@ -167,7 +167,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <input type="hidden" name="business_id" value={b.id} />
           <div className="ui-form-grid">
             <label className="ui-field"><span className="label">Decision</span><select name="status" required defaultValue="reviewing" className="input"><option value="reviewing">Keep in review</option><option value="published">Publish</option><option value="rejected">Reject</option></select></label>
-            <label className="ui-field"><span className="label">Reason (at least 5 characters)</span><textarea name="note" required minLength={5} maxLength={1000} className="input" /></label>
+            <label className="ui-field"><span className="label">Reason (at least 5 characters). If you reject, the owner sees this reason and can fix and resend the listing.</span><textarea name="note" required minLength={5} maxLength={1000} className="input" /></label>
             <label className="ui-field"><span className="label">Verification note (optional)</span><textarea name="evidence" maxLength={2000} className="input" placeholder="How it was checked — kept privately with the record" /></label>
             <label className="ui-row"><input type="checkbox" name="verify" defaultChecked /> Show the Verified badge when published</label>
           </div>

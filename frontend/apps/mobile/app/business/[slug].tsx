@@ -31,6 +31,7 @@ import { TextField } from "../../src/components/ui/text-field";
 import { showToast } from "../../src/components/ui/dialog";
 import { openShare } from "../../src/components/ui/share-sheet";
 import { BusinessRow } from "../../src/components/content/directory-cards";
+import { SponsoredCarousel } from "../../src/components/content/sponsored-carousel";
 import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
 import {
@@ -265,6 +266,10 @@ export default function BusinessScreen() {
 
           {loaded ? <ClaimCard businessId={b.id} slug={b.slug} claimed={extras.data?.claimed === true} verified={b.is_verified} /> : null}
 
+          <View style={styles.sponsored}>
+            <SponsoredCarousel excludeId={b.id} inset={spacing.lg} />
+          </View>
+
           {related.data?.length ? (
             <View style={styles.related}>
               <AppText variant="label" tone="accent">
@@ -377,5 +382,6 @@ const styles = StyleSheet.create({
   claim: { flexDirection: "row", gap: spacing.sm, alignItems: "center", padding: spacing.md },
   claimCard: { backgroundColor: colors.mist, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   related: { gap: spacing.sm, marginTop: spacing.sm },
+  sponsored: { marginTop: spacing.sm, marginHorizontal: -spacing.lg },
   pressed: { opacity: 0.6 },
 });

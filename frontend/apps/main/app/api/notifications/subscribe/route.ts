@@ -3,6 +3,7 @@ import { formAdminClient, formRateAllowance, formRateMessage } from "../../../..
 import { WEB_PUSH_READY } from "../../../../lib/vapid";
 import { endpointHash, pushCryptoReady, sealPushValue } from "../../../../lib/push-crypto";
 import { pushServiceUrl } from "../../../../lib/web-push-send";
+import { forgetPushDevice, rememberPushDevice } from "../../../../lib/push-signout";
 
 export const runtime = "nodejs";
 
@@ -142,6 +143,8 @@ export async function POST(request: Request): Promise<Response> {
       console.error("web_push_devices upsert failed", { code: result.error?.code });
       return error(503, "Could not save the subscription");
     }
+    // Lets sign-out unlink this browser from the member (lib/push-signout.ts).
+    await rememberPushDevice(hash);
     if (member) {
       // The device now lives in web_push_devices; drop the legacy copy so it is never notified twice.
       await db.from("push_subscriptions").delete().eq("user_id", member.userId).eq("endpoint", endpoint);
@@ -211,6 +214,7 @@ export async function DELETE(request: Request): Promise<Response> {
     }
     // Legacy member rows store the endpoint in clear; remove any copy for this device.
     await db.from("push_subscriptions").delete().eq("endpoint", endpoint);
+    await forgetPushDevice();
     return Response.json({ removed: true }, { headers: NO_STORE });
   } catch {
     return error(503, "Could not remove the subscription");
