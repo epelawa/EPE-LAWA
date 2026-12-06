@@ -178,8 +178,18 @@ jobs:
           export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
           out="$RUNNER_TEMP/release"
           mkdir -p "$out/aab" "$out/apk" "$EAS_LOCAL_BUILD_ARTIFACTS_DIR"
+          set +e
           npx --yes eas-cli@latest build --local --profile production-release --platform android \
-            --non-interactive --output "$out/app.aab"
+            --non-interactive --output "$out/app.aab" 2>&1 | tee "$RUNNER_TEMP/local-build.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            # Run logs are not always downloadable: keep the reason visible as annotations.
+            grep -iE "error|failed|what went wrong|exception|cannot|not found|unsupported" "$RUNNER_TEMP/local-build.log" \
+              | grep -v '^npm warn' | tail -n 12 | cut -c1-900 | while IFS= read -r line; do echo "::error title=Local build::$line"; done
+            tail -n 15 "$RUNNER_TEMP/local-build.log" | cut -c1-900 | while IFS= read -r line; do echo "::warning title=Build log tail::$line"; done
+            exit "$status"
+          fi
           apk=$(find "$EAS_LOCAL_BUILD_WORKINGDIR" "$EAS_LOCAL_BUILD_ARTIFACTS_DIR" -path '*outputs/apk/release/*.apk' -o -name 'app-release.apk' 2>/dev/null | head -n 1)
           if [ -z "$apk" ]; then
             tarball=$(find "$EAS_LOCAL_BUILD_ARTIFACTS_DIR" "$out" -name '*.tar.gz' 2>/dev/null | head -n 1)
