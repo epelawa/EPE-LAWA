@@ -1,0 +1,134 @@
+name: Site images to R2
+
+# Copies the homepage photos (frontend/apps/main/public/hero and home-hero) to
+# the public R2 bucket under site/, then checks every file the homepage uses is
+# there with the same size. Downloads from R2 are free; from the website they
+# count towards the hosting plan. Once this is green, set
+# NEXT_PUBLIC_SITE_IMAGES_FROM_R2=1 in Vercel (see frontend/apps/main/lib/site-images.ts).
+#
+# Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (as for backups)
+# and R2_BUCKET_PUBLIC (the public bucket's name, as in Vercel). Optional
+# repository variable R2_PUBLIC_BASE_URL (same as NEXT_PUBLIC_R2_PUBLIC_BASE_URL)
+# turns on a check of the public addresses too.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/apps/main/public/hero/**"
+      - "frontend/apps/main/public/home-hero/**"
+      - "frontend/apps/main/lib/hero-images.json"
+      - ".github/workflows/site-images-to-r2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-images-to-r2
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUBLIC_DIR: frontend/apps/main/public
+      PREFIX: site
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate secrets are present
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET_PUBLIC: ${{ secrets.R2_BUCKET_PUBLIC }}
+        run: |
+          for name in R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET_PUBLIC; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name (add it under Settings > Secrets and variables > Actions)"; exit 1; fi
+          done
+
+      - name: Configure AWS CLI for R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          aws configure set aws_access_key_id "$R2_ACCESS_KEY_ID" --profile r2
+          aws configure set aws_secret_access_key "$R2_SECRET_ACCESS_KEY" --profile r2
+          aws configure set region auto --profile r2
+          echo "R2_ENDPOINT=https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" >> "$GITHUB_ENV"
+
+      - name: Upload photos
+        env:
+          R2_BUCKET_PUBLIC: ${{ secrets.R2_BUCKET_PUBLIC }}
+        run: |
+          set -euo pipefail
+          # Names are not content-hashed, so cache for 30 days rather than forever.
+          CACHE="public, max-age=2592000, stale-while-revalidate=86400"
+          for folder in hero home-hero; do
+            for pair in avif:image/avif webp:image/webp jpg:image/jpeg; do
+              ext="${pair%%:*}"; type="${pair#*:}"
+              aws s3 cp "${PUBLIC_DIR}/${folder}" "s3://${R2_BUCKET_PUBLIC}/${PREFIX}/${folder}" --recursive \
+                --exclude "*" --include "*.${ext}" --content-type "$type" --cache-control "$CACHE" \
+                --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
+            done
+          done
+
+      - name: Check every photo the homepage uses is in the bucket
+        env:
+          R2_BUCKET_PUBLIC: ${{ secrets.R2_BUCKET_PUBLIC }}
+        run: |
+          set -euo pipefail
+          aws s3 ls "s3://${R2_BUCKET_PUBLIC}/${PREFIX}/" --recursive --endpoint-url "$R2_ENDPOINT" --profile r2 > listing.txt
+          python3 - <<'PY'
+          import json, os, sys
+          prefix, public = os.environ["PREFIX"], os.environ["PUBLIC_DIR"]
+          remote = {}
+          for line in open("listing.txt"):
+              parts = line.split(None, 3)
+              if len(parts) == 4:
+                  remote[parts[3].strip()] = int(parts[2])
+          slides = json.load(open("frontend/apps/main/lib/hero-images.json"))
+          paths = set()
+          for slide in slides:
+              for fmt in ("avif", "webp"):
+                  for variant in slide[fmt].values():
+                      paths.add(variant["src"])
+              if slide.get("fallbackSrc"):
+                  paths.add(slide["fallbackSrc"])
+          problems = []
+          for path in sorted(paths):
+              key = prefix + path
+              local = os.path.getsize(public + path)
+              if remote.get(key) != local:
+                  problems.append(f"{key}: bucket {remote.get(key)} bytes, repository {local} bytes")
+          print(f"{len(paths)} homepage photos checked, {len(problems)} problems")
+          for problem in problems[:30]:
+              print("::error::" + problem)
+          sys.exit(1 if problems else 0)
+          PY
+
+      - name: Check the public addresses
+        env:
+          BASE: ${{ vars.R2_PUBLIC_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE:-}" ]; then echo "R2_PUBLIC_BASE_URL is not set as a repository variable; skipping."; exit 0; fi
+          BASE="${BASE%/}"
+          for path in $(python3 -c 'import json; s=json.load(open("frontend/apps/main/lib/hero-images.json")); print(" ".join([s[0]["avif"]["large"]["src"], s[0]["webp"]["small"]["src"], s[-1]["avif"]["small"]["src"]]))'); do
+            TYPE=$(curl -fsSI "${BASE}/${PREFIX}${path}" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}')
+            echo "${BASE}/${PREFIX}${path} -> ${TYPE}"
+            case "$TYPE" in image/*) ;; *) echo "::error::${path} is not served as an image"; exit 1;; esac
+          done
+          {
+            echo "### Homepage photos are on R2"
+            echo ""
+            echo "Set \`NEXT_PUBLIC_SITE_IMAGES_FROM_R2=1\` in Vercel and redeploy to serve them from ${BASE}/${PREFIX}/."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up
+        if: always()
+        run: rm -f listing.txt

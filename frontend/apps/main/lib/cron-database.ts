@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { DB_JOB_FETCH_TIMEOUT_MS, timedGlobal } from "./timed-fetch";
 
 /** Call only after the route has checked the cron secret. */
 export function cronDatabase() {
@@ -10,5 +11,5 @@ export function cronDatabase() {
       endpoint.pathname !== "/" || endpoint.search || endpoint.hash) {
     throw new Error("Cron history service is not configured.");
   }
-  return createClient(endpoint.origin, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(endpoint.origin, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal(undefined, DB_JOB_FETCH_TIMEOUT_MS) });
 }

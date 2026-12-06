@@ -2,6 +2,7 @@ import "server-only";
 import { createClient as createAnonClient } from "@supabase/supabase-js";
 import { createClient, publicConfig } from "./supabase";
 import { formAdminClient } from "./form-server";
+import { timedGlobal } from "./timed-fetch";
 
 /**
  * Who is sending a public submission (business, event, Ìtàn Ilú Mi, tourism…).
@@ -46,7 +47,7 @@ export async function resolvePublicSubmitter(f: FormData): Promise<SubmitterResu
   try {
     if (appToken) {
       const { url, key } = publicConfig();
-      const { data } = await createAnonClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }).auth.getUser(appToken);
+      const { data } = await createAnonClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() }).auth.getUser(appToken);
       user = data.user ?? null;
     } else {
       const supabase = await createClient();

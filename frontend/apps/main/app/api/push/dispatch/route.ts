@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { pushDispatchAuthorized, pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-send";
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPush } from "../../../../lib/push-fanout";
+import { timedGlobal } from "../../../../lib/timed-fetch";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ function serviceClient() {
   if (!url || !key) return null;
   const parsed = URL.parse(url);
   if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }
 
 export async function POST(request: Request) {

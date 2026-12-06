@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { unstable_noStore as noStore } from "next/cache";
 import { publicConfig, SupabaseConfigurationError } from "./supabase";
+import { timedGlobal } from "./timed-fetch";
 
 /**
  * Database client for public pages: the public key only, with no visitor
@@ -22,5 +23,6 @@ export function publicDb() {
   const { url, key } = config;
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: timedGlobal(),
   });
 }

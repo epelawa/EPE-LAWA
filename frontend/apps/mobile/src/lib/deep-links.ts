@@ -72,6 +72,8 @@ function socialRoute(first: string, rest: string[]): string | null | undefined {
  * "businesses" sub-page lists a member's own listings (business decisions link there).
  */
 function accountRoute(first: string, rest: string[]): string | null | undefined {
+  // Health alerts sent to admins open the native Backups screen (staff-gated).
+  if (first === "admin") return rest.length === 1 && rest[0] === "backups" ? "/admin/backups" : null;
   if (first !== "dashboard") return undefined;
   if (!rest.length) return DEEP_LINK_ROUTES.notifications;
   return rest.length === 1 && rest[0] === "businesses" ? DEEP_LINK_ROUTES["my-businesses"] : null;

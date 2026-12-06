@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { timedGlobal } from "./timed-fetch";
 
 export class SupabaseConfigurationError extends Error {
   constructor() {
@@ -32,6 +33,7 @@ export async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient(url, key, {
+    global: timedGlobal(),
     cookies: {
       getAll() {
         return cookieStore.getAll();

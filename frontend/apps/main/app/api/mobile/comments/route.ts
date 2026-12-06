@@ -4,6 +4,7 @@ import { publicConfig } from "../../../../lib/supabase";
 import { formAdminClient, formRateAllowance, formRateLimitedMessage } from "../../../../lib/form-server";
 import { memberVoterKey } from "../../../../lib/guest-identity";
 import { COMMENT_ACTIONS, commentErrorText, type CommentAction } from "../../../../lib/mobile-comments";
+import { timedGlobal } from "../../../../lib/timed-fetch";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,7 @@ function bearer(request: Request): string | null {
 function memberClient(jwt: string) {
   const { url, key } = publicConfig();
   return createClient(url, key, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
+    global: timedGlobal({ Authorization: `Bearer ${jwt}` }),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }

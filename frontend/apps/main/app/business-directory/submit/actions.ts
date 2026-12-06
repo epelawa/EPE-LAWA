@@ -58,7 +58,7 @@ export async function submitBusiness(_previous:BusinessSubmitState, f:FormData):
   console.error("Business submission insert failed",result.error?.code);
   return fail("Your listing could not be saved. Check the fields and try again — nothing was published.");
  }
- try { await db.rpc("audit_event",{p_actor_kind:"system",p_action:"business.public_submit",p_resource_type:"business",p_resource_id:result.data.id,p_outcome:"success",p_metadata:{guest:submitter.guest,member:Boolean(submitter.memberId)}}); } catch { /* audit is best effort */ }
+ try { await db.rpc("audit_event",{actor_kind:"system",action:"business.public_submit",resource_type:"business",resource_id:result.data.id,outcome:"success",metadata:{guest:submitter.guest,member:Boolean(submitter.memberId)}}); } catch { /* audit is best effort */ }
  const id=result.data.id as string;
  // A saved listing remains a success even if mail fails; messages contain no listing details.
  try { const config=outgoingMailConfig(process.env); await deliverResendMessage({to:CONTACT_EMAIL,subject:"New EPE LAWA business submission",text:"A new business listing is awaiting review in the private staff workspace.",html:"<p>A new business listing is awaiting review in the private staff workspace.</p>",idempotencyKey:`business-notice/${id}`},config); } catch { console.error("Business submission staff notification unavailable; check the review queue."); }

@@ -1,0 +1,207 @@
+name: DB restore test
+
+# Proves the newest backup can actually be restored, without touching the live
+# database. Every Sunday (and on demand from the admin Backups desk) it:
+#   1. downloads the newest complete backup from R2 and checks its checksum,
+#   2. starts a throwaway database on the same Supabase Postgres build as live,
+#   3. replays the archive with exactly the command db-restore.yml uses on live,
+#   4. checks every table the archive holds is back with the same row count,
+#   5. records the result in the live database (ops_record_restore_drill), which
+#      shows on the Backups desk and alerts the admins when the test fails.
+# Nothing is ever restored into live; the only write there is one result row.
+
+on:
+  schedule:
+    # Sundays 03:30 Lagos time (02:30 UTC), after the nightly 01:00 UTC backup.
+    - cron: "30 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      key:
+        description: "Backup to test (db-backups/.../epelawa-....dump). Empty = newest."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-restore-drill
+  cancel-in-progress: false
+
+env:
+  # Keep in step with the live database (Supabase dashboard > Infrastructure).
+  DRILL_IMAGE: supabase/postgres:17.11.0.011
+  PG_MAJOR: "17"
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate secrets are present
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET_PRIVATE: ${{ secrets.R2_BUCKET_PRIVATE }}
+        run: |
+          for name in DATABASE_URL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET_PRIVATE; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
+          done
+
+      - name: Prepare
+        run: |
+          set -euo pipefail
+          echo "DRILL_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "DRILL_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Install PostgreSQL ${{ env.PG_MAJOR }} client
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" > /dev/null
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Run the database container
+        run: |
+          set -euo pipefail
+          docker run -d --name drilldb -e POSTGRES_PASSWORD="$DRILL_PASSWORD" -p 127.0.0.1:54329:5432 "$DRILL_IMAGE" > /dev/null
+          for i in $(seq 1 90); do
+            if pg_isready -h 127.0.0.1 -p 54329 -U postgres -q; then break; fi
+            sleep 2
+          done
+          pg_isready -h 127.0.0.1 -p 54329 -U postgres
+          # Supabase's init scripts finish after the server first accepts connections.
+          sleep 10
+          if PGPASSWORD="$DRILL_PASSWORD" psql "host=127.0.0.1 port=54329 user=postgres dbname=postgres" -Atc "select 1" > /dev/null 2>&1; then
+            echo "DRILL_DSN=host=127.0.0.1 port=54329 user=postgres dbname=postgres" >> "$GITHUB_ENV"
+            echo "DRILL_ROLE=postgres" >> "$GITHUB_ENV"
+          else
+            echo "::warning::The postgres role could not sign in; restoring as supabase_admin instead."
+            echo "DRILL_DSN=host=127.0.0.1 port=54329 user=supabase_admin dbname=postgres" >> "$GITHUB_ENV"
+            echo "DRILL_ROLE=supabase_admin" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure AWS CLI for R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          aws configure set aws_access_key_id "$R2_ACCESS_KEY_ID" --profile r2
+          aws configure set aws_secret_access_key "$R2_SECRET_ACCESS_KEY" --profile r2
+          aws configure set region auto --profile r2
+          echo "R2_ENDPOINT=https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" >> "$GITHUB_ENV"
+
+      - name: Pick and download the backup
+        env:
+          R2_BUCKET_PRIVATE: ${{ secrets.R2_BUCKET_PRIVATE }}
+          REQUESTED: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          PATTERN='^db-backups/[0-9]{8}T[0-9]{6}Z-run[0-9]+/epelawa-[0-9]{8}T[0-9]{6}Z-run[0-9]+\.dump$'
+          if [ -n "${REQUESTED:-}" ]; then
+            KEY="$REQUESTED"
+          else
+            LISTING=$(aws s3 ls "s3://${R2_BUCKET_PRIVATE}/db-backups/" --recursive --endpoint-url "$R2_ENDPOINT" --profile r2)
+            # Newest folder that has a non-empty dump and its checksum.
+            KEY=$(printf '%s\n' "$LISTING" | awk '
+              { key = $4; size = $3
+                if (key ~ /\.dump$/ && size > 0) dump[key] = 1
+                if (key ~ /\.dump\.sha256$/) { sub(/\.sha256$/, "", key); sum[key] = 1 } }
+              END { for (k in dump) if (k in sum) print k }' | grep -E "$PATTERN" | sort | tail -n 1 || true)
+          fi
+          if ! printf '%s' "$KEY" | grep -Eq "$PATTERN"; then
+            echo "BACKUP_KEY=${KEY:-none}" >> "$GITHUB_ENV"
+            echo "FAIL_REASON=No complete backup was found to test." >> "$GITHUB_ENV"
+            echo "::error::No complete backup found (key: ${KEY:-none})."
+            exit 1
+          fi
+          echo "BACKUP_KEY=$KEY" >> "$GITHUB_ENV"
+          mkdir -p drill
+          FILE=$(basename "$KEY")
+          aws s3 cp "s3://${R2_BUCKET_PRIVATE}/${KEY}" "drill/${FILE}" --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
+          aws s3 cp "s3://${R2_BUCKET_PRIVATE}/${KEY}.sha256" "drill/${FILE}.sha256" --endpoint-url "$R2_ENDPOINT" --profile r2 --only-show-errors
+          (cd drill && sha256sum -c "${FILE}.sha256") || { echo "FAIL_REASON=The backup's checksum does not match." >> "$GITHUB_ENV"; exit 1; }
+          echo "FILE=${FILE}" >> "$GITHUB_ENV"
+
+      - name: Count what the archive holds
+        run: |
+          set -euo pipefail
+          pg_restore --data-only --file=- "drill/${FILE}" | python3 scripts/ops/restore_drill.py expected > drill/expected.json
+          python3 -c 'import json,sys; d=json.load(open("drill/expected.json")); print(f"{len(d)} tables, {sum(d.values())} rows in the archive")'
+
+      - name: Restore with the production command
+        run: |
+          set -euo pipefail
+          # Same flags as db-restore.yml: one transaction, stop at the first error.
+          if ! PGPASSWORD="$DRILL_PASSWORD" pg_restore --clean --if-exists --no-owner --no-privileges \
+              --single-transaction --exit-on-error --dbname "$DRILL_DSN" "drill/${FILE}" 2> drill/restore.log; then
+            FIRST=$(grep -m1 -E 'error:' drill/restore.log | tr -cd '[:print:]' | cut -c1-400 || true)
+            echo "FAIL_REASON=The restore command stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
+            cat drill/restore.log
+            exit 1
+          fi
+          echo "Restore finished."
+
+      - name: Compare row counts
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/restore_drill.py count-sql drill/expected.json > drill/count.sql
+          PGPASSWORD="$DRILL_PASSWORD" psql "$DRILL_DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f drill/count.sql > drill/actual.tsv
+          python3 scripts/ops/restore_drill.py compare drill/expected.json drill/actual.tsv > drill/result.json
+          cat drill/result.json
+          python3 -c 'import json,sys; sys.exit(0 if json.load(open("drill/result.json"))["ok"] else 1)' || {
+            echo "FAIL_REASON=$(python3 -c 'import json; print(json.load(open("drill/result.json"))["detail"])')" >> "$GITHUB_ENV"
+            exit 1
+          }
+          echo "DRILL_OK=1" >> "$GITHUB_ENV"
+
+      - name: Record the result in the live database
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ] || ! command -v psql > /dev/null; then echo "::warning::Cannot record the result."; exit 0; fi
+          OK=false
+          [ "${DRILL_OK:-}" = "1" ] && OK=true
+          if [ -f drill/result.json ]; then RESULT=$(cat drill/result.json); else RESULT='{"tables":0,"rows":0,"mismatches":[]}'; fi
+          TABLES=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tables",0))')
+          ROWS=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("rows",0))')
+          MISMATCHES=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("mismatches",[])))')
+          if [ "$OK" = true ]; then
+            DETAIL=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; print(json.load(sys.stdin)["detail"])')
+          else
+            DETAIL="${FAIL_REASON:-The test did not finish; see the run log.}"
+          fi
+          DETAIL="${DETAIL} (restored as ${DRILL_ROLE:-unknown} on ${DRILL_IMAGE})"
+          SECONDS_TAKEN=$(( $(date +%s) - ${DRILL_STARTED:-$(date +%s)} ))
+          # Values travel as psql variables, never pasted into the SQL text.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+            -v key="${BACKUP_KEY:-unknown}" -v ok="$OK" -v tables="$TABLES" -v rows="$ROWS" \
+            -v mismatches="$MISMATCHES" -v secs="$SECONDS_TAKEN" -v detail="$DETAIL" -v run_url="$RUN_URL" <<'SQL'
+          select public.ops_record_restore_drill(:'key', :'ok'::boolean, :'tables'::integer, :'rows'::bigint, :'mismatches'::jsonb, :'secs'::integer, :'detail', :'run_url');
+          SQL
+          {
+            echo "### Restore test: $([ "$OK" = true ] && echo passed || echo FAILED)"
+            echo ""
+            echo "- Backup: \`${BACKUP_KEY:-unknown}\`"
+            echo "- ${DETAIL}"
+            echo "- Took ${SECONDS_TAKEN}s"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f drilldb > /dev/null 2>&1 || true
+          rm -rf drill

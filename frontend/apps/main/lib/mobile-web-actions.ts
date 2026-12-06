@@ -93,6 +93,7 @@ export const WEB_ACTIONS = {
   // Backups
   "backups.request": { load: async () => (await import("../../admin/app/(protected)/backups/actions")).requestBackup, caps: ["backup.create"], call: "state" },
   "backups.restore": { load: async () => (await import("../../admin/app/(protected)/backups/actions")).restoreBackup, caps: ["backup.restore"], call: "state" },
+  "backups.restore_test": { load: async () => (await import("../../admin/app/(protected)/backups/actions")).requestRestoreTest, caps: ["backup.create"], call: "state" },
   // Emails (the database lets only the owner claim the queue)
   "emails.send": { load: async () => (await import("../../admin/app/(protected)/emails/actions")).sendQueuedEmails, caps: ["audit.read"], call: "none" },
   "emails.retry": { load: async () => (await import("../../admin/app/(protected)/emails/actions")).retryFailedEmails, caps: ["audit.read"], call: "none" },

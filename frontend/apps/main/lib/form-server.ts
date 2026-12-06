@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { headers } from "next/headers";
+import { timedGlobal } from "./timed-fetch";
 
 type RateReason = "" | "limited" | "unavailable";
 /**
@@ -120,5 +121,5 @@ export function formAdminClient() {
   if (!url || !key) throw new Error("form service unavailable");
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) throw new Error("invalid database URL");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }

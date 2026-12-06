@@ -10,6 +10,7 @@ import {
   authAdmin, consumeResetCode, consumeSignupCode, lookupAccount, markConfirmed, revokeSessions,
   sendPasswordChanged, sendPasswordReset, sendSignupVerification,
 } from "../../../../lib/auth-email/service";
+import { timedGlobal } from "../../../../lib/timed-fetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -88,7 +89,7 @@ function bearer(request: Request): string | null {
 /** A throwaway anon client: never persists or refreshes a session. */
 function statelessClient() {
   const { url, key } = publicConfig();
-  return createStatelessClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createStatelessClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }
 
 /** The member behind the bearer JWT, or null when it is missing, expired or unconfirmed. */

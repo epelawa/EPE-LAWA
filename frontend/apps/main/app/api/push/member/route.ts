@@ -4,6 +4,7 @@ import { pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-s
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPushToMember } from "../../../../lib/push-fanout";
 import { pushOutcome, type PushOutcome } from "../../../../lib/member-push-outcome";
+import { timedGlobal } from "../../../../lib/timed-fetch";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -32,7 +33,7 @@ function serviceClient() {
   if (!url || !key) return null;
   const parsed = URL.parse(url);
   if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
 }
 
 type QueuedPush = { id: string; user_id: string; kind: string; title: string; body: string; url: string | null; created_at: string };

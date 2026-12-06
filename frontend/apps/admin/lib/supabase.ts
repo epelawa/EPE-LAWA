@@ -7,6 +7,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { getAdminAccessForSession, readAdminSessionFromCookies } from "./supabase-access";
+import { timedGlobal } from "../../main/lib/timed-fetch";
 
 function tokenClient(token: string) {
   const url = process.env.SUPABASE_URL;
@@ -16,7 +17,7 @@ function tokenClient(token: string) {
   }
   return createSupabaseClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: timedGlobal({ Authorization: `Bearer ${token}` }),
   });
 }
 
