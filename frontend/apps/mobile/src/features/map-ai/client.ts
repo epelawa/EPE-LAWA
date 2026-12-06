@@ -48,14 +48,51 @@ function messageFor(error: unknown): string {
   return "The assistant could not be reached from this device. Check your connection and try again.";
 }
 
+/** Until the server's first bytes arrive (it sends them at once, before any lookup). */
+export const CONNECT_TIMEOUT_MS = 25_000;
+/** Once streaming, give up only if nothing at all (not even a keep-alive) arrives for this long. */
+export const STALL_TIMEOUT_MS = 30_000;
+/** Hard cap for one answer; the server stops trying models well before this. */
+export const ANSWER_TIMEOUT_MS = 75_000;
+
 export async function askMapAssistant({ turns, location, onEvent, signal }: AskOptions): Promise<void> {
+  // Our own abort switch, so a stalled stream can be stopped without the
+  // person's "stop" (the outer signal) being involved.
+  const local = new AbortController();
+  const onOuterAbort = () => local.abort();
+  if (signal?.aborted) return;
+  signal?.addEventListener("abort", onOuterAbort);
+  let stalled = false;
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
+  const armWatchdog = (ms: number) => {
+    if (watchdog) clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      stalled = true;
+      local.abort();
+    }, ms);
+  };
+  const started = Date.now();
+  try {
+    await streamAnswer({ turns, location, onEvent, signal }, local.signal, () => armWatchdog(Math.min(STALL_TIMEOUT_MS, Math.max(1000, ANSWER_TIMEOUT_MS - (Date.now() - started)))), () => stalled);
+  } finally {
+    if (watchdog) clearTimeout(watchdog);
+    signal?.removeEventListener("abort", onOuterAbort);
+  }
+}
+
+async function streamAnswer(
+  { turns, location, onEvent, signal }: AskOptions,
+  localSignal: AbortSignal,
+  heardFromServer: () => void,
+  stalled: () => boolean,
+): Promise<void> {
   let response: Response;
   try {
     response = await siteFetch("/api/map/assistant", {
       method: "POST",
       body: { turns, location },
-      timeoutMs: 25_000,
-      signal,
+      timeoutMs: CONNECT_TIMEOUT_MS,
+      signal: localSignal,
       stream: true,
       source: "map_assistant",
     });
@@ -64,6 +101,7 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
     onEvent({ type: "error", error: messageFor(error) });
     return;
   }
+  heardFromServer();
   if (!response.ok || !response.body) {
     const message =
       response.status === 403
@@ -93,6 +131,7 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      heardFromServer();
       buffer += decoder.decode(value, { stream: true });
       let newline = buffer.indexOf("\n");
       while (newline !== -1) {
@@ -106,7 +145,14 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
     if (tail) emit(tail);
   } catch {
     if (signal?.aborted) return;
-    if (!sawReply) onEvent({ type: "error", error: "The connection dropped before the answer finished. Please try again." });
+    if (!sawReply) {
+      onEvent({
+        type: "error",
+        error: stalled()
+          ? "The assistant is busy right now and stopped responding. Please ask again in a moment."
+          : "The connection dropped before the answer finished. Please try again.",
+      });
+    }
     return;
   }
   if (!sawReply && !signal?.aborted) {

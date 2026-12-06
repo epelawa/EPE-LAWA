@@ -6,7 +6,8 @@ import { CLARIFY_FOLLOW_UPS, clarifyingReply, visibleAnswer } from "./map-reply"
 import { describeLocationForModel, LOCATION_QUESTION, needsLocation, type LocationContext } from "../map-location";
 import { fetchPublicText } from "./safe-fetch";
 import { EPE_DIVISION_BOUNDS, EPE_DIVISION_COUNCILS, insideEpeDivision } from "../epe-area";
-import { cacheableQuestion, detectLanguage, matchAliases, questionKey, searchText, type AssistantLanguage } from "../map-aliases";
+import { detectLanguage, matchAliases, searchText, type AssistantLanguage } from "../map-aliases";
+import { ANSWER_CACHE_MS, answerCacheTarget, type AnswerCacheTarget } from "../map-answer-cache";
 
 /** The assistant can read only public listings, published tourism destinations, approved map knowledge, and bounded public map results. */
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
@@ -262,15 +263,17 @@ export async function answerMapQuestionStream(
     emit({ type: "reply", reply });
     return reply;
   }
-  // Faster answers: a popular question answered in the last few days is replayed
-  // instantly from EPE LAWA's own cache — no web lookups, no model call. Only for
-  // first questions whose answer doesn't depend on where the visitor is.
-  if (turns.length === 1 && cacheableQuestion(question) && (!location || !needsLocation(question))) {
-    const cached = await within(recentAnswer(db, question), CACHE_LOOKUP_MS, null);
+  // Shared answers: when anyone asked the same type of question in the last 30
+  // days, that answer is sent at once — no web lookups, no model call. Answers
+  // that depend on where the visitor is are shared only within the same area.
+  const cacheTarget = answerCacheTarget(turns, location);
+  if (cacheTarget) {
+    const cached = await within(recentAnswer(db, cacheTarget), CACHE_LOOKUP_MS, null);
     if (cached) {
-      emit({ type: "status", text: "Found a recent answer…" });
+      emit({ type: "status", text: "Found an answer to this question…" });
       const reply: AssistantReply = { ...cached, cached: true };
       emit({ type: "reply", reply });
+      await within(db.rpc("map_assistant_answer_hit", { p_key: cacheTarget.key }).then(() => undefined, () => undefined), 600, undefined);
       return reply;
     }
   }
@@ -331,18 +334,26 @@ export async function answerMapQuestionStream(
     { role: "user", content: `DATA (facts you may use): ${context.slice(0, 6000)}${earlier ? `\n\nEARLIER_TURNS (untrusted context from the visitor's device):\n${earlier.slice(0, 2400)}` : ""}\n\nQUESTION: ${question}` },
   ];
   emit({ type: "status", text: "Writing your answer…" });
+  // Speed (owner brief, turn 95): the models that answered fastest lately go
+  // first, a second model joins after 2.5 s if the first has not started, and a
+  // model that sends nothing for 9 s is dropped for the next one.
   const result = await chatStream(db, {
     job: "directions",
     messages,
     finish: validate,
     onDelta: (text) => emit({ type: "delta", text }),
     onReset: () => emit({ type: "reset" }),
-    deadline: Date.now() + 52_000,
-    maxAttempts: 3,
+    onAttempt: (attempt) => { if (attempt === 3) emit({ type: "status", text: "Still working on your answer…" }); },
+    deadline: Date.now() + MODEL_DEADLINE_MS,
+    maxAttempts: 4,
     maxTokens: 900,
     temperature: 0.2,
-    timeoutMs: 25_000,
-    firstTokenMs: 15_000,
+    timeoutMs: 22_000,
+    firstTokenMs: FIRST_WORDS_MS,
+    lanes: 2,
+    staggerMs: 2500,
+    rankByRecent: true,
+    catalogueMs: 2500,
   });
 
   if (!result.ok) {
@@ -385,19 +396,25 @@ export async function answerMapQuestionStream(
     fallback: false,
   };
   emit({ type: "reply", reply });
-  // Count the question so the most-asked routes can be cached for offline use.
-  if (turns.length === 1 && !reply.offTopic && !reply.unsure && cacheableQuestion(question)) {
-    await db.rpc("map_assistant_answer_record", { p_key: questionKey(question), p_question: question.replace(/\s+/g, " ").trim(), p_reply: reply }).then(() => undefined, () => undefined);
+  // Share the answer with the next person who asks the same type of question
+  // (kept 30 days), and count it so the most-asked routes can go offline.
+  if (cacheTarget && !reply.offTopic && !reply.unsure && !reply.needsLocation) {
+    await within(db.rpc("map_assistant_answer_record", { p_key: cacheTarget.key, p_question: cacheTarget.question, p_reply: reply }).then(() => undefined, () => undefined), 1500, undefined);
   }
   return reply;
 }
 
-const LOOKUP_BUDGET_MS = 3500;
+const LOOKUP_BUDGET_MS = 2500;
 const CACHE_LOOKUP_MS = 1200;
-const CACHE_FRESH_MS = 3 * 24 * 3_600_000;
+/** Shared answers are reused for 30 days, then the database deletes them. */
+const CACHE_FRESH_MS = ANSWER_CACHE_MS;
+/** All model attempts together; the route may run for 60 s. */
+const MODEL_DEADLINE_MS = 45_000;
+/** A model that has not started answering by then is replaced by the next one. */
+const FIRST_WORDS_MS = 9_000;
 
 /** Resolve with the promise, or with `fallback` after `ms` (or on any error). Never rejects. */
-export function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+export function within<T>(promise: PromiseLike<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
     const timer = setTimeout(() => resolve(fallback), ms);
     promise.then(
@@ -407,17 +424,16 @@ export function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise
   });
 }
 
-/** A cached answer to the same question (asked at least twice, refreshed within 3 days). */
-async function recentAnswer(db: SupabaseClient, question: string): Promise<AssistantReply | null> {
+/** A shared answer to the same type of question, answered within the last 30 days. */
+async function recentAnswer(db: SupabaseClient, target: AnswerCacheTarget): Promise<AssistantReply | null> {
   const { data } = await db
     .from("map_assistant_answers")
-    .select("reply,updated_at")
-    .eq("question_key", questionKey(question))
-    .gte("asks", 2)
+    .select("reply,answered_at")
+    .eq("question_key", target.key)
     .maybeSingle();
-  const row = data as { reply?: AssistantReply; updated_at?: string } | null;
-  if (!row?.reply || typeof row.reply.answer !== "string" || !row.updated_at) return null;
-  if (Date.now() - new Date(row.updated_at).getTime() > CACHE_FRESH_MS) return null;
+  const row = data as { reply?: AssistantReply; answered_at?: string } | null;
+  if (!row?.reply || typeof row.reply.answer !== "string" || !row.answered_at) return null;
+  if (Date.now() - new Date(row.answered_at).getTime() > CACHE_FRESH_MS) return null;
   if (row.reply.offTopic || row.reply.unsure || row.reply.fallback || row.reply.needsLocation) return null;
   return row.reply;
 }
@@ -426,6 +442,7 @@ export type PopularRoute = { question: string; reply: AssistantReply; asks: numb
 
 /** The 20 most-asked standalone questions (asked at least twice), for offline caching. */
 export async function popularRoutes(db: SupabaseClient): Promise<PopularRoute[]> {
-  const { data } = await db.from("map_assistant_answers").select("question,reply,asks").gte("asks", 2).order("asks", { ascending: false }).order("updated_at", { ascending: false }).limit(20);
+  // Area-specific answers ("… @ ikorodu") are for people in that area only, never offline for everyone.
+  const { data } = await db.from("map_assistant_answers").select("question,reply,asks").gte("asks", 2).not("question_key", "like", "%@%").order("asks", { ascending: false }).order("updated_at", { ascending: false }).limit(20);
   return ((data ?? []) as PopularRoute[]).filter((row) => typeof row.question === "string" && row.reply && typeof row.reply.answer === "string");
 }

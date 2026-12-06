@@ -14,6 +14,9 @@ export const maxDuration = 60;
 const MAX_BYTES = 8 * 1024;
 const NO_STORE = { "cache-control": "no-store" };
 const PER_NETWORK_PER_HOUR = 20;
+/** Bytes of blank padding sent first so buffering proxies pass the stream on at once. */
+const FLUSH_PADDING = 2048;
+const KEEP_ALIVE_MS = 4000;
 
 function reply(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status, headers: NO_STORE });
@@ -72,20 +75,33 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: AssistantEvent) => {
-        try { controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch { /* the visitor left */ }
+      let lastWrite = Date.now();
+      const write = (text: string) => {
+        lastWrite = Date.now();
+        try { controller.enqueue(encoder.encode(text)); } catch { /* the visitor left */ }
       };
+      const send = (event: AssistantEvent) => write(`${JSON.stringify(event)}\n`);
+      // The first bytes go out at once, before any lookup: a blank padding line
+      // (clients skip blank lines) pushes the headers past any proxy buffer, so
+      // the app sees the answer start within a second instead of timing out.
+      write(`${" ".repeat(FLUSH_PADDING)}\n`);
+      send({ type: "status", text: "Reading your question…" });
+      // While the AI works, a blank line every few seconds keeps slow mobile
+      // networks and proxies from closing a quiet connection.
+      const keepAlive = setInterval(() => { if (Date.now() - lastWrite >= KEEP_ALIVE_MS) write("\n"); }, 1000);
       try {
         await answerMapQuestionStream(db, turns, location, send);
       } catch {
         send({ type: "error", error: "The assistant could not answer just now. Please try again." });
       } finally {
+        clearInterval(keepAlive);
         try { controller.close(); } catch { /* already closed */ }
       }
     },
   });
   return new Response(stream, {
     status: 200,
-    headers: { ...NO_STORE, "content-type": "application/x-ndjson; charset=utf-8", "x-accel-buffering": "no" },
+    // no-transform + identity: proxies and the CDN must not gzip (and so buffer) the stream.
+    headers: { "cache-control": "no-store, no-transform", "content-encoding": "identity", "content-type": "application/x-ndjson; charset=utf-8", "x-accel-buffering": "no" },
   });
 }

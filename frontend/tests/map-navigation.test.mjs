@@ -147,7 +147,7 @@ test('low-data mode switches on by itself on slow connections and the visitor ca
 });
 
 test('local names, Yoruba and Pidgin feed the search and the prompt', () => {
-  assert.match(ai, /import \{ cacheableQuestion, detectLanguage, matchAliases, questionKey, searchText, type AssistantLanguage \} from "\.\.\/map-aliases";/);
+  assert.match(ai, /import \{ detectLanguage, matchAliases, searchText, type AssistantLanguage \} from "\.\.\/map-aliases";/);
   assert.match(ai, /searchText\(text\)\.split/);
   assert.match(ai, /LOCAL_NAMES: aliases/);
   assert.match(ai, /Understand English, Nigerian Pidgin and Yoruba/);
@@ -155,8 +155,8 @@ test('local names, Yoruba and Pidgin feed the search and the prompt', () => {
 
 test('the 20 most-asked routes are cached on the device for offline answers', () => {
   assert.match(popularRoute, /popularRoutes\(formAdminClient\(\)\)/);
-  assert.match(ai, /\.gte\("asks", 2\)\.order\("asks", \{ ascending: false \}\)[\s\S]*?\.limit\(20\)/);
-  assert.match(ai, /cacheableQuestion\(question\)/);
+  assert.match(ai, /\.gte\("asks", 2\)\.not\("question_key", "like", "%@%"\)\.order\("asks", \{ ascending: false \}\)[\s\S]*?\.limit\(20\)/);
+  assert.match(ai, /answerCacheTarget\(turns, location\)/);
   assert.match(assistant, /const POPULAR_KEY = "epelawa_map_popular";/);
   assert.match(assistant, /closestQuestion\(question, \[\.\.\.loadPopular\(\), \.\.\.answeredPairs\(loadHistory\(\)\)\]\)/);
   assert.match(assistant, /Saved answer · you&apos;re offline/);
