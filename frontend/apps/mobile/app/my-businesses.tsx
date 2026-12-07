@@ -100,6 +100,9 @@ export default function MyBusinessesScreen() {
   );
 }
 
+/** Owners can edit these; edits to a live listing are approved automatically. */
+const EDITABLE = new Set(["published", "submitted", "reviewing", "delisted"]);
+
 function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: MyBusiness; order: Order | null; onEdit: () => void; onOpen?: () => void; onRenew: () => void }) {
   const status = statusLabel(business.status);
   const declined = business.status === "rejected";
@@ -144,7 +147,7 @@ function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: M
           }}
         />
       ) : null}
-      {declined ? <Button label="Edit and send again" icon="create-outline" onPress={onEdit} /> : null}
+      {declined ? <Button label="Edit and send again" icon="create-outline" onPress={onEdit} /> : EDITABLE.has(business.status) ? <Button label="Edit listing" variant="secondary" icon="create-outline" onPress={onEdit} /> : null}
       {business.status === "published" && onOpen ? <Button label="View listing" variant="ghost" icon="open-outline" onPress={onOpen} /> : null}
     </View>
   );
@@ -198,6 +201,8 @@ const FIELDS: { key: Exclude<ResubmitKey, "category_id">; label: string; max: nu
 
 function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusiness; accessToken: string; onClose: () => void }) {
   const client = useQueryClient();
+  const declined = business.status === "rejected";
+  const live = business.status === "published";
   const [draft, setDraft] = useState<ResubmitDraft>(() => draftFrom(business));
   const [errors, setErrors] = useState<Partial<Record<ResubmitKey, string>>>({});
   const categories = useQuery({ queryKey: ["business-submit-categories"], queryFn: fetchSubmitCategories, staleTime: 3_600_000 });
@@ -223,7 +228,12 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
   };
 
   return (
-    <Sheet visible onClose={onClose} title="Edit and send again" subtitle={business.review_note ? `Reviewer: ${business.review_note}` : "Fix the details, then send it back for review."}>
+    <Sheet
+      visible
+      onClose={onClose}
+      title={declined ? "Edit and send again" : "Edit listing"}
+      subtitle={declined ? (business.review_note ? `Reviewer: ${business.review_note}` : "Fix the details, then send it back for review.") : live ? "Changes to a live listing are approved automatically and show straight away." : "Update the details while it waits for review."}
+    >
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           {FIELDS.slice(0, 1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
@@ -236,8 +246,8 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
           </View>
           {errors.category_id ? <AppText variant="caption" tone="danger">{errors.category_id}</AppText> : null}
           {FIELDS.slice(1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
-          <AppText variant="caption">Opening hours and the logo stay as they were. Sending it again puts the listing back in the review queue.</AppText>
-          <Button label="Send for review" icon="send" loading={send.isPending} onPress={submit} />
+          <AppText variant="caption">{declined ? "Opening hours and the logo stay as they were. Sending it again puts the listing back in the review queue." : "Opening hours and the logo stay as they were."}</AppText>
+          <Button label={declined ? "Send for review" : "Save changes"} icon={declined ? "send" : "checkmark"} loading={send.isPending} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Sheet>

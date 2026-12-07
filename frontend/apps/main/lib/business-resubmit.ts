@@ -34,6 +34,7 @@ export function readResubmit(get: (key: string) => unknown): { ok: true; value: 
 export function resubmitErrorText(message: string | undefined): string {
   if (message === "not_business_owner") return "Only the member who submitted this listing can change it.";
   if (message === "business_not_rejected") return "This listing is already waiting for review or published.";
+  if (message === "business_not_editable") return "This listing can’t be changed right now.";
   if (message === "business_category_invalid") return "Choose a category from the list.";
   if (message === "business_fields_invalid") return "Check the listing fields and their length limits.";
   if (message === "member_not_active") return "Your account cannot submit listings right now.";
@@ -42,11 +43,14 @@ export function resubmitErrorText(message: string | undefined): string {
 
 /** Runs with the member's own session (the function checks auth.uid() owns the listing). */
 export async function resubmitBusiness(db: SupabaseClient, input: ResubmitInput): Promise<{ ok: boolean; message: string }> {
-  const { error } = await db.rpc("member_business_resubmit", {
+  const { data, error } = await db.rpc("member_business_update", {
     p_business_id: input.businessId, p_name: input.name, p_category_id: input.category_id, p_description: input.description,
     p_area: input.area, p_address: input.address, p_landmark: input.landmark, p_phone: input.phone,
     p_whatsapp: input.whatsapp, p_email: input.email, p_website: input.website,
   });
   if (error) return { ok: false, message: resubmitErrorText(error.message) };
-  return { ok: true, message: "Sent again. Our team will review your listing and let you know." };
+  // Edits to an approved listing are approved automatically and go live at once.
+  if (data === "live") return { ok: true, message: "Saved. Your changes are live now." };
+  if (data === "review") return { ok: true, message: "Sent again. Our team will review your listing and let you know." };
+  return { ok: true, message: "Saved. Your listing is still waiting for review with the new details." };
 }

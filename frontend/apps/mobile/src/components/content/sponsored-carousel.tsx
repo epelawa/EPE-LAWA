@@ -20,6 +20,7 @@ import { colors, radius, spacing } from "../../theme";
 import { AppText } from "../ui/text";
 import { Avatar } from "../ui/avatar";
 import { fetchSponsoredBusinesses, type SponsoredBusiness } from "../../features/discover/queries";
+import { SPONSORED_QUERY_KEY, useAdsLive } from "../../features/discover/ads-live";
 import { publicMediaUrl } from "../../lib/media";
 import { haptic } from "../../lib/haptics";
 
@@ -77,7 +78,8 @@ const SponsorCard = memo(function SponsorCard({ item, width, index, total }: { i
 export function SponsoredCarousel({ excludeId, inset = spacing.lg, title = "Sponsored" }: { excludeId?: string; inset?: number; title?: string | null }) {
   const { width: screen } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const sponsors = useQuery({ queryKey: ["sponsored", "businesses"], queryFn: () => fetchSponsoredBusinesses(8), staleTime: 10 * 60_000, retry: 1 });
+  useAdsLive();
+  const sponsors = useQuery({ queryKey: SPONSORED_QUERY_KEY, queryFn: () => fetchSponsoredBusinesses(12), staleTime: 10 * 60_000, retry: 1 });
   const items = useMemo(() => (sponsors.data ?? []).filter((item) => item.businessId !== excludeId), [sponsors.data, excludeId]);
   const single = items.length === 1;
   const cardWidth = Math.max(220, screen - inset * 2 - (single ? 0 : PEEK));

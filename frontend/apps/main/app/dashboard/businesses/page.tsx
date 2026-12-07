@@ -24,6 +24,9 @@ const STATUS: Record<string, { label: string; tone: "neutral" | "success" | "war
   delisted: { label: "Removed", tone: "neutral" },
 };
 
+/** Owners can edit these; edits to a live listing are auto-approved. */
+const EDITABLE = new Set(["published", "submitted", "reviewing", "rejected", "delisted"]);
+
 /**
  * The signed-in member's own business listings: where each one stands, why a
  * listing was declined, and "Edit and send again" for declined listings.
@@ -56,10 +59,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
         </div>
         <p className="ui-meta">Last updated {formatLagosDateTime(listing.updated_at)}{listing.reviewed_at ? ` · reviewed ${formatLagosDateTime(listing.reviewed_at)}` : ""}</p>
         {listing.status === "published" ? <p><Link href={`/business-directory/${listing.slug}`}>See your live listing</Link></p> : null}
-        {listing.status === "rejected" ? <>
-          {listing.review_note ? <Notice tone="warning"><strong>What our reviewer said:</strong> {listing.review_note}</Notice> : null}
+        {EDITABLE.has(listing.status) ? <>
+          {listing.status === "rejected" && listing.review_note ? <Notice tone="warning"><strong>What our reviewer said:</strong> {listing.review_note}</Notice> : null}
           <details>
-            <summary className="min-h-11 cursor-pointer py-2 font-medium">Edit and send again</summary>
+            <summary className="min-h-11 cursor-pointer py-2 font-medium">{listing.status === "rejected" ? "Edit and send again" : "Edit listing"}</summary>
+            {listing.status === "published" ? <p className="ui-meta">Changes to a live listing are approved automatically and show straight away.</p> : null}
             <form action={resubmitBusinessAction} className="ui-stack-sm mt-3 max-w-2xl">
               <input type="hidden" name="business_id" value={listing.id} />
               <label className="ui-field">Business name<input className="input" name="name" required minLength={2} maxLength={160} defaultValue={listing.name} /></label>
@@ -75,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
               <label className="ui-field">WhatsApp<input className="input" name="whatsapp" type="tel" maxLength={24} defaultValue={listing.whatsapp ?? ""} /></label>
               <label className="ui-field">Email<input className="input" name="email" type="email" maxLength={254} defaultValue={listing.email ?? ""} /></label>
               <label className="ui-field">Website (https://…)<input className="input" name="website" type="url" maxLength={2048} defaultValue={listing.website ?? ""} /></label>
-              <SubmitButton pendingLabel="Sending…" className="btn-primary w-fit" useLegacyClasses>Send for review again</SubmitButton>
+              <SubmitButton pendingLabel={listing.status === "rejected" ? "Sending…" : "Saving…"} className="btn-primary w-fit" useLegacyClasses>{listing.status === "rejected" ? "Send for review again" : "Save changes"}</SubmitButton>
             </form>
           </details>
         </> : null}

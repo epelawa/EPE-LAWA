@@ -102,11 +102,11 @@ export const useAuth = create<AuthStore>((set, get) => ({
     try {
       // Personal alerts must stop reaching this phone once the member signs out.
       await releaseMemberDevice(get().session);
-      // Admin mode step-up ends with the sign-in (the server ties it to this session too).
-      await useStepUp.getState().clear();
       // Chat keys, decrypted messages and downloaded chat media leave this phone with the sign-in
       // (also covers account deletion, which signs out afterwards).
       await wipeChats();
+      // Admin mode step-up ends with the sign-in (the server ties it to this session too).
+      await useStepUp.getState().clear();
       await supabase().auth.signOut({ scope: "local" });
     } finally {
       set({ session: null, profile: null });

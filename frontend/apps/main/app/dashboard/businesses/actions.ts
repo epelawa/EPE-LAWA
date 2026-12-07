@@ -9,7 +9,7 @@ function back(result: string, message: string): never {
   redirect(`/dashboard/businesses?result=${result}&message=${encodeURIComponent(message)}`);
 }
 
-/** "Edit and send again" on a rejected listing (Your businesses). */
+/** Edit a listing (Your businesses): live listings update at once, declined ones go back for review. */
 export async function resubmitBusinessAction(form: FormData): Promise<void> {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
@@ -19,5 +19,6 @@ export async function resubmitBusinessAction(form: FormData): Promise<void> {
   if (!(await formRateAllowance("business_submit"))) back("error", "Too many submissions from this network this hour. Please wait a while and try again.");
   const result = await resubmitBusiness(db, parsed.value);
   revalidatePath("/dashboard/businesses");
+  if (result.ok) revalidatePath("/business-directory", "layout");
   back(result.ok ? "sent" : "error", result.message);
 }

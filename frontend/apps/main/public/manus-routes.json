@@ -127,6 +127,9 @@
       "path": "/admin/legal-pages"
     },
     {
+      "path": "/admin/listings"
+    },
+    {
       "path": "/admin/live"
     },
     {
