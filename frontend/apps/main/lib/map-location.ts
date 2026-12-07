@@ -122,3 +122,44 @@ export function describeLocationForModel(location: LocationContext, inside: bool
     note: `${inside === null ? "" : inside ? "inside" : "outside"} Epe Division; give directions from here when asked how to get somewhere`.trim(),
   };
 }
+
+/**
+ * Where the visitor wants to go (owner brief, turn 101: "My location" plus a
+ * destination picker). A destination is a place name the visitor picked or
+ * typed, optionally with the point of a pin they chose. Journeys may start
+ * outside Epe Division but always end inside it, so a destination point outside
+ * the division is dropped (the name is still used).
+ */
+export type DestinationContext = {
+  /** "area": an Epe Division town; "place": a place from an answer, the directory or typed. */
+  kind: "area" | "place";
+  label: string;
+  latitude?: number;
+  longitude?: number;
+};
+
+const DESTINATION_UNSAFE = /\d{6,}|@|https?:|www\.|[<>{}]/i;
+
+/** Server-side check of the destination the device sent. Unknown shapes are dropped. */
+export function parseDestination(value: unknown, inside: (lat: number, lon: number) => boolean): DestinationContext | null {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  if (!record || typeof record.label !== "string") return null;
+  const label = record.label.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (label.length < 2 || DESTINATION_UNSAFE.test(label)) return null;
+  const kind = record.kind === "area" ? "area" : "place";
+  const latitude = Number(record.latitude), longitude = Number(record.longitude);
+  const point = record.latitude !== undefined && record.longitude !== undefined && inside(latitude, longitude)
+    ? { latitude: Math.round(latitude * 100_000) / 100_000, longitude: Math.round(longitude * 100_000) / 100_000 }
+    : {};
+  return { kind, label, ...point };
+}
+
+/** What the model is told about the chosen destination. */
+export function describeDestinationForModel(destination: DestinationContext): Record<string, unknown> {
+  return {
+    place: destination.label,
+    type: destination.kind === "area" ? "town or area in Epe Division" : "place",
+    ...(typeof destination.latitude === "number" ? { pinned_on_map: true } : {}),
+    note: "the visitor picked this destination; answer about it and the way there",
+  };
+}

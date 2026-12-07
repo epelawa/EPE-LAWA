@@ -17,13 +17,15 @@ import { siteUrl } from "../../lib/config";
 import { AppError } from "../../lib/errors";
 import { siteFetch, siteRequest } from "../../lib/http";
 import type { AssistantEvent, AssistantTurn } from "./types";
-import type { LocationContext } from "./location";
+import type { DestinationContext, LocationContext } from "./location";
 
 export { siteUrl };
 
 export type AskOptions = {
   turns: AssistantTurn[];
   location: LocationContext | null;
+  /** The place picked under "To"; the server answers about it. */
+  destination?: DestinationContext | null;
   onEvent: (event: AssistantEvent) => void;
   signal?: AbortSignal;
 };
@@ -55,7 +57,7 @@ export const STALL_TIMEOUT_MS = 30_000;
 /** Hard cap for one answer; the server stops trying models well before this. */
 export const ANSWER_TIMEOUT_MS = 75_000;
 
-export async function askMapAssistant({ turns, location, onEvent, signal }: AskOptions): Promise<void> {
+export async function askMapAssistant({ turns, location, destination, onEvent, signal }: AskOptions): Promise<void> {
   // Our own abort switch, so a stalled stream can be stopped without the
   // person's "stop" (the outer signal) being involved.
   const local = new AbortController();
@@ -73,7 +75,7 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
   };
   const started = Date.now();
   try {
-    await streamAnswer({ turns, location, onEvent, signal }, local.signal, () => armWatchdog(Math.min(STALL_TIMEOUT_MS, Math.max(1000, ANSWER_TIMEOUT_MS - (Date.now() - started)))), () => stalled);
+    await streamAnswer({ turns, location, destination, onEvent, signal }, local.signal, () => armWatchdog(Math.min(STALL_TIMEOUT_MS, Math.max(1000, ANSWER_TIMEOUT_MS - (Date.now() - started)))), () => stalled);
   } finally {
     if (watchdog) clearTimeout(watchdog);
     signal?.removeEventListener("abort", onOuterAbort);
@@ -81,7 +83,7 @@ export async function askMapAssistant({ turns, location, onEvent, signal }: AskO
 }
 
 async function streamAnswer(
-  { turns, location, onEvent, signal }: AskOptions,
+  { turns, location, destination, onEvent, signal }: AskOptions,
   localSignal: AbortSignal,
   heardFromServer: () => void,
   stalled: () => boolean,
@@ -90,7 +92,7 @@ async function streamAnswer(
   try {
     response = await siteFetch("/api/map/assistant", {
       method: "POST",
-      body: { turns, location },
+      body: { turns, location, destination: destination ?? undefined },
       timeoutMs: CONNECT_TIMEOUT_MS,
       signal: localSignal,
       stream: true,
