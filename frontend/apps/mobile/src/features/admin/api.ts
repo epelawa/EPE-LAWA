@@ -29,7 +29,7 @@ export type ActionResult = { ok: boolean; message?: string; status?: string } & 
 export async function adminAction<T extends ActionResult = ActionResult>(action: string, body: Record<string, unknown> = {}, timeoutMs = 25_000): Promise<T> {
   // Offline: safe decisions are kept on the phone and sent later.
   if (QUEUEABLE_ACTIONS.has(action) && !onlineManager.isOnline()) {
-    useOfflineQueue.getState().add({ kind: "action", name: action, args: body });
+    if (!(await useOfflineQueue.getState().add({ kind: "action", name: action, args: body }))) throw new AdminError("Sign in again to use admin mode.");
     announceQueued(action);
     return { ok: true, queued: true, message: "Saved on this phone. It will be sent when you are back online." } as unknown as T;
   }
@@ -39,8 +39,7 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
   } catch (error) {
     if (error instanceof AdminError) throw error;
     if (error instanceof AppError && error.kind === "offline") {
-      if (QUEUEABLE_ACTIONS.has(action)) {
-        useOfflineQueue.getState().add({ kind: "action", name: action, args: body });
+      if (QUEUEABLE_ACTIONS.has(action) && (await useOfflineQueue.getState().add({ kind: "action", name: action, args: body }))) {
         announceQueued(action);
         return { ok: true, queued: true, message: "Saved on this phone. It will be sent when you are back online." } as unknown as T;
       }
@@ -92,7 +91,7 @@ export function refusal(error: { message?: string; code?: string } | null): stri
 export async function staffRpc<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const queueable = QUEUEABLE_RPCS.has(name);
   if (queueable && !onlineManager.isOnline()) {
-    useOfflineQueue.getState().add({ kind: "rpc", name, args });
+    if (!(await useOfflineQueue.getState().add({ kind: "rpc", name, args }))) throw new AdminError("Sign in again to use admin mode.");
     announceQueued(name);
     return null as T;
   }
@@ -103,8 +102,7 @@ export async function staffRpc<T = unknown>(name: string, args: Record<string, u
     result = { data: null, error: { message: error instanceof Error ? error.message : "Network request failed" } };
   }
   const { data, error } = result;
-  if (error && queueable && isNetworkFailure(error)) {
-    useOfflineQueue.getState().add({ kind: "rpc", name, args });
+  if (error && queueable && isNetworkFailure(error) && (await useOfflineQueue.getState().add({ kind: "rpc", name, args }))) {
     announceQueued(name);
     return null as T;
   }
@@ -115,7 +113,11 @@ export async function staffRpc<T = unknown>(name: string, args: Record<string, u
 // Queued website actions are replayed through the same route.
 registerActionSender(async (item) => {
   try {
-    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name }, accessToken: await accessToken(), timeoutMs: 25_000, source: `admin:${item.name}:queued` });
+    // A queued change is only ever sent with the token of the staff member who made it.
+    const { data } = await supabase().auth.getSession();
+    const session = data.session;
+    if (!session || (item.owner && session.user.id !== item.owner)) return "network";
+    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
     if (response.data?.ok) return "sent";
     return { refused: response.data?.message ?? "refused" };
   } catch (error) {

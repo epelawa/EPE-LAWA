@@ -49,7 +49,7 @@ test("verification maps every code outcome to an honest message", () => {
   // The invalid branch is handled with its remaining-tries count.
   assert.match(route, /result\.status !== "ok"/);
   assert.match(route, /result\.remaining/);
-  assert.match(route, /markConfirmed\(db, result\.userId\)/);
+  assert.match(route, /markConfirmed\(db, result\.userId, result\.attempt\)/);
 });
 
 test("the app signs in on-device after verification and bootstraps the profile through the website's RPC", () => {

@@ -129,6 +129,21 @@ test("admin decisions made offline are kept on the phone and sent when back onli
   assert.match(api, /QUEUEABLE_RPCS\.has\(name\)/);
 });
 
+test("offline admin changes are bound to the staff account that made them", () => {
+  const queue = read("mobile/src/features/admin/offline-queue.ts");
+  // Each entry records its owner; unowned v1 entries are discarded, never replayed.
+  assert.match(queue, /owner: string; kind: "rpc"/);
+  assert.match(queue, /admin-offline-queue\.v2/);
+  assert.match(queue, /removeJson\(LEGACY_FILE\)/);
+  // Only the owner's fresh entries are sent, re-checked before every request.
+  assert.match(queue, /item\.owner === userId && now - item\.at <= QUEUE_MAX_AGE_MS/);
+  assert.match(queue, /\(await sessionUserId\(\)\) !== item\.owner/);
+  const api = read("mobile/src/features/admin/api.ts");
+  assert.match(api, /session\.user\.id !== item\.owner/);
+  // Nothing is queued without a signed-in owner.
+  assert.match(queue, /if \(!owner\) return false;/);
+});
+
 test("the website studio has no encoder option and opens the back camera by default", () => {
   const live = "admin/app/(protected)/live/";
   assert.equal(existsSync(root + live + "ingest-reveal.tsx"), false);

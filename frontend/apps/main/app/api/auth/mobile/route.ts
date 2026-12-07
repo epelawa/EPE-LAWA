@@ -1,10 +1,10 @@
 import { createClient as createStatelessClient, type User } from "@supabase/supabase-js";
+import { deleteOwnedAvatar } from "../../../../lib/avatar-ownership";
 import { formRateAllowance, formRateMessage } from "../../../../lib/form-server";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../../../lib/member-handle";
 import { passwordProblem } from "../../../../lib/password-policy";
 import { nameProblem } from "../../../../lib/live-validation";
 import { createClient, publicConfig } from "../../../../lib/supabase";
-import { deleteMediaObject } from "../../../../lib/media-r2";
 import { recordSigninOutcome } from "../../../../../admin/lib/signin-throttle";
 import {
   authAdmin, consumeResetCode, consumeSignupCode, lookupAccount, markConfirmed, revokeSessions,
@@ -153,17 +153,20 @@ export async function POST(request: Request) {
         return reply(200, { status: "existing", message: "You already have an EPE LAWA account with this email. Sign in instead — we have emailed you the details." });
       }
       let userId = existing?.id ?? null;
-      if (userId) {
-        const { error } = await db.auth.admin.updateUserById(userId, { password, user_metadata: { handle, display_name: displayName } });
-        if (error) return reply(400, { error: "Check your details and try again." });
-      } else {
-        const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: false, user_metadata: { handle, display_name: displayName } });
+      if (!userId) {
+        // No password on the account until the email is proven (see the website's signUp).
+        const { data: created, error } = await db.auth.admin.createUser({ email, email_confirm: false, user_metadata: { handle, display_name: displayName } });
         if (error || !created.user) return reply(400, { error: "Check your details and try again." });
         userId = created.user.id;
       }
-      const outcome = await sendSignupVerification(db, { id: userId, email, name: displayName });
+      // A retry never changes the unconfirmed account: its credentials ride on its own new code.
+      const outcome = await sendSignupVerification(db, { id: userId, email, name: displayName }, {}, { password, handle, displayName });
       if (outcome.status === "limited") return reply(429, { error: "Too many codes were requested for this address. Please wait an hour and try again." });
       if (outcome.status === "failed") return reply(503, { error: "We couldn't send the verification email right now. Please try again in a minute." });
+      if (outcome.status === "cooldown") {
+        // Nothing from this attempt was saved; the earlier code keeps the earlier details.
+        return reply(200, { status: "notice", message: `We emailed ${email} a moment ago. That code keeps the password you chose then. To use the details you just entered, wait ${outcome.retryAfter ?? 60} seconds and try again.` });
+      }
       return reply(200, { status: "notice", message: `We emailed a 6-digit code to ${email}. Enter it to finish creating your account.` });
     } catch {
       return reply(503, { error: "Account setup is temporarily unavailable. Please try again later." });
@@ -184,7 +187,7 @@ export async function POST(request: Request) {
       return reply(400, { error: `That code isn't right. Check the latest email and try again.${left}` });
     }
     if (result.status !== "ok") return reply(503, { error: "Verification is temporarily unavailable. Please try again in a minute." });
-    if (!(await markConfirmed(db, result.userId))) return reply(503, { error: "Your code was accepted, but we couldn't activate the account. Please try again shortly." });
+    if (!(await markConfirmed(db, result.userId, result.attempt))) return reply(503, { error: "Your code was accepted, but we couldn't activate the account. Please try again shortly." });
     return reply(200, { status: "verified", message: "Your account is verified. Sign in to continue." });
   } catch {
     return reply(503, { error: "We couldn't complete that request. Check your details and try again." });
@@ -312,7 +315,8 @@ async function deleteAccount(request: Request, parsed: Record<string, unknown>) 
       console.error("mobile self-delete failed", { code: error.code ?? error.status ?? "unknown" });
       return reply(409, { error: "Your account couldn't be deleted automatically. Write to hello@epelawa.com from this email and we'll finish it for you." });
     }
-    if (avatarKey) await deleteMediaObject(avatarKey).catch(() => false);
+    // Only a photo this member uploaded (server-owned record); a key they pointed at someone else's object is ignored.
+    if (avatarKey) await deleteOwnedAvatar(user.id, avatarKey);
     return reply(200, { status: "deleted", message: "Your EPE LAWA account and profile have been deleted." });
   } catch {
     return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });

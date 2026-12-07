@@ -17,7 +17,7 @@ import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
 import { adminToolsFor } from "../../src/features/admin/tools";
-import { useOfflineQueue } from "../../src/features/admin/offline-queue";
+import { sendableFor, useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
   return (
@@ -47,7 +47,8 @@ function Dashboard() {
   const business = can(capabilities, "business.review");
   const owner = can(capabilities, "staff.roles.manage");
   const fullAdmin = can(capabilities, "admin.access");
-  const offline = useOfflineQueue((q) => q.items.length);
+  // Only this account's own waiting changes (another staff member's stay hidden and unsent).
+  const offline = useOfflineQueue((q) => sendableFor(q.items, session?.user.id ?? null).length);
 
   return (
     <AdminScreen

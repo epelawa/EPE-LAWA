@@ -11,15 +11,28 @@
  *
  * When a queued change is refused later (someone else already decided, or the
  * role changed), it is dropped and the person is told which one and why.
+ *
+ * Every entry is bound to the staff account that made it (`owner`, the signed-in
+ * user id at the moment it was queued). It is only ever sent while that same
+ * account is signed in, so on a shared phone a second staff member can never
+ * dispatch the first person's reply or decision under their own name; the audit
+ * trail always names the person who actually decided. Entries for another
+ * account wait (and are not shown) until their owner signs in again, and every
+ * entry lapses after 24 hours. The old file format had no owner: those entries
+ * are discarded, never replayed.
  */
 import { create } from "zustand";
 import { onlineManager } from "@tanstack/react-query";
-import { readJson, writeJson } from "../../lib/storage";
+import { readJson, removeJson, writeJson } from "../../lib/storage";
 import { supabase } from "../../lib/supabase";
 import { showToast } from "../../components/ui/dialog";
 
-const FILE = "admin-offline-queue.v1";
+const FILE = "admin-offline-queue.v2";
+/** Version 1 stored no owner; its entries are discarded unsent. */
+const LEGACY_FILE = "admin-offline-queue.v1";
 const MAX_ITEMS = 200;
+/** A decision older than this is too stale to send without a fresh look. */
+export const QUEUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Write calls that are safe to send later. */
 export const QUEUEABLE_RPCS = new Set([
@@ -37,8 +50,8 @@ export const QUEUEABLE_RPCS = new Set([
 export const QUEUEABLE_ACTIONS = new Set(["support.reply"]);
 
 export type QueuedItem =
-  | { id: string; at: number; kind: "rpc"; name: string; args: Record<string, unknown> }
-  | { id: string; at: number; kind: "action"; name: string; args: Record<string, unknown> };
+  | { id: string; at: number; owner: string; kind: "rpc"; name: string; args: Record<string, unknown> }
+  | { id: string; at: number; owner: string; kind: "action"; name: string; args: Record<string, unknown> };
 
 type Sender = (item: QueuedItem) => Promise<"sent" | "network" | { refused: string }>;
 
@@ -47,9 +60,34 @@ type QueueStore = {
   items: QueuedItem[];
   flushing: boolean;
   load: () => Promise<void>;
-  add: (item: Omit<QueuedItem, "id" | "at">) => void;
+  /** False when nobody is signed in (nothing is queued without an owner). */
+  add: (item: Omit<QueuedItem, "id" | "at" | "owner">) => Promise<boolean>;
   flush: () => Promise<void>;
 };
+
+/** The account the next request would be sent as (the live session, not a cached profile). */
+async function sessionUserId(): Promise<string | null> {
+  try {
+    const { data } = await supabase().auth.getSession();
+    return data.session?.user.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Entries that may be sent (or shown) for this account: its own, still fresh. */
+export function sendableFor(items: QueuedItem[], userId: string | null, now = Date.now()): QueuedItem[] {
+  if (!userId) return [];
+  return items.filter((item) => item.owner === userId && now - item.at <= QUEUE_MAX_AGE_MS);
+}
+
+/** Drops entries without a valid owner or past the age limit. */
+export function cleanQueue(value: unknown, now = Date.now()): QueuedItem[] {
+  if (!Array.isArray(value)) return [];
+  return (value as QueuedItem[])
+    .filter((item) => item && typeof item.owner === "string" && /^[0-9a-f-]{36}$/i.test(item.owner) && typeof item.at === "number" && now - item.at <= QUEUE_MAX_AGE_MS)
+    .slice(-MAX_ITEMS);
+}
 
 let actionSender: Sender | null = null;
 
@@ -79,6 +117,8 @@ const plain: Record<string, string> = {
 };
 
 async function sendRpc(item: QueuedItem): Promise<"sent" | "network" | { refused: string }> {
+  // Last check right before the request: still the account that made the change.
+  if ((await sessionUserId()) !== item.owner) return "network";
   try {
     const { error } = await supabase().rpc(item.name, item.args);
     if (!error) return "sent";
@@ -94,24 +134,51 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
   flushing: false,
   load: async () => {
     if (get().loaded) return;
-    const saved = await readJson<QueuedItem[]>(FILE, []);
-    set({ loaded: true, items: Array.isArray(saved) ? saved.slice(0, MAX_ITEMS) : [] });
+    const saved = cleanQueue(await readJson<unknown>(FILE, []));
+    // Unowned entries from the old format are never replayed.
+    const legacy = await readJson<unknown[]>(LEGACY_FILE, []);
+    if (Array.isArray(legacy) && legacy.length) {
+      removeJson(LEGACY_FILE);
+      setTimeout(() => showToast(`${legacy.length} offline admin change${legacy.length === 1 ? "" : "s"} from an older version ${legacy.length === 1 ? "was" : "were"} not sent. Please make ${legacy.length === 1 ? "it" : "them"} again.`, { icon: "alert-circle-outline", durationMs: 6000 }), 1500);
+    }
+    set({ loaded: true, items: saved });
+    void writeJson(FILE, saved);
     if (onlineManager.isOnline()) void get().flush();
   },
-  add: (item) => {
-    const next = [...get().items, { ...item, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now() } as QueuedItem].slice(-MAX_ITEMS);
+  add: async (item) => {
+    const owner = await sessionUserId();
+    if (!owner) return false;
+    const next = [...get().items, { ...item, owner, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now() } as QueuedItem].slice(-MAX_ITEMS);
     set({ items: next });
-    void writeJson(FILE, next);
+    await writeJson(FILE, next);
+    return true;
   },
   flush: async () => {
     if (get().flushing || !get().items.length) return;
     set({ flushing: true });
     let sent = 0;
     const refused: string[] = [];
+    let expired = 0;
     let squareChanged = false;
+    const drop = async (id: string) => {
+      const rest = get().items.filter((entry) => entry.id !== id);
+      set({ items: rest });
+      await writeJson(FILE, rest);
+    };
     try {
-      while (get().items.length) {
-        const item = get().items[0]!;
+      for (;;) {
+        // Re-read the signed-in account before every send: if someone else signs in
+        // mid-way, the rest waits for its owner.
+        const userId = await sessionUserId();
+        if (!userId) break;
+        const stale = get().items.find((entry) => entry.owner === userId && Date.now() - entry.at > QUEUE_MAX_AGE_MS);
+        if (stale) {
+          expired += 1;
+          await drop(stale.id);
+          continue;
+        }
+        const item = sendableFor(get().items, userId)[0];
+        if (!item) break;
         const outcome = item.kind === "rpc" ? await sendRpc(item) : actionSender ? await actionSender(item) : "network";
         if (outcome === "network") break;
         if (outcome === "sent") {
@@ -119,15 +186,14 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
           if (item.name === "forum_report_resolve" && item.args.p_action !== "dismiss") squareChanged = true;
         }
         else refused.push(plain[item.name] ?? "change");
-        const rest = get().items.slice(1);
-        set({ items: rest });
-        await writeJson(FILE, rest);
+        await drop(item.id);
       }
     } finally {
       set({ flushing: false });
     }
+    if (expired) showToast(`${expired} offline change${expired === 1 ? " was" : "s were"} older than a day and not sent. Please check and make ${expired === 1 ? "it" : "them"} again.`, { icon: "alert-circle-outline", durationMs: 6000 });
     // A queued hide or restore changed the public Square: ask the website to rebuild its cached pages.
-    if (squareChanged && actionSender) void actionSender({ id: "forum-refresh", at: Date.now(), kind: "action", name: "forum.refresh", args: {} }).catch(() => undefined);
+    if (squareChanged && actionSender) void actionSender({ id: "forum-refresh", at: Date.now(), owner: "", kind: "action", name: "forum.refresh", args: {} }).catch(() => undefined);
     if (refused.length) {
       showToast(`${refused.length} offline change${refused.length === 1 ? "" : "s"} could not be saved (${refused.join(", ")}). Someone may have decided it already.`, { icon: "alert-circle-outline", durationMs: 6000 });
     } else if (sent) {
@@ -151,5 +217,9 @@ export function wireOfflineQueue(): void {
   void useOfflineQueue.getState().load();
   onlineManager.subscribe((online) => {
     if (online) void useOfflineQueue.getState().flush();
+  });
+  // When the owner of waiting entries signs back in, send theirs (never anyone else's).
+  supabase().auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_IN" && onlineManager.isOnline()) void useOfflineQueue.getState().flush();
   });
 }
