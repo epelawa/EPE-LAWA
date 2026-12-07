@@ -15,6 +15,8 @@ import { AskMapView, type MapViewHandle, type RouteResult } from "../../src/feat
 import type { MapLayer, MapPoint } from "../../src/features/map-ai/map-html";
 import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
 import { useMapLocation } from "../../src/features/map-ai/location";
+import { JourneyBanner, JourneyCard } from "../../src/features/journey/journey-ui";
+import { useJourney } from "../../src/features/journey/store";
 import { searchAreas } from "../../src/features/map-ai/areas";
 import type { AssistantEvent, AssistantPlace, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
 import { colors, radius, shadow, spacing } from "../../src/theme";
@@ -349,6 +351,21 @@ export default function MapAiScreen() {
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [layer, setLayer] = useState<MapLayer>("light");
   const mapRef = useRef<MapViewHandle>(null);
+  // Journey mode: the first place in the latest answer is the destination.
+  const destination = pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, name: pins[0].name } : null;
+  const journeyPhase = useJourney((s) => s.phase);
+  const journeyRoute = useJourney((s) => s.route);
+  const journeyDest = useJourney((s) => s.destination);
+  const journeyPos = useJourney((s) => s.position);
+  const journeyHeading = useJourney((s) => s.heading);
+  const journeyOverlay = useMemo(() => journeyPhase === "idle" ? null : {
+    line: journeyPhase === "active" || journeyPhase === "arrived" ? journeyRoute?.line ?? null : null,
+    destination: journeyDest,
+    me: journeyPos ? { ...journeyPos, heading: journeyPhase === "active" ? journeyHeading : null } : null,
+    follow: journeyPhase === "active",
+  }, [journeyPhase, journeyRoute, journeyDest, journeyPos, journeyHeading]);
+  // Leaving Map AI ends a preview; a running journey keeps guiding (with its notification).
+  useEffect(() => () => { if (useJourney.getState().phase !== "active") void useJourney.getState().close(); }, []);
   const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
 
   const { height: windowHeight } = useWindowDimensions();
@@ -409,7 +426,7 @@ export default function MapAiScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
-        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} />
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} journey={journeyOverlay} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -455,6 +472,9 @@ export default function MapAiScreen() {
             {locating ? <ActivityIndicator size="small" color={colors.royalSteel} /> : <Ionicons name={userPoint ? "locate" : "locate-outline"} size={22} color={colors.royalSteel} />}
           </Pressable>
         </Animated.View>
+
+        <JourneyBanner top={insets.top + spacing.sm + 56} />
+        <JourneyCard destination={destination} bottom={restingHeight + spacing.md} onStarted={() => snapTo(snaps.low)} />
 
         {/* The answer sheet */}
         <Animated.View style={[styles.sheet, { height: sheetHeight, maxHeight: snaps.max }]}>

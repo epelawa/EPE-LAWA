@@ -28,7 +28,8 @@ test("member push: the queue records what really happened", () => {
 test("member push: small claims inside a time budget; unstarted rows go back", () => {
   assert.match(route, /member_push_claim", \{ p_limit: CLAIM_SIZE \}/);
   assert.match(route, /if \(Date\.now\(\) >= deadline\) \{\s*await finish\(db, row\.id, "release"\)/);
-  assert.match(route, /fanoutPushToMember\(db, row\.user_id, payload, \{ deadline \}\)/);
+  // The deadline always goes along; the channel and admin flag pick the Android channel and admin devices.
+  assert.match(route, /fanoutPushToMember\(db, row\.user_id, payload, \{ deadline[,}]/);
   assert.match(route, /for \(let attempt = 0; attempt < 3; attempt \+= 1\)/, "the final state is retried");
   const exported = [...route.matchAll(/^export (?:const|async function|function) (\w+)/gm)].map((match) => match[1]).sort();
   assert.deepEqual(exported, ["POST", "dynamic", "maxDuration"], "route files export only handlers and route config");

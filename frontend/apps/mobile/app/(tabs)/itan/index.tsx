@@ -98,3 +98,5 @@ const styles = StyleSheet.create({
   rail: { gap: spacing.md, paddingHorizontal: spacing.lg },
   bleed: { marginHorizontal: -spacing.lg },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

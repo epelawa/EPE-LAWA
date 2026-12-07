@@ -318,3 +318,5 @@ const styles = StyleSheet.create({
   thumb: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.mist },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });
+
+export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

@@ -106,7 +106,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           const options = descriptors[route.key]?.options;
           const key = tabKey(route.name);
           const label = SHORT_LABELS[key] ?? (typeof options?.title === "string" ? options.title : route.name);
-          const [on, off] = ICONS[key] ?? ["ellipse", "ellipse-outline"];
+          const [on, off] = ICONS[tabKey(route.name)] ?? ["ellipse", "ellipse-outline"];
           const onPress = () => {
             const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) {
