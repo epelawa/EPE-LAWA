@@ -1,0 +1,188 @@
+/**
+ * Turns server rows into readable messages and sends content in the right shape.
+ *
+ * End-to-end encrypted chats: the server only has per-device envelopes. Each
+ * envelope can be decrypted exactly once (the ratchet moves on), so the
+ * plaintext is kept in a sealed per-chat document on this phone. Messages this
+ * phone sent are stored the same way at send time (there's no envelope for
+ * the sending device).
+ */
+import {
+  editRaw, plainContent, sendRaw, type ChatContent, type ChatInfo, type MediaRef, type ServerMessage,
+} from "./api";
+import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./crypto/e2ee";
+import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
+import { clearMediaCache, serverMedia } from "./media";
+
+export type MessageState = "sent" | "pending" | "failed" | "locked";
+export type UiMessage = ServerMessage & { content: ChatContent | null; state: MessageState; localId?: string };
+
+type Entry = { c: ChatContent; e: string | null };
+type Cache = Record<string, Entry>;
+
+const caches = new Map<string, Cache>();
+const loading = new Map<string, Promise<Cache>>();
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const docName = (conversationId: string) => `msgs-${conversationId}`;
+
+function cacheFor(conversationId: string): Promise<Cache> {
+  const ready = caches.get(conversationId);
+  if (ready) return Promise.resolve(ready);
+  let job = loading.get(conversationId);
+  if (!job) {
+    job = readSealed<Cache>(docName(conversationId), {}).then((value) => {
+      const cache = value && typeof value === "object" ? value : {};
+      caches.set(conversationId, cache);
+      loading.delete(conversationId);
+      return cache;
+    });
+    loading.set(conversationId, job);
+  }
+  return job;
+}
+
+function scheduleSave(conversationId: string): void {
+  const previous = saveTimers.get(conversationId);
+  if (previous) clearTimeout(previous);
+  saveTimers.set(conversationId, setTimeout(() => {
+    saveTimers.delete(conversationId);
+    const cache = caches.get(conversationId);
+    if (cache) void writeSealed(docName(conversationId), cache).catch(() => undefined);
+  }, 400));
+}
+
+function isContent(value: unknown): value is ChatContent {
+  return Boolean(value) && typeof value === "object" && typeof (value as { t?: unknown }).t === "string";
+}
+
+/** Keeps a readable copy of a message (sending, forwarding, local edits). */
+export async function remember(conversationId: string, messageId: string, content: ChatContent, editedAt: string | null = null): Promise<void> {
+  const cache = await cacheFor(conversationId);
+  cache[messageId] = { c: content, e: editedAt };
+  scheduleSave(conversationId);
+}
+
+export async function forget(conversationId: string, messageIds: string[]): Promise<void> {
+  const cache = await cacheFor(conversationId);
+  for (const id of messageIds) delete cache[id];
+  scheduleSave(conversationId);
+}
+
+/** Server rows (newest first) → readable messages (newest first). */
+export async function resolveMessages(userId: string, info: Pick<ChatInfo, "id" | "e2ee">, rows: ServerMessage[]): Promise<UiMessage[]> {
+  if (!info.e2ee) return rows.map((row) => ({ ...row, content: row.deleted ? null : plainContent(row), state: "sent" as const }));
+  const cache = await cacheFor(info.id);
+  let changed = false;
+  const out = new Map<string, UiMessage>();
+  // Oldest first: ratchet order.
+  for (const row of [...rows].reverse()) {
+    if (row.deleted) {
+      if (cache[row.id]) { delete cache[row.id]; changed = true; }
+      out.set(row.id, { ...row, content: null, state: "sent" });
+      continue;
+    }
+    if (row.kind === "system") {
+      out.set(row.id, { ...row, content: plainContent({ ...row, kind: "system" }), state: "sent" });
+      continue;
+    }
+    const cached = cache[row.id];
+    const fresh = cached && (cached.e ?? null) === (row.edited_at ?? null);
+    if (fresh || (cached && !row.envelope)) {
+      out.set(row.id, { ...row, content: cached.c, state: "sent" });
+      continue;
+    }
+    if (row.envelope && row.sender_id && row.sender_device != null) {
+      try {
+        const plain = await decryptEnvelope(userId, row.sender_id, row.sender_device, row.envelope);
+        if (isContent(plain)) {
+          cache[row.id] = { c: plain, e: row.edited_at ?? null };
+          changed = true;
+          out.set(row.id, { ...row, content: plain, state: "sent" });
+          continue;
+        }
+      } catch {
+        // Fall through: an older copy, or a locked bubble.
+      }
+    }
+    out.set(row.id, { ...row, content: cached?.c ?? null, state: cached ? "sent" : "locked" });
+  }
+  if (changed) scheduleSave(info.id);
+  return rows.map((row) => out.get(row.id)!).filter(Boolean);
+}
+
+export type SendOptions = { replyTo?: string | null; forwarded?: boolean; mentions?: string[] };
+
+function memberIds(info: ChatInfo): string[] {
+  return (info.members ?? []).map((m) => m.user_id);
+}
+
+function plainShape(content: ChatContent): { kind: string; body: string | null; media: MediaRef | null; payload: Record<string, unknown> | null } {
+  const payload: Record<string, unknown> = {};
+  if (content.reply) payload.reply = content.reply;
+  if (content.link) payload.link = content.link;
+  if (content.location) payload.location = content.location;
+  if (content.share) payload.share = content.share;
+  if (content.poll) Object.assign(payload, { question: content.poll.question, options: content.poll.options, multi: Boolean(content.poll.multi) });
+  return {
+    kind: content.t, body: content.body?.trim() ? content.body.trim() : null,
+    media: content.media ? serverMedia(content.media, false) : null,
+    payload: Object.keys(payload).length ? payload : null,
+  };
+}
+
+export async function sendContent(userId: string, info: ChatInfo, content: ChatContent, options: SendOptions = {}): Promise<{ id: string; created_at: string }> {
+  if (!info.e2ee) {
+    const shape = plainShape(content);
+    return sendRaw(info.id, { ...shape, replyTo: options.replyTo, forwarded: options.forwarded, mentions: options.mentions });
+  }
+  const envelopes = await encryptFor(userId, memberIds(info), content);
+  const result = await sendRaw(info.id, {
+    kind: "e2ee", body: null,
+    media: content.media ? serverMedia(content.media, true) : null,
+    payload: content.poll ? { poll: { options: content.poll.options.length, multi: Boolean(content.poll.multi) } } : null,
+    replyTo: options.replyTo, forwarded: options.forwarded, mentions: options.mentions,
+    envelopes, device: await cachedDeviceId(),
+  });
+  await remember(info.id, result.id, content);
+  return result;
+}
+
+export async function editContent(userId: string, info: ChatInfo, messageId: string, content: ChatContent): Promise<void> {
+  if (!info.e2ee) {
+    await editRaw(messageId, content.body ?? "", null);
+    return;
+  }
+  const envelopes = await encryptFor(userId, memberIds(info), content);
+  await editRaw(messageId, null, envelopes);
+  await remember(info.id, messageId, content, "local");
+}
+
+/** Local search over decrypted messages of every E2EE chat this phone has opened. */
+export async function searchLocal(conversationIds: string[], query: string): Promise<{ conversationId: string; messageId: string; content: ChatContent }[]> {
+  const needle = query.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const hits: { conversationId: string; messageId: string; content: ChatContent }[] = [];
+  for (const id of conversationIds) {
+    const cache = await cacheFor(id);
+    for (const [messageId, entry] of Object.entries(cache)) {
+      const text = [entry.c.body, entry.c.media?.name, entry.c.poll?.question, entry.c.share?.title, entry.c.location?.label].filter(Boolean).join(" ").toLowerCase();
+      if (text.includes(needle)) hits.push({ conversationId: id, messageId, content: entry.c });
+      if (hits.length >= 100) return hits;
+    }
+  }
+  return hits;
+}
+
+export function dropConversation(conversationId: string): void {
+  caches.delete(conversationId);
+  removeSealed(docName(conversationId));
+}
+
+/** Sign-out and account deletion: remove keys, plaintext and downloaded media from this phone. */
+export async function wipeChatsOnDevice(): Promise<void> {
+  for (const timer of saveTimers.values()) clearTimeout(timer);
+  saveTimers.clear();
+  caches.clear();
+  await retireDevice().catch(() => undefined);
+  clearMediaCache();
+}
