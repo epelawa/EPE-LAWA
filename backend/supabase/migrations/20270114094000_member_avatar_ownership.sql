@@ -36,9 +36,20 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_owner uuid;
 begin
   if new.avatar_key is not null and (tg_op = 'INSERT' or new.avatar_key is distinct from old.avatar_key) then
-    if not exists (select 1 from public.member_avatar_objects o where o.key = new.avatar_key and o.user_id = new.user_id) then
+    select o.user_id into v_owner from public.member_avatar_objects o where o.key = new.avatar_key;
+    if v_owner is null and new.avatar_key ~ '^media/avatars/[0-9]{4}/[a-z0-9]{8,}-[a-z0-9_-]{1,40}\.(webp|jpg|jpeg|png)$' then
+      -- A fresh upload not yet registered (random server-made name, never shown before
+      -- a profile uses it): the first profile to use it claims it. Keeps uploads working
+      -- while older server code that does not register is still deployed.
+      insert into public.member_avatar_objects (key, user_id) values (new.avatar_key, new.user_id)
+      on conflict (key) do nothing;
+      select o.user_id into v_owner from public.member_avatar_objects o where o.key = new.avatar_key;
+    end if;
+    if v_owner is distinct from new.user_id then
       raise exception using errcode = '42501', message = 'avatar_not_owned';
     end if;
   end if;
