@@ -31,12 +31,19 @@ async function sessionTokens(): Promise<{ access: string; stepUp: string | null;
 /** Thrown when the server wants the staff member to confirm it's them again. */
 export class StepUpRequired extends AdminError {}
 
+/**
+ * Sent with every admin request so the server knows this build shows the
+ * "Confirm it's you" panel. Builds without it (made before step-up) are told to
+ * update instead of being asked to confirm something they cannot show.
+ */
+const STEP_UP_CLIENT = 1;
+
 /** Confirm the password (or a fresh sign-in, with no password) to open admin mode for 12 hours. */
 export async function confirmStepUp(password?: string): Promise<void> {
   const { access, userId } = await sessionTokens();
   let response;
   try {
-    response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { action: "admin.step-up", password: password || undefined, device: deviceName() }, accessToken: access, timeoutMs: 20_000, source: "admin:step-up" });
+    response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { action: "admin.step-up", password: password || undefined, device: deviceName(), stepUpClient: STEP_UP_CLIENT }, accessToken: access, timeoutMs: 20_000, source: "admin:step-up" });
   } catch (error) {
     if (error instanceof AppError && error.kind === "offline") throw new AdminError("You are offline. Connect to the internet to open admin mode.");
     throw new AdminError("The server did not answer. Try again in a moment.");
@@ -75,7 +82,7 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
   let response;
   try {
     const tokens = await sessionTokens();
-    response = await siteRequest<T>("/api/mobile/admin", { method: "POST", body: { ...body, action, stepUp: tokens.stepUp ?? undefined }, accessToken: tokens.access, timeoutMs, source: `admin:${action}` });
+    response = await siteRequest<T>("/api/mobile/admin", { method: "POST", body: { ...body, action, stepUp: tokens.stepUp ?? undefined, stepUpClient: STEP_UP_CLIENT }, accessToken: tokens.access, timeoutMs, source: `admin:${action}` });
   } catch (error) {
     if (error instanceof AdminError) throw error;
     if (error instanceof AppError && error.kind === "offline") {
@@ -169,8 +176,13 @@ registerActionSender(async (item) => {
     await useStepUp.getState().load();
     const stepUp = useStepUp.getState().tokenFor(session.user.id);
     if (!stepUp) return "network";
-    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name, stepUp }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
+    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name, stepUp, stepUpClient: STEP_UP_CLIENT }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
     if (response.data?.ok) return "sent";
+    if (response.data?.stepUpRequired === true) {
+      // Admin mode timed out while offline: keep the change until it is confirmed again.
+      await useStepUp.getState().clear();
+      return "network";
+    }
     return { refused: response.data?.message ?? "refused" };
   } catch (error) {
     if (error instanceof AppError && (error.kind === "offline" || error.kind === "timeout")) return "network";
@@ -185,5 +197,7 @@ export async function staffRows<T>(query: PromiseLike<{ data: T[] | null; error:
 }
 
 export function adminErrorText(error: unknown): string {
+  // The step-up ran out: the admin screen swaps to the "Confirm it's you" panel by itself.
+  if (error instanceof StepUpRequired) return "Admin mode timed out. Enter your password to carry on.";
   return error instanceof AdminError ? error.message : "Something went wrong. Try again.";
 }

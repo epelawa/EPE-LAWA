@@ -398,6 +398,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     const step = await checkStepUp(userId, token, stepUpToken, action.startsWith("danger.") ? STEP_UP_FRESH_MS : undefined);
     if (step !== "ok") {
+      // Builds made before step-up never send a token and cannot show the confirm panel:
+      // tell them to update rather than asking for something they cannot do.
+      if (step === "missing" && !stepUpToken && body.stepUpClient !== 1) {
+        return reply(426, { ok: false, stepUpRequired: true, reason: "update_app", message: "Update EPE LAWA to the newest version to use admin mode. Your account is fine." });
+      }
       return reply(401, { ok: false, stepUpRequired: true, reason: step, message: step === "stale" ? "Confirm your password again to use the danger zone." : "Confirm it's you to use admin mode." });
     }
   } catch {

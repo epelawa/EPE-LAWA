@@ -136,7 +136,7 @@ export default function HomeScreen() {
           <IconButton
             icon={pushOn ? "notifications" : "notifications-outline"}
             label={!pushOn ? "Notifications (alerts are off)" : unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-            tone="glass"
+            tone="bare"
             dot={!pushOn}
             badge={pushOn ? unread : 0}
             onPress={() => router.push("/notifications")}
@@ -151,7 +151,7 @@ export default function HomeScreen() {
               <Avatar name={memberName(session, profile)} uri={memberAvatarUrl(session, profile)} size={40} />
             ) : (
               <View style={styles.guest}>
-                <Ionicons name="person-outline" size={20} color={colors.white} />
+                <Ionicons name="person-circle-outline" size={30} color={colors.white} />
               </View>
             )}
           </Pressable>
@@ -347,8 +347,9 @@ const styles = StyleSheet.create({
   mastRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   logoChip: { backgroundColor: colors.white, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   logo: { width: 78, height: 44 },
-  avatarButton: { borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.35)" },
-  guest: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.14)" },
+  // No glass rings or frosted circles in the masthead: plain icons on the navy gradient.
+  avatarButton: { borderRadius: 22, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  guest: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   greeting: { gap: spacing.xs },
   shortcuts: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   shortcut: {
@@ -358,10 +359,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: spacing.md,
     paddingHorizontal: 2,
-    borderRadius: radius.lg,
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.16)",
   },
   shortcutIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   shortcutLabel: { fontWeight: "700" },
