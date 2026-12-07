@@ -14,8 +14,8 @@ const metricLabel: Record<string, string> = {
   article_views: "Story reads",
   business_clicks: "Business contact clicks",
   new_members: "New member profiles",
-  forum_threads: "New forum threads",
-  forum_posts: "Forum messages",
+  forum_threads: "Forum threads (archived)",
+  forum_posts: "Forum messages (archived)",
   event_submissions: "Event submissions",
   radio_song_requests: "Radio song requests",
 };
@@ -103,9 +103,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     </section>
 
     <section className="ui-stack-sm">
-      <SectionHeading title="Community activity" description="What the community contributes each day: forum threads and messages, event submissions and radio song requests. Counts never identify an individual member." />
+      <SectionHeading title="Community activity" description="What the community contributes each day: event submissions, radio song requests and the old forum's archived history. Chat totals are on Chat moderation. Counts never identify an individual member." />
       <div className="ui-stack-sm">
-        {["forum_threads", "forum_posts", "event_submissions", "radio_song_requests"].map((metric) => (
+        {["event_submissions", "radio_song_requests", "forum_threads", "forum_posts"].map((metric) => (
           <Panel key={metric} className="ui-stack-sm">
             <TrendChart label={metricLabel[metric] ?? metric} points={seriesFor(metric, engagementRows)} />
           </Panel>

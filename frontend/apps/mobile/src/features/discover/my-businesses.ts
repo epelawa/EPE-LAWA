@@ -75,5 +75,5 @@ export async function resubmitBusiness(businessId: string, draft: ResubmitDraft,
       serverMessage: result.data?.message ?? "Your changes could not be sent. Check your connection and try again.",
     });
   }
-  return result.data.message ?? "Sent again. Our team will review your listing.";
+  return result.data.message ?? "Saved.";
 }

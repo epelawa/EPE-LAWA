@@ -38,7 +38,7 @@ function Events() {
 
   return (
     <AdminScreen title="Events" subtitle="Community events sent from the website and the app" onRefresh={() => events.refetch()}>
-      <Segmented value={status} onChange={setStatus} options={[{ value: "submitted", label: "Waiting", count: status === "submitted" ? events.data?.length : undefined }, { value: "published", label: "Published" }, { value: "rejected", label: "Rejected" }]} />
+      <Segmented swipe value={status} onChange={setStatus} options={[{ value: "submitted", label: "Waiting", count: status === "submitted" ? events.data?.length : undefined }, { value: "published", label: "Published" }, { value: "rejected", label: "Rejected" }]} />
       {events.isLoading ? <Loading /> : events.error ? <Failed error={events.error} onRetry={() => void events.refetch()} /> : (
         <Section title={status === "submitted" ? "Waiting for a decision" : status === "published" ? "Published events" : "Rejected events"} count={events.data?.length ?? 0}>
           {!events.data?.length ? <Empty title={status === "submitted" ? "No events waiting" : "Nothing here"} /> : null}

@@ -13,8 +13,8 @@ import { AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Section, Se
 
 type Point = { day: string; metric: string; total: number };
 const LABELS: Record<string, string> = {
-  article_views: "Story views", business_clicks: "Business clicks", new_members: "New members", forum_threads: "New Square topics",
-  forum_posts: "Square replies", event_submissions: "Events sent", radio_song_requests: "Song requests",
+  article_views: "Story views", business_clicks: "Business clicks", new_members: "New members", forum_threads: "Old forum topics (archived)",
+  forum_posts: "Old forum replies (archived)", event_submissions: "Events sent", radio_song_requests: "Song requests",
 };
 
 export default function AdminAnalytics() {

@@ -41,7 +41,7 @@
             {
               "scheme": "https",
               "host": "epelawa.com",
-              "pathPrefix": "/forum/thread/"
+              "pathPrefix": "/join/"
             },
             {
               "scheme": "https",
@@ -61,7 +61,7 @@
             {
               "scheme": "https",
               "host": "epelawa.com",
-              "pathPrefix": "/messages"
+              "pathPrefix": "/chats"
             },
             {
               "scheme": "https",

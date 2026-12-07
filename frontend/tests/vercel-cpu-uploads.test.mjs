@@ -44,7 +44,7 @@ function extendedWebp(width, height, chunks) {
 
 test("public list pages get a short CDN cache; navigations, actions and other paths do not", () => {
   const plain = new Headers();
-  for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada", "/forum", "/forum/category/general"]) {
+  for (const path of ["/news", "/business-directory", "/who-is-who", "/tourism", "/itan-ilu-mi", "/map/contribute", "/news/author/ada", "/forum"]) {
     assert.equal(cdnListCacheHeader("GET", path, plain), CDN_LIST_CACHE, path);
   }
   assert.equal(CDN_LIST_CACHE, "s-maxage=60, stale-while-revalidate=300");
@@ -103,12 +103,6 @@ test("live polling is shared, slower and pauses in background tabs", () => {
     assert.match(source, /subscribeLiveHome\(/, component);
     assert.doesNotMatch(source, /setInterval|setTimeout\(poll|fetch\("\/api\/live\/home/, component);
   }
-  const forum = read("frontend/apps/main/app/api/live/forum/route.ts");
-  assert.match(forum, /publicDb\(\)/);
-  assert.match(forum, /s-maxage=30, stale-while-revalidate=60/);
-  const count = read("frontend/apps/main/app/forum/live-count.tsx");
-  assert.doesNotMatch(count, /no-store/);
-  assert.match(count, /visibilityState/);
   const notifications = read("frontend/apps/main/components/notification-live-refresh.tsx");
   assert.match(notifications, /const CHECK_MS = 60_000;/);
   assert.match(notifications, /\.limit\(1\)/);
@@ -211,20 +205,12 @@ test("topic links keep their filter for signed-in readers; a newer photo pick al
   assert.match(read("frontend/apps/admin/components/upload-modal-field.tsx"), /latest\.current === file/);
 });
 
-test("forum lists are shared by every visitor; the member's parts load in the browser", () => {
-  for (const page of ["frontend/apps/main/app/forum/page.tsx", "frontend/apps/main/app/forum/category/[slug]/page.tsx", "frontend/apps/main/components/follow-button.tsx"]) {
+test("shared pages never read the session on the server; the member's parts load in the browser", () => {
+  for (const page of ["frontend/apps/main/app/forum/page.tsx", "frontend/apps/main/components/follow-button.tsx"]) {
     const source = read(page);
     assert.doesNotMatch(source, /auth\.getUser\(\)|lib\/supabase"/, `${page} must not read the session on the server`);
   }
-  assert.match(read("frontend/apps/main/app/forum/page.tsx"), /publicDb\(\)/);
-  assert.match(read("frontend/apps/main/app/forum/category/[slug]/page.tsx"), /publicDb\(\)/);
   assert.match(read("frontend/apps/main/components/follow-button.tsx"), /^"use client";/);
-  const member = read("frontend/apps/main/app/forum/forum-member.tsx");
-  assert.match(member, /^"use client";/);
-  assert.match(member, /setState\(EMPTY\);\n    if \(!member\.signedIn \|\| !member\.userId\) return;/, "signed-out visitors make no extra requests");
-  // Switching accounts restarts the member reads and never shows the previous member's state.
-  assert.match(member, /\[member\.signedIn, member\.userId, withProfile, withCategories\]/);
-  assert.match(member, /userId !== expectedUser\) return;/);
   const follow = read("frontend/apps/main/components/follow-button.tsx");
   assert.match(follow, /if \(!member\.signedIn \|\| !member\.userId\) \{ setFollowing\(null\); return; \}/);
   assert.match(follow, /following\.user !== member\.userId\) return/);
@@ -234,7 +220,6 @@ test("forum lists are shared by every visitor; the member's parts load in the br
   assert.match(poll, /return \{ voted: true, totals: resultsError \? null : pollTotals\(data\) \};/);
   const card = read("frontend/apps/main/components/site-poll-card.tsx");
   assert.match(card, /if \(!next\) next = await readTotals\(pollRow\.id\);/);
-  assert.match(read("frontend/apps/main/app/forum/thread/[slug]/page.tsx"), /supabase\.auth\.getUser\(\)/, "conversations stay live and personal");
 });
 
 test("pressing Save while a staff photo is still being shrunk waits, then sends the smaller photo", async () => {

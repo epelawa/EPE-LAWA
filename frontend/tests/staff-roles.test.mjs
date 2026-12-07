@@ -28,7 +28,7 @@ const menu = (role) => filterNavigationByCapabilities(staffNavigation(role === "
 
 test("each role's menu lists only the pages that role can open", () => {
   assert.deepEqual(menu("Community manager"), ["/", "/events", "/itan-ilu-mi/review", "/map-corrections", "/people", "/tourism"]);
-  assert.deepEqual(menu("Support"), ["/", "/analytics", "/appeals", "/moderation/comments", "/moderation/forum", "/support"]);
+  assert.deepEqual(menu("Support"), ["/", "/analytics", "/appeals", "/moderation/chats", "/moderation/comments", "/support"]);
   assert.deepEqual(menu("Radio manager"), ["/", "/broadcasters", "/radio"]);
   assert.deepEqual(menu("Business admin"), ["/", "/ads", "/analytics", "/business-review", "/business-review/moderation"]);
   assert.deepEqual(menu("News reviewer"), ["/", "/corrections", "/newsroom"]);

@@ -16,7 +16,8 @@ test('site-wide search queries every public collection through the search API an
   assert.match(search, /business_discovery_search/);
   assert.match(search, /tourism_destinations/);
   assert.match(search, /published_people/);
-  assert.match(search, /forum_threads/);
+  // The forum was retired (chats are end-to-end encrypted, so never searchable here).
+  assert.doesNotMatch(search, /forum_threads/);
   assert.match(search, /import "server-only"/);
   const api = mainApp('app/api/search/route.ts');
   assert.match(api, /searchSite/);
@@ -44,18 +45,6 @@ test('RSS feed route publishes an RSS 2.0 document from published_articles', () 
   assert.match(layout, /"application\/rss\+xml": "\/feed\.xml"/);
   const llms = mainApp('app/llms.txt/route.ts');
   assert.match(llms, /\/feed\.xml/);
-});
-
-test('forum listing supports sort param with pinned threads first', () => {
-  const page = mainApp('app/forum/page.tsx');
-  assert.match(page, /is_pinned/);
-  assert.match(page, /order\("is_pinned", \{ ascending: false \}\)/);
-  assert.match(page, /order\("created_at", \{ ascending: false \}\)/);
-  assert.match(page, /order\("post_count", \{ ascending: false \}\)/);
-  assert.match(page, /sortHref/);
-  const css = mainApp('app/forum/forum.module.css');
-  assert.match(css, /\.sortLink/);
-  assert.match(css, /\.pinnedBadge/);
 });
 
 test('tourism detail page lists more destinations', () => {

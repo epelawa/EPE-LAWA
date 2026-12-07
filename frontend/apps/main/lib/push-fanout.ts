@@ -173,7 +173,7 @@ export async function fanoutPushToMember(
   db: SupabaseClient,
   userId: string,
   payload: WebPushPayload,
-  options: { deadline?: number; channelId?: ExpoChannel; adminAlert?: boolean } = {},
+  options: { deadline?: number; channelId?: ExpoChannel; adminAlert?: boolean; categoryId?: string; thread?: string } = {},
 ): Promise<FanoutResult | null> {
   const targets = new Map<string, Target>();
   let failed = 0;
@@ -241,7 +241,9 @@ export async function fanoutPushToMember(
   }
   if (expoTokens.length && late()) deferred += expoTokens.length;
   else if (expoTokens.length) {
-    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: options.channelId ?? "community" }).catch(() => null);
+    const outcomes = await expoPushDeliver(expoTokens, {
+      title: payload.title, body: payload.body, url: payload.url, channelId: options.channelId ?? "community", categoryId: options.categoryId, thread: options.thread,
+    }).catch(() => null);
     if (outcomes) {
       for (const [token, state] of outcomes) {
         if (state === "sent") sent += 1;

@@ -91,24 +91,25 @@ export async function signUp(_state: AuthState, data: FormData): Promise<AuthSta
       outcome = await sendExistingAccountNotice(db, { id: existing.id, email, name: existing.displayName ?? displayName });
     } else {
       let userId = existing?.id ?? null;
-      if (userId) {
-        // Unconfirmed: the latest sign-up attempt sets the details; older codes stop working.
-        const { error } = await db.auth.admin.updateUserById(userId, { password, user_metadata: { handle, display_name: displayName } });
-        if (error) return fail(mapAuthProviderError(error, "signup"));
-      } else {
-        // Created unconfirmed through the admin API: Supabase sends nothing.
-        const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: false, user_metadata: { handle, display_name: displayName } });
+      if (!userId) {
+        // Created unconfirmed and without a password through the admin API (Supabase sends
+        // nothing): this attempt's password is bound to its own code below and set only
+        // when that code or link is used, i.e. after the email is proven.
+        const { data: created, error } = await db.auth.admin.createUser({ email, email_confirm: false, user_metadata: { handle, display_name: displayName } });
         if (error || !created.user) return fail(mapAuthProviderError(error, "signup"));
         userId = created.user.id;
       }
-      outcome = await sendSignupVerification(db, { id: userId, email, name: displayName });
+      // An unconfirmed account is never changed here: a retry only issues a new challenge
+      // carrying its own credentials (older ones are revoked and apply nothing new).
+      outcome = await sendSignupVerification(db, { id: userId, email, name: displayName }, {}, { password, handle, displayName });
     }
     if (outcome.status === "limited") return fail("Too many codes were requested for this address. Please wait an hour and try again.");
     if (outcome.status === "failed") return fail("We couldn’t send the verification email right now. Please try again in a minute.");
     return {
       status: "notice",
       message: outcome.status === "cooldown"
-        ? `We emailed ${email} a moment ago. Enter that 6-digit code, or ask for a new one shortly.`
+        // Nothing from this attempt was saved: the earlier code keeps the earlier details.
+        ? `We emailed ${email} a moment ago. That code keeps the password you chose then. To use the details you just entered, wait ${outcome.retryAfter ?? RESEND_SECONDS} seconds and create the account again.`
         : `We emailed a 6-digit code to ${email}. If you already have an account, the email explains how to sign in instead.`,
       values,
       resendIn: outcome.retryAfter ?? RESEND_SECONDS,
@@ -334,7 +335,7 @@ export async function verifyEmailOtp(_state: AuthState, data: FormData): Promise
   try { db = authAdmin(); } catch { return { status: "error", message: "Verification is temporarily unavailable. Please try again in a minute." }; }
   const outcome = await handleVerifyEmailOtp(data, {
     consume: (email, code) => consumeSignupCode(db, email, code),
-    confirm: (userId) => markConfirmed(db, userId),
+    confirm: (userId, attempt) => markConfirmed(db, userId, attempt),
     startSession: async (email) => { const ok = await startSession(db, email); if (ok) await stampMemberActivity(); return ok; },
     afterConfirm: async (email) => {
       const account = await lookupAccount(db, email).catch(() => null);
@@ -366,7 +367,7 @@ export async function confirmEmailLink(_state: AuthState, data: FormData): Promi
     const db = authAdmin();
     const used = await consumeLink(db, "signup", token);
     if (used.status !== "ok") return { status: "error", message: used.status === "unavailable" ? "Confirmation is temporarily unavailable. Please try again in a minute." : "This link has expired or was already used. Sign in, or request a new code below." };
-    if (!(await markConfirmed(db, used.userId))) return { status: "error", message: "We couldn’t activate your account just now. Please try the link again shortly." };
+    if (!(await markConfirmed(db, used.userId, used.attempt))) return { status: "error", message: "We couldn’t activate your account just now. Please try the link again shortly." };
     await recordSigninOutcome(used.email, "verified");
     const account = await lookupAccount(db, used.email).catch(() => null);
     await sendWelcome(used.email, account?.displayName ?? null);

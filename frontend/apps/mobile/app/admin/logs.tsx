@@ -40,7 +40,7 @@ function Logs() {
   return (
     <AdminScreen title="Activity logs" subtitle="Sign-ins and staff actions" onRefresh={() => data.refetch()}>
       <Segmented value={range} onChange={setRange} options={[{ value: "day", label: "24 hours" }, { value: "week", label: "7 days" }, { value: "month", label: "30 days" }]} />
-      <Segmented value={tab} onChange={setTab} options={[{ value: "events", label: "Events", count: data.data?.feed.length }, { value: "summaries", label: "Summaries", count: data.data?.summaries.length }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "events", label: "Events", count: data.data?.feed.length }, { value: "summaries", label: "Summaries", count: data.data?.summaries.length }]} />
       {data.isLoading ? <Loading /> : data.error ? <Failed error={data.error} onRetry={() => void data.refetch()} /> : tab === "events" ? (
         <Section title="Events" note="Newest first. Up to 300 shown; the website has the full list and filters.">
           {!data.data?.feed.length ? <Empty title="Nothing recorded in this period" /> : null}

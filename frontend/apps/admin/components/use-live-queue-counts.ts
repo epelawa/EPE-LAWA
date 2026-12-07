@@ -11,7 +11,7 @@ export type QueueCounts = {
   supportTickets?: number | null;
   events: number | null;
   appeals: number | null;
-  forumReports: number | null;
+  chatReports: number | null;
   commentReports: number | null;
   aiEscalations: number | null;
   aiRunning: number | null;
@@ -33,7 +33,7 @@ export const QUEUE_BADGES: Record<string, QueueBadge[]> = {
   "/support": [{ key: "supportTickets", kind: "count", label: (n) => `${n} support ${n === 1 ? "ticket needs" : "tickets need"} a reply` }],
   "/events": [{ key: "events", kind: "count", label: waiting("event submission") }],
   "/appeals": [{ key: "appeals", kind: "count", label: waiting("appeal") }],
-  "/moderation/forum": [{ key: "forumReports", kind: "count", label: waiting("forum report") }],
+  "/moderation/chats": [{ key: "chatReports", kind: "count", label: waiting("chat report") }],
   "/moderation/comments": [{ key: "commentReports", kind: "count", label: waiting("comment report") }],
   "/ai-processes": [
     { key: "aiRunning", kind: "running", label: (n) => `${n} AI ${n === 1 ? "job" : "jobs"} running now` },

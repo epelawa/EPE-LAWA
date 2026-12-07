@@ -90,7 +90,8 @@ function getEntityPath(entityType: string, entityId: string): string | null {
     article: "/newsroom",
     business: "/business-review",
     member: "/members",
-    "forum_thread": "/moderation/forum",
+    "forum_thread": "/moderation/chats",
+    "chat": "/moderation/chats",
     comment: "/moderation/comments",
   };
   return paths[entityType.toLowerCase()] || null;

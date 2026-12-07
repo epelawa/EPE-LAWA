@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
+import * as Location from "expo-location";
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppText } from "../../../components/ui/text";
+import { Sheet } from "../../../components/ui/sheet";
+import { Avatar } from "../../../components/ui/avatar";
+import { TextField } from "../../../components/ui/text-field";
+import { Button } from "../../../components/ui/button";
+import { showToast } from "../../../components/ui/dialog";
+import { colors, radius, spacing } from "../../../theme";
+import { haptic } from "../../../lib/haptics";
+import { publicMediaUrl } from "../../../lib/media";
+import { MESSAGE_MAX, type ChatContent, type Member } from "../api";
+import { fileCheck, preparePhoto, type UploadInput } from "../media";
+import { firstUrl } from "../format";
+import { fetchLinkPreview } from "../link-preview";
+import { formatDuration } from "./message-parts";
+
+export type Outgoing = { content: ChatContent; upload?: UploadInput; mentions: string[] };
+
+type Props = {
+  disabledReason: string | null;
+  replyLabel: string | null;
+  editing: boolean;
+  initialText?: string;
+  members: Member[];
+  myId: string;
+  allowPolls: boolean;
+  onCancelContext: () => void;
+  onSend: (outgoing: Outgoing) => void;
+  onTyping: () => void;
+};
+
+/** Text, emoji (keyboard), attachments, voice notes, polls, mentions and link previews. */
+export function Composer({ disabledReason, replyLabel, editing, initialText, members, myId, allowPolls, onCancelContext, onSend, onTyping }: Props) {
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState(initialText ?? "");
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [mentioned, setMentioned] = useState<Map<string, string>>(new Map());
+  const [preview, setPreview] = useState<ChatContent["link"] | null>(null);
+  const [previewOff, setPreviewOff] = useState<string | null>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const lastTyping = useRef(0);
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const recState = useAudioRecorderState(recorder, 120);
+  const levels = useRef<number[]>([]);
+  const [recording, setRecording] = useState(false);
+
+  useEffect(() => { setText(initialText ?? ""); if (initialText !== undefined) input.current?.focus(); }, [initialText]);
+  useEffect(() => {
+    if (recording && typeof recState.metering === "number") levels.current.push(Math.max(0, Math.min(1, (recState.metering + 60) / 60)));
+  }, [recState.durationMillis]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Link preview for the first link, fetched on this phone after a pause.
+  const url = firstUrl(text);
+  useEffect(() => {
+    if (!url || url === previewOff || editing) { setPreview(null); return; }
+    const timer = setTimeout(() => { void fetchLinkPreview(url).then((p) => setPreview(p)); }, 700);
+    return () => clearTimeout(timer);
+  }, [url, previewOff, editing]);
+
+  const mentionQuery = /(?:^|\s)@([a-z0-9_]{0,24})$/i.exec(text)?.[1]?.toLowerCase() ?? null;
+  const suggestions = useMemo(() => {
+    if (mentionQuery === null) return [];
+    return members.filter((m) => m.user_id !== myId && m.handle && (m.handle.startsWith(mentionQuery) || m.display_name.toLowerCase().includes(mentionQuery))).slice(0, 5);
+  }, [mentionQuery, members, myId]);
+
+  if (disabledReason) {
+    return (
+      <View style={[styles.blocked, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Ionicons name="lock-closed-outline" size={18} color={colors.inkMuted} />
+        <AppText variant="small" tone="muted" style={styles.flex}>{disabledReason}</AppText>
+      </View>
+    );
+  }
+
+  const change = (next: string) => {
+    setText(next);
+    if (Date.now() - lastTyping.current > 3000 && next.trim()) { lastTyping.current = Date.now(); onTyping(); }
+  };
+
+  const sendText = () => {
+    const body = text.trim();
+    if (!body) return;
+    const ids = [...mentioned.entries()].filter(([, handle]) => body.includes(`@${handle}`)).map(([id]) => id);
+    onSend({ content: { t: "text", body, ...(preview && !editing ? { link: preview } : {}) }, mentions: ids });
+    setText("");
+    setMentioned(new Map());
+    setPreview(null);
+    setPreviewOff(null);
+  };
+
+  const pickMedia = async (camera: boolean) => {
+    setAttachOpen(false);
+    const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) { showToast(camera ? "Allow camera access in Settings to take photos." : "Allow photo access in Settings to send photos."); return; }
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images", "videos"], quality: 1, videoMaxDuration: 180, allowsMultipleSelection: false };
+    const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    const caption = text.trim() || undefined;
+    if (asset.type === "video") {
+      const problem = fileCheck(asset.fileName ?? undefined, asset.fileSize);
+      if (problem) { showToast(problem); return; }
+      onSend({ content: { t: "video", body: caption }, upload: { uri: asset.uri, mime: asset.mimeType ?? "video/mp4", width: asset.width, height: asset.height, duration: asset.duration ? asset.duration / 1000 : undefined }, mentions: [] });
+    } else {
+      const photo = await preparePhoto(asset.uri, asset.width, asset.height);
+      onSend({ content: { t: "image", body: caption }, upload: { uri: photo.uri, mime: "image/jpeg", width: photo.width, height: photo.height }, mentions: [] });
+    }
+    setText("");
+  };
+
+  const pickDocument = async () => {
+    setAttachOpen(false);
+    const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    const problem = fileCheck(asset.name, asset.size ?? null);
+    if (problem) { showToast(problem); return; }
+    onSend({ content: { t: "document" }, upload: { uri: asset.uri, mime: asset.mimeType ?? "application/octet-stream", name: asset.name.slice(0, 120) }, mentions: [] });
+  };
+
+  const shareLocation = async () => {
+    setAttachOpen(false);
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted) { showToast("Allow location access to share where you are."); return; }
+    try {
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const places = await Location.reverseGeocodeAsync(position.coords).catch(() => []);
+      const place = places[0];
+      const label = place ? [place.name, place.street, place.city ?? place.subregion].filter(Boolean).join(", ") : undefined;
+      onSend({ content: { t: "location", location: { lat: position.coords.latitude, lng: position.coords.longitude, label } }, mentions: [] });
+    } catch {
+      showToast("Your location isn't available right now. Try again outside or with GPS on.");
+    }
+  };
+
+  const startRecording = async () => {
+    const permission = await requestRecordingPermissionsAsync();
+    if (!permission.granted) { showToast("Allow microphone access in Settings to record voice messages."); return; }
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      levels.current = [];
+      setRecording(true);
+      haptic.tap();
+    } catch {
+      showToast("Recording couldn't start. Close other apps using the microphone and try again.");
+    }
+  };
+
+  const stopRecording = async (send: boolean) => {
+    if (!recording) return;
+    setRecording(false);
+    const duration = (recState.durationMillis ?? 0) / 1000;
+    try { await recorder.stop(); } catch { /* already stopped */ }
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    if (!send || !recorder.uri || duration < 0.8) { if (send) showToast("Hold a little longer to record."); return; }
+    const raw = levels.current;
+    const waveform = Array.from({ length: 32 }, (_, i) => Number((raw[Math.floor((i / 32) * raw.length)] ?? 0.3).toFixed(2)));
+    onSend({ content: { t: "voice" }, upload: { uri: recorder.uri, mime: "audio/mp4", duration, waveform, name: "voice.m4a" }, mentions: [] });
+  };
+
+  return (
+    <View style={[styles.wrap, { paddingBottom: insets.bottom + spacing.sm }]}>
+      {suggestions.length ? (
+        <View style={styles.suggestions} accessibilityRole="list">
+          {suggestions.map((m) => (
+            <Pressable
+              key={m.user_id}
+              onPress={() => {
+                setText(text.replace(/@([a-z0-9_]{0,24})$/i, `@${m.handle} `));
+                setMentioned(new Map(mentioned).set(m.user_id, m.handle!));
+              }}
+              style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Mention ${m.display_name}`}
+            >
+              <Avatar name={m.display_name} uri={publicMediaUrl(m.avatar_key)} size={28} />
+              <AppText variant="small" style={styles.flex} numberOfLines={1}>{m.display_name}</AppText>
+              <AppText variant="caption">@{m.handle}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {replyLabel || editing ? (
+        <View style={styles.context}>
+          <Ionicons name={editing ? "create-outline" : "arrow-undo-outline"} size={16} color={colors.royalSteel} />
+          <AppText variant="caption" numberOfLines={1} style={styles.flex}>{editing ? "Editing your message" : replyLabel}</AppText>
+          <Pressable onPress={() => { onCancelContext(); if (editing) setText(""); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel"><Ionicons name="close" size={18} color={colors.inkMuted} /></Pressable>
+        </View>
+      ) : null}
+      {preview ? (
+        <View style={styles.context}>
+          <Ionicons name="link-outline" size={16} color={colors.royalSteel} />
+          <AppText variant="caption" numberOfLines={1} style={styles.flex}>{preview.title}</AppText>
+          <Pressable onPress={() => setPreviewOff(url)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove link preview"><Ionicons name="close" size={18} color={colors.inkMuted} /></Pressable>
+        </View>
+      ) : null}
+      {recording ? (
+        <View style={styles.row}>
+          <Pressable onPress={() => void stopRecording(false)} style={styles.round} accessibilityRole="button" accessibilityLabel="Cancel recording"><Ionicons name="trash-outline" size={22} color={colors.danger} /></Pressable>
+          <View style={[styles.input, styles.recordingBox]}>
+            <View style={styles.recDot} />
+            <AppText variant="small" style={styles.flex}>Recording {formatDuration((recState.durationMillis ?? 0) / 1000)}</AppText>
+          </View>
+          <Pressable onPress={() => void stopRecording(true)} style={styles.send} accessibilityRole="button" accessibilityLabel="Send voice message"><Ionicons name="send" size={20} color={colors.white} /></Pressable>
+        </View>
+      ) : (
+        <View style={styles.row}>
+          {!editing ? (
+            <Pressable onPress={() => setAttachOpen(true)} style={styles.round} accessibilityRole="button" accessibilityLabel="Attach"><Ionicons name="add" size={26} color={colors.royalSteel} /></Pressable>
+          ) : null}
+          <TextInput
+            ref={input}
+            value={text}
+            onChangeText={change}
+            placeholder="Message"
+            placeholderTextColor={colors.inkMuted}
+            multiline
+            maxLength={MESSAGE_MAX}
+            style={styles.input}
+            accessibilityLabel="Message"
+          />
+          {text.trim() || editing ? (
+            <Pressable onPress={sendText} disabled={!text.trim()} style={[styles.send, !text.trim() && styles.off]} accessibilityRole="button" accessibilityLabel={editing ? "Save edit" : "Send"}>
+              <Ionicons name={editing ? "checkmark" : "send"} size={20} color={colors.white} />
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => void startRecording()} style={styles.send} accessibilityRole="button" accessibilityLabel="Record a voice message" accessibilityHint="Tap to start, then tap send">
+              <Ionicons name="mic" size={22} color={colors.white} />
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      <Sheet visible={attachOpen} onClose={() => setAttachOpen(false)} title="Send">
+        <View style={styles.grid}>
+          <AttachTile icon="images" label="Photo or video" onPress={() => void pickMedia(false)} />
+          <AttachTile icon="camera" label="Camera" onPress={() => void pickMedia(true)} />
+          <AttachTile icon="document-text" label="Document" onPress={() => void pickDocument()} />
+          <AttachTile icon="location" label="Location" onPress={() => void shareLocation()} />
+          {allowPolls ? <AttachTile icon="stats-chart" label="Poll" onPress={() => { setAttachOpen(false); setPollOpen(true); }} /> : null}
+        </View>
+      </Sheet>
+      <PollSheet visible={pollOpen} onClose={() => setPollOpen(false)} onCreate={(poll) => { setPollOpen(false); onSend({ content: { t: "poll", poll }, mentions: [] }); }} />
+    </View>
+  );
+}
+
+function AttachTile({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.tile, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={styles.tileIcon}><Ionicons name={icon} size={26} color={colors.white} /></View>
+      <AppText variant="caption" style={styles.center}>{label}</AppText>
+    </Pressable>
+  );
+}
+
+function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: () => void; onCreate: (poll: NonNullable<ChatContent["poll"]>) => void }) {
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState(["", ""]);
+  const [multi, setMulti] = useState(false);
+  useEffect(() => { if (visible) { setQuestion(""); setOptions(["", ""]); setMulti(false); } }, [visible]);
+  const clean = options.map((o) => o.trim()).filter(Boolean);
+  const valid = question.trim().length > 0 && clean.length >= 2;
+  return (
+    <Sheet visible={visible} onClose={onClose} title="New poll">
+      <View style={styles.pollForm}>
+        <TextField label="Question" value={question} onChangeText={setQuestion} maxLength={300} />
+        {options.map((option, index) => (
+          <TextField key={index} label={`Option ${index + 1}`} value={option} maxLength={100} onChangeText={(value) => setOptions(options.map((o, i) => (i === index ? value : o)))} />
+        ))}
+        {options.length < 12 ? <Button variant="ghost" icon="add" label="Add option" onPress={() => setOptions([...options, ""])} /> : null}
+        <Pressable onPress={() => setMulti(!multi)} style={styles.toggle} accessibilityRole="switch" accessibilityState={{ checked: multi }}>
+          <Ionicons name={multi ? "checkbox" : "square-outline"} size={22} color={colors.royalSteel} />
+          <AppText variant="body">Allow more than one answer</AppText>
+        </Pressable>
+        <Button label="Send poll" disabled={!valid} onPress={() => onCreate({ question: question.trim(), options: clean, multi })} fullWidth />
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { textAlign: "center" },
+  pressed: { opacity: 0.75 },
+  wrap: { backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs },
+  row: { flexDirection: "row", alignItems: "flex-end", gap: spacing.xs },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, backgroundColor: colors.cloud, paddingHorizontal: spacing.md, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.ink },
+  recordingBox: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  off: { opacity: 0.45 },
+  context: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 6, backgroundColor: colors.cloud, borderRadius: radius.sm },
+  blocked: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hairline },
+  suggestions: { backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline },
+  suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 44 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, paddingVertical: spacing.md },
+  tile: { width: 84, alignItems: "center", gap: 6, paddingVertical: spacing.xs },
+  tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  pollForm: { gap: spacing.sm, paddingBottom: spacing.md },
+  toggle: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
+});

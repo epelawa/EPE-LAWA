@@ -35,7 +35,6 @@ export default function NotFound() {
             {[
               ["/news", "Newsroom"],
               ["/itan-ilu-mi", "Ìtàn Ilú Mi — Community History"],
-              ["/forum", "Forum"],
               ["/business-directory", "Business Directory"],
               ["/tourism", "Tourism & Historical Sites"],
               ["/radio", "EPE LAWA Radio"],

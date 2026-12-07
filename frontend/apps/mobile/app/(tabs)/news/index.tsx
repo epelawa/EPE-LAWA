@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
 import { PageHeader } from "../../../src/components/ui/page-header";
 import { SearchBar } from "../../../src/components/ui/search-bar";
+import { SubTabSwipe, SwipeChipRow } from "../../../src/components/ui/sub-tab-swipe";
 import { FilterSheet, type FilterGroup } from "../../../src/components/ui/filter-sheet";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
@@ -28,6 +30,8 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export default function NewsScreen() {
   const bottomPadding = useTabContentPadding();
+  // Long lists: the bottom bar hides on scroll down and comes back on scroll up.
+  const navScroll = useNavScroll();
   const [category, setCategory] = useState("");
   const [period, setPeriod] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -78,6 +82,11 @@ export default function NewsScreen() {
     { key: "category", label: "Section", options: [{ value: "", label: "All sections" }, ...(categories.data ?? []).map((item) => ({ value: item.slug, label: item.label }))] },
     { key: "period", label: "When", options: NEWS_PERIODS.map((item) => ({ value: item.value, label: item.label })) },
   ];
+  // Sub-tabs: "All" plus every section; swipe left/right moves between them, and past
+  // the ends to the neighbouring main section (Home / Square).
+  const sectionTabs = useMemo(() => [{ key: "", label: "All" }, ...(categories.data ?? []).map((item) => ({ key: item.slug, label: item.label }))], [categories.data]);
+  const sectionIndex = Math.max(0, sectionTabs.findIndex((tab) => tab.key === category));
+  const selectSection = (next: number) => setCategory(sectionTabs[next]?.key ?? "");
   const lead = !searching && items.length > 0 ? items[0] : undefined;
   const rest = lead ? items.slice(1) : items;
 
@@ -125,14 +134,10 @@ export default function NewsScreen() {
 
   return (
     <View style={styles.screen}>
+      <SubTabSwipe section index={sectionIndex} count={sectionTabs.length} onChange={selectSection} header={
       <PageHeader title="News" subtitle="Verified reporting from across Epe Division">
         <SearchBar value={query} onChangeText={setQuery} placeholder="Search..." onFilterPress={() => setFiltersOpen(true)} filterActive={Boolean(category || period)} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" selected={!category} onPress={() => setCategory("")} role="tab" />
-          {(categories.data ?? []).map((item) => (
-            <Chip key={item.slug} label={item.label} selected={category === item.slug} onPress={() => setCategory(item.slug)} role="tab" />
-          ))}
-        </ScrollView>
+        <SwipeChipRow items={sectionTabs} index={sectionIndex} onChange={selectSection} accessibilityLabel="News sections" />
         {!query && recentSearches.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Recent searches">
             {recentSearches.map((term) => (
@@ -142,18 +147,10 @@ export default function NewsScreen() {
           </ScrollView>
         ) : null}
       </PageHeader>
-      <FilterSheet
-        visible={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        groups={filterGroups}
-        values={{ category, period }}
-        defaults={{ category: "", period: "" }}
-        onApply={(values) => {
-          setCategory(values.category ?? "");
-          setPeriod(values.period ?? "");
-        }}
-      />
+      }>
       <FlatList<NewsListItem>
+        onScroll={navScroll}
+        scrollEventThrottle={64}
         data={rest}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <StoryRow story={item} />}
@@ -178,6 +175,18 @@ export default function NewsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+      />
+      </SubTabSwipe>
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        groups={filterGroups}
+        values={{ category, period }}
+        defaults={{ category: "", period: "" }}
+        onApply={(values) => {
+          setCategory(values.category ?? "");
+          setPeriod(values.period ?? "");
+        }}
       />
     </View>
   );

@@ -9,6 +9,7 @@ import { colors, radius, spacing, tileGradients } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
 import { PageHeader } from "../../../src/components/ui/page-header";
+import { SubTabSwipe } from "../../../src/components/ui/sub-tab-swipe";
 import { SearchBar } from "../../../src/components/ui/search-bar";
 import { FilterSheet } from "../../../src/components/ui/filter-sheet";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
@@ -123,6 +124,8 @@ export default function DiscoverScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* Businesses <-> Who is who by swipe; past the ends, on to Itan / Radio. */}
+      <SubTabSwipe section index={segment === "businesses" ? 0 : 1} count={2} onChange={(next) => setSegment(next === 0 ? "businesses" : "people")} header={
       <PageHeader title="Discover" subtitle="Businesses and people of Epe">
         <View style={styles.segments} accessibilityRole="tablist">
           {(["businesses", "people"] as const).map((key) => (
@@ -148,14 +151,7 @@ export default function DiscoverScreen() {
           filterActive={segment === "businesses" && Boolean(category)}
         />
       </PageHeader>
-      <FilterSheet
-        visible={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        groups={[{ key: "category", label: "Category", options: [{ value: "", label: "All categories" }, ...(categories.data ?? []).map((item) => ({ value: item.slug, label: item.label }))] }]}
-        values={{ category }}
-        defaults={{ category: "" }}
-        onApply={(values) => setCategory(values.category ?? "")}
-      />
+      }>
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
@@ -172,6 +168,15 @@ export default function DiscoverScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+      />
+      </SubTabSwipe>
+      <FilterSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        groups={[{ key: "category", label: "Category", options: [{ value: "", label: "All categories" }, ...(categories.data ?? []).map((item) => ({ value: item.slug, label: item.label }))] }]}
+        values={{ category }}
+        defaults={{ category: "" }}
+        onApply={(values) => setCategory(values.category ?? "")}
       />
       {segment === "businesses" ? <Fab icon="add" label="Add business" accessibilityLabel="Add your business to the directory" onPress={() => router.push("/business/submit")} bottom={bottomPadding - spacing.xl + spacing.md} /> : null}
     </View>

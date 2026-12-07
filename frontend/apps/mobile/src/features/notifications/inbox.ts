@@ -14,6 +14,12 @@ export const KIND_LABELS: Record<string, string> = {
   comment_reply: "Reply to your comment",
   forum_reply: "Square reply",
   forum_mention: "Mention",
+  chat_message: "Chat",
+  chat_mention: "Mentioned you",
+  chat_moderation: "Chat safety",
+  support_reply: "Support",
+  listing_status: "Your listing",
+  order_status: "Your order",
   member_follow: "New follower",
   direct_message: "Message",
   news_published: "Newsroom",
@@ -22,12 +28,20 @@ export const KIND_LABELS: Record<string, string> = {
   admin_message: "EPE LAWA",
   business_status: "Your listing",
   event_status: "Your event",
+  admin_alert: "Admin alert",
+  admin_urgent: "Urgent admin alert",
 };
 
 export const KIND_ICONS: Record<string, string> = {
   comment_reply: "chatbubble-ellipses-outline",
   forum_reply: "chatbubbles-outline",
   forum_mention: "at-outline",
+  chat_message: "chatbubbles-outline",
+  chat_mention: "at-outline",
+  chat_moderation: "shield-outline",
+  support_reply: "help-buoy-outline",
+  listing_status: "storefront-outline",
+  order_status: "receipt-outline",
   member_follow: "person-add-outline",
   direct_message: "mail-outline",
   news_published: "newspaper-outline",
@@ -36,6 +50,8 @@ export const KIND_ICONS: Record<string, string> = {
   admin_message: "megaphone-outline",
   business_status: "storefront-outline",
   event_status: "calendar-outline",
+  admin_alert: "shield-outline",
+  admin_urgent: "alert-circle-outline",
 };
 
 export async function fetchInbox(page: number): Promise<InboxItem[]> {
@@ -52,6 +68,13 @@ export async function fetchUnreadCount(): Promise<number> {
   return count ?? 0;
 }
 
+/** Unread admin alerts (only staff ever have these; the database sends them to no one else). */
+export async function fetchUnreadAdminCount(): Promise<number> {
+  const { count, error } = await supabase().from("notifications").select("id", { count: "exact", head: true }).is("read_at", null).in("kind", ["admin_alert", "admin_urgent"]);
+  if (error) throw new AppError("server", "notifications_unread_admin");
+  return count ?? 0;
+}
+
 /** Mark one notification, or all unread ones, as read. */
 export async function markRead(userId: string, id?: string): Promise<void> {
   let query = supabase().from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).is("read_at", null);
@@ -64,22 +87,23 @@ export async function markRead(userId: string, id?: string): Promise<void> {
 // ---------------------------------------------------------------------------
 export const PREFERENCE_KEYS = [
   "in_app_news", "in_app_comments", "push_comments", "in_app_forum", "push_forum", "in_app_social", "push_social",
-  "in_app_messages", "push_messages", "in_app_submissions", "push_submissions",
+  "in_app_messages", "push_messages", "in_app_submissions", "push_submissions", "in_app_support", "push_support",
 ] as const;
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
 export type Preferences = Record<PreferenceKey, boolean>;
 export const PREFERENCE_DEFAULTS: Preferences = {
   in_app_news: true, in_app_comments: true, push_comments: false, in_app_forum: true, push_forum: false,
   in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true,
+  in_app_support: true, push_support: true,
 };
 
 /** One row per kind of update: its in-app switch and (where one exists) its phone-alert switch. */
 export const PREFERENCE_GROUPS: { title: string; note: string; inApp: PreferenceKey; push?: PreferenceKey }[] = [
-  { title: "Direct messages", note: "New private messages from other members.", inApp: "in_app_messages", push: "push_messages" },
+  { title: "Chats", note: "New messages and @mentions in your Square chats and groups. Mute single chats from the chat itself.", inApp: "in_app_messages", push: "push_messages" },
   { title: "Replies to your comments", note: "When someone replies to a comment you left on a story.", inApp: "in_app_comments", push: "push_comments" },
-  { title: "Square replies and mentions", note: "Replies in discussions you follow, @mentions and chosen answers.", inApp: "in_app_forum", push: "push_forum" },
   { title: "New followers", note: "When a member starts following you.", inApp: "in_app_social", push: "push_social" },
-  { title: "Your submissions", note: "When we publish or decline a business listing or event you sent.", inApp: "in_app_submissions", push: "push_submissions" },
+  { title: "Listing updates", note: "When your business listing or event is approved, goes live, is about to end or needs changes.", inApp: "in_app_submissions", push: "push_submissions" },
+  { title: "Ticket replies", note: "When our team replies to your support ticket or changes its status.", inApp: "in_app_support", push: "push_support" },
   { title: "Newsroom updates", note: "New stories from writers and topics you follow.", inApp: "in_app_news" },
 ];
 

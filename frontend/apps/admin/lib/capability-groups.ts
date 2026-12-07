@@ -24,7 +24,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   {
     label: "Community",
     capabilities: [
-      { key: "moderation.review", label: "Moderate forum discussions" },
+      { key: "moderation.review", label: "Moderate chats and comments" },
       { key: "history.review", label: "Review community history contributions" },
       { key: "tourism.review", label: "Review tourism suggestions" },
       { key: "map.review", label: "Review and verify map corrections" },

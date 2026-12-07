@@ -4,6 +4,7 @@
  * pinched and double-tapped to zoom, swiped to the next one, and reported.
  * Works in portrait and landscape (sizes follow the window, never cached).
  */
+import { useSectionSwipeGuard, useSectionSwipeLock } from "../gestures/store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, StatusBar, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Image } from "expo-image";
@@ -37,6 +38,8 @@ export function PhotoCarousel({ photos, height = 230, canReport = true }: { phot
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const list = useRef<FlatList<GalleryPhoto>>(null);
+  // The photo strip owns its swipes (never changes section or triggers back).
+  const guard = useSectionSwipeGuard();
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width));
@@ -64,6 +67,7 @@ export function PhotoCarousel({ photos, height = 230, canReport = true }: { phot
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          {...guard}
           keyExtractor={(photo, i) => `${photo.id ?? photo.url}-${i}`}
           onScroll={onScroll}
           scrollEventThrottle={32}
@@ -87,6 +91,7 @@ export function PhotoCarousel({ photos, height = 230, canReport = true }: { phot
           data={photos}
           horizontal
           showsHorizontalScrollIndicator={false}
+          {...guard}
           keyExtractor={(photo, i) => `thumb-${photo.id ?? photo.url}-${i}`}
           contentContainerStyle={styles.thumbs}
           renderItem={({ item, index: i }) => (
@@ -103,6 +108,7 @@ export function PhotoCarousel({ photos, height = 230, canReport = true }: { phot
 
 /** Full-screen viewer. `start` null = closed. */
 export function PhotoViewer({ photos, start, onClose, canReport = true }: { photos: GalleryPhoto[]; start: number | null; onClose: (last?: number) => void; canReport?: boolean }) {
+  useSectionSwipeLock("viewer", start !== null);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(start ?? 0);

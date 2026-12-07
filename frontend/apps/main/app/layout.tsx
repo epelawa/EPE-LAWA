@@ -51,7 +51,7 @@ const keywords = [
   "Epe radio", "Epe radio online", "listen to Epe radio", "Epe community radio",
   "Epe business directory", "businesses in Epe", "Epe market", "Epe tourism", "visit Epe",
   "Epe tourist attractions", "Epe history", "Epe community history", "Itan ilu Epe",
-  "Ìtàn Ilú Mi", "Who is Who Epe", "Epe people", "Epe forum", "Epe events", "Epe map",
+  "Ìtàn Ilú Mi", "Who is Who Epe", "Epe people", "Epe community chat", "Epe events", "Epe map",
   "directions to Epe", "Epe jobs", "careers in Epe", "Epe broadcasters",
 ];
 

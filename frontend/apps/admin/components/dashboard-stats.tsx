@@ -5,7 +5,7 @@ export type DashboardStatsData = {
   total_members?: number;
   total_businesses?: number;
   total_articles?: number;
-  total_forum_threads?: number;
+  total_chat_groups?: number;
   pending_submissions?: number;
   pending_comments?: number;
 } | null;
@@ -78,10 +78,10 @@ export function DashboardStats({ stats }: { stats: DashboardStatsData }) {
         color="--ep-color-ice-blue"
       />
       <StatsCard
-        label="Forum Threads"
-        value={stats?.total_forum_threads?.toLocaleString() || "0"}
+        label="Chat Groups"
+        value={stats?.total_chat_groups?.toLocaleString() || "0"}
         icon="💬"
-        href="/moderation/forum"
+        href="/moderation/chats"
         color="--ep-color-navy"
       />
       <StatsCard

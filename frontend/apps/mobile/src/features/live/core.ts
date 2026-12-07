@@ -111,8 +111,10 @@ export function tickerRoute(url: string | null): string | null {
   const article = /^\/news\/([A-Za-z0-9-]+)\/?$/.exec(url);
   if (article) return `/article/${article[1]}`;
   if (url === "/live") return "/live";
-  const thread = /^\/forum\/(?:thread\/)?([A-Za-z0-9-]+)\/?$/.exec(url);
-  if (thread) return `/thread/${thread[1]}`;
+  // The forum is gone: old forum ticker links open the Square chat hub.
+  if (/^\/forum(?:\/|$)/.test(url)) return "/(tabs)/square";
+  const chat = /^\/chats\/([0-9a-f-]{36})\/?$/i.exec(url);
+  if (chat) return `/chats/${chat[1].toLowerCase()}`;
   return null;
 }
 

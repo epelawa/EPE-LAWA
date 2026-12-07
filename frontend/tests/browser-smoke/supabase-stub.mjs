@@ -134,8 +134,6 @@ const server = createServer((request, response) => {
   if (request.method === "GET" && url.pathname.startsWith("/rest/v1/")) {
     const missingPublicDetail = [
       ["/rest/v1/tourism_destinations", "eq.no-such-destination"],
-      ["/rest/v1/forum_categories", "eq.no-such-category"],
-      ["/rest/v1/forum_threads", "eq.no-such-thread"],
     ].some(([path, slug]) => url.pathname === path && url.searchParams.get("slug") === slug);
     if (missingPublicDetail) {
       respond(response, 200, [], { "content-range": "*/0" });

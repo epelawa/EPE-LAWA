@@ -89,11 +89,14 @@ test("deep links reach Itan, support tickets and admin alerts only through the a
   assert.equal(resolveDeepLink("/admin/business?id=1;drop"), null);
 });
 
-test("Itan Ilu Mi: tab in the middle, reader screens, admin-only publishing, Home strip", () => {
+test("Itan Ilu Mi: a normal tab in the bar, reader screens, admin-only publishing, Home strip", () => {
   const layout = read("app/(tabs)/_layout.tsx");
   const order = ["home", "news", "square", "itan", "discover", "radio"].map((name) => layout.indexOf(`name="${name}"`));
   assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), "tab order Home, News, Square, Itan Ilu Mi, Discover, Radio");
-  assert.match(read("src/components/ui/tab-bar.tsx"), /CENTER_TAB = "itan"/);
+  // Itan Ilu Mi is a normal flat tab (no ring, glow or raise): only its book icon differs.
+  const bar = read("src/components/ui/tab-bar.tsx");
+  assert.match(bar, /itan: \["book", "book-outline"\]/);
+  assert.doesNotMatch(bar, /CENTER_TAB|CenterTab|LinearGradient/);
   for (const file of ["app/(tabs)/itan/index.tsx", "app/itan-story/[slug].tsx", "app/admin/itan.tsx", "src/features/itan/strip.tsx"]) assert.ok(existsSync(join(root, file)), `${file} exists`);
   const story = read("app/itan-story/[slug].tsx");
   for (const piece of ["useAudioPlayer", "markItanOpened", "openShare", "toggle(s.id)"]) assert.ok(story.includes(piece), `story screen lost ${piece}`);

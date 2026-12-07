@@ -11,9 +11,8 @@ import { useNotificationStore } from "../../features/notifications/store";
 import { AppText } from "./text";
 import { Button } from "./button";
 
-const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+/** A moment after the splash, over Home. */
 const FIRST_DELAY_MS = 2500;
-const RETRY_AFTER_UPDATE_MS = 3 * 24 * 60 * 60 * 1000;
 
 function TopicRow({ icon, title, note, value, onChange }: { icon: keyof typeof Ionicons.glyphMap; title: string; note: string; value: boolean; onChange: (value: boolean) => void }) {
   return (
@@ -31,14 +30,16 @@ function TopicRow({ icon, title, note, value, onChange }: { icon: keyof typeof I
 }
 
 /**
- * The notification opt-in, as a modal popup. Shown once, a moment after the
- * app opens (never during the splash); "Not now" snoozes it for a week. The
- * Android permission dialog appears only after the person presses "Turn on".
- * Account → Notifications reopens it at any time.
+ * The first-launch notification popup. It shows only once, ever (until the app
+ * is reinstalled or its data cleared): a moment after the splash, over Home.
+ * "Not now" closes it for good; it is marked as asked the moment it appears, so
+ * closing the app while it is open does not bring it back either. The phone's
+ * own permission dialog appears only after "Turn on notifications". Later,
+ * Notifications > What you get turns alerts on (or reopens this on request).
  */
 export function NotificationPrompt() {
   const session = useAuth((s) => s.session);
-  const { loaded, asked, enabled, snoozedUntil, topics, modalVisible, openModal, closeModal, save } = useNotificationStore();
+  const { loaded, asked, enabled, topics, modalVisible, openModal, closeModal, save, refreshPermission } = useNotificationStore();
   const [draft, setDraft] = useState(topics);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -46,23 +47,26 @@ export function NotificationPrompt() {
   const scale = useRef(new Animated.Value(0.9)).current;
   const ring = useRef(new Animated.Value(0)).current;
 
-  // First-run trigger.
+  // First launch only: once asked, never again on this install.
   useEffect(() => {
-    if (!loaded || enabled || modalVisible) return;
-    if (asked && Date.now() < snoozedUntil) return;
-    if (asked && snoozedUntil === 0) return;
+    if (!loaded || asked || enabled || modalVisible) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const permission = await Notifications.getPermissionsAsync().catch(() => null);
       if (cancelled || !permission) return;
-      if (!permission.granted && !permission.canAskAgain) return;
+      // Already allowed (for example restored from a backup): nothing to ask.
+      if (permission.granted) {
+        void save({ asked: true });
+        return;
+      }
+      void save({ asked: true });
       openModal();
     }, FIRST_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [loaded, asked, enabled, snoozedUntil, modalVisible, openModal]);
+  }, [loaded, asked, enabled, modalVisible, openModal, save]);
 
   useEffect(() => {
     if (!modalVisible) return;
@@ -77,7 +81,7 @@ export function NotificationPrompt() {
   }, [modalVisible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const notNow = () => {
-    void save({ asked: true, snoozedUntil: Date.now() + SNOOZE_MS });
+    void save({ asked: true });
     closeModal();
   };
 
@@ -92,18 +96,19 @@ export function NotificationPrompt() {
     try {
       const result = await requestPushRegistration(session, draft);
       if (result.status === "registered") {
-        await save({ asked: true, enabled: true, topics: draft, snoozedUntil: 0 });
+        await save({ asked: true, enabled: true, topics: draft });
+        void refreshPermission();
         closeModal();
         return;
       }
       if (result.status === "denied") {
-        await save({ asked: true, enabled: false, snoozedUntil: 0 });
+        await save({ asked: true, enabled: false });
+        void refreshPermission();
         setBlocked(true);
         setMessage("Notifications are turned off for EPE LAWA in your phone settings.");
         return;
       }
-      // Not fixable by retrying on this build: ask again in a few days (after the update) instead of every launch.
-      if (result.reason === "push_not_configured" || result.reason === "expo_go") await save({ asked: true, topics: draft, snoozedUntil: Date.now() + RETRY_AFTER_UPDATE_MS });
+      await save({ asked: true, topics: draft });
       setMessage(pushFailureMessage(result.reason));
     } finally {
       setBusy(false);

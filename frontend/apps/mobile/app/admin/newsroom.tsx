@@ -75,7 +75,7 @@ function Newsroom() {
       right={can(capabilities, "article.create") ? <Button label="New story" size="sm" variant="inverse" icon="add" onPress={() => router.push("/admin/story" as never)} /> : undefined}
     >
       <SearchBar value={search} onChangeText={setSearch} placeholder="Search headlines" />
-      <Segmented value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "live", label: "Live" }, { value: "drafts", label: "Drafts & changes" }]} />
+      <Segmented swipe value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "live", label: "Live" }, { value: "drafts", label: "Drafts & changes" }]} />
       {stories.isLoading ? <Loading /> : stories.error ? <Failed error={stories.error} onRetry={() => void stories.refetch()} /> : (
         <Section title="Stories" count={rows.length}>
           {!rows.length ? <Empty icon="newspaper-outline" title={search ? "No headline matches" : "No stories here yet"} /> : null}

@@ -8,6 +8,7 @@
  *  - a reader who presses Pause is not autoplayed again for that broadcast;
  *  - Data Saver on → lowest quality; staff "paused" → no video at all.
  */
+import { railTouch } from "../gestures/store";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -93,7 +94,8 @@ export function HomeLive() {
 
   return (
     <View style={styles.card} accessibilityLabel={`${status === "live" ? "Live now" : "Live broadcast paused"}: ${broadcast.title}`}>
-      <View style={styles.stage}>
+      {/* Touches on the live picture belong to the player, never to the section swipe. */}
+      <View style={styles.stage} onTouchStart={() => railTouch(true)} onTouchEnd={() => railTouch(false)} onTouchCancel={() => railTouch(false)}>
         {mounted && playable === "hls" && broadcast.hls ? (
           <LivePlayer hls={broadcast.hls} muted={muted} paused={userPaused} nativeControls={false} style={styles.video} onQuality={setLowest} />
         ) : mounted && playable === "webrtc" && broadcast.iframe ? (

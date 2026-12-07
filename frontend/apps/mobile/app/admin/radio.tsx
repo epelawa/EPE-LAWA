@@ -45,7 +45,7 @@ function Radio() {
   const programmes = data.data?.programmes ?? [];
   return (
     <AdminScreen title="Radio" subtitle="Programmes and the weekly schedule" onRefresh={() => data.refetch()}>
-      <Segmented value={tab} onChange={(v) => { setTab(v); setEditing(null); }} options={[{ value: "programmes", label: "Programmes", count: programmes.length }, { value: "schedule", label: "Schedule", count: data.data?.schedule.length }]} />
+      <Segmented swipe dirty={Boolean(editing)} value={tab} onChange={(v) => { setTab(v); setEditing(null); }} options={[{ value: "programmes", label: "Programmes", count: programmes.length }, { value: "schedule", label: "Schedule", count: data.data?.schedule.length }]} />
       {data.isLoading ? <Loading /> : data.error ? <Failed error={data.error} onRetry={() => void data.refetch()} /> : tab === "programmes" ? (
         <Section title="Programmes" action={<Button label="Add" size="sm" icon="add" onPress={() => setEditing("new")} />}>
           {editing === "new" ? <ProgrammeForm onClose={() => setEditing(null)} /> : null}

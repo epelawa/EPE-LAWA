@@ -21,8 +21,11 @@ export async function assignAds(form: FormData): Promise<void> {
   let failure = false;
   const db = await createStaffClient();
   try {
+    // New picks go after the current line-up so two ads never share a number.
+    const { data: last } = await db.from("business_ad_slots").select("position").lt("position", 500).order("position", { ascending: false }).limit(1);
+    const start = Math.min(480, ((last as { position: number }[] | null)?.[0]?.position ?? -1) + 1);
     for (const [index, id] of ids.entries()) {
-      const { error } = await db.rpc("business_ad_assign", { p_business_id: id, p_position: index, p_active: true });
+      const { error } = await db.rpc("business_ad_assign", { p_business_id: id, p_position: start + index, p_active: true });
       if (!error) assigned += 1;
       else failure = true;
     }

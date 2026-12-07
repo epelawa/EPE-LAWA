@@ -194,9 +194,6 @@ await db.exec(`
     ('${U.m1}', 'member_one', 'Member One'),
     ('${U.m2}', 'member_two', 'Member Two');
 
-  insert into public.forum_categories (slug, name) values
-    ('village-square', 'Village Square');
-
   insert into public.authors (display_name, slug) values
     ('Test Byline', 'test-byline')
   on conflict (slug) do nothing;
@@ -891,7 +888,6 @@ test('a comment cannot be posted on an unpublished article', async () => {
 
 test('a banned member can read but cannot write, and unbanning restores writing', async () => {
   const articleId = await newPublishedArticle('Ban behaviour');
-  const threadCategoryId = (await rows('select id from public.forum_categories limit 1'))[0].id;
 
   // Seed a hidden own comment to exercise the own-history RLS policy without requiring
   // members to select the restricted author_id column.
@@ -914,11 +910,12 @@ test('a banned member can read but cannot write, and unbanning restores writing'
   );
   assert.match(comment ?? '', /row-level security|violates/, 'a ban must block commenting');
 
-  const thread = await asFails(
+  const general = (await rows("select id from public.chat_conversations where kind = 'general'"))[0].id;
+  const chat = await asFails(
     U.m1,
-    `select public.forum_create_thread('${threadCategoryId}', 'A banned thread', 'Body text')`,
+    `select public.chat_send('${general}', 'text', 'A banned message', null, null, null, false, null, null)`,
   );
-  assert.match(thread ?? '', /member_banned/, 'a ban must block starting a thread');
+  assert.match(chat ?? '', /restricted/, 'a ban must block posting in Square chats');
 
   // A ban is not a deletion. The member keeps their own history.
   const own = await as(U.m1, () => rows('select id from public.comments where id = $1', [priorCommentId]));
@@ -937,33 +934,26 @@ test('a banned member can read but cannot write, and unbanning restores writing'
   assert.equal(restored, 1, 'revoking the ban restores writing');
 });
 
-test('a member cannot vote twice in the same poll, and cannot see who else voted', async () => {
-  const categoryId = (await rows('select id from public.forum_categories limit 1'))[0].id;
-  const threadId = await as(U.m2, async () => (await rows(
-    `select public.forum_create_thread(
-       $1, 'Should the market stay open later?', 'A question for the square.',
-       'What time should it close?', '["6pm","8pm","10pm"]'::jsonb, null
-     ) as id`,
-    [categoryId],
-  ))[0].id);
-
-  assert.equal((await as(null, () => rows('select id from public.forum_threads'))).length, 1,
-    'anon can read an open thread');
-
-  const pollId = (await rows('select id from public.forum_polls where thread_id = $1', [threadId]))[0].id;
-  const optionId = (await rows(
-    'select id from public.forum_poll_options where poll_id = $1 order by sort_order limit 1',
-    [pollId],
-  ))[0].id;
-
-  const first = await asFails(U.m1, `select public.forum_vote('${pollId}', '${optionId}')`);
-  assert.equal(first, null, 'the first vote is accepted');
-
-  const second = await asFails(U.m1, `select public.forum_vote('${pollId}', '${optionId}')`);
-  assert.match(second ?? '', /already_voted/, 'a duplicate vote must be refused');
-
-  const others = await as(U.m2, () => rows('select voter_id from public.forum_poll_votes where poll_id = $1', [pollId]));
-  assert.equal(others.length, 0, 'a member must not see other members ballots');
+test('a chat poll takes one ballot per member (a new choice replaces the old) and ballots stay private', async () => {
+  await db.query('delete from public.member_bans where user_id = any($1::uuid[])', [[U.m1, U.m2]]);
+  await db.query("update public.profiles set created_at = now() - interval '30 days' where user_id = any($1::uuid[])", [[U.m1, U.m2]]);
+  const general = (await rows("select id from public.chat_conversations where kind = 'general'"))[0].id;
+  const sent = await as(U.m2, async () => (await rows(
+    `select public.chat_send($1, 'poll', null, null, '{"question":"What time should the market close?","options":["6pm","8pm","10pm"]}'::jsonb, null, false, null, null) as j`,
+    [general],
+  ))[0].j);
+  const pollId = sent.id;
+  assert.equal(await asFails(U.m1, `select public.chat_poll_vote('${pollId}', '{0}')`), null, 'the first vote is accepted');
+  assert.equal(await asFails(U.m1, `select public.chat_poll_vote('${pollId}', '{2}')`), null, 'a new choice replaces the old one');
+  assert.deepEqual((await rows('select option_index from public.chat_poll_votes where message_id = $1 and user_id = $2', [pollId, U.m1])).map((r) => r.option_index), [2]);
+  assert.match(await asFails(U.m1, `select public.chat_poll_vote('${pollId}', '{0,1}')`) ?? '', /invalid/, 'single-choice polls take one option');
+  assert.match(await asFails(U.m1, `select public.chat_poll_vote('${pollId}', '{7}')`) ?? '', /invalid/, 'options must exist');
+  assert.match(await asFails(U.m2, `select user_id from public.chat_poll_votes where message_id = '${pollId}'`) ?? '', /permission denied/,
+    'members never read other ballots directly');
+  const page = await as(U.m2, async () => (await rows('select public.chat_messages_page($1, null, null, 10) as j', [general]))[0].j);
+  const poll = page.find((m) => m.id === pollId).poll;
+  assert.deepEqual(poll.counts, [0, 0, 1], 'only totals are shown');
+  assert.equal(poll.voters, 1);
 });
 
 // --------------------------------------------------------------------------- directory
@@ -1360,58 +1350,122 @@ test('the owner deletes any account except their own; records the person made st
   assert.equal((await rows("select count(*)::int n from public.member_bans where issued_by = $1 and reason = 'fixture'", [U.admin]))[0].n, 1, 'the record stays, handed to the owner');
 });
 
-test('social: one reaction per member, "people I follow" holds until the first message, read cursor, no edits across a block', async () => {
-  // Earlier tests leave a short fixture ban on member two.
+test('Square chats: General Group for everyone, DM rules, E2EE envelopes only, receipts, blocks and moderation', async () => {
   await db.query('delete from public.member_bans where user_id = any($1::uuid[])', [[U.m1, U.m2]]);
-  const categoryId = (await rows('select id from public.forum_categories limit 1'))[0].id;
-  const threadId = await as(U.m1, async () => (await rows(
-    "select public.forum_create_thread($1, 'Reactions and messages', 'A thread for the social rules test.', null, null, null) as id",
-    [categoryId],
-  ))[0].id);
-  const postId = (await rows('select id from public.forum_posts where thread_id = $1 order by created_at limit 1', [threadId]))[0].id;
+  await db.query("update public.profiles set created_at = now() - interval '30 days' where user_id = any($1::uuid[])", [[U.m1, U.m2]]);
+  const general = (await rows("select id from public.chat_conversations where kind = 'general'"))[0].id;
 
-  // Reactions: changing kind replaces the member's reaction; the toggle follows the same rule.
-  const mine = async () => rows('select kind from public.forum_reactions where post_id = $1 and user_id = $2', [postId, U.m2]);
-  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'love')`), null);
-  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'laugh')`), null);
-  assert.deepEqual((await mine()).map((r) => r.kind), ['laugh']);
-  assert.equal(await asFails(U.m2, `select public.forum_react_toggle('${postId}')`), null);
-  assert.deepEqual((await mine()).map((r) => r.kind), ['support']);
-  assert.equal(await asFails(U.m2, `select public.forum_react_set('${postId}', 'support')`), null, 'the same kind again takes it back');
-  assert.equal((await mine()).length, 0);
-  await db.query("insert into public.forum_reactions (post_id, user_id, kind) values ($1, $2, 'love')", [postId, U.m2]);
-  assert.match(await fails(`insert into public.forum_reactions (post_id, user_id, kind) values ('${postId}', '${U.m2}', 'sad')`) ?? '', /unique|duplicate/i,
-    'the database itself allows one reaction per member and post');
-  await db.query('delete from public.forum_reactions where post_id = $1', [postId]);
+  // Everyone is in the General Group automatically, and nobody can leave it.
+  assert.equal((await rows('select count(*)::int n from public.chat_members where conversation_id = $1 and user_id = any($2::uuid[])', [general, [U.m1, U.m2]]))[0].n, 2);
+  assert.match(await asFails(U.m1, `select public.chat_leave('${general}')`) ?? '', /cannot_leave_general/);
+  assert.equal(await asFails(U.m1, `select public.chat_member_set('${general}', '{"muted_until":"2999-01-01T00:00:00Z"}'::jsonb)`), null, 'it can be muted');
+  const inbox = await as(U.m1, async () => (await rows('select public.chat_inbox() as j'))[0].j);
+  assert.equal(inbox[0].kind, 'general', 'the General Group is pinned first');
 
-  // "People I follow" applies until the first message, even in a conversation opened earlier.
-  const conversation = await as(U.m1, async () => (await rows(`select public.dm_open('${U.m2}') as id`))[0].id);
+  // Tables are read through RLS only; every write goes through the functions.
+  assert.match(await asFails(U.m1, `insert into public.chat_messages (conversation_id, sender_id, kind, body) values ('${general}', '${U.m1}', 'text', 'x')`) ?? '', /permission denied/);
+  assert.match(await asFails(U.m1, 'select body from public.chat_messages') ?? '', /permission denied/);
+  assert.match(await asFails(null, 'select public.chat_inbox()') ?? '', /permission denied/);
+
+  // Word filters and the post policy in the General Group.
+  await db.query("insert into public.chat_word_filters (phrase, action) values ('forbiddenword', 'block')");
+  assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'This has ForbiddenWord in it', null, null, null, false, null, null)`) ?? '', /blocked_words/);
+  await db.query("update public.chat_conversations set post_policy = 'admins' where id = $1", [general]);
+  assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'Hello all', null, null, null, false, null, null)`) ?? '', /admins_only/);
+  await db.query("update public.chat_conversations set post_policy = 'all' where id = $1", [general]);
+  await db.query('delete from public.chat_word_filters');
+  // New accounts cannot post links in the General Group.
+  await db.query("update public.profiles set created_at = now() where user_id = $1", [U.m1]);
+  assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'Visit https://spam.example', null, null, null, false, null, null)`) ?? '', /links_new_account/);
+  await db.query("update public.profiles set created_at = now() - interval '30 days' where user_id = $1", [U.m1]);
+
+  // "People I follow" applies until the first message, even in a chat opened earlier.
+  const dm = await as(U.m1, async () => (await rows(`select public.chat_open_dm('${U.m2}') as id`))[0].id);
+  assert.equal((await rows('select e2ee from public.chat_conversations where id = $1', [dm]))[0].e2ee, true, 'DMs are end-to-end encrypted');
+  const env = (b) => JSON.stringify([{ u: U.m2, d: 1, t: 3, b }]);
   await db.query("update public.profiles set message_policy = 'following' where user_id = $1", [U.m2]);
-  assert.match(await asFails(U.m1, `select public.dm_send('${conversation}', 'Hello there')`) ?? '', /following_only/);
-  const info = await as(U.m1, async () => (await rows(`select public.dm_conversation_info('${conversation}') as j`))[0].j);
-  assert.equal(info.send_block, 'following_only', 'the conversation screen shows the same rule');
+  assert.match(await asFails(U.m1, `select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('Y2lwaGVy')}'::jsonb, 1)`) ?? '', /following_only/);
   await db.query("update public.profiles set message_policy = 'everyone' where user_id = $1", [U.m2]);
-  const first = await as(U.m1, async () => (await rows(`select public.dm_send('${conversation}', 'Hello there') as id`))[0].id);
+
+  // The server refuses readable text in an E2EE chat and stores only envelopes.
+  assert.match(await asFails(U.m1, `select public.chat_send('${dm}', 'text', 'plain words', null, null, null, false, null, null, 1)`) ?? '', /invalid/);
+  const first = await as(U.m1, async () => (await rows(`select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('Zmlyc3Q=')}'::jsonb, 1) as j`))[0].j);
   await db.query("update public.profiles set message_policy = 'following' where user_id = $1", [U.m2]);
-  const second = await as(U.m1, async () => (await rows(`select public.dm_send('${conversation}', 'Still talking') as id`))[0].id);
-  assert.ok(second, 'an established conversation continues');
+  const second = await as(U.m1, async () => (await rows(`select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('c2Vjb25k')}'::jsonb, 1) as j`))[0].j);
+  assert.ok(second.id, 'an established conversation continues');
+  assert.equal((await rows('select count(*)::int n from public.chat_messages where conversation_id = $1 and body is not null', [dm]))[0].n, 0);
+  const pushes = await rows("select body, channel, category from public.member_push_queue where user_id = $1 and url = $2", [U.m2, `/chats/${dm}`]);
+  assert.equal(pushes.length, 1, 'pushes for one chat collapse into one');
+  assert.equal(pushes[0].body, 'New message', 'pushes never carry private text');
+  assert.equal(pushes[0].category, 'chat_reply');
 
-  // Alerts never carry the private text.
-  const alerts = await rows("select body from public.notifications where user_id = $1 and kind = 'direct_message'", [U.m2]);
-  assert.ok(alerts.length > 0 && alerts.every((a) => a.body === 'Sent you a message'));
+  // Each device reads only its own envelope.
+  const page = await as(U.m2, async () => (await rows('select public.chat_messages_page($1, 1, null, 10) as j', [dm]))[0].j);
+  assert.equal(page.find((m) => m.id === second.id).envelope.body, 'c2Vjb25k');
+  const otherDevice = await as(U.m2, async () => (await rows('select public.chat_messages_page($1, 2, null, 10) as j', [dm]))[0].j);
+  assert.equal(otherDevice.find((m) => m.id === second.id).envelope, null);
 
-  // Read only up to what the reader loaded: the newer message stays unread.
-  assert.equal(await asFails(U.m2, `select public.dm_mark_read('${conversation}', '${first}')`), null);
-  assert.equal(await as(U.m2, async () => (await rows('select public.dm_unread_total() as n'))[0].n), 1);
-  assert.equal(await asFails(U.m2, `select public.dm_mark_read('${conversation}', '${second}')`), null);
-  assert.equal(await as(U.m2, async () => (await rows('select public.dm_unread_total() as n'))[0].n), 0);
+  // Read cursor: unread counts drop as the reader catches up.
+  assert.equal(await as(U.m2, async () => (await rows('select public.chat_unread_total() as n'))[0].n) >= 2, true);
+  assert.equal(await asFails(U.m2, `select public.chat_mark_read('${dm}', '${first.created_at}')`), null);
+  const dmRow = async () => (await as(U.m2, async () => (await rows('select public.chat_inbox() as j'))[0].j)).find((c) => c.id === dm);
+  assert.equal((await dmRow()).unread, 1);
+  assert.equal(await asFails(U.m2, `select public.chat_mark_read('${dm}', null)`), null);
+  assert.equal((await dmRow()).unread, 0);
 
-  // A block in either direction stops edits; deleting stays possible.
+  // One reaction per member; a block stops edits; delete for everyone clears the envelopes.
+  assert.equal(await asFails(U.m2, `select public.chat_react('${second.id}', '👍')`), null);
+  assert.equal(await asFails(U.m2, `select public.chat_react('${second.id}', '❤️')`), null);
+  assert.equal((await rows('select count(*)::int n from public.chat_reactions where message_id = $1', [second.id]))[0].n, 1);
   await db.query('insert into public.member_blocks (blocker_id, blocked_id) values ($1, $2)', [U.m2, U.m1]);
-  assert.match(await asFails(U.m1, `select public.dm_message_edit('${second}', 'Changed text')`) ?? '', /blocked/);
-  assert.equal(await asFails(U.m1, `select public.dm_message_delete('${second}')`), null);
+  assert.match(await asFails(U.m1, `select public.chat_message_edit('${second.id}', null, '${env('ZWRpdA==')}'::jsonb)`) ?? '', /blocked/);
+  assert.match(await asFails(U.m1, `select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('eA==')}'::jsonb, 1)`) ?? '', /blocked/);
+  assert.equal(await asFails(U.m1, `select public.chat_message_delete('${second.id}', true)`), null);
+  assert.equal((await rows('select count(*)::int n from public.chat_envelopes where message_id = $1', [second.id]))[0].n, 0);
   await db.query('delete from public.member_blocks where blocker_id = $1 and blocked_id = $2', [U.m2, U.m1]);
   await db.query("update public.profiles set message_policy = 'everyone' where user_id = $1", [U.m2]);
+
+  // Groups: who-can-add is respected; the owner manages roles.
+  await db.query("insert into public.member_privacy (user_id, who_can_add) values ($1, 'nobody') on conflict (user_id) do update set who_can_add = 'nobody'", [U.m2]);
+  const group = await as(U.m1, async () => (await rows(`select public.chat_group_create('Market traders', null, null, 'private', false, array['${U.m2}']::uuid[]) as j`))[0].j);
+  assert.equal(group.added.length, 0);
+  assert.equal(group.skipped[0].reason, 'invite_only');
+  await db.query("update public.member_privacy set who_can_add = 'everyone' where user_id = $1", [U.m2]);
+  const added = await as(U.m1, async () => (await rows(`select public.chat_members_add('${group.id}', array['${U.m2}']::uuid[]) as j`))[0].j);
+  assert.equal(added.added.length, 1);
+  assert.match(await asFails(U.m2, `select public.chat_member_remove('${group.id}', '${U.m1}', false, null)`) ?? '', /admins_only/);
+
+  // Staff moderation: a chat mute stops sending everywhere and is recorded.
+  const report = await as(U.m2, async () => (await rows(`select public.chat_report('user', null, null, '${U.m1}', 'spam', 'Keeps posting adverts', null) as id`))[0].id);
+  assert.match(await asFails(U.m2, `select public.staff_chat_report_resolve('${report}', 'mute', 'Spam in chats', 24)`) ?? '', /forbidden/);
+  assert.equal(await asFails(U.publisher, `select public.staff_chat_report_resolve('${report}', 'mute', 'Spam in chats', 24)`), null);
+  assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'Hello again', null, null, null, false, null, null)`) ?? '', /chat_muted/);
+  assert.equal((await rows("select status from public.chat_reports where id = $1", [report]))[0].status, 'actioned');
+  await db.query('delete from public.chat_restrictions where user_id = $1', [U.m1]);
+  const posted = await as(U.publisher, async () => (await rows(`select public.staff_chat_post(null, 'Welcome to the General Group', true, false, true) as id`))[0].id);
+  assert.equal((await rows('select sender_id, as_org from public.chat_messages where id = $1', [posted]))[0].as_org, true, 'staff can post as Epe Lawa');
+  assert.equal((await rows('select count(*)::int n from public.chat_pins where message_id = $1', [posted]))[0].n, 1);
+});
+
+test('E2EE keys: the first device is approved, later ones wait for an approved device; prekeys are handed out once', async () => {
+  const key = (n) => Buffer.alloc(33, n).toString('base64');
+  const sig = Buffer.alloc(64, 9).toString('base64');
+  const first = await as(U.m1, async () => (await rows(
+    `select public.e2ee_device_register(11, 101, $1, 1, $2, $3, 'Phone', $4::jsonb) as j`,
+    [key(1), key(2), sig, JSON.stringify([{ id: 1, key: key(3) }, { id: 2, key: key(4) }])],
+  ))[0].j);
+  assert.equal(first.approved, true);
+  const second = await as(U.m1, async () => (await rows(
+    `select public.e2ee_device_register(12, 102, $1, 1, $2, $3, 'Tablet', '[]'::jsonb) as j`, [key(5), key(6), sig],
+  ))[0].j);
+  assert.equal(second.approved, false, 'a new device waits for approval');
+  assert.match(await asFails(U.m1, 'select public.e2ee_device_decide(12, 12, true)') ?? '', /not_allowed/, 'a device cannot approve itself');
+  assert.equal(await asFails(U.m1, 'select public.e2ee_device_decide(11, 12, true)'), null);
+  const bundles = await as(U.m2, async () => (await rows(`select public.e2ee_bundles('[{"u":"${U.m1}","d":11}]'::jsonb) as j`))[0].j);
+  assert.equal(bundles[0].prekey.id, 1);
+  const again = await as(U.m2, async () => (await rows(`select public.e2ee_bundles('[{"u":"${U.m1}","d":11}]'::jsonb) as j`))[0].j);
+  assert.equal(again[0].prekey.id, 2, 'each one-time prekey is used once');
+  assert.match(await asFails(U.m2, 'select public.e2ee_device_decide(11, 12, false)') ?? '', /not_allowed/);
 });
 
 test('danger zone: owner only, exact phrase, and "delete everything" keeps accounts, staff, roles and settings', async () => {
@@ -1424,7 +1478,10 @@ test('danger zone: owner only, exact phrase, and "delete everything" keeps accou
   assert.equal(await asFails(U.admin, "select public.admin_danger_delete_all_news('DELETE ALL NEWS')"), null);
   assert.equal((await rows('select count(*)::int n from public.articles'))[0].n, 0);
   assert.equal(await asFails(U.admin, "select public.admin_danger_wipe_content('DELETE ALL DATA')"), null);
-  assert.equal((await rows('select count(*)::int n from public.forum_threads'))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from archive.forum_threads'))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.chat_messages'))[0].n, 0);
+  assert.equal((await rows("select count(*)::int n from public.chat_conversations where kind <> 'general'"))[0].n, 0);
+  assert.equal((await rows("select count(*)::int n from public.chat_conversations where kind = 'general'"))[0].n, 1, 'the General Group stays');
   assert.equal((await rows('select count(*)::int n from public.businesses'))[0].n, 0);
   const after = (await rows('select (select count(*) from public.profiles)::int p, (select count(*) from public.staff_profiles)::int s, (select count(*) from public.staff_roles)::int r, (select count(*) from auth.users)::int u'))[0];
   assert.deepEqual(after, before, 'accounts, profiles, staff and roles are untouched');

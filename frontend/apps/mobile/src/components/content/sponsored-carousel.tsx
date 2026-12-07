@@ -9,6 +9,7 @@
  * - Clearly labelled "Sponsored" (on the card and for screen readers).
  * - Renders nothing when there are no sponsors or the list cannot load.
  */
+import { railTouch } from "../../features/gestures/store";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ import { colors, radius, spacing } from "../../theme";
 import { AppText } from "../ui/text";
 import { Avatar } from "../ui/avatar";
 import { fetchSponsoredBusinesses, type SponsoredBusiness } from "../../features/discover/queries";
+import { SPONSORED_QUERY_KEY, useAdsLive } from "../../features/discover/ads-live";
 import { publicMediaUrl } from "../../lib/media";
 import { haptic } from "../../lib/haptics";
 
@@ -76,7 +78,8 @@ const SponsorCard = memo(function SponsorCard({ item, width, index, total }: { i
 export function SponsoredCarousel({ excludeId, inset = spacing.lg, title = "Sponsored" }: { excludeId?: string; inset?: number; title?: string | null }) {
   const { width: screen } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const sponsors = useQuery({ queryKey: ["sponsored", "businesses"], queryFn: () => fetchSponsoredBusinesses(8), staleTime: 10 * 60_000, retry: 1 });
+  useAdsLive();
+  const sponsors = useQuery({ queryKey: SPONSORED_QUERY_KEY, queryFn: () => fetchSponsoredBusinesses(12), staleTime: 10 * 60_000, retry: 1 });
   const items = useMemo(() => (sponsors.data ?? []).filter((item) => item.businessId !== excludeId), [sponsors.data, excludeId]);
   const single = items.length === 1;
   const cardWidth = Math.max(220, screen - inset * 2 - (single ? 0 : PEEK));
@@ -131,8 +134,12 @@ export function SponsoredCarousel({ excludeId, inset = spacing.lg, title = "Spon
         disableIntervalMomentum
         contentContainerStyle={{ paddingHorizontal: inset, gap: GAP }}
         getItemLayout={(_, position) => ({ length: interval, offset: interval * position, index: position })}
-        onScrollBeginDrag={() => { pausedUntil.current = Date.now() + PAUSE_AFTER_TOUCH_MS; }}
-        onMomentumScrollEnd={onSettle}
+        // The carousel owns its swipes: the section pager stays put while a finger is on it.
+        onTouchStart={() => railTouch(true)}
+        onTouchEnd={() => railTouch(false)}
+        onTouchCancel={() => railTouch(false)}
+        onScrollBeginDrag={() => { railTouch(true); pausedUntil.current = Date.now() + PAUSE_AFTER_TOUCH_MS; }}
+        onMomentumScrollEnd={(event) => { railTouch(false); onSettle(event); }}
         renderItem={({ item, index: position }) => <SponsorCard item={item} width={cardWidth} index={position} total={items.length} />}
       />
     </View>

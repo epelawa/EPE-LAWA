@@ -38,8 +38,8 @@ export type MemberEntryDecision =
 export const MEMBER_SERVICE_LINKS = [
   {
     href: "/forum",
-    label: "Community forum",
-    description: "Join the conversation and reply to Epe voices.",
+    label: "Village Square",
+    description: "Chat with Epe in the General Group and community groups, in the app.",
   },
   {
     href: "/",

@@ -15,7 +15,7 @@ const routes = [
   ["/admin/newsroom/new", "frontend/apps/main/app/admin/(protected)/newsroom/new/page.tsx"],
   ["/admin/newsroom/[id]", "frontend/apps/main/app/admin/(protected)/newsroom/[id]/page.tsx"],
   ["/admin/itan-ilu-mi/review", "frontend/apps/main/app/admin/(protected)/itan-ilu-mi/review/page.tsx"],
-  ["/admin/moderation/forum", "frontend/apps/main/app/admin/(protected)/moderation/forum/page.tsx"],
+  ["/admin/moderation/chats", "frontend/apps/main/app/admin/(protected)/moderation/chats/page.tsx"],
   ["/admin/business-review", "frontend/apps/main/app/admin/(protected)/business-review/page.tsx"],
   ["/admin/business-review/moderation", "frontend/apps/main/app/admin/(protected)/business-review/moderation/page.tsx"],
   ["/admin/people", "frontend/apps/main/app/admin/(protected)/people/page.tsx"],

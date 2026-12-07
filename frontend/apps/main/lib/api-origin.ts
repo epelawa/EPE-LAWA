@@ -1,7 +1,7 @@
 /**
  * Same-origin guard for browser writes to /api/* (Turn 28 security pass).
  *
- * Member and visitor endpoints (forum reactions, read marks, push subscriptions,
+ * Member and visitor endpoints (push subscriptions, chat photo uploads,
  * map assistant, analytics beacons…) act on the caller's cookies. Supabase's
  * SameSite=Lax cookies already stop most cross-site POSTs; this is the second
  * layer: a browser always sends Origin (or Sec-Fetch-Site) on a cross-origin

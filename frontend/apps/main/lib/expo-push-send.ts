@@ -23,9 +23,24 @@ const MAX_BATCH = 100;
  * ("news", "radio", "community"); without it Android files the alert under a
  * generic fallback channel instead of "News alerts".
  */
-export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: ExpoChannel; image?: string };
+export type ExpoPushPayload = {
+  title: string; body: string; url?: string; channelId?: ExpoChannel; image?: string;
+  /** Notification category registered by the app (e.g. "chat_reply" adds a Reply action). */
+  categoryId?: string;
+  /** Groups a conversation's alerts together on the phone; sent in data. */
+  thread?: string;
+};
 /** Android channels the app creates (src/features/notifications/service.ts ensureChannels). */
-export type ExpoChannel = "news" | "radio" | "community" | "listings" | "support" | "admin" | "admin_urgent";
+export type ExpoChannel =
+  | "news" | "radio" | "community" | "listings" | "support" | "admin" | "admin_urgent"
+  | "chat" | "chat_soft" | "chat_bright" | "chat_silent";
+export const EXPO_CHANNELS: readonly ExpoChannel[] = [
+  "news", "radio", "community", "listings", "support", "admin", "admin_urgent", "chat", "chat_soft", "chat_bright", "chat_silent",
+];
+export function isExpoChannel(value: unknown): value is ExpoChannel {
+  return typeof value === "string" && (EXPO_CHANNELS as readonly string[]).includes(value);
+}
+const CATEGORY = /^[a-z_]{1,24}$/;
 
 /** Large picture for the notification: absolute https URLs only. */
 function pushImage(image: string | undefined): string | undefined {
@@ -59,7 +74,10 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
     const batch = tokens.slice(start, start + MAX_BATCH);
     const ticketToToken = new Map<string, string>();
     const image = pushImage(payload.image);
-    const data = { ...(payload.url ? { url: payload.url } : {}), ...(image ? { image } : {}) };
+    const thread = payload.thread && payload.thread.length <= 64 ? payload.thread : undefined;
+    const category = payload.categoryId && CATEGORY.test(payload.categoryId) ? payload.categoryId : undefined;
+    const silent = payload.channelId === "chat_silent";
+    const data = { ...(payload.url ? { url: payload.url } : {}), ...(image ? { image } : {}), ...(thread ? { thread } : {}) };
     try {
       const response = await fetch(EXPO_PUSH_URL, {
         method: "POST",
@@ -69,9 +87,10 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
             to,
             title: payload.title,
             body: payload.body,
-            sound: "default",
+            ...(silent ? {} : { sound: "default" }),
             priority: "high",
             channelId: payload.channelId ?? "news",
+            ...(category ? { categoryId: category } : {}),
             ...(Object.keys(data).length ? { data } : {}),
             // Android shows it as the expanded big picture; iOS needs a service extension.
             ...(image ? { richContent: { image } } : {}),

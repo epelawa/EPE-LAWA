@@ -21,6 +21,7 @@ export const OPEN_NOTIFICATIONS_EVENT = "ep-open-notifications";
 const KIND_LABEL: Record<string, string> = {
   comment_reply: "Comment reply", forum_reply: "Forum reply", forum_mention: "Mention", member_follow: "New follower", direct_message: "Message", news_published: "Newsroom",
   radio_live: "Radio", moderation: "Moderation", order_status: "Account",
+  chat_message: "Chat", chat_mention: "Mentioned you", chat_moderation: "Chat safety",
 };
 const TOPIC_COPY: Record<keyof PushTopics, { label: string; hint: string }> = {
   news: { label: "News", hint: "Breaking and important local stories from the newsroom." },
@@ -216,7 +217,7 @@ export default function NotificationCentre() {
             {feed === "ready" && items.some((item) => !item.read_at) ? <button type="button" className={styles.textButton} onClick={() => void markAllRead()} disabled={marking}>{marking ? "Marking…" : "Mark all as read"}</button> : null}
           </div>
           {feed === "loading" ? <><ul className={styles.skeleton} aria-hidden="true">{[0, 1].map((index) => <li key={index}><span /><span /></li>)}</ul><p className="sr-only" role="status">Loading notifications…</p></> : null}
-          {feed === "signedout" ? <p className={styles.muted}>Replies to your comments and forum posts appear here when you are signed in. <Link className={styles.inlineLink} href={signIn}>Sign in</Link></p> : null}
+          {feed === "signedout" ? <p className={styles.muted}>Replies to your comments and other updates for you appear here when you are signed in. <Link className={styles.inlineLink} href={signIn}>Sign in</Link></p> : null}
           {feed === "error" ? <div className={styles.inlineState} role="alert"><p className={styles.muted}>Notifications could not be loaded.</p><button type="button" className="btn-secondary" onClick={() => void loadFeed()}>Try again</button></div> : null}
           {feed === "ready" && !items.length ? <p className={styles.muted}>No notifications yet. You have not missed anything.</p> : null}
           {feed === "ready" && items.length ? <ul className={styles.list}>{items.map((item) => {

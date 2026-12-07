@@ -32,6 +32,4 @@ test("user-controlled public OR searches use the shared PostgREST builder", asyn
     assert.match(source, /\.or\(buildOrIlikeContains\(/, `${path} must use the safe OR builder`);
     assert.doesNotMatch(source, /\.or\(\s*`[^`]*\$\{/, `${path} must not interpolate request text into OR grammar`);
   }
-  const forum = await readFile(new URL("../apps/main/app/forum/page.tsx", import.meta.url), "utf8");
-  assert.match(forum, /escapePostgrestLikeTerm\(searchQuery\)/);
 });

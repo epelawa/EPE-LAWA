@@ -19,14 +19,14 @@ export function goBack() {
  * buttons and turns into a solid bar with the title as the page scrolls
  * (`scrollY`). Without `scrollY` it is a solid bar from the start.
  */
-export function DetailHeader({ title, scrollY, fadeAt = 180, right }: { title?: string; scrollY?: Animated.Value; fadeAt?: number; right?: ReactNode }) {
+export function DetailHeader({ title, scrollY, fadeAt = 180, right, back = true }: { title?: string; scrollY?: Animated.Value; fadeAt?: number; right?: ReactNode; back?: boolean }) {
   const insets = useSafeAreaInsets();
   const solid = scrollY ? scrollY.interpolate({ inputRange: [fadeAt - 60, fadeAt], outputRange: [0, 1], extrapolate: "clamp" }) : 1;
   return (
     <View style={[styles.wrap, { paddingTop: insets.top, height: insets.top + DETAIL_BAR_HEIGHT }]} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, styles.solid, { opacity: solid }]} />
       <View style={styles.row} pointerEvents="box-none">
-        <IconButton icon="arrow-back" label="Back" tone={scrollY ? "scrim" : "light"} onPress={goBack} />
+        {back ? <IconButton icon="arrow-back" label="Back" tone={scrollY ? "scrim" : "light"} onPress={goBack} /> : <View style={{ width: spacing.sm }} />}
         <Animated.View style={[styles.title, { opacity: solid }]}>
           {title ? (
             <AppText variant="subtitle" numberOfLines={1}>

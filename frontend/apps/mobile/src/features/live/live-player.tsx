@@ -14,6 +14,7 @@
  * - ReplayPlayer shows recorded replays (which do have HLS) in Cloudflare's
  *   Stream Player page.
  */
+import { useGestures } from "../gestures/store";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useEvent } from "expo";
@@ -56,9 +57,13 @@ function Video({ source, muted, paused, nativeControls, style }: { source: LiveS
   useEffect(() => {
     setLiveActive(isPlaying, source.kbps || 800);
   }, [isPlaying, source.kbps]);
-  useEffect(() => () => setLiveActive(false), []);
+  useEffect(() => () => {
+    setLiveActive(false);
+    if (useGestures.getState().locks.video) useGestures.getState().unlock("video");
+  }, []);
 
-  return <VideoView player={player} style={style} nativeControls={nativeControls} contentFit="contain" fullscreenOptions={{ enable: nativeControls }} allowsPictureInPicture={false} />;
+  // Full-screen video owns every gesture: no section swipe until it closes.
+  return <VideoView player={player} style={style} nativeControls={nativeControls} contentFit="contain" fullscreenOptions={{ enable: nativeControls }} allowsPictureInPicture={false} onFullscreenEnter={() => useGestures.getState().lock("video")} onFullscreenExit={() => useGestures.getState().unlock("video")} />;
 }
 
 export function LivePlayer({

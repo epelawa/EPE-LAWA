@@ -13,31 +13,6 @@ test("forum categories are seeded by an idempotent migration and live on the lis
   }
 });
 
-test("forum listing reads as a chat app: app bar, topic rail, conversation stream", async () => {
-  const page = await source("../apps/main/app/forum/page.tsx");
-  const css = await source("../apps/main/app/forum/forum.module.css");
-  for (const needle of ["forum-shell", "ForumLiveCount", "Start a discussion", "sortHref", "formatLagosDateTime", "/forum/category/", "/forum/thread/"]) {
-    assert.match(page, new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), needle);
-  }
-  assert.doesNotMatch(css, /backdrop-filter/);
-  for (const needle of [".appBar", ".split", ".rail", ".railList", ".stream", ".chatList", ".sortLink", ".pinnedBadge", ".postAvatar", "max-width: 860px", "prefers-reduced-motion"]) {
-    assert.match(css, new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), needle);
-  }
-});
-
-test("the global footer is suppressed on every forum surface", async () => {
-  const globals = await source("../apps/main/app/globals.css");
-  assert.match(globals, /body:has\(\.forum-shell\) \.site-footer \{ display: none; \}/);
-  for (const page of [
-    "../apps/main/app/forum/page.tsx",
-    "../apps/main/app/forum/category/[slug]/page.tsx",
-    "../apps/main/app/forum/thread/[slug]/page.tsx",
-    "../apps/main/app/forum/new/page.tsx",
-  ]) {
-    assert.match(await source(page), /forum-shell/, page);
-  }
-});
-
 test("notification channel preferences are dashboard-only with a session-scoped upsert", async () => {
   const actions = await source("../apps/main/app/dashboard/actions.ts");
   assert.match(actions, /updateNotificationPreferences/);

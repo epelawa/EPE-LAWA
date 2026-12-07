@@ -59,7 +59,7 @@ function AlertRules() {
   return (
     <AdminScreen title="Your admin alerts" subtitle="What reaches this account, and when" onRefresh={() => data.refetch()}>
       {superAdmin ? (
-        <Segmented value={tab} onChange={setTab} options={[{ value: "mine", label: "Mine" }, { value: "rules", label: "Role rules" }, { value: "people", label: "People" }]} />
+        <Segmented swipe value={tab} onChange={setTab} options={[{ value: "mine", label: "Mine" }, { value: "rules", label: "Role rules" }, { value: "people", label: "People" }]} />
       ) : null}
       {tab === "mine" || !superAdmin ? <Mine data={data.data} onSaved={() => void data.refetch()} /> : tab === "rules" ? <Rules events={events} /> : <People events={events} />}
     </AdminScreen>

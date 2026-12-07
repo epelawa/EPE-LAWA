@@ -17,7 +17,7 @@ import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
 import { adminToolsFor } from "../../src/features/admin/tools";
-import { useOfflineQueue } from "../../src/features/admin/offline-queue";
+import { sendableFor, useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
   return (
@@ -40,14 +40,15 @@ function Dashboard() {
     await Promise.all([counts.refetch(), onAir.refetch()]);
   }, [counts, onAir]);
   const c = counts.data;
-  const waiting = c ? [c.forumReports, c.appeals, c.support, c.corrections, c.mapSuggestions, c.businesses, c.reviews, c.claims].reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
+  const waiting = c ? [c.chatReports, c.appeals, c.support, c.corrections, c.mapSuggestions, c.businesses, c.reviews, c.claims].reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
   const live = onAir.data;
   const go = (path: string) => router.push(path as never);
   const moderation = can(capabilities, "moderation.review");
   const business = can(capabilities, "business.review");
   const owner = can(capabilities, "staff.roles.manage");
   const fullAdmin = can(capabilities, "admin.access");
-  const offline = useOfflineQueue((q) => q.items.length);
+  // Only this account's own waiting changes (another staff member's stay hidden and unsent).
+  const offline = useOfflineQueue((q) => sendableFor(q.items, session?.user.id ?? null).length);
 
   return (
     <AdminScreen
@@ -81,7 +82,7 @@ function Dashboard() {
       {moderation || business || can(capabilities, "article.review") || can(capabilities, "map.review") ? (
         <Section title="Needs a decision" note="Counts refresh when you pull down.">
           <View style={adminStyles.wrap}>
-            {moderation ? <Tile icon="flag-outline" label="Square reports" hint="Reported posts in the Village Square" count={c?.forumReports} tone="danger" onPress={() => go("/admin/moderation")} /> : null}
+            {moderation ? <Tile icon="chatbubbles-outline" label="Chat moderation" hint="Reports, groups, General Group and limits" count={c?.chatReports} tone="danger" onPress={() => go("/admin/moderation")} /> : null}
             {moderation ? <Tile icon="help-buoy-outline" label="Support" hint="Help requests from readers" count={c?.support} tone="info" onPress={() => go("/admin/support")} /> : null}
             {moderation ? <Tile icon="hand-left-outline" label="Appeals" hint="Members asking to undo a decision" count={c?.appeals} tone="warning" onPress={() => go("/admin/appeals")} /> : null}
             {business ? <Tile icon="storefront-outline" label="Businesses" hint="New listings, claims and reviews" count={(c?.businesses ?? 0) + (c?.claims ?? 0) + (c?.reviews ?? 0)} tone="success" onPress={() => go("/admin/businesses")} /> : null}

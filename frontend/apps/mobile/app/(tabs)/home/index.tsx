@@ -16,20 +16,20 @@ import { ItanStrip } from "../../../src/features/itan/strip";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { StoryHero, StoryRow, StoryTile } from "../../../src/components/content/story-cards";
-import { BusinessChip, PersonBubble, ThreadRow } from "../../../src/components/content/directory-cards";
+import { BusinessChip, PersonBubble } from "../../../src/components/content/directory-cards";
+import { InboxItem } from "../../../src/features/chat/components/inbox-item";
+import { useInbox } from "../../../src/features/chat/hooks";
 import {
   fetchFeaturedBusinesses,
   fetchHomeLatest,
   fetchHomePeople,
   fetchHomeTrending,
-  fetchSquarePreview,
-  HOME_SQUARE_LIMIT,
+  HOME_CHATS_LIMIT,
 } from "../../../src/features/home/queries";
-import { useBlockList, withoutBlocked } from "../../../src/features/community/blocks";
 import { greeting, todayLabel } from "../../../src/lib/dates";
-import { publicMediaUrl } from "../../../src/lib/media";
 import { memberName, useAuth, memberAvatarUrl } from "../../../src/stores/auth";
-import { useNotificationStore } from "../../../src/features/notifications/store";
+import { pushActive, useNotificationStore } from "../../../src/features/notifications/store";
+import { useUnreadCount } from "../../../src/features/notifications/unread";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
@@ -74,13 +74,13 @@ function Section<T>({
   ) : null;
 }
 
-const HOME_SECTIONS = ["latest", "trending", "square", "businesses", "people"] as const;
+const HOME_SECTIONS = ["latest", "trending", "businesses", "people"] as const;
 
 const SHORTCUTS = [
   { key: "live", label: "Live", note: "Watch & past shows", icon: "videocam", colors: ["#D63B3B", "#8E1F1F"], href: "/live" },
   { key: "map", label: "Map AI", note: "Find your way", icon: "navigate", colors: tileGradients.blue, href: "/map-ai" },
   { key: "radio", label: "Radio", note: "Listen live", icon: "radio", colors: tileGradients.orange, href: "/(tabs)/radio" },
-  { key: "square", label: "Square", note: "Join the talk", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },
+  { key: "square", label: "Square", note: "Chats & groups", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },
   { key: "discover", label: "Discover", note: "Local places", icon: "compass", colors: tileGradients.purple, href: "/(tabs)/discover" },
 ] as const;
 
@@ -91,8 +91,9 @@ export default function HomeScreen() {
   const client = useQueryClient();
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
-  const pushEnabled = useNotificationStore((s) => s.enabled);
-  const openNotifications = useNotificationStore((s) => s.openModal);
+  // Bell: a dot while phone alerts are off; once on, the live unread count (1–9, then 9+).
+  const pushOn = useNotificationStore((s) => pushActive(s));
+  const unread = useUnreadCount();
   const radio = useRadioStore();
   const [refreshing, setRefreshing] = useState(false);
   // Data Saver: no timed re-ranking in the background (pull to refresh still works).
@@ -101,23 +102,20 @@ export default function HomeScreen() {
   const latest = useQuery({ queryKey: ["home", "latest"], queryFn: () => fetchHomeLatest() });
   // Latest stories ranked by views, comments and likes; re-ranked every 5 minutes while the app is open.
   const trending = useQuery({ queryKey: ["home", "trending"], queryFn: () => fetchHomeTrending(), staleTime: 5 * 60 * 1000, refetchInterval: saver ? false : 5 * 60 * 1000 });
-  // A few extra are fetched so the preview stays full when some come from members you blocked.
-  const square = useQuery({ queryKey: ["home", "square", "wide"], queryFn: () => fetchSquarePreview(10) });
-  // Conversations started by members you blocked are left out here too.
-  const blockList = useBlockList();
-  const visibleThreads = <T extends { author_id?: string | null }>(items: T[]): T[] => withoutBlocked(items, blockList.ids).slice(0, HOME_SQUARE_LIMIT);
-  const squareHasThreads = (square.data?.length ?? 0) > 0;
+  // Square preview: the member's own chats (General Group pinned first), live via the inbox topic.
+  const inbox = useInbox();
+  const chats = inbox.rows.filter((row) => !row.archived && !row.locked).slice(0, HOME_CHATS_LIMIT);
   const businesses = useQuery({ queryKey: ["home", "businesses"], queryFn: () => fetchFeaturedBusinesses() });
   const people = useQuery({ queryKey: ["home", "people"], queryFn: () => fetchHomePeople() });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await Promise.all([...HOME_SECTIONS.map((section) => client.refetchQueries({ queryKey: ["home", section] })), client.refetchQueries({ queryKey: WEATHER_QUERY_KEY })]);
+      await Promise.all([...HOME_SECTIONS.map((section) => client.refetchQueries({ queryKey: ["home", section] })), client.refetchQueries({ queryKey: WEATHER_QUERY_KEY }), inbox.refetch()]);
     } finally {
       setRefreshing(false);
     }
-  }, [client]);
+  }, [client, inbox]);
 
   const radioPlaying = isActive(radio.status);
 
@@ -135,9 +133,16 @@ export default function HomeScreen() {
             <Image source={LOGO} style={styles.logo} contentFit="contain" accessibilityLabel="EPE LAWA" />
           </View>
           <View style={styles.flex} />
-          <IconButton icon={pushEnabled ? "notifications" : "notifications-outline"} label="Notifications" tone="glass" dot={!pushEnabled} onPress={openNotifications} />
+          <IconButton
+            icon={pushOn ? "notifications" : "notifications-outline"}
+            label={!pushOn ? "Notifications (alerts are off)" : unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            tone="glass"
+            dot={!pushOn}
+            badge={pushOn ? unread : 0}
+            onPress={() => router.push("/notifications")}
+          />
           <Pressable
-            onPress={() => router.push(session ? "/account" : "/auth/sign-in")}
+            onPress={() => router.push(session ? "/(tabs)/me" : "/auth/sign-in")}
             accessibilityRole="button"
             accessibilityLabel={session ? "Your account" : "Sign in"}
             style={styles.avatarButton}
@@ -258,28 +263,22 @@ export default function HomeScreen() {
           </LinearGradient>
         </Pressable>
 
-        {/* Village Square */}
+        {/* Village Square chats */}
         <View style={styles.section}>
           <SectionHeader title="Village Square" actionLabel="Open" onAction={() => router.navigate("/(tabs)/square")} />
-          <Section
-            state={square}
-            ready={blockList.ready}
-            isEmpty={(items) => visibleThreads(items).length === 0}
-            empty={{ icon: "chatbubbles-outline",
-              title: squareHasThreads ? "Nothing new to show here" : "The Square is quiet",
-              note: squareHasThreads ? "The latest conversations are from members you blocked. Open the Square to see the rest." : "No one has started a conversation yet. Ask a question or share news from your street.",
-              actionLabel: "Open the Square",
-              onAction: () => router.navigate("/(tabs)/square"),
-            }}
-          >
-            {(items) => (
-              <View style={styles.list}>
-                {visibleThreads(items).map((thread) => (
-                  <ThreadRow key={thread.id} thread={thread} />
-                ))}
-              </View>
-            )}
-          </Section>
+          {!session ? (
+            <EmptyState icon="chatbubbles-outline" title="Chat with Epe" note="Sign in to join the General Group, start chats and create groups." actionLabel="Open the Square" onAction={() => router.navigate("/(tabs)/square")} />
+          ) : inbox.isError && !inbox.data ? (
+            <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />
+          ) : !inbox.data ? (
+            <SkeletonRow height={72} />
+          ) : chats.length ? (
+            <View style={styles.chats}>
+              {chats.map((row) => <InboxItem key={row.id} row={row} background={colors.white} onPress={() => router.push(`/chats/${row.id}`)} />)}
+            </View>
+          ) : (
+            <EmptyState icon="chatbubbles-outline" title="No chats yet" note="Say hello in the General Group or start a chat." actionLabel="Open the Square" onAction={() => router.navigate("/(tabs)/square")} />
+          )}
         </View>
 
         {/* Map AI */}
@@ -333,6 +332,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  chats: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },

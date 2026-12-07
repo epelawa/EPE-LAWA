@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "../../../../../lib/supabase";
 import { deleteMediaObject, storeAvatarDataUrl } from "../../../../../lib/media-r2";
+import { deleteOwnedAvatar, registerAvatar } from "../../../../../lib/avatar-ownership";
 import { formRateAllowance, formRateLimitedMessage, formRateUnavailableMessage } from "../../../../../lib/form-server";
 import { timedGlobal } from "../../../../../lib/timed-fetch";
 
@@ -12,8 +13,11 @@ export const runtime = "nodejs";
  *
  * The app sends its own Supabase access token as a bearer JWT and a phone-
  * compressed image as a data URL. The profile row is updated through that
- * session, so RLS (owner-only, avatar_key column grant) decides everything.
- * No privileged key is used. Limited to 6 uploads per member per hour-window.
+ * session, so RLS (owner-only, avatar_key column grant) decides the write. The
+ * stored object is first registered to the member (server-owned record): the
+ * profile trigger refuses any key not registered to them, and an old photo is
+ * deleted from storage only when the record says they uploaded it.
+ * Limited to 6 uploads per member per hour-window.
  */
 
 const MAX_BYTES = 3 * 1024 * 1024; // data-URL text; the app sends ~200–600 KB
@@ -73,6 +77,10 @@ export async function POST(request: Request): Promise<Response> {
     return reply(400, { saved: false, error: "That image could not be used. Choose a JPEG, PNG or WebP photo." });
   }
 
+  if (!(await registerAvatar(userId, stored.key))) {
+    await deleteMediaObject(stored.key).catch(() => undefined);
+    return reply(503, { saved: false, error: "We couldn’t save your profile photo. Please try again." });
+  }
   const { data: before } = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
   const { data: updated, error } = await db.from("profiles").update({ avatar_key: stored.key }).eq("user_id", userId).select("avatar_key").maybeSingle();
   if (error || !updated) {
@@ -81,12 +89,12 @@ export async function POST(request: Request): Promise<Response> {
     const check = await db.from("profiles").select("avatar_key").eq("user_id", userId).maybeSingle();
     const current = (check.data as { avatar_key?: string | null } | null)?.avatar_key;
     if (!check.error && current === stored.key) return reply(200, { saved: true, avatar_key: stored.key });
-    if (!check.error) await deleteMediaObject(stored.key).catch(() => undefined);
+    if (!check.error) await deleteOwnedAvatar(userId, stored.key);
     return reply(503, { saved: false, error: "We couldn’t save your profile photo. Please try again." });
   }
   // Remove the photo it replaced so old avatars don't pile up in storage.
   const previous = (before as { avatar_key?: string | null } | null)?.avatar_key;
-  if (previous && previous !== stored.key && previous.startsWith("media/avatars/")) await deleteMediaObject(previous).catch(() => undefined);
+  if (previous && previous !== stored.key) await deleteOwnedAvatar(userId, previous);
   return reply(200, { saved: true, avatar_key: stored.key });
 }
 
@@ -101,6 +109,6 @@ export async function DELETE(request: Request): Promise<Response> {
   const { error: writeError } = await db.from("profiles").update({ avatar_key: null }).eq("user_id", data.user.id);
   if (writeError) return reply(503, { saved: false, error: "We couldn’t remove your photo. Please try again." });
   const previous = (before as { avatar_key?: string | null } | null)?.avatar_key;
-  if (previous?.startsWith("media/avatars/")) await deleteMediaObject(previous).catch(() => undefined);
+  await deleteOwnedAvatar(data.user.id, previous);
   return reply(200, { saved: true, avatar_key: null });
 }

@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "./text";
 import { GlassFill, useGlassBlur } from "./glass";
 import { haptic } from "../../lib/haptics";
+import { useNavLayout } from "../../features/navigation/nav-layout";
 import { TAB_BAR_HEIGHT } from "./tab-bar";
 import { colors, radius, shadow, spacing, zIndex } from "../../theme";
 import { currentStation, isActive, statusMessage, useRadioStore } from "../../features/radio/store";
@@ -48,6 +49,7 @@ export function MiniPlayer() {
   const snapshot = useRadioStore();
   const insets = useSafeAreaInsets();
   const segments = useSegments() as string[];
+  const navMode = useNavLayout().mode;
   const glass = useGlassBlur();
   const visible = snapshot.started && !snapshot.miniHidden;
   const onTabs = segments[0] === "(tabs)";
@@ -56,7 +58,7 @@ export function MiniPlayer() {
 
   const station = currentStation(snapshot);
   const active = isActive(snapshot.status);
-  const bottom = onTabs ? Math.max(insets.bottom, spacing.sm) + TAB_BAR_HEIGHT + spacing.sm : insets.bottom + spacing.sm;
+  const bottom = onTabs && navMode === "bar" ? Math.max(insets.bottom, spacing.sm) + TAB_BAR_HEIGHT + spacing.sm : insets.bottom + spacing.sm;
 
   return (
     <View pointerEvents="box-none" style={[styles.bar, { bottom }]} accessibilityLiveRegion="polite">

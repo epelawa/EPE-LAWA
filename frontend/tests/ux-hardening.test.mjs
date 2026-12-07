@@ -64,14 +64,16 @@ test("live queue counts cover every pending-work queue", () => {
   const route = repo("frontend/apps/main/app/api/live/queues/route.ts");
   assert.match(route, /readLiveQueues\(db\)/);
   const queues = repo("frontend/apps/admin/lib/live-queues.ts");
-  for (const table of ["events", "moderation_appeals", "forum_reports", "comment_reports", "article_correction_reports", "ai_runs", "storage_jobs"]) {
+  for (const table of ["events", "moderation_appeals", "comment_reports", "article_correction_reports", "ai_runs", "storage_jobs"]) {
     assert.match(queues, new RegExp(`from\\("${table}"\\)`), `live queues should count ${table}`);
   }
+  // Chat reports are only readable through the staff functions (the tables have no staff grants).
+  assert.match(queues, /db\.rpc\("staff_chat_open_reports"\)/);
   // Turn 5 owner brief: song requests were removed from the public site and admin, so the queue
   // endpoint no longer counts radio_song_requests (the table is kept, unchanged, for its history).
   assert.doesNotMatch(queues, /radio_song_requests|songRequests/);
   const hook = repo("frontend/apps/admin/components/use-live-queue-counts.ts");
-  for (const key of ["submissions", "corrections", "events", "appeals", "forumReports", "commentReports", "aiRunning", "storageRunning"]) {
+  for (const key of ["submissions", "corrections", "events", "appeals", "chatReports", "commentReports", "aiRunning", "storageRunning"]) {
     assert.match(hook, new RegExp(`${key}: number \\| null`));
   }
   assert.doesNotMatch(hook, /songRequests: number \| null/, "song requests have no admin page to badge");
@@ -82,7 +84,7 @@ test("admin sidebar renders superscript badges on queue links", () => {
   assert.match(sidebar, /useLiveQueueCounts/);
   assert.match(sidebar, /admin-sidebar__badge/);
   assert.match(sidebar, /<LiveDots counts=\{counts\} href=\{item.href\}/);
-  assert.match(repo("frontend/apps/admin/components/use-live-queue-counts.ts"), /"\/moderation\/forum"/);
+  assert.match(repo("frontend/apps/admin/components/use-live-queue-counts.ts"), /"\/moderation\/chats"/);
   assert.match(repo("frontend/apps/admin/app/globals.css"), /\.admin-sidebar__badge/);
 });
 

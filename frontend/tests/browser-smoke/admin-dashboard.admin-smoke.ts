@@ -128,7 +128,7 @@ test("denied capabilities hide dashboard shortcuts and never expose queue counts
   await expect(page.getByText("No access", { exact: true })).toHaveCount(3);
   await expect(page.getByText("Live count", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Write a new story" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Forum moderation/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Chat moderation/ })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Staff sections" }).getByRole("link", { name: /^(Roles|Staff users)$/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Workspace shortcuts" }).getByRole("link")).toHaveCount(0);
   await expectNoHorizontalOverflow(page, 1440);
@@ -156,7 +156,7 @@ test("staff routes render at each supported width and preset hashtags remain edi
   const routes = [
     "", "/dashboard", "/analytics", "/media", "/radio", "/newsroom/new", "/newsroom", "/newsroom/settings",
     "/itan-ilu-mi/review", "/corrections", "/people", "/business-review", "/business-review/moderation",
-    "/tourism", "/events", "/ads", "/moderation/forum", "/moderation/comments", "/appeals",
+    "/tourism", "/events", "/ads", "/moderation/chats", "/moderation/comments", "/appeals",
     "/live", "/members", "/users", "/roles", "/broadcast", "/site-pages", "/legal-pages",
     "/backups", "/settings", "/settings/cron", "/ai-chat", "/ai-processes", "/ai-scheduler",
     "/logs", "/map-corrections", "/storage", "/support", "/support/00000000-0000-0000-0000-000000000000",

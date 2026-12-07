@@ -3,6 +3,7 @@
  * Notifications tab) and, on the second tab, which kinds of update appear here
  * and which also buzz the phone. Tapping an item marks it read and opens it.
  */
+import { SubTabSwipe } from "../src/components/ui/sub-tab-swipe";
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -22,7 +23,8 @@ import { useAuthGate } from "../src/lib/auth-intent";
 import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
 import { resolveDeepLink } from "../src/lib/deep-links";
-import { useNotificationStore } from "../src/features/notifications/store";
+import { PhoneAlertsSection, TurnOnCard } from "../src/features/notifications/push-controls";
+import { unreadKey } from "../src/features/notifications/unread";
 import {
   INBOX_PAGE, KIND_ICONS, KIND_LABELS, PREFERENCE_GROUPS, fetchInbox, fetchPreferences, markRead, savePreference,
   type InboxItem, type PreferenceKey, type Preferences,
@@ -52,7 +54,10 @@ export default function NotificationsScreen() {
         <Chip label="Inbox" role="tab" selected={tab === "inbox"} onPress={() => setTab("inbox")} icon="file-tray-outline" />
         <Chip label="What you get" role="tab" selected={tab === "settings"} onPress={() => setTab("settings")} icon="options-outline" />
       </View>
-      {tab === "inbox" ? <Inbox userId={session.user.id} bottom={insets.bottom} /> : <Settings userId={session.user.id} bottom={insets.bottom} />}
+      {/* Inbox <-> What you get by swipe as well as by tap. */}
+      <SubTabSwipe index={tab === "inbox" ? 0 : 1} count={2} onChange={(next) => setTab(next === 0 ? "inbox" : "settings")}>
+        {tab === "inbox" ? <Inbox userId={session.user.id} bottom={insets.bottom} /> : <Settings userId={session.user.id} bottom={insets.bottom} />}
+      </SubTabSwipe>
     </View>
   );
 }
@@ -69,7 +74,7 @@ function Inbox({ userId, bottom }: { userId: string; bottom: number }) {
   });
   const items = inbox.data?.pages.flat() ?? [];
   const unread = items.filter((item) => !item.read_at).length;
-  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["notifications", userId] }), client.invalidateQueries({ queryKey: ["notifications-unread", userId] })]);
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["notifications", userId] }), client.invalidateQueries({ queryKey: unreadKey(userId) })]);
   const readAll = useMutation({
     mutationFn: () => markRead(userId),
     onSuccess: () => { haptic.success(); void refresh(); },
@@ -91,12 +96,17 @@ function Inbox({ userId, bottom }: { userId: string; bottom: number }) {
       keyExtractor={(item) => item.id}
       contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: bottom + spacing.xxl, gap: spacing.sm }}
       refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void refresh()} />}
-      ListHeaderComponent={unread ? (
-        <View style={styles.headRow}>
-          <AppText variant="small" tone="muted" style={styles.flex}>{unread} unread</AppText>
-          <Button label="Mark all as read" variant="ghost" size="sm" icon="checkmark-done" loading={readAll.isPending} onPress={() => readAll.mutate()} />
-        </View>
-      ) : undefined}
+      ListHeaderComponent={
+        <>
+          <TurnOnCard />
+          {unread ? (
+            <View style={styles.headRow}>
+              <AppText variant="small" tone="muted" style={styles.flex}>{unread} unread</AppText>
+              <Button label="Mark all as read" variant="ghost" size="sm" icon="checkmark-done" loading={readAll.isPending} onPress={() => readAll.mutate()} />
+            </View>
+          ) : null}
+        </>
+      }
       ListEmptyComponent={<EmptyState icon="notifications-off-outline" title="Nothing yet" note="Replies to your comments, messages, new followers and decisions on what you submitted will appear here." />}
       onEndReached={() => { if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage(); }}
       onEndReachedThreshold={0.4}
@@ -124,8 +134,6 @@ function Inbox({ userId, bottom }: { userId: string; bottom: number }) {
 
 function Settings({ userId, bottom }: { userId: string; bottom: number }) {
   const client = useQueryClient();
-  const openPushPrompt = useNotificationStore((state) => state.openModal);
-  const pushOn = useNotificationStore((state) => state.enabled);
   const key = ["notification-preferences", userId] as const;
   const prefs = useQuery({ queryKey: key, queryFn: () => fetchPreferences(userId) });
   const save = useMutation({
@@ -147,15 +155,8 @@ function Settings({ userId, bottom }: { userId: string; bottom: number }) {
   const values = prefs.data;
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: bottom + spacing.xxl, gap: spacing.md }}>
+      <PhoneAlertsSection />
       <AppText variant="small" tone="muted">The same switches as on the website. “In the app” puts it in your inbox; “Phone alert” also buzzes your phone.</AppText>
-      <Pressable onPress={openPushPrompt} accessibilityRole="button" style={({ pressed }) => [styles.pushCard, pressed && styles.pressed]}>
-        <Ionicons name={pushOn ? "notifications" : "notifications-off-outline"} size={20} color={colors.royalSteel} />
-        <View style={styles.flex}>
-          <AppText variant="body" style={styles.bold}>{pushOn ? "Phone alerts are on" : "Phone alerts are off on this phone"}</AppText>
-          <AppText variant="small" tone="muted">{pushOn ? "Breaking news and radio choices, and a test alert." : "Turn them on to get the alerts you choose below."}</AppText>
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.silver} />
-      </Pressable>
       {PREFERENCE_GROUPS.map((group) => (
         <View key={group.inApp} style={styles.prefCard}>
           <AppText variant="body" style={styles.bold}>{group.title}</AppText>
@@ -191,7 +192,6 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
   iconUnread: { backgroundColor: colors.royalSteel },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.cobalt, marginTop: spacing.xs },
-  pushCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.cloud },
   prefCard: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 44 },
 });

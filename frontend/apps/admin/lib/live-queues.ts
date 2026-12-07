@@ -18,7 +18,7 @@ export type LiveQueues = {
   supportTickets: number | null;
   events: number | null;
   appeals: number | null;
-  forumReports: number | null;
+  chatReports: number | null;
   commentReports: number | null;
   aiEscalations: number | null;
   aiRunning: number | null;
@@ -27,7 +27,7 @@ export type LiveQueues = {
 
 export const EMPTY_QUEUES: LiveQueues = {
   submissions: null, corrections: null, articleCorrections: null, supportTickets: null, events: null, appeals: null,
-  forumReports: null, commentReports: null, aiEscalations: null, aiRunning: null, storageRunning: null,
+  chatReports: null, commentReports: null, aiEscalations: null, aiRunning: null, storageRunning: null,
 };
 
 type CountResult = { count: number | null; error: unknown };
@@ -39,14 +39,14 @@ const RUNNING_WINDOW_MS = 15 * 60 * 1000;
 export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Promise<LiveQueues> {
   const since = new Date(now - RUNNING_WINDOW_MS).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [business, corrections, articleCorrections, support, events, appeals, forumReports, commentReports, escalations, running, primary] = await Promise.all([
+  const [business, corrections, articleCorrections, support, events, appeals, chatReports, commentReports, escalations, running, primary] = await Promise.all([
     db.from("businesses").select("id", head).in("status", ["submitted", "reviewing"]).is("deleted_at", null),
     db.from("people_corrections").select("id", head).eq("state", "open"),
     db.from("article_correction_reports").select("id", head).eq("status", "open"),
     db.rpc("staff_support_list", { p_status: "attention" }),
     db.from("events").select("id", head).eq("status", "submitted"),
     db.from("moderation_appeals").select("id", head).eq("status", "open"),
-    db.from("forum_reports").select("id", head).eq("state", "open"),
+    db.rpc("staff_chat_open_reports"),
     db.from("comment_reports").select("id", head).eq("state", "open"),
     db.from("ai_activity").select("id", head).eq("outcome", "escalated").is("resolved_at", null),
     db.from("ai_runs").select("id", head).eq("status", "running").neq("job", "tick").gte("started_at", since),
@@ -67,7 +67,7 @@ export async function readLiveQueues(db: SupabaseClient, now = Date.now()): Prom
     supportTickets: support.error ? null : Array.isArray(support.data) ? support.data.length : 0,
     events: counted(events),
     appeals: counted(appeals),
-    forumReports: counted(forumReports),
+    chatReports: chatReports.error || typeof chatReports.data !== "number" ? null : chatReports.data,
     commentReports: counted(commentReports),
     // The AI desks are primary-admin only; nobody else gets those dots.
     aiEscalations: isPrimary ? counted(escalations) : null,

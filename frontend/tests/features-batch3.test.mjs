@@ -83,12 +83,3 @@ test('staff can add opening hours when creating a listing directly', () => {
   assert.match(actions, /parseBusinessHours/);
   assert.match(actions, /p_hours: hours/);
 });
-
-test('forum posts show the author avatar when one exists', () => {
-  const thread = mainApp('app/forum/thread/[slug]/page.tsx');
-  assert.match(thread, /avatar_key/);
-  assert.match(thread, /publicMediaUrl/);
-  assert.match(thread, /postAvatar/);
-  const css = mainApp('app/forum/forum.module.css');
-  assert.match(css, /\.postAvatar/);
-});

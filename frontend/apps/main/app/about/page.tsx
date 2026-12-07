@@ -19,7 +19,7 @@ const destinations = [
   { href: "/itan-ilu-mi", label: "Community history", description: "Sourced memories and records, carefully reviewed." },
   { href: "/tourism", label: "Tourism", description: "Places and visitor information from approved sources." },
   { href: "/business-directory", label: "Local businesses", description: "A directory for useful local discovery." },
-  { href: "/forum", label: "Community conversation", description: "The Digital Village Square for verified members." },
+  { href: "/forum", label: "Village Square", description: "Chats and community groups in the EPE LAWA app." },
   { href: "/radio", label: "EPE LAWA Radio", description: "Listening access with honest stream and programme states." },
 ];
 

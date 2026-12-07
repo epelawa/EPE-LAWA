@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase";
 import { formRateAllowance } from "../../lib/form-server";
 import { deleteMediaObject, storeAvatarDataUrl } from "../../lib/media-r2";
+import { deleteOwnedAvatar, registerAvatar } from "../../lib/avatar-ownership";
 
 export type MemberProfileState = {
   status: "idle" | "success" | "error";
@@ -71,6 +72,12 @@ export async function updateMemberAvatar(_state: MemberProfileState, data: FormD
       if (stored.error === "unavailable") return { status: "error", message: "The photo could not be stored right now. Try again in a moment." };
       return { status: "error", message: "That image could not be used. Choose a JPEG, PNG, WebP or phone photo and try again." };
     }
+    // Server-owned record first: the profile may only point at the member's own upload.
+    if (!(await registerAvatar(user.id, stored.key))) {
+      await deleteMediaObject(stored.key);
+      return { status: "error", message: genericError };
+    }
+    const { data: before } = await supabase.from("profiles").select("avatar_key").eq("user_id", user.id).maybeSingle();
     const { data: updated, error } = await supabase
       .from("profiles")
       .update({ avatar_key: stored.key })
@@ -79,9 +86,12 @@ export async function updateMemberAvatar(_state: MemberProfileState, data: FormD
       .maybeSingle();
     if (error || !updated) {
       console.error("member avatar profile update failed", { code: error?.code ?? "no_profile_row" });
-      await deleteMediaObject(stored.key);
+      await deleteOwnedAvatar(user.id, stored.key);
       return { status: "error", message: genericError };
     }
+    // The photo it replaced, only if this member uploaded it.
+    const previous = (before as { avatar_key?: string | null } | null)?.avatar_key;
+    if (previous && previous !== stored.key) await deleteOwnedAvatar(user.id, previous);
     revalidatePath("/dashboard");
     return { status: "success", message: "Your profile photo has been saved." };
   } catch (error) {
@@ -126,6 +136,8 @@ const NOTIFICATION_PREFERENCE_KEYS = [
   "push_comments",
   "in_app_submissions",
   "push_submissions",
+  "in_app_support",
+  "push_support",
 ] as const;
 
 export async function updateNotificationPreferences(data: FormData): Promise<void> {

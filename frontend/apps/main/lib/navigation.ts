@@ -8,7 +8,7 @@ export type NavItem = {
 const items: NavItem[] = [
   { label: "News", href: "/news", hint: "Trending News", primary: true },
   { label: "Ìtàn Ilú Mi", href: "/itan-ilu-mi", hint: "My Community History", primary: true },
-  { label: "Forum", href: "/forum", hint: "Chat Forum", primary: true },
+  { label: "Square", href: "/forum", hint: "Village Square chats (in the app)", primary: true },
   { label: "Map", href: "/map", hint: "Map & Navigation", primary: true },
   { label: "Business", href: "/business-directory", hint: "Business Directory", primary: true },
   { label: "Tourism", href: "/tourism", hint: "Historical Sites & Tourism" },
@@ -33,7 +33,7 @@ export function primaryNavigation(navItems: NavItem[]): NavItem[] {
 export const footerNavigation: NavItem[] = [
   { label: "Trending News", href: "/news" },
   { label: "Ìtàn Ilú Mi — My Community History", href: "/itan-ilu-mi" },
-  { label: "Chat Forum", href: "/forum" },
+  { label: "Village Square (chats)", href: "/forum" },
   { label: "Map & Navigation", href: "/map" },
   { label: "Epe Business Directory", href: "/business-directory" },
   { label: "Historical Sites & Tourism", href: "/tourism" },

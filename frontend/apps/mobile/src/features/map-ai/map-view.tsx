@@ -4,6 +4,7 @@
  * draw and how much of the map the answer sheet covers); this component turns
  * changes into small commands for the page.
  */
+import { useSectionSwipeLock } from "../gestures/store";
 import { forwardRef, type ComponentType, type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from "react-native-webview";
@@ -32,6 +33,8 @@ type Props = {
 };
 
 export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, journey }, ref) {
+  // Map pans and pinches never change section.
+  useSectionSwipeLock("map");
   const web = useRef<WebHandle | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);

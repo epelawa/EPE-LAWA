@@ -19,7 +19,9 @@ import { existingAccountEmail, passwordChangedEmail, resetEmail, verificationEma
 
 export type AccountRow = { id: string; confirmed: boolean; displayName: string | null; hasPassword: boolean };
 export type SendOutcome = { status: "sent" | "cooldown" | "limited" | "failed"; retryAfter?: number };
-export type CodeOutcome = { status: "ok"; userId: string; email: string } | { status: "invalid"; remaining?: number } | { status: "expired" | "locked" | "unavailable" };
+/** The credentials of one sign-up attempt, stored on its own challenge and applied only once that challenge is used. */
+export type SignupAttempt = { passwordHash: string; meta: { handle?: string; display_name?: string } | null };
+export type CodeOutcome = { status: "ok"; userId: string; email: string; attempt?: SignupAttempt } | { status: "invalid"; remaining?: number } | { status: "expired" | "locked" | "unavailable" };
 export type LinkState = "ok" | "used" | "expired" | "invalid" | "unavailable";
 
 export function authAdmin(): SupabaseClient {
@@ -122,8 +124,21 @@ async function discard(db: SupabaseClient, id: string | undefined): Promise<void
   await db.from("auth_email_tokens").delete().eq("id", id).then(() => undefined, () => undefined);
 }
 
-/** A 6-digit code and a one-tap link in one email. Older codes stop working. */
-export async function sendSignupVerification(db: SupabaseClient, account: { id: string; email: string; name: string | null }, options: DeliverOptions = {}): Promise<SendOutcome> {
+/**
+ * A 6-digit code and a one-tap link in one email. Older codes stop working.
+ *
+ * `attempt` carries a new sign-up's password and profile details. They are bound
+ * to this challenge only (hashed in the database) and applied when its code or
+ * link is used; the account itself is not touched before the email is proven.
+ * Without `attempt` (a resend) the latest attempt's credentials move to the new
+ * challenge, so a resend can never introduce different ones.
+ */
+export async function sendSignupVerification(
+  db: SupabaseClient,
+  account: { id: string; email: string; name: string | null },
+  options: DeliverOptions = {},
+  attempt?: { password: string; handle: string; displayName: string },
+): Promise<SendOutcome> {
   const email = account.email.toLowerCase();
   const code = newCode();
   const token = newLinkToken();
@@ -133,6 +148,16 @@ export async function sendSignupVerification(db: SupabaseClient, account: { id: 
     codeTtl: CODE_TTL_SECONDS, linkTtl: SIGNUP_LINK_TTL_SECONDS,
   });
   if (!issued.ok) return issued;
+  if (attempt) {
+    const { data: staged, error } = await db.rpc("auth_signup_attempt_stage", { p_token_id: issued.id ?? null, p_user_id: account.id, p_password: attempt.password, p_meta: { handle: attempt.handle, display_name: attempt.displayName } });
+    if (error || staged !== true) {
+      await discard(db, issued.id);
+      return { status: "failed" };
+    }
+  } else {
+    // Older challenges (before this binding) carry nothing to move; then nothing is applied on use.
+    await db.rpc("auth_signup_attempt_carry", { p_token_id: issued.id ?? null, p_user_id: account.id }).then(() => undefined, () => undefined);
+  }
   const sent = await deliver(db, email, verificationEmail({ name: account.name, code, link: link("/auth/confirm", token), codeTtlSeconds: CODE_TTL_SECONDS, linkTtlSeconds: SIGNUP_LINK_TTL_SECONDS }), ["verify", email, token], "signup", options);
   if (!sent) await discard(db, issued.id);
   return sent ? { status: "sent", retryAfter: 60 } : { status: "failed" };
@@ -183,7 +208,7 @@ async function consumeCode(db: SupabaseClient, purpose: "signup" | "reset", emai
   const { data, error } = await db.rpc("auth_email_code_consume", { p_email: clean, p_purpose: purpose, p_code_hash: codeDigest(purpose, clean, code), p_ip_hash: await requestIpHash() });
   if (error) return { status: "unavailable" };
   const result = record(data);
-  if (result.status === "ok" && typeof result.user_id === "string") return { status: "ok", userId: result.user_id, email: clean };
+  if (result.status === "ok" && typeof result.user_id === "string") return { status: "ok", userId: result.user_id, email: clean, attempt: attemptFrom(result) };
   if (result.status === "expired" || result.status === "locked") return { status: result.status };
   return { status: "invalid", remaining: typeof result.remaining === "number" ? result.remaining : undefined };
 }
@@ -196,18 +221,37 @@ export async function peekLink(db: SupabaseClient, purpose: TokenPurpose, token:
   return status === "ok" || status === "used" || status === "expired" ? status : "invalid";
 }
 
-export async function consumeLink(db: SupabaseClient, purpose: TokenPurpose, token: string): Promise<{ status: "ok"; userId: string; email: string } | { status: "invalid" | "unavailable" }> {
+/** The bound credentials returned by a used signup challenge (bcrypt only). */
+export function attemptFrom(result: Record<string, unknown>): SignupAttempt | undefined {
+  const hash = result.password_hash;
+  if (typeof hash !== "string" || !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(hash)) return undefined;
+  const raw = result.meta && typeof result.meta === "object" ? (result.meta as Record<string, unknown>) : null;
+  const meta = raw ? {
+    ...(typeof raw.handle === "string" ? { handle: raw.handle } : {}),
+    ...(typeof raw.display_name === "string" ? { display_name: raw.display_name } : {}),
+  } : null;
+  return { passwordHash: hash, meta };
+}
+
+export async function consumeLink(db: SupabaseClient, purpose: TokenPurpose, token: string): Promise<{ status: "ok"; userId: string; email: string; attempt?: SignupAttempt } | { status: "invalid" | "unavailable" }> {
   if (!validLinkShape(token)) return { status: "invalid" };
   const { data, error } = await db.rpc("auth_email_link_consume", { p_purpose: purpose, p_link_hash: linkDigest(purpose, token), p_ip_hash: await requestIpHash() });
   if (error) return { status: "unavailable" };
   const result = record(data);
   return result.status === "ok" && typeof result.user_id === "string" && typeof result.email === "string"
-    ? { status: "ok", userId: result.user_id, email: result.email }
+    ? { status: "ok", userId: result.user_id, email: result.email, attempt: purpose === "signup" ? attemptFrom(result) : undefined }
     : { status: "invalid" };
 }
 
-export async function markConfirmed(db: SupabaseClient, userId: string): Promise<boolean> {
-  const { error } = await db.auth.admin.updateUserById(userId, { email_confirm: true });
+/**
+ * Confirm the email and, in the same call, apply the credentials of the attempt
+ * whose challenge was just used (never those of a later or earlier attempt).
+ */
+export async function markConfirmed(db: SupabaseClient, userId: string, attempt?: SignupAttempt): Promise<boolean> {
+  const { error } = await db.auth.admin.updateUserById(userId, {
+    email_confirm: true,
+    ...(attempt ? { password_hash: attempt.passwordHash, ...(attempt.meta ? { user_metadata: attempt.meta } : {}) } : {}),
+  });
   return !error;
 }
 

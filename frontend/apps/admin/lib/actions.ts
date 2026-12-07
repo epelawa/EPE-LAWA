@@ -1,4 +1,5 @@
 "use server";
+import { parseBulkTargets } from "./bulk-publish";
 import { articleTags, articleTagsError } from "./news-hashtags";
 import { revalidatePath } from "next/cache";
 import { refreshPublic } from "./public-refresh";
@@ -476,35 +477,45 @@ export async function publishArticle(formData: FormData): Promise<void> {
   await articleTransition(formData, "article_publish", "published");
 }
 
-/** Publishes every current version that is not yet public in one pass. */
-export async function publishAllDrafts(): Promise<void> {
+/**
+ * Publishes exactly the drafts the editor confirmed (see lib/bulk-publish): the
+ * same ids, at the revision and version that were on screen. Unlisted drafts and
+ * anything edited since stay private.
+ */
+export async function publishAllDrafts(formData: FormData): Promise<void> {
   const supabase = await createStaffClient();
   const allowed = await supabase.rpc("has_capability", { p_capability: "article.publish" });
   if (allowed.error || allowed.data !== true) return await fail(`${adminHref("/newsroom")}?error=publish_denied`);
+  const targets = parseBulkTargets(formData.getAll("target"));
+  if (!targets.length) return await fail(`${adminHref("/newsroom")}?error=publish_stale`);
   const { data, error } = await supabase
     .from("articles")
     .select("id, revision, current_version_id, published_version_id, current_version:current_version_id ( state )")
-    .not("current_version_id", "is", null)
-    .limit(500);
+    .in("id", targets.map((target) => target.id));
   if (error) return await fail(`${adminHref("/newsroom")}?error=publish`);
-  const candidates = ((data ?? []) as unknown as {
+  const rows = new Map(((data ?? []) as unknown as {
     id: string;
     revision: number;
     current_version_id: string | null;
     published_version_id: string | null;
     current_version: { state: string } | null;
-  }[]).filter((article) =>
-    article.current_version_id &&
-    article.published_version_id !== article.current_version_id &&
-    article.current_version?.state !== "rejected"
-  );
+  }[]).map((row) => [row.id.toLowerCase(), row]));
   let published = 0;
-  for (const article of candidates) {
-    if (await autoPublishArticle(supabase, article.id, article.revision)) published += 1;
+  let skipped = 0;
+  for (const target of targets) {
+    const article = rows.get(target.id);
+    const unchanged = article
+      && article.revision === target.revision
+      && article.current_version_id?.toLowerCase() === target.versionId
+      && article.published_version_id !== article.current_version_id
+      && article.current_version?.state !== "rejected";
+    // article_publish also checks the revision, so a change between this read and the call is refused too.
+    if (unchanged && (await autoPublishArticle(supabase, target.id, target.revision))) published += 1;
+    else skipped += 1;
   }
   revalidatePath(adminHref("/newsroom"));
-  refreshPublic("news");
-  return await redirect(`${adminHref("/newsroom")}?published=${published}`);
+  if (published) refreshPublic("news");
+  return await redirect(`${adminHref("/newsroom")}?published=${published}${skipped ? `&skipped=${skipped}` : ""}`);
 }
 export async function unpublishArticle(formData: FormData): Promise<void> {
   const articleId = text(formData, "articleId", 64);

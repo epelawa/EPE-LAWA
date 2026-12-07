@@ -11,7 +11,6 @@ export const DEEP_LINK_ROUTES = {
   discover: "/(tabs)/discover",
   radio: "/(tabs)/radio",
   article: "/article",
-  thread: "/thread",
   business: "/business",
   person: "/person",
   "map-ai": "/map-ai",
@@ -20,7 +19,9 @@ export const DEEP_LINK_ROUTES = {
   "past-shows": "/past-shows",
   events: "/events",
   member: "/member",
-  messages: "/messages",
+  chats: "/chats",
+  "chat-join": "/chat-join",
+  "chat-devices": "/chat-devices",
   notifications: "/notifications",
   "my-businesses": "/my-businesses",
   itan: "/(tabs)/itan",
@@ -34,12 +35,11 @@ const TAB_ROUTES: DeepLinkRoute[] = ["home", "news", "square", "discover", "radi
 
 /**
  * Website paths that pushes and shared links carry, mapped onto app routes:
- * /news/<slug> → article, /forum/thread/<slug> → thread,
+ * /news/<slug> → article, any old /forum link → the Square chat hub,
  * /business-directory/<slug> → business, /who-is-who/<slug> → person.
  */
 const WEB_ALIASES: { prefix: string[]; route: DeepLinkRoute }[] = [
   { prefix: ["news"], route: "article" },
-  { prefix: ["forum", "thread"], route: "thread" },
   { prefix: ["business-directory"], route: "business" },
   { prefix: ["who-is-who"], route: "person" },
 ];
@@ -52,10 +52,9 @@ const HANDLE = /^[a-z0-9_]{3,24}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Member profiles and private messages. /members/<handle> (website) and
- * member/<handle> (app) open a profile; /messages opens the inbox and
- * /messages/<conversation id> one conversation (the screen itself checks the
- * member is a participant, so the id grants nothing).
+ * Member profiles and chats. /members/<handle> (website) and member/<handle>
+ * (app) open a profile; /chats/<conversation id> opens one chat (the screen
+ * itself checks membership, so the id grants nothing).
  */
 function socialRoute(first: string, rest: string[]): string | null | undefined {
   if (first === "members" || first === "member") {
@@ -63,10 +62,18 @@ function socialRoute(first: string, rest: string[]): string | null | undefined {
     const handle = rest[0].toLowerCase();
     return HANDLE.test(handle) ? `${DEEP_LINK_ROUTES.member}/${handle}` : null;
   }
-  if (first === "messages") {
-    if (!rest.length) return DEEP_LINK_ROUTES.messages;
-    return rest.length === 1 && UUID.test(rest[0]) ? `${DEEP_LINK_ROUTES.messages}/${rest[0].toLowerCase()}` : null;
+  // Square chats: /chats opens the hub, /chats/<id> a chat (the screen checks membership),
+  // /join/<code> an invite. Old /messages links land on the hub.
+  if (first === "chats" || first === "messages") {
+    if (!rest.length) return DEEP_LINK_ROUTES.square;
+    return rest.length === 1 && UUID.test(rest[0]) && first === "chats" ? `${DEEP_LINK_ROUTES.chats}/${rest[0].toLowerCase()}` : DEEP_LINK_ROUTES.square;
   }
+  // The forum was replaced by chats: every old forum link (threads, categories) opens the Square.
+  if (first === "forum") return DEEP_LINK_ROUTES.square;
+  if (first === "join") {
+    return rest.length === 1 && /^[A-Za-z0-9_-]{10,32}$/.test(rest[0]) ? `${DEEP_LINK_ROUTES["chat-join"]}/${rest[0]}` : null;
+  }
+  if (first === "me" && rest.length === 1 && rest[0] === "devices") return DEEP_LINK_ROUTES["chat-devices"];
   return undefined;
 }
 
@@ -97,6 +104,7 @@ function adminRoute(rest: string[], query: string): string | null {
   if (rest.length === 1 && rest[0] === "business") return UUID.test(id) ? `/admin/listing-review?id=${id.toLowerCase()}` : null;
   if (rest.length === 2 && rest[0] === "support") return UUID.test(rest[1]) ? `/admin/support/${rest[1].toLowerCase()}` : null;
   if (rest.length === 1 && rest[0] === "alerts") return "/admin/alert-rules";
+  if (rest.length === 1 && rest[0] === "chat-moderation") return "/admin/moderation";
   if (rest.length === 1 && ["backups", "listings", "itan", "alert-rules", "businesses", "reports"].includes(rest[0])) return `/admin/${rest[0]}`;
   if (rest.length === 1 && rest[0] === "support") return "/admin/support";
   return null;

@@ -85,6 +85,10 @@ const nextConfig: NextConfig = {
       // Turn 5: the radio archive (and song requests) were withdrawn at the owner's request.
       // Old links land on the radio page instead of a 404.
       { source: "/radio/archive", destination: "/radio", permanent: true },
+      // Turn 101: the forum and direct messages became Village Square chats in the app.
+      { source: "/forum/:path+", destination: "/forum", permanent: true },
+      { source: "/messages/:path*", destination: "/chats", permanent: true },
+      { source: "/chats/:id", destination: "/chats", permanent: false },
     ];
   },
 };

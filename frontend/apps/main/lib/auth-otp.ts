@@ -23,12 +23,14 @@ export type AuthState = {
 };
 export type EmailOtpOutcome = AuthState | { redirectTo: "/dashboard" | "/login?verified=1" };
 
-export type CodeCheck = { status: "ok"; userId: string; email: string } | { status: "invalid"; remaining?: number } | { status: "expired" | "locked" | "unavailable" };
+/** Opaque credentials bound to the used challenge (applied while confirming). */
+export type BoundAttempt = { passwordHash: string; meta: { handle?: string; display_name?: string } | null };
+export type CodeCheck = { status: "ok"; userId: string; email: string; attempt?: BoundAttempt } | { status: "invalid"; remaining?: number } | { status: "expired" | "locked" | "unavailable" };
 export type ResendResult = { status: "sent" | "cooldown" | "limited" | "failed" | "skipped"; retryAfter?: number };
 
 export type VerifyDeps = {
   consume: (email: string, code: string) => Promise<CodeCheck>;
-  confirm: (userId: string) => Promise<boolean>;
+  confirm: (userId: string, attempt?: BoundAttempt) => Promise<boolean>;
   startSession: (email: string) => Promise<boolean>;
   afterConfirm?: (email: string) => Promise<void>;
 };
@@ -93,7 +95,7 @@ export async function handleVerifyEmailOtp(data: FormData, deps: VerifyDeps & Re
       return { status: "error", message: `That code isn’t right. Check the latest email and try again.${left}`, values };
     }
     if (result.status !== "ok") return { status: "error", message: "Verification is temporarily unavailable. Please try again in a minute.", values };
-    if (!(await deps.confirm(result.userId))) return { status: "error", message: "Your code was accepted, but we couldn’t activate the account. Please try again shortly.", values };
+    if (!(await deps.confirm(result.userId, result.attempt))) return { status: "error", message: "Your code was accepted, but we couldn’t activate the account. Please try again shortly.", values };
     if (deps.afterConfirm) await deps.afterConfirm(result.email).catch(() => undefined);
     return { redirectTo: (await deps.startSession(result.email)) ? "/dashboard" : "/login?verified=1" };
   } catch {

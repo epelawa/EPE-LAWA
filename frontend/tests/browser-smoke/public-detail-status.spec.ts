@@ -9,8 +9,6 @@ test("unpublished or unknown detail URLs return an HTTP 404", async ({ page, req
     "/news/no-such-story",
     "/tourism/no-such-destination",
     "/who-is-who/no-such-person",
-    "/forum/category/no-such-category",
-    "/forum/thread/no-such-thread",
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);

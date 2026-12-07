@@ -109,7 +109,7 @@ test("Google sign-in is native on Android first, then falls back to the secure b
 
 // ---- Sharing (item 4) -------------------------------------------------------
 
-test("photo shares send the real picture type and live/thread links have real previews", () => {
+test("photo shares send the real picture type and live links have real previews", () => {
   const sheet = mobile("src/components/ui/share-sheet.tsx");
   assert.match(sheet, /if \(path\.endsWith\("\.webp"\)\) return \{ ext: "webp", mime: "image\/webp" \};/);
   assert.match(sheet, /mimeType: imageType\(r\.imageUrl!\)\.mime/);
@@ -117,7 +117,6 @@ test("photo shares send the real picture type and live/thread links have real pr
   const live = main("app/live/page.tsx");
   assert.match(live, /export async function generateMetadata/);
   assert.match(live, /LIVE: /);
-  assert.match(main("app/forum/thread/[slug]/page.tsx"), /export async function generateMetadata/);
 });
 
 // ---- Frosted glass (item 5) -------------------------------------------------

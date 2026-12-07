@@ -5,6 +5,7 @@ import styles from "./sponsor-slot.module.css";
 import SponsorLogo from "./sponsor-logo";
 import SponsorCarousel, { type SponsorCard } from "./sponsor-carousel";
 import SponsorPopup from "./sponsor-popup";
+import SponsorLive from "./sponsor-live";
 
 function ArrowIcon({ direction }: { direction: "up-right" | "right" }) {
   return (
@@ -107,13 +108,15 @@ export default async function SponsorSlot({
       className={`${styles.slot} ${compact ? styles.compact : ""} ${radio ? styles.radio : ""} ${footer ? styles.footerSlot : ""}`}
       aria-label="Sponsored placement"
     >
-      {sponsors.length > 1 ? (
-        <SponsorCarousel sponsors={sponsors} compact={compact} radio={radio} />
-      ) : sponsors.length === 1 ? (
-        <SponsorLink sponsor={sponsors[0]} radio={radio} />
-      ) : (
-        <AdvertiseLink />
-      )}
+      <SponsorLive fallback={<AdvertiseLink />} compact={compact} radio={radio}>
+        {sponsors.length > 1 ? (
+          <SponsorCarousel sponsors={sponsors} compact={compact} radio={radio} />
+        ) : sponsors.length === 1 ? (
+          <SponsorLink sponsor={sponsors[0]} radio={radio} />
+        ) : (
+          <AdvertiseLink />
+        )}
+      </SponsorLive>
     </aside>
   );
 }

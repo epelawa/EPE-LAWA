@@ -26,7 +26,7 @@ function Tickets() {
   const rows = Array.isArray(list.data) ? list.data : [];
   return (
     <AdminScreen title="Support" subtitle="Help requests from readers" onRefresh={() => list.refetch()}>
-      <Segmented value={filter} onChange={setFilter} options={SUPPORT_FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
+      <Segmented swipe value={filter} onChange={setFilter} options={SUPPORT_FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
       {list.isLoading ? <Loading /> : list.error ? <Failed error={list.error} onRetry={() => void list.refetch()} /> : (
         <Section title={SUPPORT_FILTERS.find((f) => f.value === filter)?.label ?? "Tickets"} note="The AI assistant answers simple questions; tickets it hands over say “Needs staff”." count={rows.length}>
           {!rows.length ? <Empty title="No tickets here" /> : null}

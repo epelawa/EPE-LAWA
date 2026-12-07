@@ -3,6 +3,7 @@
  * one that was declined, the reviewer's reason with an "Edit and send again"
  * sheet. Same data and rules as epelawa.com/dashboard/businesses.
  */
+import { SubTabSwipe, SwipeChipRow } from "../src/components/ui/sub-tab-swipe";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
@@ -27,7 +28,7 @@ import { haptic } from "../src/lib/haptics";
 import { fetchSubmitCategories } from "../src/features/discover/submit";
 import { OrderCard } from "../src/features/listings/order-card";
 import { dueKobo, fetchMyOrders, fetchPlans, renewListing, type Order } from "../src/features/listings/api";
-import { durationLabel, naira } from "../src/features/listings/format";
+import { durationLabel, listingLifecycle, MY_LISTING_TABS, naira } from "../src/features/listings/format";
 import {
   draftFrom, fetchMyBusinesses, resubmitBusiness, statusLabel, validateResubmit,
   type MyBusiness, type ResubmitDraft, type ResubmitKey,
@@ -48,6 +49,16 @@ export default function MyBusinessesScreen() {
   const [renewing, setRenewing] = useState<MyBusiness | null>(null);
   const latestOrder = (businessId: string) => (orders.data ?? []).find((order) => order.business_id === businessId) ?? null;
   const top = insets.top + DETAIL_BAR_HEIGHT + spacing.sm;
+  // Status tabs: swipe or tap between them (the chip row follows).
+  const [tabIndex, setTabIndex] = useState(0);
+  const tab = MY_LISTING_TABS[tabIndex]?.key ?? "all";
+  const tabCounts = (list.data ?? []).reduce<Record<string, number>>((acc, item) => {
+    const key = listingLifecycle(item.status, latestOrder(item.id)?.status);
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+  const tabItems = MY_LISTING_TABS.map((t) => ({ key: t.key, label: t.key === "all" || !tabCounts[t.key] ? t.label : `${t.label} · ${tabCounts[t.key]}` }));
+  const shown = tab === "all" ? (list.data ?? []) : (list.data ?? []).filter((item) => listingLifecycle(item.status, latestOrder(item.id)?.status) === tab);
 
   if (!session) {
     return (
@@ -68,22 +79,29 @@ export default function MyBusinessesScreen() {
       ) : list.isError ? (
         <View style={{ paddingTop: top, flex: 1 }}><ErrorState error={list.error} title="Your listings didn’t load" onRetry={() => void list.refetch()} /></View>
       ) : (
+        <SubTabSwipe index={tabIndex} count={MY_LISTING_TABS.length} onChange={setTabIndex} style={{ paddingTop: top }} header={
+          <SwipeChipRow items={tabItems} index={tabIndex} onChange={setTabIndex} accessibilityLabel="Listing status" style={styles.tabs} />
+        }>
         <FlatList
-          data={list.data}
+          data={shown}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingTop: top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}
+          contentContainerStyle={{ paddingTop: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}
           refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void Promise.all([list.refetch(), orders.refetch()])} />}
           ListHeaderComponent={<AppText variant="small" tone="muted">Listings you added to the business directory. Our team reviews each one before it goes live.</AppText>}
-          ListEmptyComponent={<EmptyState icon="storefront-outline" title="No listings yet" note="Add your shop, salon, school or service so people in Epe can find it." actionLabel="Add your business" onAction={() => router.push("/business/submit" as Href)} />}
+          ListEmptyComponent={tab !== "all" && list.data?.length ? <EmptyState icon="file-tray-outline" title="Nothing here" note="No listing is in this stage right now. Swipe to see the others." /> : <EmptyState icon="storefront-outline" title="No listings yet" note="Add your shop, salon, school or service so people in Epe can find it." actionLabel="Add your business" onAction={() => router.push("/business/submit" as Href)} />}
           ListFooterComponent={list.data?.length ? <Button label="Add another business" variant="secondary" icon="add" onPress={() => router.push("/business/submit" as Href)} /> : undefined}
           renderItem={({ item }) => <ListingCard business={item} order={latestOrder(item.id)} onRenew={() => setRenewing(item)} onEdit={() => setEditing(item)} onOpen={item.slug ? () => router.push(`/business/${item.slug}` as Href) : undefined} />}
         />
+        </SubTabSwipe>
       )}
       {renewing ? <RenewSheet business={renewing} onClose={() => setRenewing(null)} /> : null}
       {editing ? <ResubmitSheet business={editing} accessToken={session.access_token} onClose={() => setEditing(null)} /> : null}
     </View>
   );
 }
+
+/** Owners can edit these; edits to a live listing are approved automatically. */
+const EDITABLE = new Set(["published", "submitted", "reviewing", "delisted"]);
 
 function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: MyBusiness; order: Order | null; onEdit: () => void; onOpen?: () => void; onRenew: () => void }) {
   const status = statusLabel(business.status);
@@ -129,7 +147,7 @@ function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: M
           }}
         />
       ) : null}
-      {declined ? <Button label="Edit and send again" icon="create-outline" onPress={onEdit} /> : null}
+      {declined ? <Button label="Edit and send again" icon="create-outline" onPress={onEdit} /> : EDITABLE.has(business.status) ? <Button label="Edit listing" variant="secondary" icon="create-outline" onPress={onEdit} /> : null}
       {business.status === "published" && onOpen ? <Button label="View listing" variant="ghost" icon="open-outline" onPress={onOpen} /> : null}
     </View>
   );
@@ -183,6 +201,8 @@ const FIELDS: { key: Exclude<ResubmitKey, "category_id">; label: string; max: nu
 
 function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusiness; accessToken: string; onClose: () => void }) {
   const client = useQueryClient();
+  const declined = business.status === "rejected";
+  const live = business.status === "published";
   const [draft, setDraft] = useState<ResubmitDraft>(() => draftFrom(business));
   const [errors, setErrors] = useState<Partial<Record<ResubmitKey, string>>>({});
   const categories = useQuery({ queryKey: ["business-submit-categories"], queryFn: fetchSubmitCategories, staleTime: 3_600_000 });
@@ -208,7 +228,12 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
   };
 
   return (
-    <Sheet visible onClose={onClose} title="Edit and send again" subtitle={business.review_note ? `Reviewer: ${business.review_note}` : "Fix the details, then send it back for review."}>
+    <Sheet
+      visible
+      onClose={onClose}
+      title={declined ? "Edit and send again" : "Edit listing"}
+      subtitle={declined ? (business.review_note ? `Reviewer: ${business.review_note}` : "Fix the details, then send it back for review.") : live ? "Changes to a live listing are approved automatically and show straight away." : "Update the details while it waits for review."}
+    >
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           {FIELDS.slice(0, 1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
@@ -221,8 +246,8 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
           </View>
           {errors.category_id ? <AppText variant="caption" tone="danger">{errors.category_id}</AppText> : null}
           {FIELDS.slice(1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
-          <AppText variant="caption">Opening hours and the logo stay as they were. Sending it again puts the listing back in the review queue.</AppText>
-          <Button label="Send for review" icon="send" loading={send.isPending} onPress={submit} />
+          <AppText variant="caption">{declined ? "Opening hours and the logo stay as they were. Sending it again puts the listing back in the review queue." : "Opening hours and the logo stay as they were."}</AppText>
+          <Button label={declined ? "Send for review" : "Save changes"} icon={declined ? "send" : "checkmark"} loading={send.isPending} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Sheet>
@@ -245,6 +270,7 @@ function Field({ field, value, error, onChange }: { field: (typeof FIELDS)[numbe
 }
 
 const styles = StyleSheet.create({
+  tabs: { paddingHorizontal: spacing.lg },
   screen: { flex: 1, backgroundColor: colors.white },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: spacing.lg },
   pad: { paddingHorizontal: spacing.lg, gap: spacing.md },

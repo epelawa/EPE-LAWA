@@ -20,14 +20,15 @@ import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
 import { publicMediaUrl } from "../../src/lib/media";
 import { siteLink } from "../../src/lib/config";
-import { formatDate, relativeTime } from "../../src/lib/dates";
+import { formatDate } from "../../src/lib/dates";
 import { haptic } from "../../src/lib/haptics";
 import { errorMessage } from "../../src/lib/errors";
 import { BLOCKS_QUERY_KEY, blockMember, forgetBlock, rememberBlock, unblockMember } from "../../src/features/community/blocks";
 import {
-  cleanHandle, fetchMemberCard, fetchMemberThreads, MESSAGE_BLOCK_COPY, MESSAGE_POLICIES, openConversation, setMessagePolicy, toggleFollow,
+  cleanHandle, fetchMemberCard, MESSAGE_BLOCK_COPY, MESSAGE_POLICIES, setMessagePolicy, toggleFollow,
   type MemberCard, type MessagePolicy,
 } from "../../src/features/community/social";
+import { openDm } from "../../src/features/chat/api";
 
 function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   const body = <><AppText variant="title" tone="inverse">{value.toLocaleString("en-NG")}</AppText><AppText variant="caption" tone="inverseMuted">{label}</AppText></>;
@@ -37,8 +38,7 @@ function Stat({ value, label, onPress }: { value: number; label: string; onPress
 }
 
 /**
- * A member's public profile: who they are, their Village Square activity, and
- * Follow / Message / Block. The card comes from member_profile_card, which
+ * A member's public profile: who they are, and Follow / Message / Block. The card comes from member_profile_card, which
  * already knows the viewer's relationship and whether a message is allowed.
  */
 export default function MemberScreen() {
@@ -51,7 +51,6 @@ export default function MemberScreen() {
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const key = ["member", handle, userId] as const;
   const card = useQuery({ queryKey: key, queryFn: () => fetchMemberCard(handle), enabled: Boolean(handle), staleTime: 30_000 });
-  const threads = useQuery({ queryKey: ["member-threads", card.data?.user_id], queryFn: () => fetchMemberThreads(card.data!.user_id), enabled: Boolean(card.data?.user_id), staleTime: 60_000 });
   const [busy, setBusy] = useState<string | null>(null);
   const topPad = insets.top + DETAIL_BAR_HEIGHT;
   const intent = `/member/${handle}`;
@@ -69,7 +68,7 @@ export default function MemberScreen() {
       showToast(errorMessage(error), { icon: "alert-circle-outline" });
     },
     onSuccess: (now) => {
-      showToast(now ? "Following. Their new discussions appear in your feed." : "Unfollowed", { icon: now ? "person-add-outline" : "person-remove-outline" });
+      showToast(now ? "Following" : "Unfollowed", { icon: now ? "person-add-outline" : "person-remove-outline" });
       void client.invalidateQueries({ queryKey: key });
     },
   });
@@ -97,8 +96,8 @@ export default function MemberScreen() {
     if (m.message_block && m.message_block !== "self") { showToast(MESSAGE_BLOCK_COPY[m.message_block] ?? "Messages are not available.", { icon: "lock-closed-outline" }); return; }
     setBusy("message");
     try {
-      const id = await openConversation(m.user_id);
-      router.push(`/messages/${id}` as Href);
+      const id = await openDm(m.user_id);
+      router.push(`/chats/${id}` as Href);
     } catch (error) {
       showToast(errorMessage(error), { icon: "alert-circle-outline" });
     } finally {
@@ -138,7 +137,7 @@ export default function MemberScreen() {
       />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
-        refreshControl={<RefreshControl refreshing={card.isRefetching} onRefresh={() => void Promise.all([card.refetch(), threads.refetch()])} progressViewOffset={topPad} />}
+        refreshControl={<RefreshControl refreshing={card.isRefetching} onRefresh={() => void card.refetch()} progressViewOffset={topPad} />}
       >
         <LinearGradient colors={[...gradients.hero]} style={[styles.hero, { paddingTop: topPad + spacing.lg }]}>
           <Avatar name={m.display_name} uri={publicMediaUrl(m.avatar_key)} size={88} />
@@ -155,8 +154,6 @@ export default function MemberScreen() {
           <View style={styles.stats}>
             <Stat value={m.followers} label="Followers" onPress={() => connections("followers")} />
             <Stat value={m.following} label="Following" onPress={() => connections("following")} />
-            <Stat value={m.threads} label="Discussions" />
-            <Stat value={m.answers} label="Answers" />
           </View>
         </LinearGradient>
 
@@ -172,7 +169,7 @@ export default function MemberScreen() {
               ))}
               <View style={styles.actions}>
                 <Button label="Edit profile" icon="create-outline" variant="secondary" onPress={() => router.push("/profile/edit")} />
-                <Button label="Messages" icon="chatbubbles-outline" variant="secondary" onPress={() => router.push("/messages" as Href)} />
+                <Button label="Chats" icon="chatbubbles-outline" variant="secondary" onPress={() => router.navigate("/(tabs)/square" as Href)} />
               </View>
             </View>
           ) : (
@@ -194,18 +191,6 @@ export default function MemberScreen() {
             <AppText variant="caption" style={styles.note}>{MESSAGE_BLOCK_COPY[m.message_block] ?? ""}</AppText>
           ) : null}
 
-          <AppText variant="title" style={styles.section}>Discussions started</AppText>
-          {threads.isLoading ? <SkeletonRow height={64} /> : null}
-          {threads.data && !threads.data.length ? <AppText variant="small" tone="muted">No discussions yet.</AppText> : null}
-          {(threads.data ?? []).map((thread) => (
-            <Pressable key={thread.id} onPress={() => router.push(`/thread/${thread.slug}` as Href)} accessibilityRole="link" style={({ pressed }) => [styles.thread, pressed && styles.pressed]}>
-              <View style={styles.flex}>
-                <AppText variant="subtitle" numberOfLines={2}>{thread.title}</AppText>
-                <AppText variant="caption">{Math.max(0, (thread.post_count ?? 1) - 1)} replies{thread.last_activity_at ? ` · ${relativeTime(thread.last_activity_at)}` : ""}</AppText>
-              </View>
-              {thread.solved_post_id ? <Badge label="Solved" tone="success" icon="checkmark-circle" /> : <Ionicons name="chevron-forward" size={18} color={colors.silver} />}
-            </Pressable>
-          ))}
         </View>
       </ScrollView>
     </View>

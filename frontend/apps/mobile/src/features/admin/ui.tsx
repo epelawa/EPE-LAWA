@@ -3,7 +3,7 @@
  * cards and large touch targets — so it is never confused with the member app, and
  * every admin screen lines up the same way: header, sections, cards, actions.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
 import { ScrollView } from "../../components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -15,10 +15,12 @@ import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
 import { TextField } from "../../components/ui/text-field";
 import { goBack } from "../../components/ui/detail-header";
+import { SubTabSwipe } from "../../components/ui/sub-tab-swipe";
 import { haptic } from "../../lib/haptics";
 import { useAuth } from "../../stores/auth";
 import { can, useAdminMode, type AdminCapability } from "./mode";
-import { adminErrorText } from "./api";
+import { adminErrorText, confirmStepUp } from "./api";
+import { useStepUp } from "./step-up";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "live";
@@ -39,6 +41,57 @@ export function toMemberApp() {
 }
 
 /** Every admin screen: midnight command bar, then sectioned content with pull-to-refresh. */
+/**
+ * Swipe between an admin module's tabs: the main `Segmented` of a screen registers
+ * here (`swipe`), and AdminScreen moves between its options when the content is
+ * swiped left/right. The host is always rendered (no remounts); with nothing
+ * registered the swipe is simply off.
+ */
+type SwipeTarget = { index: number; count: number; dirty: boolean; onChange: (next: number) => void; onEdge?: (dir: -1 | 1) => boolean };
+const SwipeHostContext = createContext<((target: SwipeTarget | null) => void) | null>(null);
+
+function SwipeHost({ children, grow }: { children: ReactNode; grow: boolean }) {
+  const [target, setTarget] = useState<SwipeTarget | null>(null);
+  return (
+    <SwipeHostContext.Provider value={setTarget}>
+      <SubTabSwipe
+        index={target?.index ?? 0}
+        count={target?.count ?? 1}
+        enabled={Boolean(target && target.count > 1)}
+        dirty={target?.dirty ?? false}
+        onEdge={target?.onEdge}
+        onChange={(next) => target?.onChange(next)}
+        grow={grow}
+      >
+        {children}
+      </SubTabSwipe>
+    </SwipeHostContext.Provider>
+  );
+}
+
+/** Let an inner filter row (e.g. status chips) take over the module swipe, handing back at its ends. */
+export function useAdminSwipe(target: { index: number; count: number; onChange: (next: number) => void; dirty?: boolean; onEdge?: (dir: -1 | 1) => boolean } | null): void {
+  const register = useContext(SwipeHostContext);
+  const latest = useRef(target);
+  latest.current = target;
+  const active = Boolean(target);
+  const index = target?.index ?? 0;
+  const count = target?.count ?? 0;
+  const dirty = Boolean(target?.dirty);
+  const hasEdge = Boolean(target?.onEdge);
+  useEffect(() => {
+    if (!register || !active) return;
+    register({
+      index,
+      count,
+      dirty,
+      onChange: (next) => latest.current?.onChange(next),
+      onEdge: hasEdge ? (dir) => latest.current?.onEdge?.(dir) ?? false : undefined,
+    });
+    return () => register(null);
+  }, [register, active, index, count, dirty, hasEdge]);
+}
+
 export function AdminScreen({ title, subtitle, children, onRefresh, home = false, scroll = true, right }: {
   title: string;
   subtitle?: string;
@@ -87,20 +140,22 @@ export function AdminScreen({ title, subtitle, children, onRefresh, home = false
     return (
       <View style={styles.screen}>
         {header}
-        <View style={styles.flex}>{children}</View>
+        <SwipeHost grow><View style={styles.flex}>{children}</View></SwipeHost>
       </View>
     );
   }
   return (
     <View style={styles.screen}>
       {header}
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxxl }]}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.royalSteel} colors={[colors.royalSteel]} /> : undefined}
-      >
-        {children}
-      </ScrollView>
+      <SwipeHost grow>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxxl }]}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.royalSteel} colors={[colors.royalSteel]} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+      </SwipeHost>
     </View>
   );
 }
@@ -143,7 +198,64 @@ export function AdminGate({ capability, children }: { capability?: AdminCapabili
       </View>
     );
   }
-  return <>{children}</>;
+  return <StepUpGate userId={userId}>{children}</StepUpGate>;
+}
+
+/**
+ * Admin mode needs a step-up on top of the ordinary sign-in: the password (or a sign-in
+ * in the last 10 minutes, tried silently first) unlocks it for 12 hours on this phone.
+ */
+function StepUpGate({ userId, children }: { userId: string; children: ReactNode }) {
+  const token = useStepUp((s) => s.tokenFor(userId));
+  const loaded = useStepUp((s) => s.loaded);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [triedSilent, setTriedSilent] = useState(false);
+  useEffect(() => { void useStepUp.getState().load(); }, []);
+  useEffect(() => {
+    if (!loaded || token || triedSilent) return;
+    setTriedSilent(true);
+    // Just signed in? No password needed.
+    void confirmStepUp().catch(() => undefined);
+  }, [loaded, token, triedSilent]);
+  if (token) return <>{children}</>;
+  if (!loaded || !triedSilent) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.royalSteel} />
+      </View>
+    );
+  }
+  const submit = async () => {
+    if (!password) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await confirmStepUp(password);
+      haptic.success();
+      setPassword("");
+    } catch (error) {
+      haptic.error();
+      setMessage(error instanceof Error ? error.message : "Admin mode could not be opened.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.denied}>
+      <View style={styles.deniedIcon}><Ionicons name="shield-checkmark-outline" size={26} color={colors.royalSteel} /></View>
+      <AppText variant="title" style={styles.centerText}>Confirm it's you</AppText>
+      <AppText variant="small" tone="muted" style={styles.centerText}>
+        Enter your password to open admin mode on this phone for 12 hours. Signed in with Google? Sign out and sign in again, then open admin mode within 10 minutes.
+      </AppText>
+      <View style={styles.stepUpField}>
+        <TextField label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={() => void submit()} error={message ?? undefined} />
+      </View>
+      <Button label={busy ? "Checking..." : "Open admin mode"} onPress={() => void submit()} disabled={busy || !password} />
+      <Button label="Back to the member app" variant="ghost" onPress={toMemberApp} />
+    </View>
+  );
 }
 
 export function Section({ title, note, count, children, action }: { title: string; note?: string; count?: number; children: ReactNode; action?: ReactNode }) {
@@ -198,7 +310,18 @@ export function Tile({ icon, label, hint, count, tone = "info", onPress, wide }:
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Array<{ value: T; label: string; count?: number }>; onChange: (value: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange, swipe = false, dirty = false, onEdge }: {
+  value: T;
+  options: Array<{ value: T; label: string; count?: number }>;
+  onChange: (value: T) => void;
+  /** The screen's main tabs: swiping the content left/right moves between them. */
+  swipe?: boolean;
+  /** Unsaved edits on the current tab: a swipe away asks first. */
+  dirty?: boolean;
+  onEdge?: (dir: -1 | 1) => boolean;
+}) {
+  const index = Math.max(0, options.findIndex((option) => option.value === value));
+  useAdminSwipe(swipe ? { index, count: options.length, dirty, onEdge, onChange: (next) => { const option = options[next]; if (option) onChange(option.value); } } : null);
   return (
     <View style={styles.segment} accessibilityRole="tablist">
       {options.map((option) => {
@@ -346,6 +469,7 @@ export const adminStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  stepUpField: { alignSelf: "stretch" },
   roles: { gap: spacing.sm },
   role: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, minHeight: touch.min, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.white },
   roleOn: { borderColor: colors.royalSteel, backgroundColor: colors.mist },

@@ -88,7 +88,7 @@ function ItanAdmin() {
 
   return (
     <AdminScreen title="Itan Ilu Mi" subtitle="The stories of our towns — published by the team only" onRefresh={refresh}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "stories", label: "Stories", count: data.data?.stories.length }, { value: "places", label: "Towns & categories" }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "stories", label: "Stories", count: data.data?.stories.length }, { value: "places", label: "Towns & categories" }]} />
       {data.isLoading ? <Loading /> : data.error ? <Failed error={data.error} onRetry={() => void data.refetch()} /> : tab === "stories" ? (
         <>
           <Card>

@@ -3,6 +3,7 @@ import styles from "./newsroom-list.module.css";
 import NewsroomFilter from "../../../components/newsroom-filter";
 import { createStaffClient } from "../../../lib/supabase";
 import { deleteArticle, publishAllDrafts } from "../../../lib/actions";
+import { BULK_PUBLISH_MAX, bulkPublishToken } from "../../../lib/bulk-publish";
 import { adminHref } from "../../../lib/admin-path";
 import { EmptyPanel, Notice, PageFrame, PageIntro, Panel, StatusBadge, SubmitButton, buttonClassName } from "@epelawa/ui";
 import ConfirmSubmit from "../../../components/confirm-submit";
@@ -23,9 +24,9 @@ type NewsroomArticle = {
 };
 
 /** Admin newsroom — private articles and their current publication state. */
-export default async function NewsroomPage({ searchParams }: { searchParams: Promise<{ state: string; deleted: string; error: string; published?: string; q?: string }> }) {
+export default async function NewsroomPage({ searchParams }: { searchParams: Promise<{ state: string; deleted: string; error: string; published?: string; skipped?: string; q?: string }> }) {
   const supabase = await createStaffClient();
-  const { state: requestedState, deleted, error: errorFlag, published, q } = await searchParams;
+  const { state: requestedState, deleted, error: errorFlag, published, skipped: skippedParam, q } = await searchParams;
   // Search by article ID (short or full) or by headline words.
   const search = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const idRange = search ? articleIdRange(search) : null;
@@ -76,13 +77,16 @@ export default async function NewsroomPage({ searchParams }: { searchParams: Pro
   }
 
   const articles = (data ?? []) as unknown as NewsroomArticle[];
-  const pendingPublish = canDelete
+  // Exactly the drafts on this screen (current filter and search), pinned to the
+  // revision and version shown: the action publishes these and nothing else.
+  const publishTargets = canDelete
     ? articles.filter((article) =>
         article.current_version_id &&
         article.published_version_id !== article.current_version_id &&
         (article.current_version?.state ?? "") !== "rejected"
-      ).length
-    : 0;
+      ).slice(0, BULK_PUBLISH_MAX)
+    : [];
+  const pendingPublish = publishTargets.length;
   // The upload form sits beside the article list (stacked on phones) — no popup.
   const uploadAction = canCompose
     ? <a href="#upload-article" className={buttonClassName("primary")}>Upload an article</a>
@@ -91,11 +95,14 @@ export default async function NewsroomPage({ searchParams }: { searchParams: Pro
     <>
       {canDelete && pendingPublish > 0 ? (
         <form action={publishAllDrafts}>
+          {publishTargets.map((article) => (
+            <input key={article.id} type="hidden" name="target" value={bulkPublishToken(article.id, article.revision, article.current_version_id!)} />
+          ))}
           <ConfirmSubmit
             className={buttonClassName("primary")}
-            message={`Publish all ${pendingPublish} draft${pendingPublish === 1 ? "" : "s"} to the public site at once?`}
+            message={`Publish the ${pendingPublish} draft${pendingPublish === 1 ? "" : "s"} listed here to the public site at once? Drafts not in this list, and any changed since this page loaded, stay private.`}
           >
-            Publish all drafts ({pendingPublish})
+            {state || search ? `Publish these drafts (${pendingPublish})` : `Publish all drafts (${pendingPublish})`}
           </ConfirmSubmit>
         </form>
       ) : null}
@@ -108,6 +115,8 @@ export default async function NewsroomPage({ searchParams }: { searchParams: Pro
       {deleted ? <Notice tone="neutral" role="status">The story and all its records were permanently deleted.</Notice> : null}
       {published !== undefined && /^\d{1,4}$/.test(published) ? <Notice tone="success" role="status">{Number(published)} article{published === "1" ? "" : "s"} published to the public site.</Notice> : null}
       {errorFlag === "publish_denied" ? <Notice tone="danger" role="alert">You do not have permission to publish articles.</Notice> : null}
+      {errorFlag === "publish_stale" ? <Notice tone="warning" role="alert">Nothing was published: the list was empty or out of date. Check the drafts below and try again.</Notice> : null}
+      {published !== undefined && /^\d{1,4}$/.test(published) && /^\d{1,4}$/.test(String(skippedParam ?? "")) && Number(skippedParam) > 0 ? <Notice tone="warning" role="status">{Number(skippedParam)} draft{skippedParam === "1" ? " was" : "s were"} changed by someone else after you confirmed, so {skippedParam === "1" ? "it stays" : "they stay"} private. Review and publish {skippedParam === "1" ? "it" : "them"} again.</Notice> : null}
       {errorFlag === "publish" ? <Notice tone="danger" role="alert">The articles could not be loaded for publishing. Try again in a moment.</Notice> : null}
       {errorFlag === "delete_confirmation" ? <Notice tone="warning" role="alert">Tick the confirm box before a story can be deleted.</Notice> : null}
       {errorFlag === "delete" ? <Notice tone="danger" role="alert">The story could not be deleted. Check your access and try again.</Notice> : null}

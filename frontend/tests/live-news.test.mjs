@@ -26,7 +26,9 @@ test("live core: ticker rows are cleaned and links map to app routes", () => {
   assert.equal(lines[1].url, null);
   assert.equal(lines[1].tone, "breaking");
   assert.equal(tickerRoute("/news/road-closed"), "/article/road-closed");
-  assert.equal(tickerRoute("/forum/thread/hello"), "/thread/hello");
+  // The forum was replaced by Square chats: old forum links open the chat hub.
+  assert.equal(tickerRoute("/forum/thread/hello"), "/(tabs)/square");
+  assert.equal(tickerRoute("/chats/0b7c6f2e-3a41-4c55-9e0d-1f2a3b4c5d6e"), "/chats/0b7c6f2e-3a41-4c55-9e0d-1f2a3b4c5d6e");
   assert.equal(tickerRoute("/live"), "/live");
   assert.equal(tickerRoute("/about"), null);
 });

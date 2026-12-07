@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useGestures } from "../src/features/gestures/store";
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -11,13 +12,15 @@ import { Avatar } from "../src/components/ui/avatar";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
+import { useTabContentPadding } from "../src/components/ui/tab-bar";
 import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores/auth";
-import { useNotificationStore } from "../src/features/notifications/store";
+import { pushActive, useNotificationStore } from "../src/features/notifications/store";
+import { useUnreadAdminCount, useUnreadCount } from "../src/features/notifications/unread";
+import { CountBadge } from "../src/components/ui/count-badge";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
 import { signOutEverywhere } from "../src/features/auth/account";
 import { forgetSavedLogin } from "../src/features/auth/remember";
 import { TEXT_SCALES, textScaleLabel, useLibrary } from "../src/features/library/store";
-import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
 import { openInApp } from "../src/lib/browser";
 import { haptic } from "../src/lib/haptics";
@@ -99,6 +102,12 @@ const toggleColors = { trackColor: { true: colors.cobalt, false: colors.hairline
  * card instead of a profile and still keep their on-phone library.
  */
 export default function AccountScreen() {
+  return <AccountView />;
+}
+
+/** Profile and settings; also the "Me" section of the bottom bar (`asTab`: no back arrow, clears the dock). */
+export function AccountView({ asTab = false }: { asTab?: boolean }) {
+  const tabPadding = useTabContentPadding();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const session = useAuth((s) => s.session);
@@ -115,12 +124,18 @@ export default function AccountScreen() {
     if (userId) void useAdminMode.getState().check(userId, { force: true });
   }, [userId]));
   const notifications = useNotificationStore();
+  const unread = useUnreadCount();
+  const adminUnread = useUnreadAdminCount(adminAccess === "yes");
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const dataSaver = usePrefs((s) => s.dataSaver);
   const setDataSaver = usePrefs((s) => s.setDataSaver);
   const saverNow = useDataSaverEnabled();
+  const swipeSections = useGestures((g) => g.sections);
+  const swipeTabs = useGestures((g) => g.subTabs);
+  const swipeHaptics = useGestures((g) => g.haptics);
+  const setGesture = useGestures((g) => g.set);
   const [readingDays, setReadingDays] = useState<string[]>([]);
   const [cacheBytes, setCacheBytes] = useState(0);
   useEffect(() => {
@@ -207,8 +222,8 @@ export default function AccountScreen() {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title="Account" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}>
+      <DetailHeader title={asTab ? "Me" : "Account"} back={!asTab} />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT, paddingBottom: asTab ? tabPadding : insets.bottom + spacing.xxl }}>
         <View style={styles.pad}>
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
@@ -264,7 +279,7 @@ export default function AccountScreen() {
 
         {session && adminAccess === "yes" ? (
           <Group label="Admin">
-            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" onPress={() => router.push("/admin")} />
+            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" right={adminUnread > 0 ? <CountBadge count={adminUnread} /> : undefined} onPress={() => router.push("/admin")} />
             <Row
               icon="swap-horizontal-outline"
               label="Open in admin mode"
@@ -277,8 +292,9 @@ export default function AccountScreen() {
         {session ? (
           <Group label="Village Square">
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
-            <Row icon="chatbubbles-outline" label="Messages" note="Private conversations with other members" onPress={() => router.push("/messages" as Href)} />
-            <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" onPress={() => router.push("/notifications" as Href)} />
+            <Row icon="chatbubbles-outline" label="Chats" note="Your chats and groups in the Village Square" onPress={() => router.navigate("/(tabs)/square" as Href)} />
+            <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats" onPress={() => router.push("/chat-devices" as Href)} />
+            <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" right={unread > 0 ? <CountBadge count={unread} /> : undefined} onPress={() => router.push("/notifications" as Href)} />
             <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
           </Group>
         ) : null}
@@ -333,6 +349,31 @@ export default function AccountScreen() {
           </View>
         </Group>
 
+        <Group label="Navigation">
+          <Row icon="apps-outline" label="Customize the bottom bar" note="Choose which sections sit in the bar and which go in More" onPress={() => router.push("/settings-navigation" as Href)} />
+        </Group>
+
+        <Group label="Gestures">
+          <Row
+            icon="swap-horizontal-outline"
+            label="Swipe between sections"
+            note="Swipe left or right to move between the sections, in the order of your bottom bar"
+            right={<Switch value={swipeSections} onValueChange={(v) => { haptic.select(); setGesture("sections", v); }} {...toggleColors} accessibilityLabel="Swipe between sections" />}
+          />
+          <Row
+            icon="albums-outline"
+            label="Swipe between tabs inside sections"
+            note="Move between tabs and filters, like news sections or listing stages, with a swipe"
+            right={<Switch value={swipeTabs} onValueChange={(v) => { haptic.select(); setGesture("subTabs", v); }} {...toggleColors} accessibilityLabel="Swipe between tabs inside sections" />}
+          />
+          <Row
+            icon="pulse-outline"
+            label="Haptic feedback on swipe"
+            note="A light tick when a swipe lands on a new page"
+            right={<Switch value={swipeHaptics} onValueChange={(v) => { if (v) haptic.select(); setGesture("haptics", v); }} {...toggleColors} accessibilityLabel="Haptic feedback on swipe" />}
+          />
+        </Group>
+
         <Group label="Data and storage">
           <Row
             icon="cellular-outline"
@@ -354,7 +395,7 @@ export default function AccountScreen() {
           <Row
             icon="notifications-outline"
             label="Push notifications"
-            note={notifications.enabled ? "On for this phone" : "Off"}
+            note={pushActive(notifications) ? "On for this phone" : notifications.enabled ? "Blocked in your phone settings" : "Off"}
             right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} {...toggleColors} accessibilityLabel="Push notifications" />}
           />
           {/* Topics only mean something while push is on: show them off and greyed until it is (the saved choice is kept). */}
