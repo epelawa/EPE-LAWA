@@ -137,7 +137,7 @@ export default function HomeScreen() {
           <View style={styles.flex} />
           <IconButton icon={pushEnabled ? "notifications" : "notifications-outline"} label="Notifications" tone="glass" dot={!pushEnabled} onPress={openNotifications} />
           <Pressable
-            onPress={() => router.push(session ? "/account" : "/auth/sign-in")}
+            onPress={() => router.push(session ? "/(tabs)/me" : "/auth/sign-in")}
             accessibilityRole="button"
             accessibilityLabel={session ? "Your account" : "Sign in"}
             style={styles.avatarButton}

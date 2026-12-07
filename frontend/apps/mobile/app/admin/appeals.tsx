@@ -48,7 +48,7 @@ function Appeals() {
   const rows = list.data?.rows ?? [];
   return (
     <AdminScreen title="Appeals" subtitle="Second looks at bans and removals" onRefresh={() => list.refetch()}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "open", label: "Waiting" }, { value: "decided", label: "Decided" }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "open", label: "Waiting" }, { value: "decided", label: "Decided" }]} />
       {list.isLoading ? <Loading /> : list.error ? <Failed error={list.error} onRetry={() => void list.refetch()} /> : (
         <Section title={tab === "open" ? "Waiting for a decision" : "Recently decided"} note={tab === "open" ? "Oldest first. Your note is shown to the member." : undefined} count={rows.length}>
           {!rows.length ? <Empty title={tab === "open" ? "No appeals waiting" : "Nothing decided yet"} /> : null}

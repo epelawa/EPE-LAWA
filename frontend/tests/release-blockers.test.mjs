@@ -42,7 +42,10 @@ test("avatars are server-owned: profiles point only at, and the server deletes o
   const sql = read("backend/supabase/migrations/20270114094000_member_avatar_ownership.sql");
   assert.match(sql, /revoke all on public\.member_avatar_objects from public, anon, authenticated/);
   assert.match(sql, /before insert or update of avatar_key on public\.profiles/);
-  assert.match(sql, /o\.key = new\.avatar_key and o\.user_id = new\.user_id/);
+  assert.match(sql, /select o\.user_id into v_owner from public\.member_avatar_objects o where o\.key = new\.avatar_key/);
+  assert.match(sql, /if v_owner is distinct from new\.user_id then\s+raise exception using errcode = '42501', message = 'avatar_not_owned'/);
+  // Claim-on-first-use only for fresh, unregistered upload keys (the deployed uploader shape).
+  assert.match(sql, /\^media\/avatars\/\[0-9\]\{4\}\//);
   const helper = read("frontend/apps/main/lib/avatar-ownership.ts");
   assert.match(helper, /user_id !== userId\) return false/);
   assert.doesNotMatch(read("frontend/apps/main/app/api/auth/mobile/route.ts"), /deleteMediaObject\(avatarKey\)/);
@@ -50,4 +53,51 @@ test("avatars are server-owned: profiles point only at, and the server deletes o
   assert.doesNotMatch(avatar, /deleteMediaObject\(previous\)/);
   assert.match(avatar, /registerAvatar\(userId, stored\.key\)/);
   assert.match(read("frontend/apps/main/app/dashboard/actions.ts"), /registerAvatar\(user\.id, stored\.key\)/);
+});
+
+const mobile = (path) => read(`frontend/apps/mobile/${path}`);
+
+test("swipe navigation: sections in bar order, sub-tabs hand over at the ends, conflicts locked, settings per device", () => {
+  const layout = mobile("app/(tabs)/_layout.tsx");
+  const order = ["home", "news", "square", "itan", "discover", "radio", "me"].map((name) => layout.indexOf(`name="${name}"`));
+  assert.ok(order.every((at) => at > 0), "all seven sections are pager screens");
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "sections follow the bar order");
+  assert.match(layout, /from "expo-router\/js-top-tabs"/);
+  assert.match(layout, /swipeEnabled: swipe/);
+  assert.match(layout, /const swipe = enabled && free && !keyboard && !journey/);
+  assert.match(layout, /animationEnabled: !reduce/);
+  assert.match(layout, /name="home" options=\{\{ title: "Home", lazy: false \}\}/);
+
+  const store = mobile("src/features/gestures/store.ts");
+  assert.match(store, /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true, subTabs: true, haptics: true \}/);
+  assert.match(store, /gesture-prefs\.v1/);
+  assert.match(store, /export function useSectionSwipeLock/);
+  assert.match(store, /if \(useGestures\.getState\(\)\.haptics\) haptic\.select\(\)/);
+
+  const swipe = mobile("src/components/ui/sub-tab-swipe.tsx");
+  assert.match(swipe, /SNAP_FRACTION = 0\.3/);
+  assert.match(swipe, /\.failOffsetY\(\[-FAIL_Y, FAIL_Y\]\)/, "vertical gestures always scroll");
+  assert.match(swipe, /hitSlop\(\{ left: -EDGE_MARGIN, right: -EDGE_MARGIN \}\)/, "the system back edge is left alone");
+  assert.match(swipe, /goToNeighbourSection\(step\)/);
+  assert.match(swipe, /Leave without saving\?/);
+  assert.match(swipe, /!keyboard/);
+
+  for (const screen of ["news", "itan", "discover"]) {
+    assert.match(mobile(`app/(tabs)/${screen}/index.tsx`), /<SubTabSwipe section /, `${screen} sub-tabs swipe`);
+  }
+  assert.match(mobile("app/my-businesses.tsx"), /<SubTabSwipe index=\{tabIndex\} count=\{MY_LISTING_TABS\.length\}/);
+  assert.match(mobile("app/notifications.tsx"), /<SubTabSwipe /);
+  assert.match(mobile("app/admin/listings.tsx"), /useAdminSwipe\(\{\s+index: statusIndex/);
+  assert.match(mobile("app/admin/radio.tsx"), /<Segmented swipe dirty=\{Boolean\(editing\)\}/);
+
+  assert.match(mobile("src/features/listings/gallery.tsx"), /useSectionSwipeLock\("viewer", start !== null\)/);
+  assert.match(mobile("src/features/map-ai/map-view.tsx"), /useSectionSwipeLock\("map"\)/);
+  assert.match(mobile("src/features/live/live-player.tsx"), /onFullscreenEnter=\{\(\) => useGestures\.getState\(\)\.lock\("video"\)\}/);
+  assert.match(mobile("src/components/content/sponsored-carousel.tsx"), /railTouch\(true\)/);
+  assert.match(mobile("src/components/ui/scroll.tsx"), /railTouch\(true\)/);
+
+  const account = mobile("app/account.tsx");
+  for (const label of ["Swipe between sections", "Swipe between tabs inside sections", "Haptic feedback on swipe"]) assert.match(account, new RegExp(`label="${label}"`));
+  assert.match(mobile("app/_layout.tsx"), /<GestureHandlerRootView style=\{styles\.flex\}>/);
+  assert.match(mobile("src/components/ui/tab-bar.tsx"), /position\.interpolate/);
 });

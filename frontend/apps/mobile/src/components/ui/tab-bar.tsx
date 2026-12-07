@@ -3,18 +3,17 @@ import { Animated, Platform, Pressable, StyleSheet, View, useWindowDimensions, t
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
-import type { Tabs } from "expo-router";
+import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { AppText, useEffectiveTextScale } from "./text";
 import { useRadioStore } from "../../features/radio/store";
-import { router } from "expo-router";
+import { useGestures } from "../../features/gestures/store";
 import { Avatar } from "./avatar";
 import { memberAvatarUrl, memberName, useAuth } from "../../stores/auth";
 import { haptic } from "../../lib/haptics";
 import { GlassFill, useReduceTransparency } from "./glass";
 
-export type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
+export type BottomTabBarProps = MaterialTopTabBarProps;
 
 /** Height of the floating bar itself (without the safe-area gap). */
 export const TAB_BAR_HEIGHT = 64;
@@ -26,6 +25,7 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   discover: ["compass", "compass-outline"],
   radio: ["radio", "radio-outline"],
   itan: ["book", "book-outline"],
+  me: ["person-circle", "person-circle-outline"],
 };
 
 /** The raised centre button (Itan Ilu Mi): its own warm colour so it stands out on the navy dock. */
@@ -64,7 +64,7 @@ function TabIcon({ focused, on, off }: { focused: boolean; on: keyof typeof Ioni
  * Floating navy dock with a sliding highlight behind the active tab. Labels
  * stay visible (no guessing what an icon means) and every target is ≥ 48 dp.
  */
-export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, emitter, navigateToTab, position }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const landscape = window.width > window.height;
@@ -74,14 +74,24 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   // Real blur on iOS. On Android the dock lives inside the blur source (the app content),
   // so it keeps its solid tint there — same look, no per-frame cost on low-end phones.
   const iosGlass = Platform.OS === "ios" && !reduceTransparency;
-  const slide = useRef(new Animated.Value(state.index)).current;
-  // Six tabs (Itan Ilu Mi in the middle) plus the profile button ("Me") at the end.
-  const count = state.routes.length + 1;
-  const centerFocused = tabKey(state.routes[state.index]?.name ?? "") === CENTER_TAB;
+  // Seven sections (Itan Ilu Mi raised in the middle, Me last). The highlight is driven by
+  // the pager position, so it slides with the finger during a section swipe.
+  const count = state.routes.length;
+  const centerIndex = state.routes.findIndex((route) => tabKey(route.name) === CENTER_TAB);
+  const routeKeys = state.routes.map((route) => route.key);
+  const currentIndex = state.index;
 
+  // Sub-tab swipes past the first/last tab continue here (no wrap-around).
   useEffect(() => {
-    Animated.spring(slide, { toValue: state.index, useNativeDriver: true, friction: 9, tension: 90 }).start();
-  }, [state.index, slide]);
+    useGestures.getState().setNavigator((direction) => {
+      const target = currentIndex + direction;
+      const key = routeKeys[target];
+      if (!key) return false;
+      navigateToTab(key);
+      return true;
+    });
+    return () => useGestures.getState().setNavigator(null);
+  }, [currentIndex, routeKeys.join("|"), navigateToTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const slot = width > 0 ? (width - spacing.xs * 2) / count : 0;
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
@@ -93,11 +103,16 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     <View pointerEvents="box-none" style={[styles.wrap, landscape && styles.wrapLandscape, { paddingBottom: Math.max(insets.bottom, landscape ? spacing.xs : spacing.sm) }]}>
       <View style={[styles.bar, landscape && styles.barLandscape, iosGlass && styles.barGlass]} onLayout={onLayout} accessibilityRole="tablist">
         {iosGlass ? <GlassFill /> : null}
-        {slot > 0 && !centerFocused ? (
+        {slot > 0 ? (
           <Animated.View
             style={[
               styles.highlight,
-              { width: slot, transform: [{ translateX: Animated.multiply(slide, slot) }] },
+              {
+                width: slot,
+                // Fades out over the raised centre button, which glows instead.
+                opacity: centerIndex >= 0 ? position.interpolate({ inputRange: [centerIndex - 1, centerIndex - 0.5, centerIndex, centerIndex + 0.5, centerIndex + 1], outputRange: [1, 0.4, 0, 0.4, 1], extrapolate: "clamp" }) : 1,
+                transform: [{ translateX: position.interpolate({ inputRange: [0, Math.max(1, count - 1)], outputRange: [0, slot * Math.max(1, count - 1)], extrapolate: "clamp" }) }],
+              },
             ]}
           />
         ) : null}
@@ -116,6 +131,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           };
           if (key === CENTER_TAB) {
             return <CenterTab key={route.key} focused={focused} label={label} showLabel={showLabels} labelSize={labelSize} onPress={onPress} />;
+          }
+          if (key === "me") {
+            return <ProfileTab key={route.key} focused={focused} showLabel={showLabels} labelSize={labelSize} onPress={onPress} />;
           }
           return (
             <Pressable
@@ -136,7 +154,6 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             </Pressable>
           );
         })}
-        <ProfileTab showLabel={showLabels} labelSize={labelSize} />
       </View>
     </View>
   );
@@ -172,19 +189,17 @@ function CenterTab({ focused, label, showLabel, labelSize, onPress }: { focused:
   );
 }
 
-/** Last dock item: the member's photo (or a person icon for guests) → Settings. */
-function ProfileTab({ showLabel, labelSize }: { showLabel: boolean; labelSize: number }) {
+/** Last section ("Me"): the member's photo (or a person icon for guests); profile and settings. */
+function ProfileTab({ focused, showLabel, labelSize, onPress }: { focused: boolean; showLabel: boolean; labelSize: number; onPress: () => void }) {
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
   const uri = memberAvatarUrl(session, profile);
   return (
     <Pressable
-      onPress={() => {
-        haptic.select();
-        router.push("/account");
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={session ? "Your profile and settings" : "Settings and sign in"}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={session ? "Me: your profile and settings" : "Me: settings and sign in"}
       style={({ pressed }) => [styles.item, pressed && { opacity: 0.75 }]}
     >
       {session ? (
@@ -192,10 +207,10 @@ function ProfileTab({ showLabel, labelSize }: { showLabel: boolean; labelSize: n
           <Avatar name={memberName(session, profile)} uri={uri} size={24} />
         </View>
       ) : (
-        <Ionicons name="person-circle-outline" size={23} color={colors.silver} />
+        <Ionicons name={focused ? "person-circle" : "person-circle-outline"} size={23} color={focused ? colors.white : colors.silver} />
       )}
       {showLabel ? (
-        <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: labelSize, lineHeight: labelSize + 3, color: colors.silver }]}>
+        <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: labelSize, lineHeight: labelSize + 3, color: focused ? colors.white : colors.silver }]}>
           Me
         </AppText>
       ) : null}

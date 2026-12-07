@@ -50,7 +50,7 @@ function Moderation() {
 
   return (
     <AdminScreen title="Moderation" subtitle="Keep the Square and comments safe" onRefresh={() => Promise.all([reports.refetch(), comments.refetch()])}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "square", label: "Square reports", count: open }, { value: "comments", label: "Comments" }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "square", label: "Square reports", count: open }, { value: "comments", label: "Comments" }]} />
       {tab === "square" ? (
         reports.isLoading ? <Loading /> : reports.error ? <Failed error={reports.error} onRetry={() => void reports.refetch()} /> : (
           <Section title="Waiting for a decision" note="Oldest first. Hiding removes the post from the Square for everyone." count={open}>

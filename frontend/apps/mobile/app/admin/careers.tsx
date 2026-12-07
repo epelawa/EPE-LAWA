@@ -46,7 +46,7 @@ function Careers() {
   const waiting = (data.data?.applications ?? []).filter((a) => a.status === "received" || a.status === "reviewing").length;
   return (
     <AdminScreen title="Careers" subtitle="Jobs and applications" onRefresh={() => data.refetch()}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "jobs", label: "Jobs", count: jobs.length }, { value: "applications", label: "Applications", count: waiting }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "jobs", label: "Jobs", count: jobs.length }, { value: "applications", label: "Applications", count: waiting }]} />
       {data.isLoading ? <Loading /> : data.error ? <Failed error={data.error} onRetry={() => void data.refetch()} /> : tab === "jobs" ? (
         <Section title="Job posts" action={<Button label="Add" size="sm" icon="add" onPress={() => setEditing("new")} />}>
           {editing === "new" ? <JobForm onClose={() => setEditing(null)} /> : null}

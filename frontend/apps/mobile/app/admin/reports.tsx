@@ -57,7 +57,7 @@ function Reports() {
 
   return (
     <AdminScreen title="Reader reports" subtitle="Corrections and map suggestions from readers" onRefresh={() => Promise.all([stories ? corrections.refetch() : null, map ? suggestions.refetch() : null])}>
-      {tabs.length > 1 ? <Segmented value={tab} onChange={setTab} options={tabs} /> : null}
+      {tabs.length > 1 ? <Segmented swipe value={tab} onChange={setTab} options={tabs} /> : null}
       {tab === "stories" && stories ? (
         corrections.isLoading ? <Loading /> : corrections.error ? <Failed error={corrections.error} onRetry={() => void corrections.refetch()} /> : (
           <Section title="Story corrections" note="Tap Edit story to fix it here, then mark the report resolved." count={corrections.data?.length ?? 0}>

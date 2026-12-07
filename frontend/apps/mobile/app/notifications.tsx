@@ -3,6 +3,7 @@
  * Notifications tab) and, on the second tab, which kinds of update appear here
  * and which also buzz the phone. Tapping an item marks it read and opens it.
  */
+import { SubTabSwipe } from "../src/components/ui/sub-tab-swipe";
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -52,7 +53,10 @@ export default function NotificationsScreen() {
         <Chip label="Inbox" role="tab" selected={tab === "inbox"} onPress={() => setTab("inbox")} icon="file-tray-outline" />
         <Chip label="What you get" role="tab" selected={tab === "settings"} onPress={() => setTab("settings")} icon="options-outline" />
       </View>
-      {tab === "inbox" ? <Inbox userId={session.user.id} bottom={insets.bottom} /> : <Settings userId={session.user.id} bottom={insets.bottom} />}
+      {/* Inbox <-> What you get by swipe as well as by tap. */}
+      <SubTabSwipe index={tab === "inbox" ? 0 : 1} count={2} onChange={(next) => setTab(next === 0 ? "inbox" : "settings")}>
+        {tab === "inbox" ? <Inbox userId={session.user.id} bottom={insets.bottom} /> : <Settings userId={session.user.id} bottom={insets.bottom} />}
+      </SubTabSwipe>
     </View>
   );
 }

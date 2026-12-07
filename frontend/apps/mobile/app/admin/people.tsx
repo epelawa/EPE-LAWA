@@ -50,7 +50,7 @@ function People() {
 
   return (
     <AdminScreen title="Who is Who" subtitle="Notable people of Epe" onRefresh={() => Promise.all([people.refetch(), corrections.refetch()])} right={<Button label="Add" size="sm" variant="inverse" icon="add" onPress={() => router.push("/admin/person" as never)} />}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "records", label: "People", count: people.data?.length }, { value: "corrections", label: "Corrections", count: corrections.data?.length }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "records", label: "People", count: people.data?.length }, { value: "corrections", label: "Corrections", count: corrections.data?.length }]} />
       {tab === "records" ? (
         people.isLoading ? <Loading /> : people.error ? <Failed error={people.error} onRetry={() => void people.refetch()} /> : (
           <Section title="Records" count={rows.length}>

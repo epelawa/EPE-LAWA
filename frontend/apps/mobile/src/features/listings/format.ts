@@ -165,3 +165,24 @@ export function toCsv(rows: Array<Record<string, unknown>>, columns: string[]): 
   };
   return [columns.join(","), ...rows.map((row) => columns.map((column) => cell(row[column])).join(","))].join("\n");
 }
+
+/** Owner "My Listings" tabs (swipe or tap between them). */
+export const MY_LISTING_TABS = [
+  { key: "all", label: "All" },
+  { key: "review", label: "In review" },
+  { key: "payment", label: "Payment" },
+  { key: "live", label: "Live" },
+  { key: "changes", label: "Needs changes" },
+  { key: "ended", label: "Ended" },
+] as const;
+export type MyListingTab = (typeof MY_LISTING_TABS)[number]["key"];
+
+/** Which My Listings tab a listing belongs to, from its directory status and latest order. */
+export function listingLifecycle(businessStatus: string, orderStatus: string | null | undefined): Exclude<MyListingTab, "all"> {
+  if (businessStatus === "rejected" || orderStatus === "changes_requested" || orderStatus === "rejected") return "changes";
+  if (orderStatus === "expired" || orderStatus === "cancelled" || businessStatus === "archived") return "ended";
+  if (orderStatus === "live" || orderStatus === "expiring_soon" || orderStatus === "scheduled" || orderStatus === "paused") return "live";
+  if (orderStatus === "awaiting_payment" || orderStatus === "paid" || orderStatus === "in_discussion") return "payment";
+  if (businessStatus === "published" && !orderStatus) return "live";
+  return "review";
+}

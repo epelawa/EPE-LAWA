@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { ScrollView } from "../../../src/components/ui/scroll";
+import { SubTabSwipe, SwipeChipRow } from "../../../src/components/ui/sub-tab-swipe";
 import { colors, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
@@ -35,6 +36,18 @@ export default function ItanScreen() {
   const lead = !savedOnly && !townId && !categoryId ? list.filter((s) => s.is_pinned || s.is_featured).slice(0, 5) : [];
   const rest = list.filter((s) => !lead.includes(s));
   const railWidth = useRailCardWidth();
+  // Sub-tabs: All, Saved, then each town. Swipe between them; past the ends, on to Square / Discover.
+  const tabs = useMemo(() => [
+    { key: "all", label: "All" },
+    { key: "saved", label: `Saved${bookmarks.length ? ` (${bookmarks.length})` : ""}`, icon: "bookmark-outline" as const },
+    ...(places.data?.towns ?? []).map((town) => ({ key: town.id, label: town.name })),
+  ], [bookmarks.length, places.data?.towns]);
+  const tabIndex = savedOnly ? 1 : townId ? Math.max(0, tabs.findIndex((tab) => tab.key === townId)) : 0;
+  const selectTab = (next: number) => {
+    const key = tabs[next]?.key ?? "all";
+    setSavedOnly(key === "saved");
+    setTownId(key === "all" || key === "saved" ? null : key);
+  };
 
   const header = (
     <View style={styles.headerStack}>
@@ -48,19 +61,16 @@ export default function ItanScreen() {
   );
 
   return (
-    <View style={styles.screen}>
+    <SubTabSwipe section index={tabIndex} count={tabs.length} onChange={selectTab} style={styles.screen} header={
       <PageHeader title="Itan Ilu Mi" subtitle="The stories of our towns, told by EPE LAWA">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" selected={!townId && !savedOnly} onPress={() => { setTownId(null); setSavedOnly(false); }} />
-          <Chip label={`Saved${bookmarks.length ? ` (${bookmarks.length})` : ""}`} icon="bookmark-outline" selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
-          {(places.data?.towns ?? []).map((town) => <Chip key={town.id} label={town.name} selected={townId === town.id && !savedOnly} onPress={() => { setSavedOnly(false); setTownId(townId === town.id ? null : town.id); }} />)}
-        </ScrollView>
+        <SwipeChipRow items={tabs} index={tabIndex} onChange={selectTab} accessibilityLabel="Itan Ilu Mi towns" />
         {!savedOnly && (places.data?.categories ?? []).length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {(places.data?.categories ?? []).map((cat) => <Chip key={cat.id} label={cat.name} selected={categoryId === cat.id} onPress={() => setCategoryId(categoryId === cat.id ? null : cat.id)} />)}
           </ScrollView>
         ) : null}
       </PageHeader>
+      }>
       {source.isPending && !(savedOnly && !bookmarks.length) ? (
         <View style={styles.pad}>{[0, 1, 2].map((i) => <SkeletonRow key={i} />)}</View>
       ) : source.isError ? (
@@ -83,7 +93,7 @@ export default function ItanScreen() {
           renderItem={({ item }) => <View style={columns > 1 ? styles.flex : undefined}><ItanRow story={item} /></View>}
         />
       )}
-    </View>
+    </SubTabSwipe>
   );
 }
 

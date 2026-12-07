@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useGestures } from "../src/features/gestures/store";
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -11,6 +12,7 @@ import { Avatar } from "../src/components/ui/avatar";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
+import { useTabContentPadding } from "../src/components/ui/tab-bar";
 import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores/auth";
 import { useNotificationStore } from "../src/features/notifications/store";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
@@ -99,6 +101,12 @@ const toggleColors = { trackColor: { true: colors.cobalt, false: colors.hairline
  * card instead of a profile and still keep their on-phone library.
  */
 export default function AccountScreen() {
+  return <AccountView />;
+}
+
+/** Profile and settings; also the "Me" section of the bottom bar (`asTab`: no back arrow, clears the dock). */
+export function AccountView({ asTab = false }: { asTab?: boolean }) {
+  const tabPadding = useTabContentPadding();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const session = useAuth((s) => s.session);
@@ -121,6 +129,10 @@ export default function AccountScreen() {
   const dataSaver = usePrefs((s) => s.dataSaver);
   const setDataSaver = usePrefs((s) => s.setDataSaver);
   const saverNow = useDataSaverEnabled();
+  const swipeSections = useGestures((g) => g.sections);
+  const swipeTabs = useGestures((g) => g.subTabs);
+  const swipeHaptics = useGestures((g) => g.haptics);
+  const setGesture = useGestures((g) => g.set);
   const [readingDays, setReadingDays] = useState<string[]>([]);
   const [cacheBytes, setCacheBytes] = useState(0);
   useEffect(() => {
@@ -207,8 +219,8 @@ export default function AccountScreen() {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title="Account" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT, paddingBottom: insets.bottom + spacing.xxl }}>
+      <DetailHeader title={asTab ? "Me" : "Account"} back={!asTab} />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT, paddingBottom: asTab ? tabPadding : insets.bottom + spacing.xxl }}>
         <View style={styles.pad}>
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
@@ -331,6 +343,27 @@ export default function AccountScreen() {
               <AppText variant="caption">Applies to Home, News, Square, Discover, Radio, Itan Ilu Mi, listings, Map, settings and admin. Your phone’s own font size is respected too.</AppText>
             </View>
           </View>
+        </Group>
+
+        <Group label="Gestures">
+          <Row
+            icon="swap-horizontal-outline"
+            label="Swipe between sections"
+            note="Swipe left or right to move between Home, News, Square, Itan Ilu Mi, Discover, Radio and Me"
+            right={<Switch value={swipeSections} onValueChange={(v) => { haptic.select(); setGesture("sections", v); }} {...toggleColors} accessibilityLabel="Swipe between sections" />}
+          />
+          <Row
+            icon="albums-outline"
+            label="Swipe between tabs inside sections"
+            note="Move between tabs and filters, like news sections or listing stages, with a swipe"
+            right={<Switch value={swipeTabs} onValueChange={(v) => { haptic.select(); setGesture("subTabs", v); }} {...toggleColors} accessibilityLabel="Swipe between tabs inside sections" />}
+          />
+          <Row
+            icon="pulse-outline"
+            label="Haptic feedback on swipe"
+            note="A light tick when a swipe lands on a new page"
+            right={<Switch value={swipeHaptics} onValueChange={(v) => { if (v) haptic.select(); setGesture("haptics", v); }} {...toggleColors} accessibilityLabel="Haptic feedback on swipe" />}
+          />
         </Group>
 
         <Group label="Data and storage">

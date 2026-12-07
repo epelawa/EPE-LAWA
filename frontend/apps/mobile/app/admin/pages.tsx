@@ -35,6 +35,8 @@ export default function AdminPages() {
 
 function Pages() {
   const [page, setPage] = useState<PageKey>("about");
+  // Unsaved text or photos on the open page: swiping to another page asks first.
+  const [dirty, setDirty] = useState(false);
   const data = useQuery({
     queryKey: KEY,
     queryFn: () => staffRows<PageRow>(supabase().from("site_pages").select("page,body,photos,revision,updated_at").limit(10) as never),
@@ -42,15 +44,15 @@ function Pages() {
   const row = data.data?.find((r) => r.page === page) ?? null;
   return (
     <AdminScreen title="Site & legal pages" subtitle="About, privacy, terms and guidelines" onRefresh={() => data.refetch()}>
-      <Segmented value={page} onChange={setPage} options={PAGES.map(({ value, label }) => ({ value, label }))} />
+      <Segmented swipe dirty={dirty} value={page} onChange={(next) => { setDirty(false); setPage(next); }} options={PAGES.map(({ value, label }) => ({ value, label }))} />
       {data.isLoading ? <Loading /> : data.error ? <Failed error={data.error} onRetry={() => void data.refetch()} /> : (
-        <PageEditor key={`${page}:${row?.revision ?? 0}`} page={page} row={row} />
+        <PageEditor key={`${page}:${row?.revision ?? 0}`} page={page} row={row} onDirty={setDirty} />
       )}
     </AdminScreen>
   );
 }
 
-function PageEditor({ page, row }: { page: PageKey; row: PageRow | null }) {
+function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null; onDirty: (dirty: boolean) => void }) {
   const info = PAGES.find((p) => p.value === page)!;
   const [body, setBody] = useState(row?.body ?? "");
   const existing = Array.isArray(row?.photos) ? row!.photos : [];
@@ -58,6 +60,8 @@ function PageEditor({ page, row }: { page: PageKey; row: PageRow | null }) {
   const [uploads, setUploads] = useState<Array<{ photo: PickedPhoto | null; alt: string; credit: string }>>(Array.from({ length: NEW_SLOTS }, () => ({ photo: null, alt: "", credit: "" })));
   useEffect(() => { setKeep(existing.map(() => true)); }, [existing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const { run, busy } = useWebAction([KEY]);
+  const dirty = body !== (row?.body ?? "") || uploads.some((u) => u.photo) || keep.some((k) => !k);
+  useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const missingAlt = uploads.some((u) => u.photo && u.alt.trim().length < 3);
 
   const save = async () => {

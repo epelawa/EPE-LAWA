@@ -40,7 +40,7 @@ function History() {
 
   return (
     <AdminScreen title="Ìtàn Ìlú Mi" subtitle="Family and town history sent by readers" onRefresh={() => Promise.all([queue.refetch(), requests.refetch()])}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "queue", label: "Contributions", count: queue.data?.length }, { value: "corrections", label: "Corrections", count: requests.data?.length }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "queue", label: "Contributions", count: queue.data?.length }, { value: "corrections", label: "Corrections", count: requests.data?.length }]} />
       {tab === "queue" ? (
         queue.isLoading ? <Loading /> : queue.error ? <Failed error={queue.error} onRetry={() => void queue.refetch()} /> : (
           <Section title="Waiting for review" count={queue.data?.length ?? 0} note="Publishing shows your edited public text, never the raw submission.">

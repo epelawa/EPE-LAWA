@@ -3,7 +3,7 @@
  * cards and large touch targets — so it is never confused with the member app, and
  * every admin screen lines up the same way: header, sections, cards, actions.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from "react-native";
 import { ScrollView } from "../../components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
@@ -15,6 +15,7 @@ import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
 import { TextField } from "../../components/ui/text-field";
 import { goBack } from "../../components/ui/detail-header";
+import { SubTabSwipe } from "../../components/ui/sub-tab-swipe";
 import { haptic } from "../../lib/haptics";
 import { useAuth } from "../../stores/auth";
 import { can, useAdminMode, type AdminCapability } from "./mode";
@@ -39,6 +40,57 @@ export function toMemberApp() {
 }
 
 /** Every admin screen: midnight command bar, then sectioned content with pull-to-refresh. */
+/**
+ * Swipe between an admin module's tabs: the main `Segmented` of a screen registers
+ * here (`swipe`), and AdminScreen moves between its options when the content is
+ * swiped left/right. The host is always rendered (no remounts); with nothing
+ * registered the swipe is simply off.
+ */
+type SwipeTarget = { index: number; count: number; dirty: boolean; onChange: (next: number) => void; onEdge?: (dir: -1 | 1) => boolean };
+const SwipeHostContext = createContext<((target: SwipeTarget | null) => void) | null>(null);
+
+function SwipeHost({ children, grow }: { children: ReactNode; grow: boolean }) {
+  const [target, setTarget] = useState<SwipeTarget | null>(null);
+  return (
+    <SwipeHostContext.Provider value={setTarget}>
+      <SubTabSwipe
+        index={target?.index ?? 0}
+        count={target?.count ?? 1}
+        enabled={Boolean(target && target.count > 1)}
+        dirty={target?.dirty ?? false}
+        onEdge={target?.onEdge}
+        onChange={(next) => target?.onChange(next)}
+        grow={grow}
+      >
+        {children}
+      </SubTabSwipe>
+    </SwipeHostContext.Provider>
+  );
+}
+
+/** Let an inner filter row (e.g. status chips) take over the module swipe, handing back at its ends. */
+export function useAdminSwipe(target: { index: number; count: number; onChange: (next: number) => void; dirty?: boolean; onEdge?: (dir: -1 | 1) => boolean } | null): void {
+  const register = useContext(SwipeHostContext);
+  const latest = useRef(target);
+  latest.current = target;
+  const active = Boolean(target);
+  const index = target?.index ?? 0;
+  const count = target?.count ?? 0;
+  const dirty = Boolean(target?.dirty);
+  const hasEdge = Boolean(target?.onEdge);
+  useEffect(() => {
+    if (!register || !active) return;
+    register({
+      index,
+      count,
+      dirty,
+      onChange: (next) => latest.current?.onChange(next),
+      onEdge: hasEdge ? (dir) => latest.current?.onEdge?.(dir) ?? false : undefined,
+    });
+    return () => register(null);
+  }, [register, active, index, count, dirty, hasEdge]);
+}
+
 export function AdminScreen({ title, subtitle, children, onRefresh, home = false, scroll = true, right }: {
   title: string;
   subtitle?: string;
@@ -87,20 +139,22 @@ export function AdminScreen({ title, subtitle, children, onRefresh, home = false
     return (
       <View style={styles.screen}>
         {header}
-        <View style={styles.flex}>{children}</View>
+        <SwipeHost grow><View style={styles.flex}>{children}</View></SwipeHost>
       </View>
     );
   }
   return (
     <View style={styles.screen}>
       {header}
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxxl }]}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.royalSteel} colors={[colors.royalSteel]} /> : undefined}
-      >
-        {children}
-      </ScrollView>
+      <SwipeHost grow>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxxl }]}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.royalSteel} colors={[colors.royalSteel]} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+      </SwipeHost>
     </View>
   );
 }
@@ -198,7 +252,18 @@ export function Tile({ icon, label, hint, count, tone = "info", onPress, wide }:
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Array<{ value: T; label: string; count?: number }>; onChange: (value: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange, swipe = false, dirty = false, onEdge }: {
+  value: T;
+  options: Array<{ value: T; label: string; count?: number }>;
+  onChange: (value: T) => void;
+  /** The screen's main tabs: swiping the content left/right moves between them. */
+  swipe?: boolean;
+  /** Unsaved edits on the current tab: a swipe away asks first. */
+  dirty?: boolean;
+  onEdge?: (dir: -1 | 1) => boolean;
+}) {
+  const index = Math.max(0, options.findIndex((option) => option.value === value));
+  useAdminSwipe(swipe ? { index, count: options.length, dirty, onEdge, onChange: (next) => { const option = options[next]; if (option) onChange(option.value); } } : null);
   return (
     <View style={styles.segment} accessibilityRole="tablist">
       {options.map((option) => {

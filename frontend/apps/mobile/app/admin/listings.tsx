@@ -18,7 +18,7 @@ import { supabase } from "../../src/lib/supabase";
 import { haptic } from "../../src/lib/haptics";
 import { adminErrorText, staffRows } from "../../src/features/admin/api";
 import { can, useAdminMode } from "../../src/features/admin/mode";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, type Tone } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, useAdminSwipe, type Tone } from "../../src/features/admin/ui";
 import { Choice, Field, RowLink } from "../../src/features/admin/form";
 import { fetchListingSettings, saveCatalog, saveSetting, staffOrders, staffRevenue, type Addon, type Plan, type Promo } from "../../src/features/listings/api";
 import { durationLabel, naira, orderStatusLabel, orderStatusTone, parseNaira, watDateTime } from "../../src/features/listings/format";
@@ -53,15 +53,27 @@ function Listings() {
   ];
   return (
     <AdminScreen title="Paid listings" subtitle="Orders, payments, plans and revenue">
-      <Segmented value={tab} onChange={setTab} options={options} />
-      {tab === "orders" ? <Orders /> : tab === "revenue" ? <Revenue /> : tab === "plans" ? <PlanManager /> : <Settings />}
+      {/* On Orders the swipe walks the status filters first, then continues to the next tab. */}
+      <Segmented swipe={tab !== "orders"} value={tab} onChange={setTab} options={options} />
+      {tab === "orders" ? <Orders onNext={options[1] ? () => setTab(options[1].value) : undefined} /> : tab === "revenue" ? <Revenue /> : tab === "plans" ? <PlanManager /> : <Settings />}
     </AdminScreen>
   );
 }
 
-function Orders() {
+function Orders({ onNext }: { onNext?: () => void }) {
   const router = useRouter();
   const [status, setStatus] = useState<string>("pending");
+  const statusIndex = Math.max(0, FILTERS.findIndex((filter) => filter.value === status));
+  useAdminSwipe({
+    index: statusIndex,
+    count: FILTERS.length,
+    onChange: (next) => setStatus(FILTERS[next]?.value ?? ""),
+    onEdge: (dir) => {
+      if (dir !== 1 || !onNext) return false;
+      onNext();
+      return true;
+    },
+  });
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const orders = useQuery({ queryKey: ["admin", "listing-orders", status, query], queryFn: () => staffOrders(status, query), refetchInterval: 60_000 });

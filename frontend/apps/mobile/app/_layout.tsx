@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, usePathname, useRootNavigationState } from "expo-router";
@@ -164,6 +165,7 @@ export default function RootLayout() {
   // The app content is the blur source for the frosted radio player (Android 12+; iOS blurs natively).
   const glassTarget = useRef<ComponentRef<typeof View>>(null);
   return (
+    <GestureHandlerRootView style={styles.flex}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
@@ -193,7 +195,8 @@ export default function RootLayout() {
                   <Stack.Screen name="messages/index" />
                   <Stack.Screen name="messages/[id]" />
                   <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />
-                  <Stack.Screen name="map-ai/index" />
+                  {/* Map pans must never read as "go back": back is the edge swipe or the back button. */}
+                  <Stack.Screen name="map-ai/index" options={{ fullScreenGestureEnabled: false }} />
                   <Stack.Screen name="account" />
                   <Stack.Screen name="auth/sign-in" options={{ animation: "slide_from_bottom" }} />
                   <Stack.Screen name="auth/sign-up" />
@@ -206,7 +209,7 @@ export default function RootLayout() {
                   <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
                   <Stack.Screen name="profile/edit" />
                   <Stack.Screen name="weather" />
-                  <Stack.Screen name="live" />
+                  <Stack.Screen name="live" options={{ fullScreenGestureEnabled: false }} />
                   <Stack.Screen name="past-shows" />
                   <Stack.Screen name="data-usage" />
                   <Stack.Screen name="emergency" />
@@ -221,6 +224,7 @@ export default function RootLayout() {
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

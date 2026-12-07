@@ -75,7 +75,7 @@ function Businesses() {
 
   return (
     <AdminScreen title="Businesses" subtitle="Directory listings, claims and reviews" onRefresh={() => Promise.all([listings.refetch(), claims.refetch(), reviews.refetch(), tab === "directory" ? directory.refetch() : null])}>
-      <Segmented value={tab} onChange={setTab} options={[{ value: "listings", label: "Listings", count: counts.listings }, { value: "claims", label: "Claims", count: counts.claims }, { value: "reviews", label: "Reviews", count: counts.reviews }, { value: "directory", label: "All" }]} />
+      <Segmented swipe value={tab} onChange={setTab} options={[{ value: "listings", label: "Listings", count: counts.listings }, { value: "claims", label: "Claims", count: counts.claims }, { value: "reviews", label: "Reviews", count: counts.reviews }, { value: "directory", label: "All" }]} />
 
       {tab === "directory" ? (
         <Section title="Directory" note="Tap a listing to edit its details, logo, hours, badge or featuring." action={<Button label="Add" size="sm" icon="add" onPress={() => router.push("/admin/business" as never)} />}>

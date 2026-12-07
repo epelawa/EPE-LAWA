@@ -9,6 +9,7 @@
  * - Clearly labelled "Sponsored" (on the card and for screen readers).
  * - Renders nothing when there are no sponsors or the list cannot load.
  */
+import { railTouch } from "../../features/gestures/store";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -131,8 +132,12 @@ export function SponsoredCarousel({ excludeId, inset = spacing.lg, title = "Spon
         disableIntervalMomentum
         contentContainerStyle={{ paddingHorizontal: inset, gap: GAP }}
         getItemLayout={(_, position) => ({ length: interval, offset: interval * position, index: position })}
-        onScrollBeginDrag={() => { pausedUntil.current = Date.now() + PAUSE_AFTER_TOUCH_MS; }}
-        onMomentumScrollEnd={onSettle}
+        // The carousel owns its swipes: the section pager stays put while a finger is on it.
+        onTouchStart={() => railTouch(true)}
+        onTouchEnd={() => railTouch(false)}
+        onTouchCancel={() => railTouch(false)}
+        onScrollBeginDrag={() => { railTouch(true); pausedUntil.current = Date.now() + PAUSE_AFTER_TOUCH_MS; }}
+        onMomentumScrollEnd={(event) => { railTouch(false); onSettle(event); }}
         renderItem={({ item, index: position }) => <SponsorCard item={item} width={cardWidth} index={position} total={items.length} />}
       />
     </View>

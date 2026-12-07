@@ -3,6 +3,7 @@
  * one that was declined, the reviewer's reason with an "Edit and send again"
  * sheet. Same data and rules as epelawa.com/dashboard/businesses.
  */
+import { SubTabSwipe, SwipeChipRow } from "../src/components/ui/sub-tab-swipe";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
@@ -27,7 +28,7 @@ import { haptic } from "../src/lib/haptics";
 import { fetchSubmitCategories } from "../src/features/discover/submit";
 import { OrderCard } from "../src/features/listings/order-card";
 import { dueKobo, fetchMyOrders, fetchPlans, renewListing, type Order } from "../src/features/listings/api";
-import { durationLabel, naira } from "../src/features/listings/format";
+import { durationLabel, listingLifecycle, MY_LISTING_TABS, naira } from "../src/features/listings/format";
 import {
   draftFrom, fetchMyBusinesses, resubmitBusiness, statusLabel, validateResubmit,
   type MyBusiness, type ResubmitDraft, type ResubmitKey,
@@ -48,6 +49,16 @@ export default function MyBusinessesScreen() {
   const [renewing, setRenewing] = useState<MyBusiness | null>(null);
   const latestOrder = (businessId: string) => (orders.data ?? []).find((order) => order.business_id === businessId) ?? null;
   const top = insets.top + DETAIL_BAR_HEIGHT + spacing.sm;
+  // Status tabs: swipe or tap between them (the chip row follows).
+  const [tabIndex, setTabIndex] = useState(0);
+  const tab = MY_LISTING_TABS[tabIndex]?.key ?? "all";
+  const tabCounts = (list.data ?? []).reduce<Record<string, number>>((acc, item) => {
+    const key = listingLifecycle(item.status, latestOrder(item.id)?.status);
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+  const tabItems = MY_LISTING_TABS.map((t) => ({ key: t.key, label: t.key === "all" || !tabCounts[t.key] ? t.label : `${t.label} · ${tabCounts[t.key]}` }));
+  const shown = tab === "all" ? (list.data ?? []) : (list.data ?? []).filter((item) => listingLifecycle(item.status, latestOrder(item.id)?.status) === tab);
 
   if (!session) {
     return (
@@ -68,16 +79,20 @@ export default function MyBusinessesScreen() {
       ) : list.isError ? (
         <View style={{ paddingTop: top, flex: 1 }}><ErrorState error={list.error} title="Your listings didn’t load" onRetry={() => void list.refetch()} /></View>
       ) : (
+        <SubTabSwipe index={tabIndex} count={MY_LISTING_TABS.length} onChange={setTabIndex} style={{ paddingTop: top }} header={
+          <SwipeChipRow items={tabItems} index={tabIndex} onChange={setTabIndex} accessibilityLabel="Listing status" style={styles.tabs} />
+        }>
         <FlatList
-          data={list.data}
+          data={shown}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingTop: top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}
+          contentContainerStyle={{ paddingTop: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}
           refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void Promise.all([list.refetch(), orders.refetch()])} />}
           ListHeaderComponent={<AppText variant="small" tone="muted">Listings you added to the business directory. Our team reviews each one before it goes live.</AppText>}
-          ListEmptyComponent={<EmptyState icon="storefront-outline" title="No listings yet" note="Add your shop, salon, school or service so people in Epe can find it." actionLabel="Add your business" onAction={() => router.push("/business/submit" as Href)} />}
+          ListEmptyComponent={tab !== "all" && list.data?.length ? <EmptyState icon="file-tray-outline" title="Nothing here" note="No listing is in this stage right now. Swipe to see the others." /> : <EmptyState icon="storefront-outline" title="No listings yet" note="Add your shop, salon, school or service so people in Epe can find it." actionLabel="Add your business" onAction={() => router.push("/business/submit" as Href)} />}
           ListFooterComponent={list.data?.length ? <Button label="Add another business" variant="secondary" icon="add" onPress={() => router.push("/business/submit" as Href)} /> : undefined}
           renderItem={({ item }) => <ListingCard business={item} order={latestOrder(item.id)} onRenew={() => setRenewing(item)} onEdit={() => setEditing(item)} onOpen={item.slug ? () => router.push(`/business/${item.slug}` as Href) : undefined} />}
         />
+        </SubTabSwipe>
       )}
       {renewing ? <RenewSheet business={renewing} onClose={() => setRenewing(null)} /> : null}
       {editing ? <ResubmitSheet business={editing} accessToken={session.access_token} onClose={() => setEditing(null)} /> : null}
@@ -245,6 +260,7 @@ function Field({ field, value, error, onChange }: { field: (typeof FIELDS)[numbe
 }
 
 const styles = StyleSheet.create({
+  tabs: { paddingHorizontal: spacing.lg },
   screen: { flex: 1, backgroundColor: colors.white },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: spacing.lg },
   pad: { paddingHorizontal: spacing.lg, gap: spacing.md },
