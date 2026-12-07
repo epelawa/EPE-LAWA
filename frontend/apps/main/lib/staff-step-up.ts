@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { formAdminClient } from "./form-server";
+import { publicConfig } from "./supabase";
 
 /**
  * Staff step-up sessions for admin mode in the app.
@@ -50,10 +51,10 @@ async function recordAttempt(userId: string, ok: boolean): Promise<void> {
 
 /** Confirms the password with Supabase Auth itself (never stored or logged here). */
 async function passwordMatches(email: string, password: string, userId: string): Promise<boolean> {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key || !email || !password) return false;
+  if (!email || !password) return false;
   try {
+    // Same project URL and public key as every other server call (names in .env.example).
+    const { url, key } = publicConfig();
     const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
       method: "POST",
       cache: "no-store",
