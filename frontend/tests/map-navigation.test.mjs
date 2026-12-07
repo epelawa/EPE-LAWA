@@ -89,7 +89,8 @@ test('place cards show the name, Directions, Open in Google Maps and Share via W
 test('map frames render only under assistant answers and never in low-data mode', () => {
   assert.equal((assistant.match(/<iframe/g) ?? []).length, 1);
   // Turn 28: tap-to-load — the Google embed loads only after "Show map preview".
-  assert.match(assistant, /\{lowData \? null : showMap \? <div className=\{styles\.mapFrameWrap\}>/);
+  // C7: with the live map open a pinned place shows there; otherwise low-data hides the preview.
+  assert.match(assistant, /\{onLiveMap \? <button[\s\S]*?Show on map[\s\S]*?: lowData \? null : showMap \? <div className=\{styles\.mapFrameWrap\}>/);
   assert.match(assistant, /onClick=\{\(\) => setShowMap\(true\)\}/);
   assert.doesNotMatch(page, /<iframe/);
 });

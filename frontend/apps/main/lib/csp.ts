@@ -26,8 +26,12 @@ const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com http
 // Photos go straight from the browser to image storage with a short-lived signed link.
 const STREAM_CONNECT = ["https://*.cloudflarestream.com", "https://upload.videodelivery.net", "https://*.r2.cloudflarestorage.com"];
 
+// The /map live map asks the public road router for the route between two points
+// (the same router the app's map uses); map tiles are images (img-src https:).
+const MAP_CONNECT = ["https://router.project-osrm.org"];
+
 function connectOrigins(): string[] {
-  const origins = ["'self'", ...STREAM_CONNECT];
+  const origins = ["'self'", ...STREAM_CONNECT, ...MAP_CONNECT];
   try {
     const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (raw && new URL(raw).protocol === "https:") origins.push(new URL(raw).origin);
