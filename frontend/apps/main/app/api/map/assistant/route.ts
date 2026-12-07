@@ -1,6 +1,7 @@
 import { formAdminClient, formRateAllowance, formRateMessage } from "../../../../lib/form-server";
 import { answerMapQuestionStream, type AssistantEvent, type AssistantTurn } from "../../../../lib/ai/map-assistant";
-import { parseLocationContext, type LocationContext } from "../../../../lib/map-location";
+import { parseDestination, parseLocationContext, type LocationContext } from "../../../../lib/map-location";
+import { insideEpeDivision } from "../../../../lib/epe-area";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -61,11 +62,13 @@ export async function POST(request: Request) {
   if (!sameSite(request)) return reply(403, { error: "Requests must come from this site." });
   const raw = await request.text().catch(() => "");
   if (!raw || raw.length > MAX_BYTES) return reply(400, { error: "Ask a shorter question." });
-  let parsed: { turns?: unknown; origin?: unknown; location?: unknown } | null = null;
-  try { parsed = JSON.parse(raw) as { turns?: unknown; origin?: unknown; location?: unknown }; } catch { parsed = null; }
+  let parsed: { turns?: unknown; origin?: unknown; location?: unknown; destination?: unknown } | null = null;
+  try { parsed = JSON.parse(raw) as { turns?: unknown; origin?: unknown; location?: unknown; destination?: unknown }; } catch { parsed = null; }
   const turns = parsed ? parseTurns(parsed.turns) : null;
   if (!turns) return reply(400, { error: "Ask a question about a place or route in Epe Division." });
   const location = parsed ? parseLocation(parsed.location, parsed.origin) : null;
+  // The destination the visitor picked ("To"); older apps and pages do not send one.
+  const destination = parsed ? parseDestination(parsed.destination, insideEpeDivision) : null;
   if (!(await formRateAllowance("map_assistant", PER_NETWORK_PER_HOUR))) return reply(429, { error: await formRateMessage() });
   let db;
   try { db = formAdminClient(); } catch { return reply(503, { error: "The assistant is unavailable right now." }); }
@@ -90,7 +93,7 @@ export async function POST(request: Request) {
       // networks and proxies from closing a quiet connection.
       const keepAlive = setInterval(() => { if (Date.now() - lastWrite >= KEEP_ALIVE_MS) write("\n"); }, 1000);
       try {
-        await answerMapQuestionStream(db, turns, location, send);
+        await answerMapQuestionStream(db, turns, location, send, destination);
       } catch {
         send({ type: "error", error: "The assistant could not answer just now. Please try again." });
       } finally {

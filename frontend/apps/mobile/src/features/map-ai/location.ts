@@ -22,8 +22,22 @@ export type LocationContext = {
   updatedAt: number;
 };
 
+/**
+ * Where the person wants to go ("To"): a town in Epe Division or a place (from
+ * an answer, the directory, or typed). A point is kept only when the place came
+ * with one (a pin from an answer). Lives in memory for this conversation only.
+ */
+export type DestinationContext = {
+  kind: "area" | "place";
+  label: string;
+  latitude?: number;
+  longitude?: number;
+};
+
 type MapLocationStore = {
   location: LocationContext | null;
+  destination: DestinationContext | null;
+  setDestination: (destination: DestinationContext | null) => void;
   /** Set from a coarsened device GPS fix. */
   setGps: (latitude: number, longitude: number) => void;
   /** Set from the manual area picker (a known area name). */
@@ -33,6 +47,8 @@ type MapLocationStore = {
 
 export const useMapLocation = create<MapLocationStore>((set) => ({
   location: null,
+  destination: null,
+  setDestination: (destination) => set({ destination }),
   setGps: (latitude, longitude) =>
     set({
       location: { source: "gps", label: "Current location", approximate: true, latitude: coarse(latitude), longitude: coarse(longitude), updatedAt: Date.now() },

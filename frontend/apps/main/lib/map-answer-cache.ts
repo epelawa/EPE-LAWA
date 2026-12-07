@@ -1,5 +1,5 @@
 import { cacheableQuestion, plainText, questionKey } from "./map-aliases";
-import { LOCATION_QUESTION, needsLocation, type LocationContext } from "./map-location";
+import { LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "./map-location";
 
 /**
  * Shared Map AI answer cache (owner brief, turn 95): when one visitor's question
@@ -39,7 +39,7 @@ export function areaKey(location: LocationContext | null): string | null {
  * - a first question, the "Which area are you currently in?" prompt, and the
  *   visitor's area ("Ilorin") — cached for that question in that area.
  */
-export function answerCacheTarget(turns: readonly Turn[], location: LocationContext | null): AnswerCacheTarget | null {
+export function answerCacheTarget(turns: readonly Turn[], location: LocationContext | null, destination: DestinationContext | null = null): AnswerCacheTarget | null {
   const last = turns.at(-1);
   if (!last || last.role !== "user") return null;
   let question = last.text;
@@ -59,8 +59,12 @@ export function answerCacheTarget(turns: readonly Turn[], location: LocationCont
   } else {
     return null;
   }
-  const base = questionKey(question).slice(0, area ? 110 : 160).trim();
-  const key = area ? `${base} @ ${area.slice(0, 45)}` : base;
+  // A picked destination changes the answer ("how do I get there?"): shared only for that destination.
+  const goal = destination ? plainText(destination.label).slice(0, 40) : "";
+  if (destination && !goal) return null;
+  // Keys stay within the database's 160 characters: question + " > " + 40 + " @ " + 45.
+  const base = questionKey(question).slice(0, area && goal ? 69 : area ? 110 : goal ? 115 : 160).trim();
+  const key = `${base}${goal ? ` > ${goal}` : ""}${area ? ` @ ${area.slice(0, 45)}` : ""}`;
   if (base.length < 3) return null;
   return { key, question: question.replace(/\s+/g, " ").trim().slice(0, 160) };
 }

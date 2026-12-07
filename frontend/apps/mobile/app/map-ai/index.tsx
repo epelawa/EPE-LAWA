@@ -13,12 +13,13 @@ import { goBack } from "../../src/components/ui/detail-header";
 import { openPlace } from "../../src/features/map-ai/answer";
 import { AskAnswer, ask, pinsFor, routeFor } from "../../src/features/map-ai/ask-answer";
 import { AskMapView, type MapViewHandle, type RouteResult } from "../../src/features/map-ai/map-view";
-import type { MapLayer, MapPoint } from "../../src/features/map-ai/map-html";
+import type { MapLayer, MapPin, MapPoint } from "../../src/features/map-ai/map-html";
 import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { JourneyBanner, JourneyCard } from "../../src/features/journey/journey-ui";
 import { useJourney } from "../../src/features/journey/store";
 import { searchAreas } from "../../src/features/map-ai/areas";
+import { DestinationPicker } from "../../src/features/map-ai/destination-picker";
 import type { AssistantEvent, AssistantPlace, AssistantReply, AssistantTurn } from "../../src/features/map-ai/types";
 import { colors, radius, shadow, spacing } from "../../src/theme";
 import { Sheet } from "../../src/components/ui/sheet";
@@ -51,8 +52,8 @@ const SUGGESTIONS = [
   "Where can I eat fresh fish in Epe?",
 ];
 
-// The server reads the last 6 turns; sending more only costs data and time.
-const MAX_TURNS = 6;
+// The conversation is remembered: the server reads the last 10 turns (it accepts 12).
+const MAX_TURNS = 10;
 const GPS_TIMEOUT_MS = 12_000;
 
 export default function MapAiScreen() {
@@ -72,6 +73,10 @@ export default function MapAiScreen() {
   const location = useMapLocation((state) => state.location);
   const setGps = useMapLocation((state) => state.setGps);
   const setManual = useMapLocation((state) => state.setManual);
+  // "To": where the person is going; every answer in this conversation is about it.
+  const goal = useMapLocation((state) => state.destination);
+  const setGoal = useMapLocation((state) => state.setDestination);
+  const [goalOpen, setGoalOpen] = useState(false);
   const history = useMapAiHistory();
   const [conversationId, setConversationId] = useState(() => newConversationId());
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -141,6 +146,7 @@ export default function MapAiScreen() {
     setError("");
     setDraft("");
     setWaiting(null);
+    setGoal(null);
     setConversationId(newConversationId());
   };
 
@@ -151,6 +157,7 @@ export default function MapAiScreen() {
     stopSpeaking();
     setSpeakingIndex(null);
     setMessages(found.messages);
+    setGoal(null);
     setConversationId(found.id);
     setError("");
     setWaiting(null);
@@ -238,6 +245,8 @@ export default function MapAiScreen() {
         await askMapAssistant({
           turns: history,
           location,
+          // Read now, not from the last render: picking a destination asks at once.
+          destination: useMapLocation.getState().destination,
           signal: controller.signal,
           onEvent: (event: AssistantEvent) => {
             switch (event.type) {
@@ -347,7 +356,8 @@ export default function MapAiScreen() {
     return null;
   }, [messages]);
   const userPoint: MapPoint | null = location?.source === "gps" && typeof location.latitude === "number" && typeof location.longitude === "number" ? { lat: location.latitude, lng: location.longitude } : null;
-  const pins = useMemo(() => pinsFor(latestReply), [latestReply]);
+  // Auto-pins: the answer's places, plus the picked destination when it has a point.
+  const pins = useMemo(() => withGoal(pinsFor(latestReply), goal), [latestReply, goal]);
   const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint?.lat, userPoint?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [layer, setLayer] = useState<MapLayer>("light");
@@ -434,11 +444,18 @@ export default function MapAiScreen() {
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
             <Ionicons name="arrow-back" size={22} color={colors.navy} />
           </Pressable>
-          <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel={location ? `Your area: ${location.label}. Change` : "Choose your area"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
-            <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={colors.royalSteel} />
-            <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? location.label : "Set your area"}</AppText>
-            <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
-          </Pressable>
+          <View style={styles.tripChips}>
+            <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel={location ? `From: ${location.source === "gps" ? "My location" : location.label}. Change` : "Choose where you are"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
+              <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={colors.royalSteel} />
+              <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? (location.source === "gps" ? "My location" : location.label) : "From: set your area"}</AppText>
+              <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
+            </Pressable>
+            <Pressable onPress={() => setGoalOpen(true)} accessibilityRole="button" accessibilityLabel={goal ? `To: ${goal.label}. Change` : "Choose where you are going"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
+              <Ionicons name="flag-outline" size={15} color={goal ? colors.royalSteel : colors.inkMuted} />
+              <AppText variant="small" numberOfLines={1} style={[styles.areaChipText, !goal && styles.chipPlaceholder]}>{goal ? goal.label : "To: choose destination"}</AppText>
+              <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
+            </Pressable>
+          </View>
           <View style={styles.flex} />
           <Pressable
             onPress={() => {
@@ -474,7 +491,7 @@ export default function MapAiScreen() {
           </Pressable>
         </Animated.View>
 
-        <JourneyBanner top={insets.top + spacing.sm + 56} />
+        <JourneyBanner top={insets.top + spacing.sm + 92} />
         <JourneyCard destination={destination} bottom={restingHeight + spacing.md} onStarted={() => snapTo(snaps.low)} />
 
         {/* The answer sheet */}
@@ -720,6 +737,19 @@ export default function MapAiScreen() {
           </ScrollView>
         </View>
       </Sheet>
+      <DestinationPicker
+        visible={goalOpen}
+        onClose={() => setGoalOpen(false)}
+        pins={pins}
+        current={goal}
+        onPick={(next) => {
+          setGoal(next);
+          setGoalOpen(false);
+          if (!next) { showToast("Destination cleared", { icon: "flag-outline" }); return; }
+          // Picking where to go is the question: ask the way there straight away.
+          if (!streaming) setTimeout(() => sendRef.current(`How do I get to ${next.label}?`), 0);
+        }}
+      />
       <Sheet visible={historyOpen} onClose={() => setHistoryOpen(false)} title="Past conversations" subtitle="Saved on this phone only. Your location is never saved.">
         <View style={styles.sheetBody}>
           <Pressable
@@ -820,7 +850,9 @@ const styles = StyleSheet.create({
   // White map controls on the always-light map.
   mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised },
   locateButton: { width: 56, height: 56, borderRadius: 18 },
-  areaChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "55%", height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  tripChips: { flexShrink: 1, maxWidth: "62%", gap: 6, alignItems: "flex-start" },
+  chipPlaceholder: { color: colors.inkMuted },
+  areaChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
   areaChipText: { color: colors.navy, fontWeight: "600", flexShrink: 1 },
   // sheet
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: ask.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden", ...shadow.raised },
@@ -869,3 +901,11 @@ const styles = StyleSheet.create({
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";
+
+/** The picked destination joins the pins when it has a point and no answer pin sits on it already. */
+function withGoal(pins: MapPin[], goal: { label: string; latitude?: number; longitude?: number } | null): MapPin[] {
+  if (!goal || typeof goal.latitude !== "number" || typeof goal.longitude !== "number") return pins;
+  const lat = goal.latitude, lng = goal.longitude;
+  if (pins.some((pin) => Math.abs(pin.lat - lat) < 0.0005 && Math.abs(pin.lng - lng) < 0.0005)) return pins;
+  return [...pins, { name: goal.label, lat, lng, verified: false }];
+}

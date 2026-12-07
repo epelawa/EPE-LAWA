@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
 import { closestQuestion } from "../../lib/map-aliases";
 import { RotatingStatus } from "../../components/rotating-status";
-import { coarse, findArea, LOCATION_QUESTION, needsLocation, type LocationContext } from "../../lib/map-location";
+import { coarse, findArea, LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "../../lib/map-location";
+import { DestinationCard } from "./destination-card";
 import { LocationCard, type GpsState } from "./location-card";
 import styles from "./map-assistant.module.css";
 
@@ -386,6 +387,11 @@ export default function MapAssistant() {
   const [location, setLocation] = useState<LocationContext | null>(null);
   const [originState, setOriginState] = useState<GpsState>("idle");
   const [locationOpen, setLocationOpen] = useState(false);
+  // "To": where the visitor is going; every answer in this conversation is about it.
+  const [goal, setGoalState] = useState<DestinationContext | null>(null);
+  const goalRef = useRef<DestinationContext | null>(null);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const setGoal = (next: DestinationContext | null) => { goalRef.current = next; setGoalState(next); };
   const [lowData, setLowData] = useState(false);
   const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
@@ -481,6 +487,8 @@ export default function MapAssistant() {
     setTurns([]);
     setError("");
     setNotice("");
+    setGoal(null);
+    setGoalOpen(false);
     conversationId.current = `map-${Date.now()}`;
     inputRef.current?.focus();
   }
@@ -645,8 +653,10 @@ export default function MapAssistant() {
         headers: { "content-type": "application/json", accept: "application/x-ndjson" },
         signal: controller.signal,
         body: JSON.stringify({
-          turns: next.slice(-8).map(({ role, text: body }) => ({ role, text: body })),
+          // The conversation is remembered: the server reads the last 10 turns.
+          turns: next.slice(-10).map(({ role, text: body }) => ({ role, text: body })),
           location: locationPayload(where),
+          destination: goalRef.current ?? undefined,
         }),
       });
       if (!response.ok || !response.body) {
@@ -924,10 +934,28 @@ export default function MapAssistant() {
       {error ? <p className={styles.error} role="alert">{error}{lastQuestionRef.current ? <button type="button" className={styles.retry} onClick={retry}>Try again</button> : null}</p> : null}
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
       {locationOpen ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} autoFocus /> : null}
+      {goalOpen ? <DestinationCard
+        current={goal}
+        places={(lastAssistant >= 0 ? turns[lastAssistant]?.places ?? [] : []).map(({ name, latitude, longitude }) => ({ name, latitude, longitude }))}
+        onClose={() => setGoalOpen(false)}
+        onPick={(next) => {
+          setGoal(next);
+          setGoalOpen(false);
+          // Picking where to go is the question: ask the way there straight away.
+          if (next && !busy) void ask(`How do I get to ${next.label}?`);
+        }}
+      /> : null}
+      {goal && !goalOpen ? <p className={styles.goalLine} role="status">
+        <span>Going to <strong>{goal.label}</strong></span>
+        <button type="button" className={styles.locationLink} onClick={() => setGoal(null)} aria-label={`Clear destination ${goal.label}`}>Clear</button>
+      </p> : null}
       {listening ? <p className={styles.listening} role="status"><span className={styles.listeningDot} aria-hidden="true" />Listening… speak now. Tap Stop when you&apos;re done.</p> : null}
       <form className={styles.form} onSubmit={submit}>
         <button type="button" className={styles.locate} data-state={location ? "granted" : originState} onClick={() => setLocationOpen((open) => !open)} aria-expanded={locationOpen} aria-label={originLabel()} title="Your location stays on this device and is only used to answer your questions.">
           <Svg size={20}><PinPath /></Svg>
+        </button>
+        <button type="button" className={styles.locate} data-state={goal ? "granted" : "idle"} onClick={() => setGoalOpen((open) => !open)} aria-expanded={goalOpen} aria-label={goal ? `Destination: ${goal.label}. Change` : "Choose where you are going"} title="Where are you going?">
+          <Svg size={20}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></Svg>
         </button>
         <label htmlFor={inputId} className="sr-only">Ask about a road, market or landmark in Epe</label>
         <textarea id={inputId} name="question" ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a road, market or landmark…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />

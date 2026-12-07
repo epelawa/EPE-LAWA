@@ -390,3 +390,5 @@
   .locationRow { flex-direction: column; }
   .locationPrimary, .locationSecondary { width: 100%; }
 }
+/* "Going to …" under the composer when a destination is picked. */
+.goalLine { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: #eef4fd; color: #16233c; font-size: .85rem; }

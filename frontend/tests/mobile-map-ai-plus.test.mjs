@@ -43,7 +43,7 @@ test("answers flatten to plain text for copy/share/read-aloud; buckets", () => {
 
 test("Map AI screen: history, voice, read aloud, auto-location, copy/share/retry", () => {
   const screen = mobile("app/map-ai/index.tsx");
-  for (const needle of ["Past conversations", "useVoiceQuestion", "Ask with your voice", "readAloud", "Read answers aloud automatically", "autoLocation", "getLastKnownPositionAsync", "Copy answer", "Share answer", "Ask again", "Instant", "const MAX_TURNS = 6"]) {
+  for (const needle of ["Past conversations", "useVoiceQuestion", "Ask with your voice", "readAloud", "Read answers aloud automatically", "autoLocation", "getLastKnownPositionAsync", "Copy answer", "Share answer", "Ask again", "Instant", "const MAX_TURNS = 10"]) {
     assert.ok(screen.includes(needle), `screen missing ${needle}`);
   }
   const voice = mobile("src/features/map-ai/voice.ts");
@@ -57,7 +57,7 @@ test("server answers faster: shared 30-day answer cache and a short lookup budge
   const server = readFileSync(mainRoot + "lib/ai/map-assistant.ts", "utf8");
   assert.match(server, /recentAnswer\(db, cacheTarget\)/);
   assert.match(server, /const LOOKUP_BUDGET_MS = 2500/);
-  assert.match(server, /within\(openStreetMap\(question\), LOOKUP_BUDGET_MS/);
+  assert.match(server, /within\(openStreetMap\(lookup\), LOOKUP_BUDGET_MS/);
   assert.match(server, /cached: true/);
   assert.match(server, /const CACHE_FRESH_MS = ANSWER_CACHE_MS/);
   // Served from the first ask: no "asked at least twice" rule on the lookup.
