@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -29,6 +30,8 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export default function NewsScreen() {
   const bottomPadding = useTabContentPadding();
+  // Long lists: the bottom bar hides on scroll down and comes back on scroll up.
+  const navScroll = useNavScroll();
   const [category, setCategory] = useState("");
   const [period, setPeriod] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -146,6 +149,8 @@ export default function NewsScreen() {
       </PageHeader>
       }>
       <FlatList<NewsListItem>
+        onScroll={navScroll}
+        scrollEventThrottle={64}
         data={rest}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <StoryRow story={item} />}

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, type ReactElement } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TopTabs } from "expo-router/js-top-tabs";
 import { colors } from "../../src/theme";
 import { TabBar } from "../../src/components/ui/tab-bar";
@@ -6,28 +7,47 @@ import { sectionSwipeFree, useGestures } from "../../src/features/gestures/store
 import { useKeyboardOpen } from "../../src/lib/keyboard";
 import { useReduceMotion } from "../../src/lib/motion";
 import { useJourney } from "../../src/features/journey/store";
+import { NAV, SECTION_LABELS, useNavLayout, useNavPrefs, type SectionKey } from "../../src/features/navigation/nav-layout";
 
 /**
- * The main sections, in bar order: Home, News, Square, Itan Ilu Mi (raised centre
- * button), Discover, Radio and Me. Swipe left/right anywhere on a section to move
- * to the next one (WhatsApp / Telegram style): the page follows the finger and
- * snaps past ~30% of the width or on a flick, with no wrap-around at the ends.
- * Every section stays mounted once visited, so scroll position, data and state are
- * kept; the neighbours of the current section are preloaded.
+ * The main sections. Default bar order: Home, News, Square, Itan Ilu Mi,
+ * Discover, Radio, with Me as its own round button. The pager follows what the
+ * person sees: sections in the pill first, then the ones in More, then Me, so a
+ * swipe always lands on the neighbour shown in the bar (WhatsApp / Telegram
+ * style, follows the finger, snaps past ~30% or on a flick, no wrap-around).
+ * Every section stays mounted once visited; the neighbours are preloaded.
  *
  * The swipe pauses while something else owns horizontal gestures (map, carousels,
  * viewers, Live, video, a journey, sub-tab swipes), while the keyboard is open, and
- * when Settings > Gestures > "Swipe between sections" is off. The bottom bar always
+ * when Settings > Gestures > "Swipe between sections" is off. The bar always
  * works, so there is a tap alternative for every swipe.
  */
+/** Every section, declared once; the pager shows them in the person's bar order. */
+const SCREENS: Record<SectionKey | "me", ReactElement> = {
+  home: <TopTabs.Screen key="home" name="home" options={{ title: "Home", lazy: false }} />,
+  news: <TopTabs.Screen key="news" name="news" options={{ title: SECTION_LABELS.news }} />,
+  square: <TopTabs.Screen key="square" name="square" options={{ title: SECTION_LABELS.square }} />,
+  itan: <TopTabs.Screen key="itan" name="itan" options={{ title: SECTION_LABELS.itan }} />,
+  discover: <TopTabs.Screen key="discover" name="discover" options={{ title: SECTION_LABELS.discover }} />,
+  radio: <TopTabs.Screen key="radio" name="radio" options={{ title: SECTION_LABELS.radio }} />,
+  me: <TopTabs.Screen key="me" name="me" options={{ title: "Me" }} />,
+};
+
 export default function TabsLayout() {
   const enabled = useGestures((g) => g.sections);
   const free = useGestures((g) => sectionSwipeFree(g.locks));
   const keyboard = useKeyboardOpen();
   const reduce = useReduceMotion();
   const journey = useJourney((j) => j.phase === "active" || j.phase === "routing");
-  useEffect(() => void useGestures.getState().load(), []);
+  const layout = useNavLayout();
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    void useGestures.getState().load();
+    useNavPrefs.getState().load();
+  }, []);
   const swipe = enabled && free && !keyboard && !journey;
+  // Side rail (tablets, tight landscape): content starts to the right of it.
+  const railPadding = layout.mode === "rail" ? NAV.railWidth + insets.left : 0;
   return (
     <TopTabs
       tabBarPosition="bottom"
@@ -39,16 +59,10 @@ export default function TabsLayout() {
         animationEnabled: !reduce,
         lazy: true,
         lazyPreloadDistance: 1,
-        sceneStyle: { backgroundColor: colors.cloud },
+        sceneStyle: { backgroundColor: colors.cloud, paddingLeft: railPadding },
       }}
     >
-      <TopTabs.Screen name="home" options={{ title: "Home", lazy: false }} />
-      <TopTabs.Screen name="news" options={{ title: "News" }} />
-      <TopTabs.Screen name="square" options={{ title: "Square" }} />
-      <TopTabs.Screen name="itan" options={{ title: "Itan Ilu Mi" }} />
-      <TopTabs.Screen name="discover" options={{ title: "Discover" }} />
-      <TopTabs.Screen name="radio" options={{ title: "Radio" }} />
-      <TopTabs.Screen name="me" options={{ title: "Me" }} />
+      {layout.order.map((name) => SCREENS[name])}
     </TopTabs>
   );
 }

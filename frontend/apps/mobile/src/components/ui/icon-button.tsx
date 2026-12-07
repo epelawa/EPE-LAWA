@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, touch } from "../../theme";
+import { CountBadge } from "./count-badge";
 
 /** Round icon-only button with an accessible name and optional dot indicator. */
 export function IconButton({
@@ -9,6 +10,7 @@ export function IconButton({
   onPress,
   tone = "light",
   dot,
+  badge = 0,
   size = 22,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
@@ -16,6 +18,8 @@ export function IconButton({
   onPress: () => void;
   tone?: "light" | "dark" | "glass" | "scrim";
   dot?: boolean;
+  /** Unread count (1–9, then 9+); takes the place of the dot. */
+  badge?: number;
   size?: number;
 }) {
   const bg = tone === "dark" ? colors.navy : tone === "glass" ? "rgba(255,255,255,0.14)" : tone === "scrim" ? "rgba(10,16,35,0.5)" : colors.white;
@@ -29,7 +33,7 @@ export function IconButton({
       style={({ pressed }) => [styles.button, { backgroundColor: bg }, tone === "light" && styles.bordered, pressed && styles.pressed]}
     >
       <Ionicons name={icon} size={size} color={fg} />
-      {dot ? <View style={styles.dot} /> : null}
+      {badge > 0 ? <CountBadge count={badge} style={styles.badge} /> : dot ? <View style={styles.dot} /> : null}
     </Pressable>
   );
 }
@@ -38,5 +42,6 @@ const styles = StyleSheet.create({
   button: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, alignItems: "center", justifyContent: "center" },
   bordered: { borderWidth: 1, borderColor: colors.hairline },
   pressed: { opacity: 0.8 },
+  badge: { position: "absolute", top: 4, right: 2 },
   dot: { position: "absolute", top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live, borderWidth: 1.5, borderColor: colors.white },
 });

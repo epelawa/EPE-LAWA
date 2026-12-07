@@ -14,7 +14,9 @@ import { Button } from "../src/components/ui/button";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
 import { useTabContentPadding } from "../src/components/ui/tab-bar";
 import { memberEmail, memberName, useAuth, memberAvatarUrl } from "../src/stores/auth";
-import { useNotificationStore } from "../src/features/notifications/store";
+import { pushActive, useNotificationStore } from "../src/features/notifications/store";
+import { useUnreadAdminCount, useUnreadCount } from "../src/features/notifications/unread";
+import { CountBadge } from "../src/components/ui/count-badge";
 import { disablePushDevice, registerIfPermitted, sendTestNotification } from "../src/features/notifications/service";
 import { signOutEverywhere } from "../src/features/auth/account";
 import { forgetSavedLogin } from "../src/features/auth/remember";
@@ -122,6 +124,8 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
     if (userId) void useAdminMode.getState().check(userId, { force: true });
   }, [userId]));
   const notifications = useNotificationStore();
+  const unread = useUnreadCount();
+  const adminUnread = useUnreadAdminCount(adminAccess === "yes");
   const library = useLibrary();
   const [testNote, setTestNote] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -275,7 +279,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
 
         {session && adminAccess === "yes" ? (
           <Group label="Admin">
-            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" onPress={() => router.push("/admin")} />
+            <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" right={adminUnread > 0 ? <CountBadge count={adminUnread} /> : undefined} onPress={() => router.push("/admin")} />
             <Row
               icon="swap-horizontal-outline"
               label="Open in admin mode"
@@ -290,7 +294,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
             <Row icon="chatbubbles-outline" label="Chats" note="Your chats and groups in the Village Square" onPress={() => router.navigate("/(tabs)/square" as Href)} />
             <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats" onPress={() => router.push("/chat-devices" as Href)} />
-            <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" onPress={() => router.push("/notifications" as Href)} />
+            <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" right={unread > 0 ? <CountBadge count={unread} /> : undefined} onPress={() => router.push("/notifications" as Href)} />
             <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
           </Group>
         ) : null}
@@ -345,11 +349,15 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           </View>
         </Group>
 
+        <Group label="Navigation">
+          <Row icon="apps-outline" label="Customize the bottom bar" note="Choose which sections sit in the bar and which go in More" onPress={() => router.push("/settings-navigation" as Href)} />
+        </Group>
+
         <Group label="Gestures">
           <Row
             icon="swap-horizontal-outline"
             label="Swipe between sections"
-            note="Swipe left or right to move between Home, News, Square, Itan Ilu Mi, Discover, Radio and Me"
+            note="Swipe left or right to move between the sections, in the order of your bottom bar"
             right={<Switch value={swipeSections} onValueChange={(v) => { haptic.select(); setGesture("sections", v); }} {...toggleColors} accessibilityLabel="Swipe between sections" />}
           />
           <Row
@@ -387,7 +395,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           <Row
             icon="notifications-outline"
             label="Push notifications"
-            note={notifications.enabled ? "On for this phone" : "Off"}
+            note={pushActive(notifications) ? "On for this phone" : notifications.enabled ? "Blocked in your phone settings" : "Off"}
             right={<Switch value={notifications.enabled} onValueChange={(v) => void toggleAll(v)} {...toggleColors} accessibilityLabel="Push notifications" />}
           />
           {/* Topics only mean something while push is on: show them off and greyed until it is (the saved choice is kept). */}

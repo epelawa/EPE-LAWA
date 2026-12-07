@@ -28,7 +28,8 @@ import {
 } from "../../../src/features/home/queries";
 import { greeting, todayLabel } from "../../../src/lib/dates";
 import { memberName, useAuth, memberAvatarUrl } from "../../../src/stores/auth";
-import { useNotificationStore } from "../../../src/features/notifications/store";
+import { pushActive, useNotificationStore } from "../../../src/features/notifications/store";
+import { useUnreadCount } from "../../../src/features/notifications/unread";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
@@ -90,8 +91,9 @@ export default function HomeScreen() {
   const client = useQueryClient();
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
-  const pushEnabled = useNotificationStore((s) => s.enabled);
-  const openNotifications = useNotificationStore((s) => s.openModal);
+  // Bell: a dot while phone alerts are off; once on, the live unread count (1–9, then 9+).
+  const pushOn = useNotificationStore((s) => pushActive(s));
+  const unread = useUnreadCount();
   const radio = useRadioStore();
   const [refreshing, setRefreshing] = useState(false);
   // Data Saver: no timed re-ranking in the background (pull to refresh still works).
@@ -131,7 +133,14 @@ export default function HomeScreen() {
             <Image source={LOGO} style={styles.logo} contentFit="contain" accessibilityLabel="EPE LAWA" />
           </View>
           <View style={styles.flex} />
-          <IconButton icon={pushEnabled ? "notifications" : "notifications-outline"} label="Notifications" tone="glass" dot={!pushEnabled} onPress={openNotifications} />
+          <IconButton
+            icon={pushOn ? "notifications" : "notifications-outline"}
+            label={!pushOn ? "Notifications (alerts are off)" : unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            tone="glass"
+            dot={!pushOn}
+            badge={pushOn ? unread : 0}
+            onPress={() => router.push("/notifications")}
+          />
           <Pressable
             onPress={() => router.push(session ? "/(tabs)/me" : "/auth/sign-in")}
             accessibilityRole="button"

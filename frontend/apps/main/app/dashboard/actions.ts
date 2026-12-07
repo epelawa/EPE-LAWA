@@ -136,6 +136,8 @@ const NOTIFICATION_PREFERENCE_KEYS = [
   "push_comments",
   "in_app_submissions",
   "push_submissions",
+  "in_app_support",
+  "push_support",
 ] as const;
 
 export async function updateNotificationPreferences(data: FormData): Promise<void> {

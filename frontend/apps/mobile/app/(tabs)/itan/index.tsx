@@ -4,6 +4,7 @@
  * Town and category filters, pinned and featured first, a saved-only view.
  * Two columns on tablets and in landscape.
  */
+import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +21,8 @@ import { ItanCard, ItanRow, useRailCardWidth } from "../../../src/features/itan/
 
 export default function ItanScreen() {
   const bottom = useTabContentPadding();
+  // Long lists: the bottom bar hides on scroll down and comes back on scroll up.
+  const navScroll = useNavScroll();
   const { width } = useWindowDimensions();
   const columns = width >= 700 ? 2 : 1;
   const [townId, setTownId] = useState<string | null>(null);
@@ -77,6 +80,8 @@ export default function ItanScreen() {
         <ErrorState error={source.error} onRetry={() => void source.refetch()} />
       ) : (
         <FlatList<ItanStory>
+          onScroll={navScroll}
+          scrollEventThrottle={64}
           key={`cols-${columns}`}
           data={rest}
           numColumns={columns}

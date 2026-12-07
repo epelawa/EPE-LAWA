@@ -18,6 +18,7 @@ import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
+import { useUnreadSync } from "../src/features/notifications/unread";
 import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
 import { AdminLaunch } from "../src/features/admin/launch";
@@ -128,6 +129,8 @@ function AppShell({ children }: { children: ReactNode }) {
   }, [navigatorMounted]);
   const [reduceMotion, setReduceMotion] = useState(false);
   usePushRegistration();
+  // Live unread counts (bell, Me, Admin) and the app-icon badge.
+  useUnreadSync();
 
   useEffect(() => {
     // On-phone library (saved stories, history, text size) and the last radio station.
@@ -198,6 +201,7 @@ export default function RootLayout() {
                   <Stack.Screen name="chat-search" />
                   <Stack.Screen name="chat-safety/[user]" />
                   <Stack.Screen name="chat-devices" />
+                  <Stack.Screen name="settings-navigation" />
                   {/* Map pans must never read as "go back": back is the edge swipe or the back button. */}
                   <Stack.Screen name="map-ai/index" options={{ fullScreenGestureEnabled: false }} />
                   <Stack.Screen name="account" />

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,6 +38,8 @@ export default function SquareScreen() {
   const router = useRouter();
   const gate = useAuthGate();
   const bottom = useTabContentPadding();
+  // Long lists: the bottom bar hides on scroll down and comes back on scroll up.
+  const navScroll = useNavScroll();
   const signedIn = useAuth((s) => Boolean(s.session));
   const [tab, setTab] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
@@ -144,6 +147,8 @@ export default function SquareScreen() {
       <SubTabSwipe section index={tab} count={TABS.length} onChange={setTab} header={header}>
         {tab === 0 ? (
           <FlatList<InboxRow>
+            onScroll={navScroll}
+            scrollEventThrottle={64}
             data={visible}
             keyExtractor={(row) => row.id}
             renderItem={({ item }) => (
