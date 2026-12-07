@@ -1486,3 +1486,89 @@ test('danger zone: owner only, exact phrase, and "delete everything" keeps accou
   const after = (await rows('select (select count(*) from public.profiles)::int p, (select count(*) from public.staff_profiles)::int s, (select count(*) from public.staff_roles)::int r, (select count(*) from auth.users)::int u'))[0];
   assert.deepEqual(after, before, 'accounts, profiles, staff and roles are untouched');
 });
+
+// --------------------------------------------------------------------------- 20270116090000 + 20270117090000
+// Item 12: behaviour of the notifications / listings / ads migration on the full chain,
+// and item 9's gapless ad line-up with the real capability checks.
+
+async function ownedBusiness(owner, name, status) {
+  const categoryId = (await rows("select id from public.business_categories where is_active order by sort_order limit 1"))[0].id;
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return (await rows(
+    `insert into public.businesses (slug, owner_user_id, name, category_id, status, published_at, review_note)
+     values ($1, $2, $3, $4, $5, case when $5 = 'published' then now() end, case when $5 = 'rejected' then 'Missing phone' end) returning id`,
+    [slug, owner, name, categoryId, status],
+  ))[0].id;
+}
+
+test('20270116090000: an owner edit of a live listing stays live; a declined one goes back to review', async () => {
+  const categoryId = (await rows("select id from public.business_categories where is_active order by sort_order limit 1"))[0].id;
+  const live = await ownedBusiness(U.m1, 'Owner Edit Shop', 'published');
+  const declined = await ownedBusiness(U.m1, 'Declined Edit Shop', 'rejected');
+  const call = (id, name, website = 'https://example.com') =>
+    `select public.member_business_update('${id}', '${name}', '${categoryId}', 'New words', 'Epe', null, null, '+2348012345678', null, null, '${website}') as r`;
+
+  assert.equal((await as(U.m1, () => rows(call(live, 'Owner Edit Shop Two'))))[0].r, 'live');
+  const after = (await rows('select name, status, website from public.businesses where id = $1', [live]))[0];
+  assert.deepEqual(after, { name: 'Owner Edit Shop Two', status: 'published', website: 'https://example.com' }, 'auto-approved: still published with the change applied');
+  const audit = await rows("select metadata from public.audit_events where action = 'business.edit' and resource_id = $1", [live]);
+  assert.equal(audit.at(-1)?.metadata?.auto_approved, true);
+
+  assert.equal((await as(U.m1, () => rows(call(declined, 'Declined Edit Shop'))))[0].r, 'review');
+  assert.deepEqual((await rows('select status, review_note from public.businesses where id = $1', [declined]))[0], { status: 'submitted', review_note: null });
+
+  assert.match(await asFails(U.m2, call(live, 'Hijacked')), /not_business_owner/, 'only the owner may edit');
+  assert.match(await asFails(U.m1, call(live, 'Owner Edit Shop', 'http://insecure.example')), /business_fields_invalid/);
+  assert.match(await asFails(null, call(live, 'Anon')), /permission denied/);
+});
+
+test('20270116090000: system alerts reach Owner / Super admin / Developer only, in plain words', async () => {
+  const recipients = (await rows('select user_id from public.ops_alert_recipients()')).map((row) => row.user_id);
+  assert.ok(recipients.includes(U.admin), 'the owner account gets system alerts');
+  for (const other of [U.editor, U.publisher, U.journalist2, U.m1]) assert.ok(!recipients.includes(other), `${other} must not get system alerts`);
+  assert.equal((await rows("select public.plain_alert_text('Backup failed ERROR: relation x does not exist SQLSTATE 42P01') as t"))[0].t, 'Backup failed');
+  assert.equal((await rows("select public.plain_alert_text(E'Usage high\\nstack line') as t"))[0].t, 'Usage high');
+  for (const fn of ['ops_alert_recipients()', 'plain_alert_text(text)', 'ops_notify_admins(text, text, text)', 'business_ad_renumber(uuid, boolean)']) {
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await rows(`select has_function_privilege('${role}', 'public.${fn}', 'execute') as ok`))[0].ok, false, `${role} must not run ${fn}`);
+    }
+  }
+  for (const column of ['in_app_support', 'push_support']) {
+    assert.equal((await rows(`select has_column_privilege('authenticated', 'public.notification_preferences', '${column}', 'update') as ok`))[0].ok, true);
+  }
+});
+
+test('20270116090000: a live listing order puts the business in the carousel and Featured until it ends', async () => {
+  const id = await ownedBusiness(U.m2, 'Promoted Listing Shop', 'published');
+  const ends = new Date(Date.now() + 7 * 864e5).toISOString();
+  await db.query(
+    `insert into public.listing_orders (reference, business_id, owner_user_id, status, starts_at, ends_at) values ('EL-PROMO1', $1, $2, 'live', now(), $3)`,
+    [id, U.m2, ends],
+  );
+  const slot = (await rows('select position, source, is_active from public.business_ad_slots where business_id = $1', [id]))[0];
+  assert.deepEqual(slot, { position: 500, source: 'listing', is_active: true });
+  assert.equal((await rows('select count(*)::int n from public.business_featured where business_id = $1 and ends_at > now()', [id]))[0].n, 1);
+  assert.equal((await rows('select count(*)::int n from public.business_ad_carousel where business_id = $1', [id]))[0].n, 1, 'shown publicly');
+  await db.query("update public.listing_orders set status = 'expired' where reference = 'EL-PROMO1'");
+  assert.equal((await rows('select is_active from public.business_ad_slots where business_id = $1', [id]))[0].is_active, false);
+  assert.equal((await rows('select count(*)::int n from public.business_ad_carousel where business_id = $1', [id]))[0].n, 0, 'gone when it ends');
+});
+
+test('20270117090000: the desk line-up stays gapless with the real capability checks; listings keep their place', async () => {
+  const a = await ownedBusiness(null, 'Ad Desk One', 'published');
+  const b = await ownedBusiness(null, 'Ad Desk Two', 'published');
+  const c = await ownedBusiness(null, 'Ad Desk Three', 'published');
+  await db.query("delete from public.business_ad_slots where source = 'staff'");
+  for (const [id, position] of [[a, 0], [b, 0], [c, 7]]) {
+    await as(U.admin, () => db.query('select public.business_ad_assign($1, $2, true)', [id, position]));
+  }
+  const desk = async () => (await rows("select business_id, position from public.business_ad_slots where source = 'staff' order by position")).map((row) => [row.business_id, row.position]);
+  assert.deepEqual(await desk(), [[b, 0], [a, 1], [c, 2]], 'a new pick at 0 goes first; a far number joins the end');
+  await as(U.admin, () => db.query('select public.business_ad_assign($1, 2, true)', [b]));
+  assert.deepEqual(await desk(), [[a, 0], [c, 1], [b, 2]], 'moving down lands after the slot already there');
+  const slotId = (await rows('select id from public.business_ad_slots where business_id = $1', [c]))[0].id;
+  await as(U.admin, () => db.query('select public.business_ad_remove($1)', [slotId]));
+  assert.deepEqual(await desk(), [[a, 0], [b, 1]]);
+  assert.match(await asFails(U.m1, `select public.business_ad_assign('${a}', 0, true)`), /permission|forbidden|capability|42501|not allowed/i);
+  assert.equal((await rows("select count(*)::int n from public.business_ad_slots where source = 'listing' and position <> 500"))[0].n, 0, 'listing slots are never renumbered');
+});
