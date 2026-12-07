@@ -1367,9 +1367,13 @@ begin
     v_quiet := r.quiet_start is not null and r.quiet_end is not null and not r.urgent and (
       case when r.quiet_start <= r.quiet_end then v_local >= r.quiet_start and v_local < r.quiet_end
            else v_local >= r.quiet_start or v_local < r.quiet_end end);
-    insert into public.notifications (user_id, kind, title, body, url, resource_type, resource_id)
-      values (r.user_id, v_kind, v_title, v_body || coalesce(' · Ref ' || p_ref, ''), v_url, p_resource_type, p_resource_id)
-      returning id into v_notification;
+    v_notification := null;
+    -- The inbox needs a member profile; staff without one still get the push.
+    if exists (select 1 from public.profiles pr where pr.user_id = r.user_id and pr.deleted_at is null) then
+      insert into public.notifications (user_id, kind, title, body, url, resource_type, resource_id)
+        values (r.user_id, v_kind, v_title, v_body || coalesce(' · Ref ' || p_ref, ''), v_url, p_resource_type, p_resource_id)
+        returning id into v_notification;
+    end if;
     if not v_quiet then
       insert into public.member_push_queue (user_id, kind, title, body, url) values (r.user_id, v_kind, v_title, left(v_body || coalesce(' · Ref ' || p_ref, ''), 300), v_url);
     end if;
@@ -1460,7 +1464,8 @@ begin
     update public.admin_notification_log set escalated = true where event_key = l.event_key and resource_id = l.resource_id;
     insert into public.notifications (user_id, kind, title, body, url, resource_type, resource_id)
       select a.user_id, 'admin_urgent', left('Escalated: ' || l.title, 140), 'Nobody has opened this yet' || coalesce(' · Ref ' || l.ref, ''), l.url, l.resource_type, l.resource_id
-      from public.staff_role_assignments a join public.staff_profiles s on s.user_id = a.user_id and s.is_active where a.role_id = l.escalate_role_id;
+      from public.staff_role_assignments a join public.staff_profiles s on s.user_id = a.user_id and s.is_active
+      join public.profiles pr on pr.user_id = a.user_id and pr.deleted_at is null where a.role_id = l.escalate_role_id;
     insert into public.member_push_queue (user_id, kind, title, body, url)
       select a.user_id, 'admin_urgent', left('Escalated: ' || l.title, 140), 'Nobody has opened this yet' || coalesce(' · Ref ' || l.ref, ''), l.url
       from public.staff_role_assignments a join public.staff_profiles s on s.user_id = a.user_id and s.is_active where a.role_id = l.escalate_role_id;
