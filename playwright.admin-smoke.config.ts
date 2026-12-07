@@ -49,7 +49,11 @@ export default defineConfig({
   testMatch: "admin-dashboard.admin-smoke.ts",
   fullyParallel: false,
   workers: 1,
-  reporter: "list",
+  // On CI each failure is also posted as a check annotation (readable without the raw log).
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  // Its own folder: Playwright empties outputDir on start, which used to delete the
+  // public smoke's evidence screenshots before the upload step.
+  outputDir: "test-results/admin-smoke",
   timeout: 45_000,
   expect: { timeout: 12_000 },
   use: {

@@ -6,6 +6,7 @@ import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
+import { RotatingStatus } from "../../src/components/ui/rotating-status";
 import { AppText } from "../../src/components/ui/text";
 import { SearchBar } from "../../src/components/ui/search-bar";
 import { goBack } from "../../src/components/ui/detail-header";
@@ -226,7 +227,7 @@ export default function MapAiScreen() {
       setError("");
       inFlightRef.current = true;
       setStreaming(true);
-      setStatusLine("Thinking…");
+      setStatusLine("");
       setStreamText("");
 
       const controller = new AbortController();
@@ -567,7 +568,7 @@ export default function MapAiScreen() {
                 ) : (
                   <View style={styles.statusRow}>
                     <ActivityIndicator size="small" color={ask.accent} />
-                    <AppText variant="small" style={styles.mutedText}>{statusLine || "Thinking…"}</AppText>
+                    <RotatingStatus live={statusLine} style={styles.mutedText} />
                   </View>
                 )}
               </View>

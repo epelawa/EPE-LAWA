@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
 import { closestQuestion } from "../../lib/map-aliases";
+import { RotatingStatus } from "../../components/rotating-status";
 import { coarse, findArea, LOCATION_QUESTION, needsLocation, type LocationContext } from "../../lib/map-location";
 import { LocationCard, type GpsState } from "./location-card";
 import styles from "./map-assistant.module.css";
@@ -915,7 +916,7 @@ export default function MapAssistant() {
       })}
       {busy && turns.at(-1)?.role === "user" ? <li className={`${styles.message} ${styles.bot}`} role="status">
         <span className={styles.thinking}><i /><i /><i /></span>
-        <span className={styles.statusText}>{status || "The assistant is typing\u2026"}</span>
+        <RotatingStatus live={status === "Connecting\u2026" ? null : status} className={styles.statusText} />
       </li> : null}
     </ol>
 

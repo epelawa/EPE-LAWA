@@ -159,7 +159,7 @@ function AppShell({ children }: { children: ReactNode }) {
             setSplashDone(true);
           }} />}
       {/* Last child: the navy status-bar band sits above every screen and the splash. */}
-      <StatusBarScrim />
+      <StatusBarScrim launching={!splashDone} />
     </View>
   );
 }

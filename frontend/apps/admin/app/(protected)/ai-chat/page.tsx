@@ -6,6 +6,7 @@ import { adminHref } from "../../../lib/admin-path";
 import { cancelAdminChatAction, clearAdminChat, confirmAdminChatAction, sendAdminChat, toggleAdminChatAutoConfirm } from "../../../lib/ai-chat-actions";
 import { CONFIRM_ABOVE_ITEMS, MAX_ITEMS_PER_PLAN, CONFIRM_EXPIRES_MINUTES } from "../../../lib/ai-chat-plan";
 import { formAdminClient } from "../../../../main/lib/form-server";
+import { AiPendingStatus } from "../../../components/ai-pending-status";
 import styles from "./ai-chat.module.css";
 
 export const metadata: Metadata = { title: "AI chat", robots: { index: false, follow: false } };
@@ -125,6 +126,7 @@ export default async function AiChatPage({ searchParams }: { searchParams: Promi
           <label htmlFor="ai-chat-message" className="sr-only">Message to the AI</label>
           <textarea id="ai-chat-message" name="message" rows={2} minLength={2} maxLength={2000} required placeholder={autoConfirm ? "Tell me anything — I run it immediately…" : "e.g. Unpublish article 1A2B3C4D, or reply to EPE-AB12CD…"} />
           <SubmitButton className={styles.send} pendingLabel="Working…">Send</SubmitButton>
+          <AiPendingStatus className="ui-meta" />
         </form>
         <div className={styles.examples}>
           <span className="ui-meta">One tap:</span>

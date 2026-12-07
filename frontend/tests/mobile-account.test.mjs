@@ -15,13 +15,18 @@ test("tab icons resolve for expo-router's folder routes (no fallback dots)", () 
   assert.ok(!/ICONS\[route\.name\]/.test(bar), "raw route.name lookup misses 'home/index'");
 });
 
-test("the status bar is white-on-navy on every screen", () => {
+test("the status bar strip blends with the top of each screen", () => {
   const layout = mobile("app/_layout.tsx");
   const scrim = mobile("src/components/ui/status-bar-scrim.tsx");
-  assert.match(layout, /<StatusBarScrim \/>/);
+  assert.match(layout, /<StatusBarScrim launching=\{!splashDone\} \/>/);
   assert.ok(!/StatusBar style="dark"/.test(layout));
-  assert.match(scrim, /StatusBar style="light"/);
-  assert.match(scrim, /insets\.top/);
+  // Navy mastheads/heroes: navy strip, white icons. Everything else: light strip, dark icons.
+  for (const route of ['"(tabs)/home"', '"(tabs)/radio"', '"article/[slug]"', '"chats/[id]"']) assert.ok(scrim.includes(route), route);
+  assert.match(scrim, /band: colors\.midnight, icons: "light"/);
+  assert.match(scrim, /icons: "dark"/);
+  assert.match(scrim, /<StatusBar style=\{tone\.icons\}/);
+  assert.match(scrim, /height: insets\.top/);
+  assert.match(scrim, /launching \? \{ band: LAUNCH_WHITE, icons: "dark" \}/);
 });
 
 test("stopping the radio silences it before the native player is released", () => {
@@ -96,4 +101,12 @@ test("the on-phone library is private and stored in the app sandbox", () => {
   assert.match(library, /markRead/);
   assert.match(library, /TEXT_SCALES/);
   assert.ok(!/fetch\(|siteRequest|supabase/.test(library), "the library never leaves the phone");
+});
+
+test("launch splash: bold capital company credit, plain one-line tagline", () => {
+  const splash = mobile("src/components/ui/animated-splash.tsx");
+  assert.match(splash, /SPLASH_CREDIT = "TOYIN KAWOJUE COMMUNICATIONS"/);
+  assert.match(splash, /credit: \{ fontFamily: DISPLAY_FONT, fontSize: 22/);
+  assert.match(splash, />\s+The voice of Epe Division\s+</);
+  assert.doesNotMatch(splash, /volume-high|liveDot|speaker/);
 });

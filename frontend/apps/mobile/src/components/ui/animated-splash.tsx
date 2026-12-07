@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 
 /** Bold display face bundled with the app (assets/fonts, embedded by the expo-font plugin). */
 export const DISPLAY_FONT = "PlayfairDisplay_800ExtraBold";
 /** The company credit shown under the logo on launch (owner brief). */
-export const SPLASH_CREDIT = "Toyin Kawojue Communications";
+export const SPLASH_CREDIT = "TOYIN KAWOJUE COMMUNICATIONS";
 
 const LOGO = require("../../../assets/brand-logo.png");
 const LOGO_RATIO = 514 / 910;
@@ -114,18 +113,10 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
           </AppText>
         </Animated.View>
       </View>
-      <Animated.View
-        style={[styles.footer, landscape && styles.footerLandscape, { opacity: tagline, transform: [{ translateY: taglineShift }] }]}
-        accessible
-        accessibilityLabel="The voice for Epe Division"
-      >
-        <View style={styles.liveDot} />
-        <AppText variant="label" tone="accent">The voice</AppText>
-        {/* The connecting word is a speaker: EPE LAWA is the voice that speaks for Epe Division. */}
-        <View style={styles.speaker}>
-          <Ionicons name="volume-high" size={13} color={colors.white} />
-        </View>
-        <AppText variant="label" tone="accent">Epe Division</AppText>
+      <Animated.View style={[styles.footer, landscape && styles.footerLandscape, { opacity: tagline, transform: [{ translateY: taglineShift }] }]}>
+        <AppText variant="label" tone="accent">
+          The voice of Epe Division
+        </AppText>
       </Animated.View>
     </Animated.View>
   );
@@ -137,8 +128,6 @@ const styles = StyleSheet.create({
   halo: { position: "absolute", backgroundColor: colors.white },
   footer: { position: "absolute", bottom: spacing.xxxl + spacing.lg, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: spacing.sm },
   footerLandscape: { bottom: spacing.lg },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },
-  speaker: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  // Slightly larger than the 12 px tagline, in the bundled display face.
-  credit: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 23, letterSpacing: 0.2, color: colors.navy, textAlign: "center" },
+  // The company credit: capitals, in the bundled extra-bold display face, clearly larger than the tagline.
+  credit: { fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29, letterSpacing: 1, color: colors.navy, textAlign: "center" },
 });
