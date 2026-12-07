@@ -7,7 +7,7 @@ import { PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, Notice } from
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact",
-  description: "Contact EPE LAWA by email; on-site message forms may be unavailable.",
+  description: "Contact EPE LAWA: open a support ticket and follow the reply from one private link, or email the team.",
   path: "/contact",
 });
 
@@ -17,16 +17,23 @@ export default function ContactPage() {
     <PageFrame className="ui-stack">
       <PageIntro
         title="Contact EPE LAWA"
-        description="The on-site message forms are temporarily unavailable. You can still reach the team by email."
-        meta={<StatusBadge tone="warning">Forms unavailable</StatusBadge>}
+        description="Open a support ticket and follow the whole conversation from one private link, or email the team."
+        meta={<StatusBadge tone="success">Support tickets open</StatusBadge>}
       />
       <Panel className="ui-stack">
         <SectionHeading
+          title="Open a support ticket"
+          description="Questions, corrections, account help or a problem with a listing: the team replies on your ticket, and simple questions are answered straight away."
+        />
+        <div className="ui-actions"><Link className="btn-primary" href="/support">Open a support ticket</Link></div>
+      </Panel>
+      <Panel className="ui-stack">
+        <SectionHeading
           title="Email the team"
-          description="For general enquiries, write to the EPE LAWA team."
+          description="Prefer email? Write to the EPE LAWA team."
         />
         <p><a className="ui-text-link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
-        <Notice tone="warning">The on-site contact and correction forms are not active. Email messages are forwarded to the team; do not include passwords or payment details.</Notice>
+        <Notice tone="neutral">Email messages are forwarded to the team; do not include passwords or payment details.</Notice>
         <div className="ui-actions">
           <Link className="ui-text-link" href="/privacy">Read the privacy notice</Link>
           <Link className="ui-text-link" href="/guidelines">Read the community guidelines</Link>

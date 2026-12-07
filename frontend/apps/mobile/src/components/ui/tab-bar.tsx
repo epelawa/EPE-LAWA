@@ -353,7 +353,7 @@ function MoreSheet({ visible, sections, activeKey, onClose, onOpen }: { visible:
       <View style={styles.shortcuts}>
         <Shortcut icon="apps-outline" label="Customize the bottom bar" onPress={() => shortcut("/settings-navigation")} />
         <Shortcut icon="notifications-outline" label="Notifications" onPress={() => shortcut("/notifications")} />
-        <Shortcut icon="settings-outline" label="Settings" onPress={() => shortcut("/account")} />
+        <Shortcut icon="settings-outline" label="Account and settings" onPress={() => shortcut("/account")} />
       </View>
     </Sheet>
   );
