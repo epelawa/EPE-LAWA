@@ -94,7 +94,7 @@ test('main has honest indexable metadata, working public links and security head
     for (const module of [
       /Trending News/,
       /Ìtàn Ilú Mi|Itan Ilu Mi/,
-      /Chat Forum/,
+      /Village Square/,
       /Map &amp; Navigation|Map & Navigation/,
       /Local businesses|Business Directory/,
       /Tourism/,

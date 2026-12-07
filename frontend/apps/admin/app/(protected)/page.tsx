@@ -89,6 +89,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const capabilityNames: Capability[] = ["article.create", "article.review", "article.publish", "moderation.review", "business.review", "radio.manage", "people.manage", "backup.read", "advertising.manage", "events.review", "map.review", "history.review", "tourism.review", "site.content", "staff.manage", "admin.access"];
   const capabilityEntries = await Promise.all(capabilityNames.map(async (name) => [name, await hasCapability(supabase, name)] as const));
   const capabilities = Object.fromEntries(capabilityEntries) as Record<Capability, boolean | null>;
+  // The Members page is for the owner and Super admins only (the same check it runs itself).
+  const fullAdmin = await supabase.rpc("staff_full_admin").then((result) => !result.error && result.data === true, () => false);
   const articleRead = combineCapabilityStates(capabilities["article.review"], capabilities["article.publish"]);
   const [unpublishedArticles, privateVersions, openReports] = await Promise.all([
     countForCapability(articleRead, "article.review/article.publish", () => supabase.from("articles").select("id", { count: "exact", head: true }).is("published_version_id", null).not("current_version_id", "is", null)),
@@ -118,7 +120,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     { label: "Tourism", detail: "Places to visit sent in by readers.", category: "Community", href: "/tourism", icon: "people", allowed: capabilities["tourism.review"] === true },
     { label: "Broadcasters", detail: "Radio presenters and their shows.", category: "Radio", href: "/broadcasters", icon: "radio", allowed: capabilities["radio.manage"] === true },
     { label: "Site pages", detail: "About, contact and other page text.", category: "Website", href: "/site-pages", icon: "news", allowed: capabilities["site.content"] === true || capabilities["staff.manage"] === true },
-    { label: "Members", detail: "Find and message members; the owner can make staff or delete accounts.", category: "People", href: "/members", icon: "people", allowed: capabilities["admin.access"] === true },
+    { label: "Members", detail: "Find and message members; the owner can make staff or delete accounts.", category: "People", href: "/members", icon: "people", allowed: fullAdmin },
     { label: "Backups", detail: "Save or restore a copy of the website data.", category: "System", href: "/backups", icon: "database", allowed: capabilities["backup.read"] === true },
   ];
   const visibleWorkflows = workflows.filter((workflow) => workflow.allowed);

@@ -13,9 +13,12 @@ function meta(html: string, key: string): string | undefined {
   return decode(match?.[1] ?? match?.[2]);
 }
 
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', "#39": "'", lt: "<", gt: ">" };
+
 function decode(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim().slice(0, 300) || undefined;
+  // One pass, so "&amp;lt;" becomes "&lt;" (not "<"): no double unescaping.
+  return value.replace(/&(amp|quot|#39|lt|gt);/g, (_, name: string) => ENTITIES[name] ?? _).trim().slice(0, 300) || undefined;
 }
 
 export async function fetchLinkPreview(url: string): Promise<ChatContent["link"] | null> {
