@@ -7,7 +7,7 @@ import { formAdminClient, formRateAllowance, formRateMessage } from "../../../li
 import { resolvePublicSubmitter, slugifyTitle } from "../../../lib/public-submitter";
 
 async function rateGate(): Promise<string | null> { return (await formRateAllowance("business_submit")) ? null : await formRateMessage(); }
-export type BusinessSubmitState = { status: "idle" | "success" | "error"; message: string };
+export type BusinessSubmitState = { status: "idle" | "success" | "error"; message: string; id?: string };
 const field=(f:FormData,k:string)=>{const v=f.get(k);return typeof v==="string"?v.trim():""};
 const fail=(message:string):BusinessSubmitState=>({status:"error",message});
 export async function submitBusiness(_previous:BusinessSubmitState, f:FormData):Promise<BusinessSubmitState> {
@@ -63,5 +63,5 @@ export async function submitBusiness(_previous:BusinessSubmitState, f:FormData):
  // A saved listing remains a success even if mail fails; messages contain no listing details.
  try { const config=outgoingMailConfig(process.env); await deliverResendMessage({to:CONTACT_EMAIL,subject:"New EPE LAWA business submission",text:"A new business listing is awaiting review in the private staff workspace.",html:"<p>A new business listing is awaiting review in the private staff workspace.</p>",idempotencyKey:`business-notice/${id}`},config); } catch { console.error("Business submission staff notification unavailable; check the review queue."); }
  try { if(!submitter.email) throw new Error("contact email unavailable"); const config=outgoingMailConfig(process.env); await deliverResendMessage({to:submitter.email,subject:"We received your business submission",text:"Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.",html:"<p>Thank you for submitting your business to EPE LAWA. Your listing is awaiting review and our team will get in touch soon.</p>",idempotencyKey:`business-ack/${id}`},config); } catch { console.error("Business submission acknowledgement unavailable."); }
- return {status:"success",message:"Submission received. Your listing is unpublished and awaits staff review. Our team will get in touch soon."};
+ return {status:"success",message:"Submission received. Your listing is unpublished and awaits staff review. Our team will get in touch soon.",id};
 }

@@ -35,6 +35,8 @@ export const MOBILE_ADMIN_ACTIONS = [
   "view.backups",
   "view.storage",
   "view.ai",
+  // One compressed image (data URL) stored for Itan Ilu Mi stories or payment proof.
+  "media.store",
 ] as const;
 
 export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];
@@ -59,7 +61,7 @@ export function cleanAppLink(raw: string): string | undefined {
  */
 export function capabilityFor(action: MobileAdminAction): "owner" | "admin.access" | "moderation.review" | "per-action" {
   // web.run checks the listed action's own capabilities; uploads and views check theirs in the route.
-  if (action.startsWith("web.") || action.startsWith("view.")) return "per-action";
+  if (action.startsWith("web.") || action.startsWith("view.") || action === "media.store") return "per-action";
   // The danger zone is the owner's; alerts to everyone match the website's Broadcast desk (owner and Super admins).
   if (action.startsWith("danger.")) return "owner";
   if (action === "support.reply" || action === "forum.refresh") return "moderation.review";
