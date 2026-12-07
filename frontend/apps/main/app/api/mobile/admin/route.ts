@@ -20,6 +20,7 @@ import { listBackups } from "../../../../../admin/lib/backup-r2";
 import { listBucket } from "../../../../../admin/lib/storage-r2";
 import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
 import { formAdminClient } from "../../../../lib/form-server";
+import { storeLogoDataUrl } from "../../../../lib/media-r2";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,8 @@ export const maxDuration = 300;
  */
 const NO_STORE = { "cache-control": "no-store" };
 // Story bodies and site pages travel through web.run, so the limit allows long text.
-const MAX_BYTES = 400_000;
+// media.store carries one compressed image (≈0.2–1 MB as base64), well under the 4.5 MB platform limit.
+const MAX_BYTES = 3_000_000;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 function reply(status: number, body: Record<string, unknown>) {
@@ -173,6 +175,16 @@ async function supportReply(body: Record<string, unknown>) {
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 
+/** Itan Ilu Mi images and payment proofs: one client-compressed image, kept in the public media bucket. */
+async function mediaStore(body: Record<string, unknown>) {
+  const data = typeof body.data === "string" ? body.data : "";
+  const folder = body.folder === "payments" ? "media/payments" : "media/itan";
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(data)) return { ok: false, message: "Use a JPG, PNG or WebP image." };
+  const stored = await storeLogoDataUrl(data, str(body, "name", 60) || "image", folder);
+  if ("error" in stored) return { ok: false, message: stored.error === "too_large" ? "That image is larger than 5 MB." : stored.error === "unconfigured" ? "Image storage is not connected on this deployment." : "The image could not be stored. Try again." };
+  return { ok: true, key: stored.key };
+}
+
 async function hasAny(capabilities: readonly string[] | "full"): Promise<boolean> {
   const db = await createStaffClient();
   if (capabilities === "full") {
@@ -190,6 +202,7 @@ async function allowedFor(action: MobileAdminAction, body: Record<string, unknow
     if (action === "web.run") return isWebAction(body.name) && await hasAny(WEB_ACTIONS[body.name].caps);
     if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
     if (action === "view.storage" || action === "view.ai") return await hasAny("full");
+    if (action === "media.store") return await hasAny(["history.review", "business.review", "order.manage"]);
     // web.upload: requestStagedUpload itself requires an active staff role.
     return true;
   }
@@ -320,6 +333,7 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
       const target = await requestStagedUpload("image/webp", Number(body.bytes));
       return target ? { ok: true, url: target.url, key: target.key } : { ok: false, message: "Photo uploads from the app are not switched on. Ask the owner to turn on direct uploads, or add the photo on the website." };
     }
+    case "media.store": return await mediaStore(body);
     case "view.backups": return await backupsView();
     case "view.storage": return await storageView();
     case "view.ai": return await aiView();

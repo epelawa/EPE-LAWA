@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-send";
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPushToMember } from "../../../../lib/push-fanout";
+import { channelForKind } from "../../../../lib/push-channels";
 import { pushOutcome, type PushOutcome } from "../../../../lib/member-push-outcome";
 import { DB_JOB_FETCH_TIMEOUT_MS, timedGlobal } from "../../../../lib/timed-fetch";
 
@@ -79,7 +80,7 @@ export async function POST() {
         continue;
       }
       const payload: WebPushPayload = { title: row.title, body: row.body, kind: row.kind, url: row.url ?? undefined, tag: row.url ?? row.kind };
-      const result = await fanoutPushToMember(db, row.user_id, payload, { deadline }).catch(() => null);
+      const result = await fanoutPushToMember(db, row.user_id, payload, { deadline, channelId: channelForKind(row.kind), adminAlert: row.kind.startsWith("admin_") }).catch(() => null);
       const outcome = pushOutcome(result, row.created_at);
       await finish(db, row.id, outcome);
       if (outcome === "sent") delivered += 1;

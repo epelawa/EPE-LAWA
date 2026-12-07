@@ -23,7 +23,9 @@ const MAX_BATCH = 100;
  * ("news", "radio", "community"); without it Android files the alert under a
  * generic fallback channel instead of "News alerts".
  */
-export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: "news" | "radio" | "community"; image?: string };
+export type ExpoPushPayload = { title: string; body: string; url?: string; channelId?: ExpoChannel; image?: string };
+/** Android channels the app creates (src/features/notifications/service.ts ensureChannels). */
+export type ExpoChannel = "news" | "radio" | "community" | "listings" | "support" | "admin" | "admin_urgent";
 
 /** Large picture for the notification: absolute https URLs only. */
 function pushImage(image: string | undefined): string | undefined {

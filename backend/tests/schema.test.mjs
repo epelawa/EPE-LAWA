@@ -36,7 +36,7 @@ const SHIMMED = [];
 
 /**
  * The Supabase surface the migrations legitimately depend on: the request roles, auth.users,
- * and auth.uid() reading the JWT subject claim. Recreated here exactly as Supabase defines them.
+ * auth.uid() reading the JWT subject claim, auth.jwt() and auth.sessions. Recreated here exactly as Supabase defines them.
  */
 const SUPABASE_SURFACE = `
   create role anon nologin;
@@ -46,8 +46,12 @@ const SUPABASE_SURFACE = `
   create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, deleted_at timestamptz);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable
+    as $$ select coalesce(nullif(current_setting('request.jwt.claim', true), ''), nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
+  create table auth.sessions (id uuid primary key, user_id uuid references auth.users(id) on delete cascade, created_at timestamptz default now());
   grant usage on schema public, auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.jwt() to anon, authenticated, service_role;
   -- Every Supabase project ships with this (initially empty) publication for Realtime.
   create publication supabase_realtime;
 `;
@@ -325,7 +329,7 @@ test('the security definer form_rate_limit stays callable by service_role only a
 
 test('configurable roles allow delegated admin entry and granular access while management stays primary-only', async () => {
   // The six standard roles plus Super admin are seeded; nobody is assigned to them.
-  assert.deepEqual((await rows("select name from public.staff_roles order by name")).map((r) => r.name), ['Business admin', 'Community manager', 'Editor', 'News reviewer', 'Radio manager', 'Super admin', 'Support']);
+  assert.deepEqual((await rows("select name from public.staff_roles order by name")).map((r) => r.name), ['Admin', 'Business admin', 'Community manager', 'Editor', 'Finance', 'Moderator', 'News reviewer', 'Radio manager', 'Super admin', 'Support']);
   assert.equal((await rows("select count(*)::int n from public.staff_role_assignments"))[0].n, 0, 'no assignment seeds');
   assert.equal((await as(U.editor, () => rows('select public.staff_roles_authorized() as ok')))[0].ok, false);
   const adminAuthorized=await as(U.admin,()=>rows('select public.staff_roles_authorized() as ok'));

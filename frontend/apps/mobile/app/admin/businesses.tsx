@@ -146,9 +146,8 @@ function Businesses() {
 
 function ListingCard({ biz, onDone }: { biz: Listing; onDone: (message: string) => Promise<void> }) {
   const router = useRouter();
-  const [verify, setVerify] = useState(false);
   const decide = async (status: "published" | "rejected" | "reviewing", note: string) => {
-    await staffRpc("business_review_decide", { p_business_id: biz.id, p_status: status, p_note: note, p_evidence: null, p_verify: status === "published" && verify });
+    await staffRpc("business_review_decide", { p_business_id: biz.id, p_status: status, p_note: note, p_evidence: null, p_verify: false });
     await onDone(status === "published" ? "Listing published" : status === "rejected" ? "Listing rejected" : "Marked as reviewing");
   };
   const place = [biz.address, biz.landmark ? `near ${biz.landmark}` : null, biz.area].filter(Boolean).join(", ");
@@ -160,18 +159,17 @@ function ListingCard({ biz, onDone }: { biz: Listing; onDone: (message: string) 
       </View>
       <AppText variant="subtitle">{biz.name}</AppText>
       {biz.description ? <AppText variant="small" tone="muted" numberOfLines={5}>{biz.description}</AppText> : null}
-      {place ? <Meta>📍 {place}</Meta> : null}
+      {place ? <Meta>{place}</Meta> : null}
       <View style={adminStyles.wrap}>
         {biz.phone ? <AppText variant="small" tone="accent" onPress={() => void Linking.openURL(`tel:${biz.phone}`)}>Call {biz.phone}</AppText> : null}
         {biz.email ? <AppText variant="small" tone="accent" onPress={() => void Linking.openURL(`mailto:${biz.email}`)}>{biz.email}</AppText> : null}
         {biz.website ? <AppText variant="small" tone="accent" onPress={() => void Linking.openURL(biz.website as string)}>Website</AppText> : null}
       </View>
       <Meta>Submitted {when(biz.created_at)}</Meta>
-      <ToggleRow label="Also mark as verified" note="Only if you confirmed it is a real, operating business" value={verify} onChange={setVerify} />
       <Actions>
-        <ReasonAction label="Publish" variant="primary" icon="checkmark-circle-outline" placeholder="Called the owner and confirmed…" onSubmit={(note) => decide("published", note)} />
+        <Button label="Open review" size="sm" icon="shield-checkmark-outline" onPress={() => router.push({ pathname: "/admin/listing-review", params: { id: biz.id } })} />
         <ReasonAction label="Reject" variant="danger" icon="close-circle-outline" placeholder="Shown to the owner, who can fix and resend: e.g. add a phone number" onSubmit={(note) => decide("rejected", note)} />
-        <Button label="Edit details" size="sm" variant="ghost" icon="create-outline" onPress={() => router.push(`/admin/business?id=${biz.id}` as never)} />
+        <Button label="Edit details" size="sm" variant="ghost" icon="create-outline" onPress={() => router.push({ pathname: "/admin/business", params: { id: biz.id, edit: "1" } })} />
         {biz.status === "submitted" ? <ReasonAction label="Mark reviewing" icon="time-outline" placeholder="Waiting for the owner to reply" onSubmit={(note) => decide("reviewing", note)} /> : null}
       </Actions>
     </Card>

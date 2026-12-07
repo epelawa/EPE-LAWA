@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { openPushValue } from "./push-crypto";
 import { webPushDeliver, type WebPushPayload } from "./web-push-send";
 import { fcmDeliver, fcmSenderReady } from "./fcm-send";
-import { expoPushDeliver, isExpoPushToken } from "./expo-push-send";
+import { expoPushDeliver, isExpoPushToken, type ExpoChannel } from "./expo-push-send";
 import { siteUrl } from "./site";
 
 /**
@@ -173,7 +173,7 @@ export async function fanoutPushToMember(
   db: SupabaseClient,
   userId: string,
   payload: WebPushPayload,
-  options: { deadline?: number } = {},
+  options: { deadline?: number; channelId?: ExpoChannel; adminAlert?: boolean } = {},
 ): Promise<FanoutResult | null> {
   const targets = new Map<string, Target>();
   let failed = 0;
@@ -219,7 +219,10 @@ export async function fanoutPushToMember(
     targets.set(row.endpoint, { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, retire: () => db.from("push_subscriptions").delete().eq("id", id) });
   }
 
-  const mobile = await db.from("mobile_devices").select("id,expo_push_token").eq("enabled", true).eq("user_id", userId).limit(20);
+  // Admin alerts skip phones where the admin chose "not on this device".
+  let mobileQuery = db.from("mobile_devices").select("id,expo_push_token").eq("enabled", true).eq("user_id", userId);
+  if (options.adminAlert) mobileQuery = mobileQuery.eq("admin_alerts", true);
+  const mobile = await mobileQuery.limit(20);
   if (mobile.error) lookupFailed = true;
   else lookups += 1;
   if (!lookups) return null;
@@ -238,7 +241,7 @@ export async function fanoutPushToMember(
   }
   if (expoTokens.length && late()) deferred += expoTokens.length;
   else if (expoTokens.length) {
-    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: "community" }).catch(() => null);
+    const outcomes = await expoPushDeliver(expoTokens, { title: payload.title, body: payload.body, url: payload.url, channelId: options.channelId ?? "community" }).catch(() => null);
     if (outcomes) {
       for (const [token, state] of outcomes) {
         if (state === "sent") sent += 1;

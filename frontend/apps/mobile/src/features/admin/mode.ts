@@ -27,7 +27,7 @@ export const ADMIN_CAPABILITIES = [
   "admin.access", "article.create", "article.publish", "article.review", "article.unpublish", "moderation.review",
   "business.review", "advertising.manage", "map.review", "events.review", "history.review", "tourism.review",
   "people.manage", "radio.manage", "careers.manage", "site.content", "staff.manage", "audit.read",
-  "backup.read", "backup.create", "backup.restore", "staff.roles.manage",
+  "backup.read", "backup.create", "backup.restore", "staff.roles.manage", "order.manage",
 ] as const;
 export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number];
 export type Capabilities = Partial<Record<AdminCapability, boolean>>;

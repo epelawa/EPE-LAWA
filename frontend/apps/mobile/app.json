@@ -3,7 +3,7 @@
     "name": "EPE LAWA",
     "slug": "epe-lawa-mobile",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "light",
     "scheme": "epelawa",
     "icon": "./assets/icon.png",
@@ -151,7 +151,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow EPE LAWA to use your location to find nearby places and routes. Your location is rounded to about 100 m and never saved."
+          "locationWhenInUsePermission": "EPE LAWA uses your location to show distance and guide your journey. It is only used while the Map page or a journey is open, and never shared.",
+          "locationAlwaysAndWhenInUsePermission": "EPE LAWA keeps guiding an active journey when your screen locks or you switch apps. Location is used only during the journey and never shared.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
@@ -179,7 +182,14 @@
           ]
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/PlayfairDisplay_800ExtraBold.ttf"
+          ]
+        }
+      ],
       "expo-asset",
       "@react-native-google-signin/google-signin"
     ],

@@ -26,6 +26,8 @@ import { wireDataSaver } from "../src/features/data/saver";
 import { startDataMeter } from "../src/features/data/meter";
 import { useDownloads } from "../src/features/recordings/downloads";
 import "../src/features/recordings/player";
+// Registers the journey's background-location task before anything can start it.
+import { cleanUpJourneyOnLaunch } from "../src/features/journey/store";
 import { DialogHost } from "../src/components/ui/dialog";
 import { ShareSheetHost } from "../src/components/ui/share-sheet";
 import { withTimeout } from "../src/lib/with-timeout";
@@ -65,6 +67,8 @@ function useOfflineCache(): boolean {
 installCrashGuard();
 // Send a short, anonymous copy of errors to the owner (Admin → App problems).
 startErrorReporting();
+// A journey from a killed session must not leave its notification behind.
+void cleanUpJourneyOnLaunch();
 
 // Keep the native splash up until the animated one is painted on top of it.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);

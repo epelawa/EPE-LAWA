@@ -85,6 +85,7 @@ function Dashboard() {
             {moderation ? <Tile icon="help-buoy-outline" label="Support" hint="Help requests from readers" count={c?.support} tone="info" onPress={() => go("/admin/support")} /> : null}
             {moderation ? <Tile icon="hand-left-outline" label="Appeals" hint="Members asking to undo a decision" count={c?.appeals} tone="warning" onPress={() => go("/admin/appeals")} /> : null}
             {business ? <Tile icon="storefront-outline" label="Businesses" hint="New listings, claims and reviews" count={(c?.businesses ?? 0) + (c?.claims ?? 0) + (c?.reviews ?? 0)} tone="success" onPress={() => go("/admin/businesses")} /> : null}
+            {business || can(capabilities, "order.manage") ? <Tile icon="card-outline" label="Paid listings" hint="Orders, payments, plans, revenue" tone="success" onPress={() => go("/admin/listings")} /> : null}
             {can(capabilities, "article.review") || can(capabilities, "map.review") ? <Tile icon="create-outline" label="Reader reports" hint="Story corrections and map suggestions" count={(c?.corrections ?? 0) + (c?.mapSuggestions ?? 0)} tone="info" onPress={() => go("/admin/reports")} /> : null}
           </View>
         </Section>
@@ -108,6 +109,20 @@ function Dashboard() {
           </View>
         </Section>
       ) : null}
+
+      {can(capabilities, "history.review") ? (
+        <Section title="Itan Ilu Mi" note="Only staff publish town stories; members read, listen and share.">
+          <View style={adminStyles.wrap}>
+            <Tile icon="book-outline" label="Itan Ilu Mi" hint="Stories, drafts, schedule, towns, categories" tone="info" onPress={() => go("/admin/itan")} wide />
+          </View>
+        </Section>
+      ) : null}
+
+      <Section title="Your admin alerts" note="Which events reach this phone, quiet hours, and the role rules.">
+        <View style={adminStyles.wrap}>
+          <Tile icon="notifications-outline" label="Alert settings" hint={fullAdmin ? "Your alerts, rules, escalation, test" : "Your alerts and quiet hours"} tone="neutral" onPress={() => go("/admin/alert-rules")} wide />
+        </View>
+      </Section>
 
       {owner ? (
         <Section title="Danger zone" note="Owner only. Deletes things for good.">

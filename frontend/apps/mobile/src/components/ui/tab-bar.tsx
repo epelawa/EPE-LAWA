@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import type { Tabs } from "expo-router";
 import { colors, radius, shadow, spacing } from "../../theme";
-import { AppText } from "./text";
+import { AppText, useEffectiveTextScale } from "./text";
 import { useRadioStore } from "../../features/radio/store";
 import { router } from "expo-router";
 import { Avatar } from "./avatar";
@@ -24,7 +25,16 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   square: ["chatbubbles", "chatbubbles-outline"],
   discover: ["compass", "compass-outline"],
   radio: ["radio", "radio-outline"],
+  itan: ["book", "book-outline"],
 };
+
+/** The raised centre button (Itan Ilu Mi): its own warm colour so it stands out on the navy dock. */
+export const CENTER_TAB = "itan";
+const CENTER_GRADIENT = ["#E79A2E", "#B9582B"] as const;
+const CENTER_GLOW = "#F2B14C";
+
+/** Short labels so seven slots fit on a 320 dp phone. */
+const SHORT_LABELS: Record<string, string> = { itan: "Itan Ilu Mi" };
 
 /**
  * Expo Router names a tab folder's screen "home/index" (not "home"), so the
@@ -45,7 +55,7 @@ function TabIcon({ focused, on, off }: { focused: boolean; on: keyof typeof Ioni
   const translateY = lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] });
   return (
     <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
-      <Ionicons name={focused ? on : off} size={21} color={focused ? colors.white : colors.silver} />
+      <Ionicons name={focused ? on : off} size={20} color={focused ? colors.white : colors.silver} />
     </Animated.View>
   );
 }
@@ -56,14 +66,18 @@ function TabIcon({ focused, on, off }: { focused: boolean; on: keyof typeof Ioni
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const landscape = window.width > window.height;
   const [width, setWidth] = useState(0);
   const reduceTransparency = useReduceTransparency();
+  const textScale = useEffectiveTextScale();
   // Real blur on iOS. On Android the dock lives inside the blur source (the app content),
   // so it keeps its solid tint there — same look, no per-frame cost on low-end phones.
   const iosGlass = Platform.OS === "ios" && !reduceTransparency;
   const slide = useRef(new Animated.Value(state.index)).current;
-  // Five tabs plus the profile button (opens Settings) at the end of the dock.
+  // Six tabs (Itan Ilu Mi in the middle) plus the profile button ("Me") at the end.
   const count = state.routes.length + 1;
+  const centerFocused = tabKey(state.routes[state.index]?.name ?? "") === CENTER_TAB;
 
   useEffect(() => {
     Animated.spring(slide, { toValue: state.index, useNativeDriver: true, friction: 9, tension: 90 }).start();
@@ -71,12 +85,15 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 
   const slot = width > 0 ? (width - spacing.xs * 2) / count : 0;
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+  // Labels shrink with the slot and the text size, and hide before they would overflow.
+  const showLabels = slot === 0 || (slot >= 40 && textScale <= 1.45);
+  const labelSize = Math.min(11, 10 * Math.min(textScale, 1.15));
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-      <View style={[styles.bar, iosGlass && styles.barGlass]} onLayout={onLayout} accessibilityRole="tablist">
+    <View pointerEvents="box-none" style={[styles.wrap, landscape && styles.wrapLandscape, { paddingBottom: Math.max(insets.bottom, landscape ? spacing.xs : spacing.sm) }]}>
+      <View style={[styles.bar, landscape && styles.barLandscape, iosGlass && styles.barGlass]} onLayout={onLayout} accessibilityRole="tablist">
         {iosGlass ? <GlassFill /> : null}
-        {slot > 0 ? (
+        {slot > 0 && !centerFocused ? (
           <Animated.View
             style={[
               styles.highlight,
@@ -87,7 +104,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const options = descriptors[route.key]?.options;
-          const label = typeof options?.title === "string" ? options.title : route.name;
+          const key = tabKey(route.name);
+          const label = SHORT_LABELS[key] ?? (typeof options?.title === "string" ? options.title : route.name);
           const [on, off] = ICONS[tabKey(route.name)] ?? ["ellipse", "ellipse-outline"];
           const onPress = () => {
             const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
@@ -96,6 +114,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               navigateToTab(route.key);
             }
           };
+          if (key === CENTER_TAB) {
+            return <CenterTab key={route.key} focused={focused} label={label} showLabel={showLabels} labelSize={labelSize} onPress={onPress} />;
+          }
           return (
             <Pressable
               key={route.key}
@@ -107,20 +128,52 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               style={styles.item}
             >
               <TabIcon focused={focused} on={on} off={off} />
-              <AppText variant="caption" numberOfLines={1} style={[styles.label, { color: focused ? colors.white : colors.silver }]}>
-                {label}
-              </AppText>
+              {showLabels ? (
+                <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: labelSize, lineHeight: labelSize + 3, color: focused ? colors.white : colors.silver }]}>
+                  {label}
+                </AppText>
+              ) : null}
             </Pressable>
           );
         })}
-        <ProfileTab />
+        <ProfileTab showLabel={showLabels} labelSize={labelSize} />
       </View>
     </View>
   );
 }
 
+/** Raised, glowing centre button for Itan Ilu Mi. */
+function CenterTab({ focused, label, showLabel, labelSize, onPress }: { focused: boolean; label: string; showLabel: boolean; labelSize: number; onPress: () => void }) {
+  const glow = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(glow, { toValue: focused ? 1 : 0, duration: 260, useNativeDriver: true }).start();
+  }, [focused, glow]);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel="Itan Ilu Mi, my town's story"
+      style={styles.centerItem}
+      hitSlop={6}
+    >
+      <View style={styles.centerRaise}>
+        <Animated.View style={[styles.centerGlow, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.75] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }]} />
+        <LinearGradient colors={CENTER_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.centerButton, focused && styles.centerButtonOn]}>
+          <Ionicons name={focused ? "book" : "book-outline"} size={22} color={colors.white} />
+        </LinearGradient>
+      </View>
+      {showLabel ? (
+        <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: labelSize, lineHeight: labelSize + 3, color: focused ? CENTER_GLOW : colors.silver }]}>
+          {label}
+        </AppText>
+      ) : null}
+    </Pressable>
+  );
+}
+
 /** Last dock item: the member's photo (or a person icon for guests) → Settings. */
-function ProfileTab() {
+function ProfileTab({ showLabel, labelSize }: { showLabel: boolean; labelSize: number }) {
   const session = useAuth((s) => s.session);
   const profile = useAuth((s) => s.profile);
   const uri = memberAvatarUrl(session, profile);
@@ -141,26 +194,31 @@ function ProfileTab() {
       ) : (
         <Ionicons name="person-circle-outline" size={23} color={colors.silver} />
       )}
-      <AppText variant="caption" numberOfLines={1} style={[styles.label, { color: colors.silver }]}>
-        {session ? "Me" : "Profile"}
-      </AppText>
+      {showLabel ? (
+        <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: labelSize, lineHeight: labelSize + 3, color: colors.silver }]}>
+          Me
+        </AppText>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md },
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.sm },
+  // Landscape: the dock stays at the bottom, centred and a little lower, so content keeps the height.
+  wrapLandscape: { alignItems: "center" },
   bar: {
     height: TAB_BAR_HEIGHT,
     flexDirection: "row",
     backgroundColor: colors.midnight,
     borderRadius: radius.xl,
     padding: spacing.xs,
-    overflow: "hidden",
+    overflow: "visible",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.16)",
     ...shadow.raised,
   },
+  barLandscape: { height: 56, width: "100%", maxWidth: 620 },
   barGlass: { backgroundColor: "rgba(10,16,35,0.7)" },
   highlight: {
     position: "absolute",
@@ -170,7 +228,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.royalSteel,
   },
-  item: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
+  item: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, minWidth: 0, paddingHorizontal: 1 },
+  centerItem: { flex: 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: 2, gap: 2, minWidth: 0 },
+  centerRaise: { marginTop: -26, alignItems: "center", justifyContent: "center" },
+  centerGlow: { position: "absolute", width: 64, height: 64, borderRadius: 32, backgroundColor: CENTER_GLOW },
+  centerButton: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: colors.midnight, ...shadow.raised },
+  centerButtonOn: { borderColor: colors.white },
   label: { fontSize: 10, lineHeight: 13, fontWeight: "700" },
   avatarRing: { borderRadius: 14, borderWidth: 1.5, borderColor: colors.silver, padding: 1 },
 });

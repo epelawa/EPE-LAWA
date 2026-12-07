@@ -70,16 +70,27 @@ export async function fetchBusinessBySlug(slug: string): Promise<BusinessDetail 
   return run<BusinessDetail>("business_detail", supabase().from("published_businesses").select(PROFILE_COLUMNS).eq("slug", clean).maybeSingle());
 }
 
-export type BusinessExtras = { photos: Array<{ key: string; alt: string | null }>; featured: boolean; claimed: boolean };
+export type BusinessExtras = {
+  photos: Array<{ id: string | null; key: string; alt: string | null; cover: boolean }>;
+  featured: boolean;
+  claimed: boolean;
+  /** The owner's map pin, when one was set. */
+  point: { lat: number; lng: number } | null;
+};
 
-/** Gallery + featured + claimed in one public RPC (business_profile_extras). */
+/** Gallery (approved photos, cover first) + featured + claimed + map pin in one public RPC (business_profile_extras). */
 export async function fetchBusinessExtras(slug: string): Promise<BusinessExtras> {
   const data = await run<unknown>("business_extras", supabase().rpc("business_profile_extras", { p_slug: slug.trim().slice(0, 120) }));
-  const value = (data && typeof data === "object" ? data : {}) as Partial<BusinessExtras>;
+  const value = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+  const photos = Array.isArray(value.photos) ? (value.photos as Array<Record<string, unknown>>) : [];
+  const point = value.point && typeof value.point === "object" ? (value.point as { lat?: unknown; lng?: unknown }) : null;
   return {
-    photos: Array.isArray(value.photos) ? value.photos.filter((p) => p && typeof p.key === "string") : [],
+    photos: photos
+      .filter((p) => p && typeof p.key === "string")
+      .map((p) => ({ id: typeof p.id === "string" ? p.id : null, key: p.key as string, alt: typeof p.alt === "string" ? p.alt : null, cover: p.cover === true })),
     featured: value.featured === true,
     claimed: value.claimed === true,
+    point: point && typeof point.lat === "number" && typeof point.lng === "number" ? { lat: point.lat, lng: point.lng } : null,
   };
 }
 

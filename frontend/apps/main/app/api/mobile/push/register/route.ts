@@ -62,6 +62,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!token) return error(400, "Invalid request.");
   const platform = typeof record.platform === "string" && PLATFORMS.has(record.platform) ? record.platform : "android";
   const appVersion = typeof record.appVersion === "string" && record.appVersion.length <= 40 ? record.appVersion : null;
+  const deviceName = typeof record.deviceName === "string" && record.deviceName.trim() ? record.deviceName.trim().slice(0, 80) : null;
 
   let userId: string;
   try {
@@ -87,7 +88,7 @@ export async function POST(request: Request): Promise<Response> {
     await db.from("mobile_devices").delete().eq("expo_push_token", token);
     const { error: writeError } = await db
       .from("mobile_devices")
-      .insert({ user_id: userId, expo_push_token: token, platform, app_version: appVersion, enabled: true });
+      .insert({ user_id: userId, expo_push_token: token, platform, app_version: appVersion, enabled: true, device_name: deviceName });
     if (writeError) return error(503, "Could not save the device. Please try again in a minute.");
     return Response.json({ saved: true }, { headers: NO_STORE });
   } catch {

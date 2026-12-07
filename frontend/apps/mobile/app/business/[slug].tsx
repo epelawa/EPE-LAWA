@@ -15,6 +15,7 @@ import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { savedImageUrl } from "../../src/features/data/images";
+import { PhotoCarousel, type GalleryPhoto } from "../../src/features/listings/gallery";
 import { dataSaverOn } from "../../src/features/data/saver";
 import { router, useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -151,7 +152,10 @@ export default function BusinessScreen() {
   const open = (url: string | null) => url && void Linking.openURL(url).catch(() => showToast("No app on this phone can open that link."));
   const hours = parseBusinessHours(b.hours);
   const openNow = businessOpenNow(hours);
-  const gallery = (extras.data?.photos ?? []).map((photo) => ({ url: publicMediaUrl(photo.key), alt: photo.alt ?? b.name })).filter((photo): photo is { url: string; alt: string } => Boolean(photo.url));
+  const gallery: GalleryPhoto[] = (extras.data?.photos ?? []).flatMap((photo) => {
+    const url = publicMediaUrl(photo.key);
+    return url ? [{ id: photo.id, url, thumb: savedImageUrl(url, 480, dataSaverOn()) ?? url, alt: photo.alt ?? b.name }] : [];
+  });
   const shareUrl = siteLink(`/business-directory/${encodeURIComponent(b.slug)}`);
   const share = () => openShare({ title: b.name, url: shareUrl, text: [b.category_label, b.area].filter(Boolean).join(" · "), imageUrl: publicMediaUrl(b.logo_key) });
 
@@ -235,11 +239,7 @@ export default function BusinessScreen() {
               <AppText variant="label" tone="accent">
                 Photos
               </AppText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
-                {gallery.map((photo, index) => (
-                  <Image key={`${photo.url}-${index}`} source={{ uri: savedImageUrl(photo.url, 480, dataSaverOn()) ?? photo.url }} style={styles.photo} contentFit="cover" cachePolicy="memory-disk" transition={150} accessibilityLabel={photo.alt} />
-                ))}
-              </ScrollView>
+              <PhotoCarousel photos={gallery} />
             </View>
           ) : null}
 

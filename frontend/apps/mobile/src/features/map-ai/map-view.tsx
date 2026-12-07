@@ -17,6 +17,7 @@ const MapWebView = WebView as unknown as ComponentType<WebViewProps & { ref?: Re
 
 export type RouteResult = { ok: boolean; seconds: number | null; meters: number; via: string };
 export type MapViewHandle = { focus: (point: MapPoint) => void; fit: () => void };
+export type JourneyOverlay = { line: MapPoint[] | null; destination: (MapPoint & { name: string }) | null; me: (MapPoint & { heading: number | null }) | null; follow: boolean };
 
 type Props = {
   pins: MapPin[];
@@ -26,9 +27,11 @@ type Props = {
   padBottom: number;
   onRoute: (result: RouteResult | null) => void;
   onPinPress: (name: string) => void;
+  /** Journey mode overlay: route line, destination and the live marker. */
+  journey?: JourneyOverlay | null;
 };
 
-export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress }, ref) {
+export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, journey }, ref) {
   const web = useRef<WebHandle | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -50,6 +53,17 @@ export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, dataKey, run]);
   useEffect(() => { if (ready) run({ type: "layer", layer }); }, [ready, layer, run]);
+  const lineKey = journey?.line ? `${journey.line.length}:${journey.line[0]?.lat}:${journey.line[journey.line.length - 1]?.lng}` : "";
+  useEffect(() => {
+    if (!ready) return;
+    run({ type: "journey", line: journey?.line ? journey.line.map((p) => [p.lat, p.lng] as [number, number]) : null, destination: journey?.destination ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, lineKey, run]);
+  const me = journey?.me ?? null;
+  useEffect(() => {
+    if (ready && me) run({ type: "me", lat: me.lat, lng: me.lng, heading: me.heading, follow: Boolean(journey?.follow) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, me?.lat, me?.lng, me?.heading, journey?.follow, run]);
   useEffect(() => {
     if (!ready) return undefined;
     const timer = setTimeout(() => run({ type: "pad", bottom: padBottom }), 120);
@@ -98,7 +112,7 @@ export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({
 });
 
 const styles = StyleSheet.create({
-  web: { flex: 1, backgroundColor: colors.midnight },
-  failed: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: spacing.sm, padding: spacing.xl, backgroundColor: colors.midnight },
-  failedText: { color: colors.silver, textAlign: "center" },
+  web: { flex: 1, backgroundColor: colors.cloud },
+  failed: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: spacing.sm, padding: spacing.xl, backgroundColor: colors.cloud },
+  failedText: { color: colors.inkMuted, textAlign: "center" },
 });

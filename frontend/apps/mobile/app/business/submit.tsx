@@ -24,7 +24,13 @@ import { Chip } from "../../src/components/ui/chip";
 import { Sheet } from "../../src/components/ui/sheet";
 import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
-import { emptyDraft, fetchSubmitCategories, submitBusinessListing, validateDraft, WEEK, type BusinessDraft, type Day } from "../../src/features/discover/submit";
+import * as Location from "expo-location";
+import { emptyDraft, emptyPlan, fetchSubmitCategories, submitBusinessListing, validateDraft, WEEK, type BusinessDraft, type Day, type SubmitResult } from "../../src/features/discover/submit";
+import { PhotoPicker } from "../../src/features/listings/photo-picker";
+import { PlanPicker } from "../../src/features/listings/plan-picker";
+import { OrderCard } from "../../src/features/listings/order-card";
+import { fetchPlans } from "../../src/features/listings/api";
+import { watInputToIso } from "../../src/features/listings/format";
 import { useAuth } from "../../src/stores/auth";
 import { errorMessage } from "../../src/lib/errors";
 import { haptic } from "../../src/lib/haptics";
@@ -41,7 +47,10 @@ export default function SubmitBusiness() {
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
   const [busy, setBusy] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<(SubmitResult & { draft: BusinessDraft }) | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const plans = useQuery({ queryKey: ["listings", "plans"], queryFn: fetchPlans, staleTime: 5 * 60_000 });
   const restored = useRef(false);
   const categories = useQuery({ queryKey: ["discover", "submit-categories"], queryFn: fetchSubmitCategories, staleTime: 60 * 60_000 });
 
@@ -49,7 +58,7 @@ export default function SubmitBusiness() {
   useEffect(() => {
     readJson<Partial<BusinessDraft> | null>(DRAFT_FILE, null)
       .then((saved) => {
-        if (saved && typeof saved === "object") setDraft((current) => ({ ...current, ...saved, hours: { ...current.hours, ...(saved.hours ?? {}) } }));
+        if (saved && typeof saved === "object") setDraft((current) => ({ ...current, ...saved, hours: { ...current.hours, ...(saved.hours ?? {}) }, photos: Array.isArray(saved.photos) ? saved.photos : [], plan: { ...emptyPlan(), ...(saved.plan ?? {}) } }));
       })
       .catch(() => undefined)
       .finally(() => {
@@ -101,21 +110,44 @@ export default function SubmitBusiness() {
       return;
     }
     setBusy(true);
+    setProgress("Sending your listing…");
     try {
-      const message = await submitBusinessListing(draft, session?.access_token ?? null);
+      const result = await submitBusinessListing(draft, session?.access_token ?? null, (sent, total) => setProgress(`Uploading photos ${sent}/${total}…`));
       haptic.success();
-      setDone(message);
+      setDone({ ...result, draft });
+      if (result.photosFailed) showToast(`${result.photosFailed} photo(s) could not be uploaded. You can send them to the admin on WhatsApp.`, { icon: "alert-circle-outline", durationMs: 6000 });
       void writeJson(DRAFT_FILE, null).catch(() => undefined);
     } catch (cause) {
       haptic.error();
       void showDialog({ title: "Not sent yet", message: `${errorMessage(cause)} Your draft is saved on this phone.`, icon: "cloud-offline-outline", tone: "danger" });
     } finally {
       setBusy(false);
+      setProgress(null);
+    }
+  };
+
+  const pinHere = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        showToast("Location is off for EPE LAWA. You can still type the address.", { icon: "lock-closed-outline" });
+        return;
+      }
+      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      set("point", { lat: fix.coords.latitude, lng: fix.coords.longitude });
+      haptic.success();
+      showToast("Map pin set to where you are now", { icon: "location" });
+    } catch {
+      showToast("Your location could not be found. Try again outside.", { icon: "alert-circle-outline" });
+    } finally {
+      setLocating(false);
     }
   };
 
   const leave = async () => {
-    const dirty = draft.name || draft.description || draft.phone || draft.logoUri;
+    const dirty = draft.name || draft.description || draft.phone || draft.logoUri || draft.photos.length;
     if (!dirty || done) return router.back();
     const discard = await confirmDialog({ title: "Keep your draft?", message: "It stays saved on this phone so you can finish later.", confirmLabel: "Discard draft", cancelLabel: "Keep it", destructive: true });
     if (discard) {
@@ -126,27 +158,49 @@ export default function SubmitBusiness() {
   };
 
   if (done) {
+    const plan = (plans.data ?? []).find((entry) => entry.id === done.draft.plan.planId) ?? null;
     return (
-      <View style={[styles.screen, styles.doneWrap, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
-        <DetailHeader title="Add your business" />
-        <View style={styles.doneIcon}>
-          <Ionicons name="checkmark-done" size={40} color={colors.success} />
-        </View>
-        <AppText variant="headline" style={styles.center}>
-          Listing sent for review
-        </AppText>
-        <AppText variant="body" tone="muted" style={styles.center}>
-          {done} You’ll get an email once it’s live.
-        </AppText>
-        <Button label="Back to the directory" onPress={() => router.back()} />
-        <Button
-          label="Add another business"
-          variant="ghost"
-          onPress={() => {
-            setDraft(emptyDraft());
-            setDone(null);
-          }}
-        />
+      <View style={styles.screen}>
+        <DetailHeader title="Listing sent" />
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xxl }]}>
+          <View style={styles.doneWrap}>
+            <View style={styles.doneIcon}>
+              <Ionicons name="checkmark-done" size={40} color={colors.success} />
+            </View>
+            <AppText variant="headline" style={styles.center}>Listing sent for review</AppText>
+            <AppText variant="body" tone="muted" style={styles.center}>{done.message}</AppText>
+          </View>
+          {done.order ? (
+            <OrderCard
+              status={done.order.status}
+              order={{
+                reference: done.order.reference,
+                businessName: done.draft.name.trim(),
+                planName: done.draft.plan.negotiate ? null : plan?.name ?? null,
+                durationHours: plan?.duration_hours ?? null,
+                totalKobo: done.order.total_kobo,
+                startMode: done.draft.plan.startMode,
+                startAt: done.draft.plan.startMode === "scheduled" ? watInputToIso(done.draft.plan.startDate, done.draft.plan.startTime) : null,
+                custom: done.draft.plan.negotiate ? done.draft.plan.custom.trim() : null,
+              }}
+            />
+          ) : (
+            <AppText variant="small" tone="muted" style={styles.center}>The admin will contact you to agree the plan and price.</AppText>
+          )}
+          {session ? <Button label="Open My Listings" icon="storefront-outline" variant="secondary" onPress={() => router.replace("/my-businesses")} fullWidth /> : (
+            <AppText variant="caption" tone="muted" style={styles.center}>Keep the reference above. Sign in with the same email to follow your listing in My Listings.</AppText>
+          )}
+          <Button label="Back to the directory" variant="ghost" onPress={() => router.back()} fullWidth />
+          <Button
+            label="Add another business"
+            variant="ghost"
+            onPress={() => {
+              setDraft(emptyDraft());
+              setDone(null);
+            }}
+            fullWidth
+          />
+        </ScrollView>
       </View>
     );
   }
@@ -157,7 +211,7 @@ export default function SubmitBusiness() {
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <AppText variant="small" tone="muted">
-            Free for every business in Epe Division. The desk checks each listing before it goes live — nothing is published until then.
+            Listings run for the time you choose. The desk checks each listing and agrees the price with you on WhatsApp before it goes live — nothing is published until then.
           </AppText>
 
           <Pressable onPress={() => setPhotoSheet(true)} accessibilityRole="button" accessibilityLabel={draft.logoUri ? "Change the logo" : "Add a logo or shop photo"} style={styles.logoRow}>
@@ -179,6 +233,9 @@ export default function SubmitBusiness() {
               ) : null}
             </View>
           </Pressable>
+
+          <Section title="Photos *" note="1 to 10 photos of the shop, products or work. The first one (or the one you mark) is the cover." />
+          <PhotoPicker photos={draft.photos} coverKey={draft.coverKey} error={errors.photos} onChange={(photos, coverKey) => { setDraft((d) => ({ ...d, photos, coverKey })); if (errors.photos) setErrors((e) => ({ ...e, photos: undefined })); }} />
 
           <Section title="The business" />
           <TextField label="Business name *" value={draft.name} onChangeText={(v) => set("name", v.slice(0, 160))} error={errors.name} placeholder="e.g. Mama Tunde Kitchen" />
@@ -206,6 +263,16 @@ export default function SubmitBusiness() {
           <TextField label="Area / town" value={draft.area} onChangeText={(v) => set("area", v.slice(0, 160))} error={errors.area} placeholder="e.g. Odo-Egiri, Epe" />
           <TextField label="Street address" value={draft.address} onChangeText={(v) => set("address", v.slice(0, 300))} error={errors.address} placeholder="e.g. 12 Lagos Road" />
           <TextField label="Landmark" value={draft.landmark} onChangeText={(v) => set("landmark", v.slice(0, 200))} error={errors.landmark} placeholder="e.g. Opposite Epe Grammar School" />
+
+          <View style={styles.pinRow}>
+            <Ionicons name={draft.point ? "location" : "location-outline"} size={20} color={draft.point ? colors.success : colors.royalSteel} />
+            <View style={styles.flex}>
+              <AppText variant="subtitle">{draft.point ? "Map pin set" : "Map pin (optional)"}</AppText>
+              <AppText variant="caption" tone="muted">{draft.point ? `${draft.point.lat.toFixed(5)}, ${draft.point.lng.toFixed(5)} · customers can start a journey to you` : "Stand at the business and tap to pin it, so customers get directions"}</AppText>
+            </View>
+            {draft.point ? <Button label="Clear" size="sm" variant="ghost" onPress={() => set("point", null)} /> : null}
+            <Button label={draft.point ? "Re-pin" : "Use my location"} size="sm" variant="secondary" icon="navigate-outline" loading={locating} onPress={() => void pinHere()} />
+          </View>
 
           <Section title="How customers reach you" />
           <TextField label="Phone" value={draft.phone} onChangeText={(v) => set("phone", v.slice(0, 24))} keyboardType="phone-pad" error={errors.phone} placeholder="0803 123 4567" />
@@ -253,6 +320,10 @@ export default function SubmitBusiness() {
             </>
           ) : null}
 
+          <Section title="Listing plan *" note="Choose how long your listing runs. You pay only after agreeing the price with the admin." />
+          <PlanPicker value={draft.plan} error={errors.plan} onChange={(plan) => { setDraft((d) => ({ ...d, plan })); if (errors.plan) setErrors((e) => ({ ...e, plan: undefined })); }} />
+
+          {progress ? <AppText variant="small" tone="accent" style={styles.center} accessibilityLiveRegion="polite">{progress}</AppText> : null}
           <Button label={busy ? "Sending…" : "Submit for review"} icon="send" onPress={() => void submit()} disabled={busy} fullWidth />
           <AppText variant="caption" tone="muted" style={styles.center}>
             By submitting you confirm the details are accurate and you may list this business.
@@ -318,7 +389,8 @@ const styles = StyleSheet.create({
   dayName: { width: 40, fontWeight: "700" },
   times: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: spacing.xs },
   time: { width: 70, height: 38, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, textAlign: "center", color: colors.ink, fontSize: 15, backgroundColor: colors.cloud },
-  doneWrap: { alignItems: "center", justifyContent: "center", gap: spacing.md, paddingHorizontal: spacing.xl },
+  doneWrap: { alignItems: "center", justifyContent: "center", gap: spacing.md, paddingHorizontal: spacing.md },
+  pinRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   doneIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.successSoft, alignItems: "center", justifyContent: "center" },
 });
 

@@ -300,8 +300,8 @@ export default function AccountScreen() {
                 <Ionicons name="text-outline" size={18} color={colors.royalSteel} />
               </View>
               <View style={styles.flex}>
-                <AppText variant="body">Story text size</AppText>
-                <AppText variant="caption">{textScaleLabel(library.textScale)}</AppText>
+                <AppText variant="body">Text size</AppText>
+                <AppText variant="caption">{textScaleLabel(library.textScale)} · the whole app, saved on this phone</AppText>
               </View>
             </View>
             <View style={styles.segment} accessibilityRole="radiogroup">
@@ -319,14 +319,17 @@ export default function AccountScreen() {
                     accessibilityLabel={textScaleLabel(scale)}
                     style={[styles.segmentItem, selected && styles.segmentOn]}
                   >
-                    <AppText style={{ fontSize: Math.round(15 * scale), fontWeight: "700", color: selected ? colors.white : colors.navy }}>Aa</AppText>
+                    <AppText fixedSize style={{ fontSize: Math.round(15 * scale), fontWeight: "700", color: selected ? colors.white : colors.navy }}>Aa</AppText>
                   </Pressable>
                 );
               })}
             </View>
-            <AppText variant="caption" style={{ fontSize: Math.round(13 * library.textScale), lineHeight: Math.round(19 * library.textScale) }}>
-              Preview: Epe’s fish market opens early on Saturdays, when the boats return from the lagoon.
-            </AppText>
+            {/* Live preview: AppText already applies the chosen size. */}
+            <View style={styles.preview} accessibilityLabel="Text size preview">
+              <AppText variant="title">Epe fish market</AppText>
+              <AppText variant="body">The market opens early on Saturdays, when the boats return from the lagoon.</AppText>
+              <AppText variant="caption">Applies to Home, News, Square, Discover, Radio, Itan Ilu Mi, listings, Map, settings and admin. Your phone’s own font size is respected too.</AppText>
+            </View>
           </View>
         </Group>
 
@@ -378,7 +381,8 @@ export default function AccountScreen() {
             <Row icon="key-outline" label="Change password" note="Signs out your other devices" onPress={() => router.push("/security/change-password")} />
             <Row icon="finger-print-outline" label="Forget saved sign-in" note="Stop filling in your email and password on this phone" onPress={() => void confirmForgetLogin()} />
             <Row icon="ban-outline" label="Blocked members" note="People you blocked in the Village Square" onPress={() => router.push("/security/blocked-members")} />
-            <Row icon="phone-portrait-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
+            <Row icon="phone-portrait-outline" label="Active devices" note="Phones signed in to your account — sign one out remotely" onPress={() => router.push("/security/devices" as Href)} />
+            <Row icon="log-out-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
             <Row icon="trash-outline" label="Delete account" note="Permanently remove your account" tone="danger" onPress={() => router.push("/security/delete-account")} />
           </Group>
         ) : null}
@@ -388,6 +392,7 @@ export default function AccountScreen() {
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
           <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
+          <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />
           <Row icon="mail-outline" label="Contact the newsroom" onPress={() => open("/contact")} />
@@ -433,6 +438,7 @@ const styles = StyleSheet.create({
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   rowIconDanger: { backgroundColor: colors.dangerSoft },
   textSize: { padding: spacing.md, gap: spacing.md },
+  preview: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.cloud },
   textSizeHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   segment: { flexDirection: "row", backgroundColor: colors.mist, borderRadius: radius.pill, padding: 4, gap: 4 },
   segmentItem: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
