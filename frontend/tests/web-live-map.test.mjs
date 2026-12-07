@@ -57,7 +57,7 @@ test("route time and distance read the same as on the app", () => {
   assert.equal(durationText(4000), "1 h 7 min");
   const url = osrmRouteUrl({ from: { lat: 6.571234567, lng: 3.97, name: "a" }, to: { lat: 6.58, lng: 3.98, name: "b" } });
   assert.match(url, /^https:\/\/router\.project-osrm\.org\/route\/v1\/driving\/3\.97000,6\.57123;3\.98000,6\.58000\?overview=full&geometries=geojson/);
-  assert.match(appHtml, /router\.project-osrm\.org\/route\/v1\/driving\//);
+  assert.ok(appHtml.includes("https://router.project-osrm.org/route/v1/driving/"), "the app map uses the same OSRM route service");
 });
 
 test("the live map uses the app's map styles, backup and markers", () => {
@@ -71,7 +71,7 @@ test("the live map uses the app's map styles, backup and markers", () => {
   assert.match(liveMap, /import\("leaflet"\)/);
   // Leaflet is a pinned dependency, never a CDN script on the website.
   assert.equal(JSON.parse(read("frontend/apps/main/package.json")).dependencies.leaflet, "1.9.4");
-  assert.doesNotMatch(liveMap, /unpkg\.com/);
+  assert.ok(!liveMap.includes("unpkg.com"), "no CDN script");
 });
 
 test("the page shows the map with controls, hides it in low-data mode and lets people follow the way", () => {
