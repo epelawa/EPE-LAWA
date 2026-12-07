@@ -95,3 +95,8 @@
   .sortForm label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .calloutActions > * { flex: 1 1 100%; }
 }
+
+/* Map AI banner + sponsored carousel (the app's Discover header). */
+.hero nav[aria-label="Discover"] { margin-bottom: clamp(14px, 2.5vw, 22px); }
+.discoverTop { display: grid; gap: 14px; margin-top: clamp(20px, 3vw, 28px); }
+.discoverTop > aside { width: 100%; margin: 0; }
