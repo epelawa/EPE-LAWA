@@ -106,10 +106,10 @@ function resetEmailWithCode(input: { name?: string | null; link: string; ttlSeco
 export function welcomeEmail(input: { name?: string | null; dashboardUrl: string }): RenderedEmail {
   const subject = "Welcome to EPE LAWA";
   const hello = greeting(input.name, "welcome");
-  const text = `${hello}\n\nYour email is confirmed and your EPE LAWA account is ready. Read local news, join the forum, and find businesses across Epe Division.\n\nYour dashboard: ${input.dashboardUrl}\n\nDidn't create this account? Reset the password from the sign-in page and write to hello@epelawa.com.\n\n${SIGN_OFF_TEXT}`;
+  const text = `${hello}\n\nYour email is confirmed and your EPE LAWA account is ready. Read local news, chat in the Village Square, and find businesses across Epe Division.\n\nYour dashboard: ${input.dashboardUrl}\n\nDidn't create this account? Reset the password from the sign-in page and write to hello@epelawa.com.\n\n${SIGN_OFF_TEXT}`;
   const html = emailShell("Welcome to EPE LAWA", `
     <p style="${P}">${escape(hello)}</p>
-    <p style="${P}">Your email is confirmed and your account is ready. Read local news, join the forum, and find businesses across Epe Division.</p>
+    <p style="${P}">Your email is confirmed and your account is ready. Read local news, chat in the Village Square, and find businesses across Epe Division.</p>
     <p style="margin:0 0 16px"><a href="${escape(input.dashboardUrl)}" style="${BUTTON}">Open my dashboard</a></p>
     <p style="${MUTED}">Didn’t create this account? Reset the password from the sign-in page and write to hello@epelawa.com.</p>`);
   return { subject, text, html };

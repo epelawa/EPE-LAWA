@@ -36,7 +36,7 @@ export const QUEUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Write calls that are safe to send later. */
 export const QUEUEABLE_RPCS = new Set([
-  "forum_report_resolve",
+  "staff_chat_report_resolve",
   "comment_staff_delete",
   "staff_decide_appeal",
   "staff_decide_business_claim",
@@ -103,7 +103,7 @@ export function isNetworkFailure(error: { message?: string; code?: string } | nu
 }
 
 const plain: Record<string, string> = {
-  forum_report_resolve: "Village Square report",
+  staff_chat_report_resolve: "chat report",
   comment_staff_delete: "comment removal",
   staff_decide_appeal: "appeal decision",
   staff_decide_business_claim: "business claim",
@@ -159,7 +159,6 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
     let sent = 0;
     const refused: string[] = [];
     let expired = 0;
-    let squareChanged = false;
     const drop = async (id: string) => {
       const rest = get().items.filter((entry) => entry.id !== id);
       set({ items: rest });
@@ -181,10 +180,7 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
         if (!item) break;
         const outcome = item.kind === "rpc" ? await sendRpc(item) : actionSender ? await actionSender(item) : "network";
         if (outcome === "network") break;
-        if (outcome === "sent") {
-          sent += 1;
-          if (item.name === "forum_report_resolve" && item.args.p_action !== "dismiss") squareChanged = true;
-        }
+        if (outcome === "sent") sent += 1;
         else refused.push(plain[item.name] ?? "change");
         await drop(item.id);
       }
@@ -192,8 +188,6 @@ export const useOfflineQueue = create<QueueStore>((set, get) => ({
       set({ flushing: false });
     }
     if (expired) showToast(`${expired} offline change${expired === 1 ? " was" : "s were"} older than a day and not sent. Please check and make ${expired === 1 ? "it" : "them"} again.`, { icon: "alert-circle-outline", durationMs: 6000 });
-    // A queued hide or restore changed the public Square: ask the website to rebuild its cached pages.
-    if (squareChanged && actionSender) void actionSender({ id: "forum-refresh", at: Date.now(), owner: "", kind: "action", name: "forum.refresh", args: {} }).catch(() => undefined);
     if (refused.length) {
       showToast(`${refused.length} offline change${refused.length === 1 ? "" : "s"} could not be saved (${refused.join(", ")}). Someone may have decided it already.`, { icon: "alert-circle-outline", durationMs: 6000 });
     } else if (sent) {

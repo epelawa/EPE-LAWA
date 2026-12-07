@@ -41,7 +41,7 @@ test("shared article links use the canonical website URL", () => {
   const sheet = mobile("src/components/ui/share-sheet.tsx");
   for (const target of ["WhatsApp", "Facebook", "Telegram", "Photo + caption", "Copy link", "More apps", "Share.share"]) assert.ok(sheet.includes(target), target);
   assert.ok(mobile("src/features/news/types.ts").includes("export function tagLabels(tags: unknown): string[]"));
-  for (const file of ["app/account.tsx", "app/saved.tsx", "app/thread/[slug].tsx", "src/components/content/story-cards.tsx"]) {
+  for (const file of ["app/account.tsx", "app/saved.tsx", "app/chats/[id].tsx", "src/components/content/story-cards.tsx"]) {
     assert.ok(!mobile(file).includes("Alert.alert"), `${file} still uses the plain system Alert`);
   }
 });

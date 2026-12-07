@@ -69,16 +69,14 @@ type NotificationPreferences = {
 
 const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: "in_app_news", title: "Newsroom updates", description: "New stories in news topics you follow." },
-  { key: "in_app_forum", title: "Forum replies and mentions", description: "Replies in discussions you follow, @mentions and chosen answers." },
   { key: "in_app_social", title: "New followers", description: "When a member starts following you." },
-  { key: "in_app_messages", title: "Direct messages", description: "New private messages from other members." },
+  { key: "in_app_messages", title: "Chats", description: "New messages and @mentions in your Village Square chats and groups (in the app)." },
   { key: "in_app_comments", title: "Replies to your comments", description: "When someone replies to a comment you left on a story." },
   { key: "in_app_submissions", title: "Your submissions", description: "Decisions on business listings and events you sent us." },
 ];
 
 const pushPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
-  { key: "push_messages", title: "Direct messages", description: "Alert your phone or browser when someone messages you." },
-  { key: "push_forum", title: "Forum replies and mentions", description: "Alert your devices about replies and @mentions." },
+  { key: "push_messages", title: "Chats", description: "Alert your phone when someone messages you or @mentions you." },
   { key: "push_social", title: "New followers", description: "Alert your devices when someone follows you." },
   { key: "push_comments", title: "Replies to your comments", description: "Alert your devices when someone replies to your comment." },
   { key: "push_submissions", title: "Your submissions", description: "Alert your devices when we publish or decline your listing or event." },
@@ -124,6 +122,9 @@ const notificationKinds: Record<string, string> = {
   comment_reply: "Comment reply",
   forum_reply: "Forum reply",
   forum_mention: "Mention",
+  chat_message: "Chat",
+  chat_mention: "Mentioned you",
+  chat_moderation: "Chat safety",
   member_follow: "New follower",
   direct_message: "Message",
   news_published: "Newsroom",
@@ -416,7 +417,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
                     return <div className="ui-stack-sm"><p className={styles.helper}>Profile strength</p><div role="progressbar" aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className={styles.strengthTrack}><span style={{ width: `${percent}%` }} /></div><p className={styles.helper}>{percent === 100 ? "Your profile is complete." : profile.avatar_key ? "Your profile is nearly complete." : "Add a profile photo to complete your profile."}</p></div>; })()}
                   <h2>Public profile</h2>
                   <p className={styles.helper}>Your display name and handle appear beside your posts. Keep private contact details out of your public name.</p>
-                  <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/messages">Messages</Link> · <Link className="ui-text-link" href="/forum/following">Following feed</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
+                  <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/chats">Chats (in the app)</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
                   <ProfileEditor displayName={profile.display_name} handle={profile.handle} />
                   <SecurityCard email={user.email ?? "your email address"} memberSince={profile.created_at ? formatPublishedDate(profile.created_at) : null} />
                   <AppealsPanel />

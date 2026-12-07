@@ -22,7 +22,6 @@ export type PublicArea =
   | "pages"
   | "map"
   | "ads"
-  | "forum"
   | "everything";
 
 const AREA_PATHS: Record<Exclude<PublicArea, "everything">, readonly string[]> = {
@@ -41,8 +40,6 @@ const AREA_PATHS: Record<Exclude<PublicArea, "everything">, readonly string[]> =
   pages: ["/about", "/privacy", "/terms", "/guidelines"],
   map: ["/map", "/map/contribute"],
   ads: ["/", "/radio", "/business-directory", "/business-directory/[slug]"],
-  // Moderation hides or restores posts and threads: the CDN-cached lists and every conversation page.
-  forum: ["/forum", "/forum/category/[slug]", "/forum/thread/[slug]", "/forum/following"],
 };
 
 export function publicPathsFor(areas: readonly PublicArea[]): string[] {

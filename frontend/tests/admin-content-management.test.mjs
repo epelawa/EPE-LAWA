@@ -35,13 +35,21 @@ test("staff content management migration defines the audited RPCs", () => {
   assert.equal(grants.length, 7, "every RPC must be granted to authenticated only");
 });
 
-test("forum moderation desk can remove chats, messages and restore posts", () => {
-  const page = repo("frontend/apps/admin/app/(protected)/moderation/forum/page.tsx");
-  assert.ok(page.includes("deleteForumThread") && page.includes("deleteForumPost") && page.includes("restoreForumPost"));
-  const actions = repo("frontend/apps/admin/app/(protected)/moderation/forum/actions.ts");
-  assert.match(actions, /forum_staff_thread_delete/);
-  assert.match(actions, /forum_staff_post_delete/);
-  assert.match(actions, /forum_staff_post_restore/);
+test("chat moderation desk resolves reports, manages groups, the General Group and limits", () => {
+  const page = repo("frontend/apps/admin/app/(protected)/moderation/chats/page.tsx");
+  for (const action of ["resolveChatReport", "chatAct", "updateGeneralGroup", "postAsEpeLawa", "createChannel", "setWordFilter", "setChatLimits"]) {
+    assert.ok(page.includes(action), action);
+  }
+  assert.match(page, /supabase\.rpc\("chat_is_staff"\)/);
+  const actions = repo("frontend/apps/admin/app/(protected)/moderation/chats/actions.ts");
+  for (const rpc of ["staff_chat_report_resolve", "staff_chat_act", "staff_chat_general_update", "staff_chat_post", "staff_chat_channel_create", "staff_chat_word_filter", "staff_chat_limits_set"]) {
+    assert.match(actions, new RegExp(`"${rpc}"`), rpc);
+  }
+  // Every action needs a reason; the desk never reaches the tables directly.
+  assert.match(actions, /reason\.length < 3/);
+  assert.doesNotMatch(actions, /\.from\("chat_/);
+  const stub = repo("frontend/apps/main/app/admin/(protected)/moderation/chats/page.tsx");
+  assert.match(stub, /export \{ default \}/);
 });
 
 test("article comments desk is wired on both apps", () => {

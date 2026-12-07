@@ -186,15 +186,18 @@ export default function RootLayout() {
                   <Stack.Screen name="(tabs)" />
                   <Stack.Screen name="index" />
                   <Stack.Screen name="article/[slug]" />
-                  <Stack.Screen name="thread/[slug]" />
                   <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />
                   <Stack.Screen name="business/[slug]" />
                   <Stack.Screen name="person/[slug]" />
                   <Stack.Screen name="member/[slug]" />
                   <Stack.Screen name="member/connections" />
-                  <Stack.Screen name="messages/index" />
-                  <Stack.Screen name="messages/[id]" />
-                  <Stack.Screen name="new-thread" options={{ animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="chats/[id]" />
+                  <Stack.Screen name="chat-info/[id]" />
+                  <Stack.Screen name="chat-new" options={{ animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="chat-join/[code]" />
+                  <Stack.Screen name="chat-search" />
+                  <Stack.Screen name="chat-safety/[user]" />
+                  <Stack.Screen name="chat-devices" />
                   {/* Map pans must never read as "go back": back is the edge swipe or the back button. */}
                   <Stack.Screen name="map-ai/index" options={{ fullScreenGestureEnabled: false }} />
                   <Stack.Screen name="account" />

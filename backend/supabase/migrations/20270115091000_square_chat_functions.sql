@@ -293,6 +293,7 @@ begin
     title = case when p_patch ? 'title' then btrim(p_patch->>'title') else title end,
     about = case when p_patch ? 'about' then nullif(btrim(coalesce(p_patch->>'about', '')), '') else about end,
     photo_key = case when p_patch ? 'photo_key' then nullif(p_patch->>'photo_key', '') else photo_key end,
+    rules = case when p_patch ? 'rules' then nullif(btrim(coalesce(p_patch->>'rules', '')), '') else rules end,
     visibility = case when p_patch->>'visibility' in ('public', 'private') then p_patch->>'visibility' else visibility end,
     join_approval = coalesce((p_patch->>'join_approval')::boolean, join_approval),
     post_policy = case when p_patch->>'post_policy' in ('all', 'admins') then p_patch->>'post_policy' else post_policy end,
@@ -525,7 +526,7 @@ begin
               else left(p_preview, 300) end;
     v_queued := null;
     update public.member_push_queue q set title = v_title, body = v_body, created_at = now()
-      where q.id = (select x.id from public.member_push_queue x where x.user_id = r.user_id and x.url = v_url and x.status = 'pending' order by x.created_at desc limit 1)
+      where q.id = (select x.id from public.member_push_queue x where x.user_id = r.user_id and x.url = v_url and x.kind = v_kind and x.status = 'pending' order by x.created_at desc limit 1)
       returning q.id into v_queued;
     if v_queued is null then
       insert into public.member_push_queue (user_id, kind, title, body, url, channel, category, thread)
@@ -1261,6 +1262,15 @@ begin
   );
 end $$;
 
+-- The open-report count alone, for the admin dashboards' live queue badges.
+create or replace function public.staff_chat_open_reports()
+returns integer language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_staff uuid := public.staff_chat_guard();
+begin
+  return (select count(*)::integer from public.chat_reports r where r.status = 'open');
+end $$;
+
 create or replace function public.staff_chat_reports(p_status text default 'open', p_limit integer default 100)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -1698,7 +1708,7 @@ begin
       'chat_message_edit', 'chat_message_delete', 'chat_react', 'chat_star', 'chat_pin', 'chat_poll_vote', 'chat_mark_read', 'chat_member_set',
       'chat_inbox', 'chat_unread_total', 'chat_messages_page', 'chat_message_get', 'chat_info', 'chat_discover', 'chat_search', 'chat_starred',
       'chat_member_search', 'member_privacy_get', 'member_privacy_set', 'chat_presence_ping', 'chat_phone_set', 'chat_phone_lookup', 'chat_report',
-      'staff_chat_overview', 'staff_chat_reports', 'staff_chat_act', 'staff_chat_report_resolve', 'staff_chat_general_update', 'staff_chat_post',
+      'staff_chat_overview', 'staff_chat_open_reports', 'staff_chat_reports', 'staff_chat_act', 'staff_chat_report_resolve', 'staff_chat_general_update', 'staff_chat_post',
       'staff_chat_channel_create', 'staff_chat_word_filter', 'staff_chat_limits_set', 'staff_chat_groups', 'staff_chat_restrictions',
       'e2ee_device_register', 'e2ee_prekeys_add', 'e2ee_status', 'e2ee_devices_mine', 'e2ee_device_decide', 'e2ee_device_retire', 'e2ee_devices_of',
       'e2ee_bundles', 'e2ee_backup_put', 'e2ee_backup_get', 'e2ee_backup_delete')

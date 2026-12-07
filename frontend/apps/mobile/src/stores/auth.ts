@@ -36,6 +36,16 @@ type AuthStore = {
 
 let subscription: Subscription | null = null;
 
+/** Loaded on demand so the crypto code stays out of the launch path. */
+async function wipeChats(): Promise<void> {
+  try {
+    const { wipeChatsOnDevice } = await import("../features/chat/engine");
+    await wipeChatsOnDevice();
+  } catch {
+    /* nothing stored, or already wiped */
+  }
+}
+
 export const useAuth = create<AuthStore>((set, get) => ({
   ready: false,
   session: null,
@@ -51,6 +61,9 @@ export const useAuth = create<AuthStore>((set, get) => ({
         // previous person (admin lists, drafts, inbox) so the next account on
         // this phone never sees it. Public screens simply load again.
         if (changed && previous) void import("../lib/query-client").then(({ queryClient }) => queryClient.clear()).catch(() => undefined);
+        // Signed out in any way (here, "sign out everywhere", account deletion, an ended session) or a
+        // different account: chat keys and messages never outlive the sign-in on this phone.
+        if (changed && previous) void wipeChats();
         set({ session, ready: true, ...(changed ? { profile: null } : {}) });
         if (session && changed) void get().refreshProfile();
       }).data.subscription;
@@ -91,6 +104,9 @@ export const useAuth = create<AuthStore>((set, get) => ({
       await releaseMemberDevice(get().session);
       // Admin mode step-up ends with the sign-in (the server ties it to this session too).
       await useStepUp.getState().clear();
+      // Chat keys, decrypted messages and downloaded chat media leave this phone with the sign-in
+      // (also covers account deletion, which signs out afterwards).
+      await wipeChats();
       await supabase().auth.signOut({ scope: "local" });
     } finally {
       set({ session: null, profile: null });

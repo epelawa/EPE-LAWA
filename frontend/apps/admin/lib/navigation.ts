@@ -46,7 +46,7 @@ const peopleAndWorkPages: NavItem[] = [
 ];
 
 const communityPages: NavItem[] = [
-  { label: "Forum", href: "/moderation/forum", hint: "Reports, chats and message removal", primary: true, group: "PEOPLE & WORK" },
+  { label: "Chats", href: "/moderation/chats", hint: "Chat reports, groups, General Group and limits", primary: true, group: "PEOPLE & WORK" },
   { label: "Comments", href: "/moderation/comments", hint: "Edit and remove article comments", group: "PEOPLE & WORK" },
   { label: "Appeals", href: "/appeals", hint: "Member appeals against moderation", group: "PEOPLE & WORK" },
   { label: "Support tickets", href: "/support", hint: "Help requests: reply, assign and close; the AI answers simple ones", group: "PEOPLE & WORK" },
@@ -112,7 +112,7 @@ export const itemCapabilities: Record<string, string[]> = {
   "/broadcasters": ["radio.manage"],
   "/careers": ["careers.manage"],
   "/corrections": ["article.review"],
-  "/moderation/forum": ["moderation.review"],
+  "/moderation/chats": ["moderation.review"],
   "/moderation/comments": ["moderation.review"],
   "/business-review": ["business.review"],
   "/business-review/moderation": ["business.review"],
@@ -194,6 +194,6 @@ export function primaryNavigation(items: NavItem[]): NavItem[] {
 export const footerNavigation = [
   { label: "Dashboard", href: "/" },
   { label: "Newsroom", href: "/newsroom" },
-  { label: "Forum moderation", href: "/moderation/forum" },
+  { label: "Chat moderation", href: "/moderation/chats" },
   { label: "People", href: "/people" },
 ];

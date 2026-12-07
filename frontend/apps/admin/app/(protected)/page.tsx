@@ -93,18 +93,18 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const [unpublishedArticles, privateVersions, openReports] = await Promise.all([
     countForCapability(articleRead, "article.review/article.publish", () => supabase.from("articles").select("id", { count: "exact", head: true }).is("published_version_id", null).not("current_version_id", "is", null)),
     countForCapability(articleRead, "article.review/article.publish", () => supabase.from("article_versions").select("id", { count: "exact", head: true }).in("state", ["draft", "review", "approved"])),
-    countForCapability(capabilities["moderation.review"], "moderation.review", () => supabase.from("forum_reports").select("id", { count: "exact", head: true }).eq("state", "open")),
+    countForCapability(capabilities["moderation.review"], "moderation.review", async () => { const { data, error } = await supabase.rpc("staff_chat_open_reports"); return { count: typeof data === "number" ? data : null, error }; }),
   ]);
 
   const metrics = [
     { label: "Waiting to be published", detail: "Articles that are written but not public yet.", state: unpublishedArticles, href: "/newsroom", icon: "news" as const },
     { label: "Drafts in progress", detail: "Stories being written or reviewed.", state: privateVersions, href: "/newsroom", icon: "history" as const },
-    { label: "Reports to check", detail: "Community reports waiting for a decision.", state: openReports, href: "/moderation/forum", icon: "shield" as const },
+    { label: "Reports to check", detail: "Chat reports waiting for a decision.", state: openReports, href: "/moderation/chats", icon: "shield" as const },
   ];
 
   const workflows: Workflow[] = [
     { label: "Newsroom", detail: "Write, check and publish news stories.", category: "News", href: "/newsroom", icon: "news", allowed: capabilities["article.create"] === true || articleRead === true },
-    { label: "Forum moderation", detail: "Check reports from the community.", category: "Community", href: "/moderation/forum", icon: "shield", allowed: capabilities["moderation.review"] === true },
+    { label: "Chat moderation", detail: "Reports, groups, the General Group and limits.", category: "Community", href: "/moderation/chats", icon: "shield", allowed: capabilities["moderation.review"] === true },
     { label: "Business review", detail: "Approve businesses sent in by owners.", category: "Community", href: "/business-review", icon: "people", allowed: capabilities["business.review"] === true },
     { label: "Radio studio", detail: "Manage programmes and the schedule.", category: "Radio", href: "/radio", icon: "radio", allowed: capabilities["radio.manage"] === true },
     { label: "Who is Who", detail: "Curate people records and verification.", category: "People", href: "/people", icon: "people", allowed: capabilities["people.manage"] === true },

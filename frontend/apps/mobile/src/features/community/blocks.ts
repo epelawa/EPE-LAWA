@@ -86,18 +86,6 @@ export async function unblockMember(memberId: string): Promise<void> {
   await run("square_unblock", supabase().from("member_blocks").delete().eq("blocked_id", memberId));
 }
 
-/** Hide blocked members' messages: they become a quiet placeholder, never shown. */
-export function markBlocked<T extends { author_id: string | null }>(posts: T[], blocked: ReadonlySet<string>): (T & { blocked?: boolean })[] {
-  if (!blocked.size) return posts;
-  return posts.map((post) => (post.author_id && blocked.has(post.author_id) ? { ...post, blocked: true } : post));
-}
-
-/** Drop discussions started by blocked members from the feed. */
-export function withoutBlocked<T extends { author_id?: string | null }>(threads: T[], blocked: ReadonlySet<string>): T[] {
-  if (!blocked.size) return threads;
-  return threads.filter((thread) => !(thread.author_id && blocked.has(thread.author_id)));
-}
-
 /**
  * The signed-in member's block list, plus whether it is known yet. Screens wait for
  * `ready` before showing other members' posts, so a blocked member never flashes up

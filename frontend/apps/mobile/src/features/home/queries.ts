@@ -1,17 +1,16 @@
 /**
  * Home dashboard queries. Each section reads exactly the same public sources
  * the website reads — `published_articles`, `published_article_engagement`,
- * `forum_threads`/`forum_categories`, `published_businesses` and
- * `published_people` — with the website's filters (open/locked threads,
- * deleted_at null, verified-first directory). Errors are typed AppErrors so
+ * `published_businesses` and `published_people` — with the website's filters
+ * (verified-first directory). The Square preview comes from the chat inbox. Errors are typed AppErrors so
  * each section fails, explains and retries independently.
  */
 import { rows, supabase } from "../../lib/supabase";
-import type { HomeBusiness, HomePerson, HomeStory, HomeThread } from "./types";
+import type { HomeBusiness, HomePerson, HomeStory } from "./types";
 
 export const HOME_LATEST_LIMIT = 6;
 export const HOME_TRENDING_LIMIT = 5;
-export const HOME_SQUARE_LIMIT = 3;
+export const HOME_CHATS_LIMIT = 3;
 export const HOME_BUSINESS_LIMIT = 8;
 export const HOME_PEOPLE_LIMIT = 8;
 
@@ -58,33 +57,6 @@ export async function fetchHomeTrending(limit = HOME_TRENDING_LIMIT): Promise<Ho
     .filter((story): story is HomeStory => Boolean(story))
     .map((story) => ({ ...story, views: Number(statsById.get(story.id)?.views) || 0 }))
     .slice(0, count);
-}
-
-/** Village Square preview: only open/locked, undeleted threads, newest activity first. */
-export async function fetchSquarePreview(limit = HOME_SQUARE_LIMIT): Promise<HomeThread[]> {
-  const [threads, categories] = await Promise.all([
-    rows<{ id: string; slug: string; title: string; post_count: number | null; last_activity_at: string | null; category_id: string | null; author_id: string | null }>(
-      "home_square",
-      supabase()
-        .from("forum_threads")
-        .select("id,slug,title,post_count,last_activity_at,category_id,author_id")
-        .in("state", ["open", "locked"])
-        .is("deleted_at", null)
-        .order("last_activity_at", { ascending: false, nullsFirst: false })
-        .limit(clamp(limit, 10)),
-    ),
-    rows<{ id: string; name: string }>("home_square", supabase().from("forum_categories").select("id,name").eq("is_active", true).limit(50)),
-  ]);
-  const categoryNames = new Map(categories.map((row) => [row.id, row.name]));
-  return threads.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    post_count: row.post_count,
-    last_activity_at: row.last_activity_at,
-    category_label: row.category_id ? categoryNames.get(row.category_id) ?? null : null,
-    author_id: row.author_id,
-  }));
 }
 
 /** Featured businesses from the public directory view, verified first (website's default sort). */

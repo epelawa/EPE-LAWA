@@ -17,16 +17,6 @@ export type HomeStory = {
   views?: number;
 };
 
-export type HomeThread = {
-  id: string;
-  slug: string;
-  title: string;
-  post_count: number | null;
-  last_activity_at: string | null;
-  category_label: string | null;
-  author_id?: string | null;
-};
-
 export type HomeBusiness = {
   id: string;
   slug: string;

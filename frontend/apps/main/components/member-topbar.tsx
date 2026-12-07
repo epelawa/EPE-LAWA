@@ -14,7 +14,7 @@ const MEMBER_LINKS = [
   { href: "/dashboard?tab=discover", tab: "discover", label: "Discover", hint: "Search every published story" },
   { href: "/dashboard?tab=notifications", tab: "notifications", label: "Notifications", hint: "Replies, moderation and newsroom updates" },
   { href: "/dashboard?tab=saved", tab: "saved", label: "Saved", hint: "Stories you keep for later" },
-  { href: "/messages", tab: "messages", label: "Messages", hint: "Private conversations with other members" },
+  { href: "/chats", tab: "chats", label: "Chats", hint: "Your chats and groups, in the app" },
   { href: "/dashboard?tab=profile", tab: "profile", label: "Profile", hint: "Your public member name and handle" },
 ] as const;
 

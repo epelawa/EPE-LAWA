@@ -13,10 +13,8 @@ const CDN_LIST_PAGES: readonly RegExp[] = [
   /^\/tourism\/?$/,
   /^\/itan-ilu-mi\/?$/,
   /^\/map\/contribute\/?$/,
-  // Forum lists: the member's greeting and unread markers are added in the browser.
-  // Conversations themselves (/forum/thread/…) stay live for every request.
+  // The Village Square page (chats live in the app).
   /^\/forum\/?$/,
-  /^\/forum\/category\/[^/]+\/?$/,
 ];
 
 /** Fresh for 60 s, then served stale for up to 5 minutes while one request rebuilds it. */

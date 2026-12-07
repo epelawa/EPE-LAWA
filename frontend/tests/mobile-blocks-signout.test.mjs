@@ -18,19 +18,21 @@ test("member_blocks is owner-only, private and indexed", () => {
   assert.ok(!/to anon/.test(sql.replace(/from public, anon/g, "")), "guests never read anyone's block list");
 });
 
-test("blocked members are hidden in the Square feed and in discussions", () => {
-  const blocks = mobile("src/features/community/blocks.ts");
-  assert.match(blocks, /export function markBlocked/);
-  assert.match(blocks, /export function withoutBlocked/);
-  const feed = mobile("app/(tabs)/square/index.tsx");
-  assert.match(feed, /withoutBlocked\(feedThreads\(/);
-  const queries = mobile("src/features/community/queries.ts");
-  assert.match(queries, /created_at,author_id"\)/);
-  const thread = mobile("app/thread/[slug].tsx");
-  assert.match(thread, /markBlocked\(safePosts\(/);
-  assert.match(thread, /if \(post\.blocked\)/);
-  assert.match(thread, /label=\{`Block \$\{actionsFor\.author\.name\}`\}/);
-  assert.match(thread, /actionsFor\.author_id !== userId \? \(\s*<Button\s*label=\{`Block/);
+test("blocking works from chats and is enforced by the server", () => {
+  const info = mobile("app/chat-info/[id].tsx");
+  assert.match(info, /blockMember\(userId!, chat\.peer!\.user_id\)/);
+  assert.match(info, /unblockMember\(chat\.peer!\.user_id\)/);
+  // Sending checks the same block and message-policy rules the old messages used.
+  const sql = read("backend/supabase/migrations/20270115091000_square_chat_functions.sql");
+  assert.match(sql, /v_reason := public\.dm_block_reason\(v_peer,/);
+  assert.match(sql, /'blocked_by_me', exists \(select 1 from public\.member_blocks b where b\.blocker_id = v_uid/);
+});
+
+test("chat keys and messages leave the phone with the sign-in", () => {
+  const store = mobile("src/stores/auth.ts");
+  assert.match(store, /await import\("\.\.\/features\/chat\/engine"\)/);
+  assert.ok(store.indexOf("await wipeChats();") < store.indexOf('await supabase().auth.signOut({ scope: "local" });'), "wiped while the session can still retire the device");
+  assert.match(store, /if \(changed && previous\) void wipeChats\(\);/);
 });
 
 test("blocks can be reviewed and undone from Account", () => {

@@ -14,7 +14,7 @@ import styles from "./push-onboarding.module.css";
 type Phase = "intro" | "working" | "success" | "denied" | "error";
 
 /** Routes where an interruption would get in the way of a task. */
-const QUIET_ROUTES = /^\/(login|auth|forgot-password|newsletter|support|contact|advertise|enquiry|business-directory\/submit|forum\/new|itan-ilu-mi\/correction|dashboard)(\/|$)/;
+const QUIET_ROUTES = /^\/(login|auth|forgot-password|newsletter|support|contact|advertise|enquiry|business-directory\/submit|itan-ilu-mi\/correction|dashboard)(\/|$)/;
 /** Owner brief: never on arrival. After about a minute on site, a scroll to the footer, or a move to the next page. */
 const SHOW_AFTER_MS = 60000;
 /** Short paint delay when the trigger is navigation, so the new page settles first. */

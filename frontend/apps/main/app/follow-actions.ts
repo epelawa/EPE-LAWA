@@ -2,11 +2,11 @@
 
 import { createClient } from "../lib/supabase";
 
-export type FollowTopicType = "news_category" | "forum_category";
+export type FollowTopicType = "news_category";
 export type FollowState = { following: boolean };
 
 export async function followTopicToggle(topicType: FollowTopicType, topicId: string): Promise<FollowState | null> {
-  if (topicType !== "news_category" && topicType !== "forum_category") return null;
+  if (topicType !== "news_category") return null;
   if (!/^[0-9a-f-]{36}$/i.test(topicId)) return null;
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();

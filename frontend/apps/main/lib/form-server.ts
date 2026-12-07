@@ -51,7 +51,7 @@ const NON_MAIL_SHARED_HOURLY_LIMIT: Readonly<Record<string, number>> = {
   // 500/hour still takes ~33 networks (sign-in, 15 each) or 100 networks (push, 5 each) to fill.
   auth_signin: 500, auth_password_change: 500,
   push_subscribe: 500,
-  forum_post: 2000, image_upload: 2000,
+  image_upload: 2000,
   // Signed-in, email-confirmed members only. Signed-out write scopes (tourism_submit, article_correction, gallery_submit)
   // store a row per request, so they stay on the 100/hour default (Strix review on PR #277).
   business_claim: 1000, moderation_appeal: 1000,

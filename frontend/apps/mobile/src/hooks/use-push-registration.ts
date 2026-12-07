@@ -3,7 +3,8 @@ import * as Notifications from "expo-notifications";
 import { navigateWhenReady } from "../lib/pending-navigation";
 import { useAuth } from "../stores/auth";
 import { resolveDeepLink } from "../lib/deep-links";
-import { ensureChannels, flushPendingReleases, registerIfPermitted } from "../features/notifications/service";
+import { CHAT_REPLY_ACTION, ensureCategories, ensureChannels, flushPendingReleases, registerIfPermitted } from "../features/notifications/service";
+import { handleChatAction } from "../features/chat/notification-actions";
 import { useNotificationStore } from "../features/notifications/store";
 
 /**
@@ -23,6 +24,7 @@ export function usePushRegistration(): void {
 
   useEffect(() => {
     void ensureChannels();
+    void ensureCategories();
     void useNotificationStore.getState().load();
     // A sign-out that happened offline: detach the previous member's row now.
     void flushPendingReleases();
@@ -36,6 +38,11 @@ export function usePushRegistration(): void {
   useEffect(() => {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
+      // Reply / Mark as read on a chat alert: handled in place, no navigation.
+      if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        void handleChatAction(response, CHAT_REPLY_ACTION).catch(() => undefined);
+        return;
+      }
       try {
         const raw = response.notification.request.content.data?.url;
         const route = resolveDeepLink(typeof raw === "string" ? raw : null);

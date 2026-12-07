@@ -8,16 +8,17 @@ const mobile = (p) => readFileSync(mobileRoot + p, "utf8");
 
 test("home queries read only the same public sources the website reads", () => {
   const queries = mobile("src/features/home/queries.ts");
-  for (const source of ["published_articles", "trending_articles", "forum_threads", "forum_categories", "published_businesses", "published_people"]) {
+  for (const source of ["published_articles", "trending_articles", "published_businesses", "published_people"]) {
     assert.ok(queries.includes(`"${source}"`), `missing public source ${source}`);
   }
+  assert.ok(!/forum_/.test(queries), "the forum is gone; the Square preview comes from the chat inbox");
   assert.ok(!/from\("(articles|businesses|people|threads)"\)/.test(queries), "must not read non-public tables directly");
   assert.ok(!/SUPABASE_SERVICE_ROLE|service_role/.test(queries));
 });
 
 test("trending ranks the latest stories by real views, comments and likes, and refreshes itself", () => {
   const queries = mobile("src/features/home/queries.ts");
-  const trendingFn = queries.slice(queries.indexOf("fetchHomeTrending"), queries.indexOf("fetchSquarePreview"));
+  const trendingFn = queries.slice(queries.indexOf("fetchHomeTrending"), queries.indexOf("fetchFeaturedBusinesses"));
   assert.match(trendingFn, /rpc\("trending_articles", \{ p_limit: count \}\)/);
   assert.match(trendingFn, /\.in\("id", ids\)/);
   const screen = mobile("app/(tabs)/home/index.tsx");
@@ -30,12 +31,16 @@ test("trending ranks the latest stories by real views, comments and likes, and r
   assert.match(migration, /grant execute on function public\.trending_articles\(integer\) to anon, authenticated/);
 });
 
-test("the Village Square preview uses the website's public-thread filters", () => {
-  const queries = mobile("src/features/home/queries.ts");
-  const squareFn = queries.slice(queries.indexOf("fetchSquarePreview"), queries.indexOf("fetchFeaturedBusinesses"));
-  assert.match(squareFn, /\.in\("state", \["open", "locked"\]\)/);
-  assert.match(squareFn, /\.is\("deleted_at", null\)/);
-  assert.match(squareFn, /last_activity_at/);
+test("the Village Square preview is the member's own chat inbox, live and honest", () => {
+  const screen = mobile("app/(tabs)/home/index.tsx");
+  assert.match(screen, /const inbox = useInbox\(\);/);
+  // Archived and locked chats never show on Home.
+  assert.match(screen, /inbox\.rows\.filter\(\(row\) => !row\.archived && !row\.locked\)\.slice\(0, HOME_CHATS_LIMIT\)/);
+  assert.match(screen, /<InboxItem key=\{row\.id\}/);
+  // Guests, errors, loading and an empty inbox each get their own state.
+  assert.match(screen, /!session \? \(\s*<EmptyState icon="chatbubbles-outline" title="Chat with Epe"/);
+  assert.match(screen, /inbox\.isError && !inbox\.data \? \(\s*<ErrorState/);
+  assert.match(screen, /title="No chats yet"/);
 });
 
 test("businesses are verified-first and people come from the editorial directory", () => {
@@ -55,7 +60,7 @@ test("every home section degrades independently and honestly", () => {
   // Each section has its own empty state (title, icon, next step) — never a generic "Nothing here yet".
   assert.match(screen, /<EmptyState title=\{empty\.title\} note=\{empty\.note\} icon=\{empty\.icon\}/);
   assert.doesNotMatch(screen, /Nothing here yet/);
-  assert.ok((screen.match(/empty=\{\{ icon: "/g) ?? []).length >= 5, "every home section names its own empty state");
+  assert.ok((screen.match(/empty=\{\{ icon: "/g) ?? []).length >= 4, "every home section names its own empty state");
   // Pull-to-refresh re-fetches every section
   assert.match(screen, /<RefreshControl/);
   assert.match(screen, /refetchQueries\(\{ queryKey: \["home",/);

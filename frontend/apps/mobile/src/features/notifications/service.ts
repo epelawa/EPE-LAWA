@@ -127,10 +127,50 @@ export function ensureChannels(): Promise<void> {
         showBadge: true,
       }),
       Notifications.setNotificationChannelAsync("community", {
-        name: "Village Square",
-        description: "Replies and activity in community discussions",
+        name: "Community",
+        description: "New followers, warnings and other account activity",
         importance: Notifications.AndroidImportance.DEFAULT,
         lightColor: colors.cobalt,
+      }),
+      // Square chats: one channel per tone a member can pick for a chat.
+      Notifications.setNotificationChannelAsync("chat", {
+        name: "Chats",
+        description: "Messages in your chats and groups",
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: "default",
+        vibrationPattern: [0, 180, 100, 180],
+        lightColor: colors.cobalt,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("chat_soft", {
+        name: "Chats (soft)",
+        description: "Chats set to a soft tone: sound, no vibration",
+        importance: Notifications.AndroidImportance.DEFAULT,
+        sound: "default",
+        enableVibrate: false,
+        lightColor: colors.cobalt,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("chat_bright", {
+        name: "Chats (loud)",
+        description: "Chats set to loud: heads-up alert with a long vibration",
+        importance: Notifications.AndroidImportance.MAX,
+        sound: "default",
+        vibrationPattern: [0, 350, 150, 350, 150, 350],
+        lightColor: colors.cobalt,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("chat_silent", {
+        name: "Chats (silent)",
+        description: "Chats set to silent: shown quietly in the list",
+        importance: Notifications.AndroidImportance.LOW,
+        sound: null,
+        enableVibrate: false,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        showBadge: true,
       }),
       // The radio's lock-screen player (expo-audio) files its controls under
       // this channel id and, if the channel is missing, creates it named after
@@ -153,6 +193,31 @@ export function ensureChannels(): Promise<void> {
       });
   }
   return channelsReady ?? Promise.resolve();
+}
+
+/** Action id of the "Reply" button on chat notifications. */
+export const CHAT_REPLY_ACTION = "chat_reply_text";
+let categoriesReady: Promise<void> | null = null;
+
+/** Notification categories (both platforms): chats get a Reply action that types straight from the alert. */
+export function ensureCategories(): Promise<void> {
+  if (Platform.OS === "web") return Promise.resolve();
+  if (!categoriesReady) {
+    categoriesReady = Notifications.setNotificationCategoryAsync("chat_reply", [
+      {
+        identifier: CHAT_REPLY_ACTION,
+        buttonTitle: "Reply",
+        textInput: { submitButtonTitle: "Send", placeholder: "Message" },
+        options: { opensAppToForeground: false },
+      },
+      { identifier: "chat_mark_read", buttonTitle: "Mark as read", options: { opensAppToForeground: false } },
+    ])
+      .then(() => undefined)
+      .catch(() => {
+        categoriesReady = null;
+      });
+  }
+  return categoriesReady ?? Promise.resolve();
 }
 
 /** Current permission state without prompting. */

@@ -171,6 +171,13 @@ function ensureDeviceInner(userId: string): Promise<{ store: DeviceStore; approv
   return starting;
 }
 
+export type MyDevice = { device_id: number; name: string | null; identity_key: string; approved: boolean; last_seen_at: string | null; created_at: string };
+
+/** Every active device on this account, for Me → Privacy → Devices. */
+export async function myDevices(): Promise<MyDevice[]> {
+  return (await rpc<MyDevice[]>("e2ee_devices_mine", {})) ?? [];
+}
+
 export function currentDeviceId(): number | null {
   return current?.store.deviceId ?? null;
 }

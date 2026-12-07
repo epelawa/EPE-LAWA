@@ -41,7 +41,7 @@ const en: Strings = {
   "home.radio.subtitle": "Listen to the station and explore our programmes.",
   "home.radio.cta": "Listen to radio",
   "home.shortcut.history": "Community history",
-  "home.shortcut.forum": "Join the conversation",
+  "home.shortcut.forum": "Village Square chats",
   "home.shortcut.business": "Local businesses",
   "home.shortcut.events": "Community events",
   "home.shortcut.places": "Places to visit",

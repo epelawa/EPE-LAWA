@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -83,8 +83,11 @@ test("the deep-link allowlist only points at routes that really exist", () => {
       `${mobileRoot}app/${cleaned}/[slug].tsx`,
       ...(tab ? [`${mobileRoot}app/(tabs)/${cleaned}/index.tsx`] : []),
     ];
+    // A directory whose only screen is one dynamic segment (chat-join/[code].tsx) also counts.
+    const dir = repoRoot + `${mobileRoot}app/${cleaned}`;
+    const dynamic = existsSync(dir) && readdirSync(dir).some((f) => /^\[[a-z]+\]\.tsx$/.test(f));
     assert.ok(
-      candidates.some((p) => existsSync(repoRoot + p)),
+      dynamic || candidates.some((p) => existsSync(repoRoot + p)),
       `allowlisted route ${target} must match a real file under app/`
     );
   }

@@ -4,6 +4,7 @@ import { pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-s
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPushToMember } from "../../../../lib/push-fanout";
 import { channelForKind } from "../../../../lib/push-channels";
+import { isExpoChannel } from "../../../../lib/expo-push-send";
 import { pushOutcome, type PushOutcome } from "../../../../lib/member-push-outcome";
 import { DB_JOB_FETCH_TIMEOUT_MS, timedGlobal } from "../../../../lib/timed-fetch";
 
@@ -11,8 +12,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Delivers personal pushes (forum replies, mentions, new followers, direct
- * messages) that the database queued in member_push_queue via
+ * Delivers personal pushes (chat messages and mentions, new followers,
+ * moderation notices) that the database queued in member_push_queue via
  * public.member_notify(). pg_net pings this route right after a row is queued
  * and pg_cron (epe-member-push-tick) re-pings every minute while rows wait.
  *
@@ -37,7 +38,11 @@ function serviceClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal(undefined, DB_JOB_FETCH_TIMEOUT_MS) });
 }
 
-type QueuedPush = { id: string; user_id: string; kind: string; title: string; body: string; url: string | null; created_at: string };
+type QueuedPush = {
+  id: string; user_id: string; kind: string; title: string; body: string; url: string | null; created_at: string;
+  /** Chats: the member's tone for that chat, the Reply category and a per-chat thread. */
+  channel?: string | null; category?: string | null; thread?: string | null;
+};
 type Db = NonNullable<ReturnType<typeof serviceClient>>;
 
 /** Writes the final state; retried so a delivered push is not sent again after the lease. */
@@ -80,7 +85,9 @@ export async function POST() {
         continue;
       }
       const payload: WebPushPayload = { title: row.title, body: row.body, kind: row.kind, url: row.url ?? undefined, tag: row.url ?? row.kind };
-      const result = await fanoutPushToMember(db, row.user_id, payload, { deadline, channelId: channelForKind(row.kind), adminAlert: row.kind.startsWith("admin_") }).catch(() => null);
+      const channelId = isExpoChannel(row.channel) ? row.channel : channelForKind(row.kind);
+      const options = { channelId, adminAlert: row.kind.startsWith("admin_"), categoryId: row.category ?? undefined, thread: row.thread ?? undefined };
+      const result = await fanoutPushToMember(db, row.user_id, payload, { deadline, ...options }).catch(() => null);
       const outcome = pushOutcome(result, row.created_at);
       await finish(db, row.id, outcome);
       if (outcome === "sent") delivered += 1;

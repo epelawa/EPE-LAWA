@@ -342,8 +342,6 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "view.storage": return await storageView();
     case "view.ai": return await aiView();
     case "support.reply": return await supportReply(body);
-    // The app moderates straight against Supabase; afterwards it asks for the cached Square pages to be rebuilt.
-    case "forum.refresh": refreshPublic("forum"); return { ok: true };
     case "danger.files":
     case "danger.backups":
     case "danger.news":

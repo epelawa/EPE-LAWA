@@ -173,6 +173,12 @@ export async function searchLocal(conversationIds: string[], query: string): Pro
   return hits;
 }
 
+/** Readable preview of a cached encrypted message (inbox rows). */
+export async function cachedPreview(conversationId: string, messageId: string): Promise<ChatContent | null> {
+  const cache = await cacheFor(conversationId);
+  return cache[messageId]?.c ?? null;
+}
+
 export function dropConversation(conversationId: string): void {
   caches.delete(conversationId);
   removeSealed(docName(conversationId));

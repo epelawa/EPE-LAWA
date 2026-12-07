@@ -22,7 +22,6 @@ export const MOBILE_ADMIN_ACTIONS = [
   "live.recording-delete",
   "alerts.send",
   "support.reply",
-  "forum.refresh",
   "danger.files",
   "danger.backups",
   "danger.news",
@@ -67,6 +66,6 @@ export function capabilityFor(action: MobileAdminAction): "owner" | "admin.acces
   if (action.startsWith("web.") || action.startsWith("view.") || action === "media.store") return "per-action";
   // The danger zone is the owner's; alerts to everyone match the website's Broadcast desk (owner and Super admins).
   if (action.startsWith("danger.")) return "owner";
-  if (action === "support.reply" || action === "forum.refresh") return "moderation.review";
+  if (action === "support.reply") return "moderation.review";
   return "admin.access";
 }

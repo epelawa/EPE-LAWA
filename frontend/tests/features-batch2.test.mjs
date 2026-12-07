@@ -84,7 +84,7 @@ test('profile tab shows member since, completeness and sign out everywhere', () 
 test('member-facing timestamps render in Lagos time instead of server time', () => {
   const dates = mainApp('lib/dates.ts');
   assert.match(dates, /export function formatLagosDateTime/);
-  for (const page of ['app/forum/page.tsx', 'app/forum/thread/[slug]/page.tsx', 'app/dashboard/page.tsx']) {
+  for (const page of ['app/dashboard/page.tsx']) {
     assert.match(mainApp(page), /formatLagosDateTime/, page);
   }
 });

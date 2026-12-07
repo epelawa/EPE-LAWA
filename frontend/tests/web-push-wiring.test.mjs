@@ -116,7 +116,7 @@ test('shared rate ceilings cannot be drained by a few networks or by invented pu
   const raised = new Set([...table.matchAll(/([a-z_]+): \d+/g)].map((m) => m[1]));
   const actions = ['frontend/apps/main/app/auth/actions.ts', 'frontend/apps/main/app/business-directory/submit/actions.ts', 'frontend/apps/main/app/business-directory/claim-actions.ts',
     'frontend/apps/main/app/events/actions.ts', 'frontend/apps/main/app/itan-ilu-mi/actions.ts', 'frontend/apps/main/app/itan-ilu-mi/correction/actions.ts',
-    'frontend/apps/main/app/tourism/actions.ts', 'frontend/apps/main/app/news/[slug]/correction-actions.ts', 'frontend/apps/main/app/dashboard/appeal-actions.ts', 'frontend/apps/main/app/forum/actions.ts'];
+    'frontend/apps/main/app/tourism/actions.ts', 'frontend/apps/main/app/news/[slug]/correction-actions.ts', 'frontend/apps/main/app/dashboard/appeal-actions.ts'];
   let mailScopes = 0;
   for (const path of actions) {
     const source = await read(path);

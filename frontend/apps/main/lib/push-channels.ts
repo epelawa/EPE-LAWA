@@ -6,5 +6,6 @@ export function channelForKind(kind: string): ExpoChannel {
   if (kind === "admin_alert") return "admin";
   if (kind === "listing_status" || kind === "business_status") return "listings";
   if (kind === "support_reply") return "support";
+  if (kind === "chat_message" || kind === "chat_mention") return "chat";
   return "community";
 }

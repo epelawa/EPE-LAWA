@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261115010000_forum_moderation_schema_repair.sql', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../../frontend/apps/admin/app/(protected)/moderation/forum/page.tsx', import.meta.url), 'utf8');
+// The forum itself was retired in 20270115090000 (tables moved to archive); this historical migration stays as written.
 
 test('repair provides exactly the relation path and columns consumed by the staff queue', () => {
   for (const table of ['forum_categories', 'forum_threads', 'forum_posts', 'forum_reports']) {
@@ -13,7 +13,6 @@ test('repair provides exactly the relation path and columns consumed by the staf
   assert.match(migration, /thread_id uuid not null references public\.forum_threads\(id\)/);
   assert.match(migration, /title text not null/);
   assert.match(migration, /body text not null/);
-  assert.match(page, /from\("forum_reports"\)\.select\(`id, reason, note, created_at, post:post_id\(id, body, state, thread:thread_id\(title\)\)`\)/);
 });
 
 test('reports remain private to reporter or moderation.review staff, with no direct resolution writes', () => {

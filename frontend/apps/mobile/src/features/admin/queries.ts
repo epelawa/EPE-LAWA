@@ -7,7 +7,7 @@ import { can, type Capabilities } from "./mode";
 import { AdminError, refusal } from "./api";
 
 export type AdminCounts = {
-  forumReports: number | null;
+  chatReports: number | null;
   appeals: number | null;
   support: number | null;
   corrections: number | null;
@@ -36,8 +36,12 @@ export async function fetchCounts(capabilities: Capabilities): Promise<AdminCoun
   const moderation = can(capabilities, "moderation.review");
   const business = can(capabilities, "business.review");
   const skip = Promise.resolve(null);
-  const [forumReports, appeals, support, corrections, mapSuggestions, businesses, reviews, claims] = await Promise.all([
-    moderation ? count(db.from("forum_reports").select("id", head).eq("state", "open")) : skip,
+  const [chatReports, appeals, support, corrections, mapSuggestions, businesses, reviews, claims] = await Promise.all([
+    moderation ? (async () => {
+      const { data, error } = await db.rpc("staff_chat_overview");
+      const open = (data as { stats?: { open_reports?: number } } | null)?.stats?.open_reports;
+      return error || typeof open !== "number" ? null : open;
+    })().catch(() => null) : skip,
     moderation ? count(db.from("moderation_appeals").select("id", head).eq("status", "open")) : skip,
     moderation ? (async () => {
       const { data, error } = await db.rpc("staff_support_list", { p_status: "attention" });
@@ -50,7 +54,7 @@ export async function fetchCounts(capabilities: Capabilities): Promise<AdminCoun
     business ? count(db.from("business_reviews").select("id", head).eq("state", "pending").is("deleted_at", null)) : skip,
     business ? count(db.from("business_claims").select("id", head).eq("status", "open")) : skip,
   ]);
-  return { forumReports, appeals, support, corrections, mapSuggestions, businesses, reviews, claims };
+  return { chatReports, appeals, support, corrections, mapSuggestions, businesses, reviews, claims };
 }
 
 export async function fetchOnAir(): Promise<OnAir> {

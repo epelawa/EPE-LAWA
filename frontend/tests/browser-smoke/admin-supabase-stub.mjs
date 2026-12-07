@@ -123,8 +123,25 @@ const dataServer = createHttpsServer({ key: readFileSync(keyPath), cert: readFil
     }]);
     return;
   }
+  // Chat moderation reads only through staff functions (the chat tables have no staff grants).
+  if (request.method === "POST" && url.pathname === "/rest/v1/rpc/chat_is_staff") {
+    respond(response, 200, mode !== "denied");
+    return;
+  }
+  if (request.method === "POST" && ["/rest/v1/rpc/staff_chat_open_reports", "/rest/v1/rpc/staff_chat_overview", "/rest/v1/rpc/staff_chat_reports", "/rest/v1/rpc/staff_chat_groups", "/rest/v1/rpc/staff_chat_restrictions"].includes(url.pathname)) {
+    if (mode === "authorized-error" || mode === "capability-error") {
+      respond(response, 503, { code: "LOCAL_DASHBOARD_READ_UNAVAILABLE", message: "No local dataset is configured; the dashboard must not infer zero." });
+      return;
+    }
+    const empty = {
+      "/rest/v1/rpc/staff_chat_open_reports": 0,
+      "/rest/v1/rpc/staff_chat_overview": { general: null, limits: null, filters: [], channels: [], stats: { open_reports: 0, groups: 0, messages_today: 0, restricted: 0 } },
+    };
+    respond(response, 200, empty[url.pathname] ?? []);
+    return;
+  }
   if ((request.method === "GET" || request.method === "HEAD") && [
-    "/rest/v1/articles", "/rest/v1/article_versions", "/rest/v1/forum_reports",
+    "/rest/v1/articles", "/rest/v1/article_versions",
   ].includes(url.pathname)) {
     if (mode === "authorized-error" || mode === "capability-error") {
       respond(response, 503, { code: "LOCAL_DASHBOARD_READ_UNAVAILABLE", message: "No local dataset is configured; the dashboard must not infer zero." }, { "content-range": "*/*" }, request.method === "HEAD");

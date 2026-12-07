@@ -41,7 +41,7 @@ const STATIC_PAGE_META: Record<(typeof publicPaths)[number], { changeFrequency: 
   "/": { changeFrequency: "daily", priority: 1 },
   "/news": { changeFrequency: "daily", priority: 0.9 },
   "/itan-ilu-mi": { changeFrequency: "weekly", priority: 0.8 },
-  "/forum": { changeFrequency: "hourly", priority: 0.7 },
+  "/forum": { changeFrequency: "monthly", priority: 0.5 },
   "/map": { changeFrequency: "weekly", priority: 0.7 },
   "/business-directory": { changeFrequency: "daily", priority: 0.8 },
   "/tourism": { changeFrequency: "weekly", priority: 0.8 },

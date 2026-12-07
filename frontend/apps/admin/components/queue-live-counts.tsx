@@ -10,7 +10,7 @@ const labels: { key: keyof QueueCounts; label: string; href: string }[] = [
   { key: "articleCorrections", label: "Story corrections", href: "/corrections" },
   { key: "events", label: "Event submissions", href: "/events" },
   { key: "appeals", label: "Appeals", href: "/appeals" },
-  { key: "forumReports", label: "Forum reports", href: "/moderation/forum" },
+  { key: "chatReports", label: "Chat reports", href: "/moderation/chats" },
   { key: "commentReports", label: "Comment reports", href: "/moderation/comments" },
   { key: "aiEscalations", label: "AI decisions to check", href: "/ai-processes" },
 ];

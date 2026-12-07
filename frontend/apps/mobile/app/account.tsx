@@ -19,7 +19,6 @@ import { disablePushDevice, registerIfPermitted, sendTestNotification } from "..
 import { signOutEverywhere } from "../src/features/auth/account";
 import { forgetSavedLogin } from "../src/features/auth/remember";
 import { TEXT_SCALES, textScaleLabel, useLibrary } from "../src/features/library/store";
-import { publicMediaUrl } from "../src/lib/media";
 import { APP_VERSION, siteLink } from "../src/lib/config";
 import { openInApp } from "../src/lib/browser";
 import { haptic } from "../src/lib/haptics";
@@ -289,7 +288,8 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
         {session ? (
           <Group label="Village Square">
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
-            <Row icon="chatbubbles-outline" label="Messages" note="Private conversations with other members" onPress={() => router.push("/messages" as Href)} />
+            <Row icon="chatbubbles-outline" label="Chats" note="Your chats and groups in the Village Square" onPress={() => router.navigate("/(tabs)/square" as Href)} />
+            <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats" onPress={() => router.push("/chat-devices" as Href)} />
             <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" onPress={() => router.push("/notifications" as Href)} />
             <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
           </Group>

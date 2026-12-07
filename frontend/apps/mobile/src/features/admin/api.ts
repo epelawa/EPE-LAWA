@@ -118,6 +118,10 @@ const NAMED_REFUSALS: Record<string, string> = {
   setting_too_long: "That text is too long.",
   super_admin_only: "Only a Super admin can change this.",
   order_not_activatable: "This order cannot go live in its current state.",
+  // Chat moderation (staff_chat_*).
+  invalid: "Check the details and write a reason of at least 3 characters.",
+  not_allowed: "That can't be done to the General Group, a private chat or Saved Messages.",
+  not_found: "This chat or report no longer exists. Pull down to refresh.",
   photo_not_found: "That photo no longer exists. Pull down to refresh.",
   invalid_start: "Choose a start time in the future.",
   device_not_found: "That device is no longer signed in.",

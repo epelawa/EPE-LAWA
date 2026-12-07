@@ -5,7 +5,7 @@ export type QueueCountsData = {
   submissions?: number;
   corrections?: number;
   appeals?: number;
-  forumReports?: number;
+  chatReports?: number;
 } | null;
 
 type QueueItemProps = {
@@ -62,9 +62,9 @@ export function LiveQueues({ queues }: { queues: QueueCountsData }) {
         badge
       />
       <QueueItem
-        label="Forum Reports"
-        count={queues?.forumReports || 0}
-        href="/moderation/forum"
+        label="Chat Reports"
+        count={queues?.chatReports || 0}
+        href="/moderation/chats"
         badge
       />
     </div>

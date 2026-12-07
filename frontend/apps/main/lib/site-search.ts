@@ -1,6 +1,6 @@
 import "server-only";
 import { publicDb } from "./supabase-public";
-import { buildOrIlikeContains, escapePostgrestLikeTerm } from "./postgrest-search";
+import { buildOrIlikeContains } from "./postgrest-search";
 
 /**
  * Site-wide search shared by the header search dialog (via /api/search).
@@ -9,7 +9,7 @@ import { buildOrIlikeContains, escapePostgrestLikeTerm } from "./postgrest-searc
  * that link to the results. Nothing here invents, ranks or pads results.
  */
 
-export const SEARCH_CATEGORIES = ["all", "news", "businesses", "places", "people", "forum"] as const;
+export const SEARCH_CATEGORIES = ["all", "news", "businesses", "places", "people"] as const;
 export type SearchCategory = (typeof SEARCH_CATEGORIES)[number];
 export type SearchHit = { title: string; href: string; subline: string | null };
 export type SearchGroup = { key: Exclude<SearchCategory, "all">; label: string; items: SearchHit[] };
@@ -42,7 +42,7 @@ export async function searchSite(query: string, category: SearchCategory = "all"
   try {
     const supabase = publicDb();
     const empty = Promise.resolve({ data: [] as Row[], error: null });
-    const [articles, businesses, destinations, people, threads] = await Promise.all([
+    const [articles, businesses, destinations, people] = await Promise.all([
       wants("news") ? supabase.from("published_articles").select("slug,title,summary,published_at,category_label")
         .or(buildOrIlikeContains(["title", "summary"], query))
         .order("published_at", { ascending: false, nullsFirst: false }).limit(limit) : empty,
@@ -54,11 +54,8 @@ export async function searchSite(query: string, category: SearchCategory = "all"
       wants("people") ? supabase.from("published_people").select("slug,full_name,preferred_name,is_verified")
         .or(buildOrIlikeContains(["full_name", "preferred_name"], query))
         .order("full_name", { ascending: true }).limit(limit) : empty,
-      wants("forum") ? supabase.from("forum_threads").select("slug,title,post_count,last_activity_at")
-        .ilike("title", `%${escapePostgrestLikeTerm(query)}%`).in("state", ["open", "locked"]).is("deleted_at", null)
-        .order("last_activity_at", { ascending: false, nullsFirst: false }).limit(limit) : empty,
     ]);
-    if ([articles, businesses, destinations, people, threads].some((result) => Boolean(result.error))) return { state: "error", query };
+    if ([articles, businesses, destinations, people].some((result) => Boolean(result.error))) return { state: "error", query };
     const rows = (result: { data: unknown }) => (Array.isArray(result.data) ? result.data : []) as Row[];
     const slugHref = (base: string, row: Row) => `${base}/${encodeURIComponent(String(row.slug ?? ""))}`;
     const groups: SearchGroup[] = [
@@ -66,7 +63,6 @@ export async function searchSite(query: string, category: SearchCategory = "all"
       { key: "businesses" as const, label: "Businesses", items: rows(businesses).map((row) => ({ title: String(row.name ?? ""), href: slugHref("/business-directory", row), subline: [text(row.category_label), text(row.area)].filter(Boolean).join(" · ") || null })) },
       { key: "places" as const, label: "Places", items: rows(destinations).map((row) => ({ title: String(row.name ?? ""), href: slugHref("/tourism", row), subline: text(row.location_label) })) },
       { key: "people" as const, label: "People", items: rows(people).map((row) => ({ title: String(row.preferred_name || row.full_name || ""), href: slugHref("/who-is-who", row), subline: row.is_verified ? "Verified profile" : null })) },
-      { key: "forum" as const, label: "Forum", items: rows(threads).map((row) => ({ title: String(row.title ?? ""), href: slugHref("/forum/thread", row), subline: `${Number(row.post_count ?? 0)} ${Number(row.post_count) === 1 ? "message" : "messages"}` })) },
     ].map((group) => ({ ...group, items: group.items.filter((item) => item.title && !item.href.endsWith("/")) })).filter((group) => group.items.length > 0);
     return { state: "ok", query, total: groups.reduce((sum, group) => sum + group.items.length, 0), groups };
   } catch {
