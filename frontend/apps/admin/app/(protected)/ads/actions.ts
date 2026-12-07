@@ -61,14 +61,8 @@ export async function removeAd(form: FormData): Promise<void> {
   try {
     const written = await db.rpc("business_ad_remove", { p_slot_id: slotId });
     error = Boolean(written.error);
-    if (!error) {
-      // The line-up stays gapless: every remaining slot is renumbered from zero
-      // in its current order, so the public carousel never shows stale positions.
-      const { data: remaining } = await db.from("business_ad_slots").select("business_id,position,is_active").order("position").order("created_at").limit(24);
-      for (const [index, slot] of ((remaining ?? []) as { business_id: string; is_active: boolean }[]).entries()) {
-        if (slot.business_id) await db.rpc("business_ad_assign", { p_business_id: slot.business_id, p_position: index, p_active: slot.is_active });
-      }
-    }
+    // The database closes the gap itself (business_ad_renumber), so the
+    // line-up stays 0, 1, 2, … and two ads never share a number.
   } catch {
     return await finish("failed");
   }

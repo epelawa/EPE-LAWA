@@ -8,7 +8,7 @@ import { logoDisplayUrl } from "../../../../main/lib/media";
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
-type SlotRow = { id: string; business_id: string; position: number; is_active: boolean };
+type SlotRow = { id: string; business_id: string; position: number; is_active: boolean; source: "staff" | "listing" | null; auto_until: string | null };
 type BusinessRow = { id: string; slug: string; name: string; category_label: string; area: string | null; logo_key: string | null };
 
 const STATUS: Record<string, { tone: "success" | "danger"; text: string }> = {
@@ -29,7 +29,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
   if (allowed !== true) return <PageFrame className="ui-stack"><PageIntro title="Ads" description="Choose which businesses rotate in the public ad carousel." /><Notice tone="danger" role="alert">The advertising.manage capability is required. No records are shown.</Notice></PageFrame>;
 
   const [{ data: slots, error: slotError }, { data: businesses, error: bizError }] = await Promise.all([
-    db.from("business_ad_slots").select("id,business_id,position,is_active").order("position").order("created_at").limit(24),
+    db.from("business_ad_slots").select("id,business_id,position,is_active,source,auto_until").order("position").order("created_at").limit(24),
     db.from("published_businesses").select("id,slug,name,category_label,area,logo_key").order("name").limit(200),
   ]);
 
@@ -60,12 +60,13 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
               {logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logo} alt={`${business.name} logo`} width={44} height={44} style={{ borderRadius: 10, objectFit: "cover" }} /> : null}
               <div>
                 <h3 className="ui-item-title">{business.name}</h3>
-                <p className="ui-meta">{business.category_label}{business.area ? ` · ${business.area}` : ""} · {slot.is_active ? "Showing on the site" : "Paused"}</p>
+                <p className="ui-meta">{business.category_label}{business.area ? ` · ${business.area}` : ""} · {slot.is_active ? "Showing on the site" : "Paused"}{slot.source === "listing" ? ` · Paid listing${slot.auto_until ? ` until ${new Date(slot.auto_until).toLocaleDateString("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" })}` : ""}, shown after the desk's picks` : ""}</p>
               </div>
             </div>
             <form action={updateAdSlot} className="ui-row">
               <input type="hidden" name="business_id" value={business.id} />
-              <input type="hidden" name="position" value={index} />
+              {/* Its own number: the database keeps the line-up gapless, so saving a row never moves it. */}
+              <input type="hidden" name="position" value={slot.position} />
               <label className="ui-row"><input type="checkbox" name="is_active" defaultChecked={slot.is_active} /> Showing</label>
               <SubmitButton className="btn-secondary">Save row</SubmitButton>
             </form>

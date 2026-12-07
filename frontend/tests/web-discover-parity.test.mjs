@@ -36,3 +36,21 @@ test("the Map AI banner and sponsored carousel sit above the list, like the app"
   // Both read the desk's carousel order.
   assert.match(read("frontend/apps/main/components/sponsor-slot.tsx"), /from\("business_ad_carousel"\)[\s\S]*?\.order\("position"/);
 });
+
+// Item 9: the Ads desk (website and the app's admin screen, which calls the same
+// server actions) sends each row's own number; the database keeps it gapless.
+test("the Ads desk and the app's admin screen never send a list index as a position", () => {
+  const page = read("frontend/apps/admin/app/(protected)/ads/page.tsx");
+  const actions = read("frontend/apps/admin/app/(protected)/ads/actions.ts");
+  const mobile = read("frontend/apps/mobile/app/admin/ads.tsx");
+  const migration = read("backend/supabase/migrations/20270117090000_ad_slot_positions.sql");
+  assert.match(page, /<input type="hidden" name="position" value=\{slot\.position\} \/>/);
+  assert.doesNotMatch(page, /name="position" value=\{index\}/);
+  assert.doesNotMatch(actions, /p_position: index/);
+  assert.match(mobile, /position: String\(slot\.position\), is_active: !slot\.is_active/);
+  assert.match(mobile, /position: String\(target\.position\)/);
+  assert.doesNotMatch(mobile, /position: String\(index/);
+  assert.match(mobile, /slot\.source === "listing" \? null : <>/);
+  assert.match(migration, /perform public\.business_ad_renumber\(v_slot, v_old is not null and v_old < p_position\);/);
+  assert.match(migration, /revoke all on function public\.business_ad_renumber\(uuid, boolean\) from public, anon, authenticated;/);
+});
