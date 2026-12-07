@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
+import { ADMIN_AI_STATUSES, RotatingStatus } from "../../src/components/ui/rotating-status";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Section, when } from "../../src/features/admin/ui";
 import { Field, useWebAction, YesNo } from "../../src/features/admin/form";
@@ -57,6 +58,7 @@ function Assistant() {
           </Section>
           <View style={{ gap: 8 }}>
             <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={2000} placeholder="Ask the assistant…" />
+            {busy === "send" ? <RotatingStatus phrases={ADMIN_AI_STATUSES} /> : null}
             <Button label="Send" icon="send-outline" fullWidth loading={busy === "send"} disabled={message.trim().length < 2 || Boolean(busy)} onPress={() => void run("ai.send", { message: message.trim() }, { tag: "send", success: "Answered" }).then((r) => { if (r) setMessage(""); })} />
           </View>
         </>
