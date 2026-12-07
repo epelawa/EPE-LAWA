@@ -3,7 +3,7 @@ import * as Notifications from "expo-notifications";
 import { navigateWhenReady } from "../lib/pending-navigation";
 import { useAuth } from "../stores/auth";
 import { resolveDeepLink } from "../lib/deep-links";
-import { ensureChannels, registerIfPermitted } from "../features/notifications/service";
+import { ensureChannels, flushPendingReleases, registerIfPermitted } from "../features/notifications/service";
 import { useNotificationStore } from "../features/notifications/store";
 
 /**
@@ -24,6 +24,8 @@ export function usePushRegistration(): void {
   useEffect(() => {
     void ensureChannels();
     void useNotificationStore.getState().load();
+    // A sign-out that happened offline: detach the previous member's row now.
+    void flushPendingReleases();
   }, []);
 
   useEffect(() => {

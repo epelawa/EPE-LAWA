@@ -60,6 +60,13 @@ jobs:
           SMOKE_SCREENSHOT_DIR: test-results/browser-smoke-evidence
           SMOKE_EVIDENCE_LABEL: ci-${{ github.sha }}
 
+      # Staff suite: the admin dashboard, sign-in bounce and capability gates against a
+      # local HTTPS Supabase stub (playwright.admin-smoke.config.ts). Runs on every PR too.
+      - name: Run staff (admin) browser smoke
+        run: pnpm test:admin-smoke
+        env:
+          DEBUG: pw:webserver
+
       - name: Upload representative screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

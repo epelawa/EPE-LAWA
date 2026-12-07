@@ -13,15 +13,54 @@ import { siteRequest } from "../../lib/http";
 import { AppError } from "../../lib/errors";
 import { SERVER_BEHIND_MESSAGE, isServerBehind } from "../../lib/server-version";
 import { onlineManager } from "@tanstack/react-query";
+import { useStepUp } from "./step-up";
+import { deviceName } from "../notifications/service";
 import { QUEUEABLE_ACTIONS, QUEUEABLE_RPCS, announceQueued, isNetworkFailure, registerActionSender, useOfflineQueue } from "./offline-queue";
 
 export class AdminError extends Error {}
 
-async function accessToken(): Promise<string> {
+/** The access token plus this staff member's admin step-up token (if any). */
+async function sessionTokens(): Promise<{ access: string; stepUp: string | null; userId: string }> {
   const { data } = await supabase().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new AdminError("Sign in again to use admin mode.");
-  return token;
+  const session = data.session;
+  if (!session?.access_token) throw new AdminError("Sign in again to use admin mode.");
+  await useStepUp.getState().load();
+  return { access: session.access_token, stepUp: useStepUp.getState().tokenFor(session.user.id), userId: session.user.id };
+}
+
+/** Thrown when the server wants the staff member to confirm it's them again. */
+export class StepUpRequired extends AdminError {}
+
+/** Confirm the password (or a fresh sign-in, with no password) to open admin mode for 12 hours. */
+export async function confirmStepUp(password?: string): Promise<void> {
+  const { access, userId } = await sessionTokens();
+  let response;
+  try {
+    response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { action: "admin.step-up", password: password || undefined, device: deviceName() }, accessToken: access, timeoutMs: 20_000, source: "admin:step-up" });
+  } catch (error) {
+    if (error instanceof AppError && error.kind === "offline") throw new AdminError("You are offline. Connect to the internet to open admin mode.");
+    throw new AdminError("The server did not answer. Try again in a moment.");
+  }
+  const data = response.data;
+  if (data?.ok && typeof data.stepUp === "string" && typeof data.expiresAt === "string") {
+    await useStepUp.getState().save({ userId, token: data.stepUp, expiresAt: data.expiresAt });
+    return;
+  }
+  if (isServerBehind(response.status, data?.message)) throw new AdminError(SERVER_BEHIND_MESSAGE);
+  throw new StepUpRequired(data?.message ?? "Enter your password to open admin mode.");
+}
+
+/** Sign-out / leaving admin: end the step-up on the server too (best effort). */
+export async function endStepUp(): Promise<void> {
+  const saved = useStepUp.getState().saved;
+  await useStepUp.getState().clear();
+  if (!saved) return;
+  try {
+    const { data } = await supabase().auth.getSession();
+    if (data.session?.access_token) await siteRequest("/api/mobile/admin", { method: "POST", body: { action: "admin.step-down", stepUp: saved.token }, accessToken: data.session.access_token, timeoutMs: 8_000, source: "admin:step-down" });
+  } catch {
+    // The token also stops working when the sign-in session ends.
+  }
 }
 
 export type ActionResult = { ok: boolean; message?: string; status?: string } & Record<string, unknown>;
@@ -35,7 +74,8 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
   }
   let response;
   try {
-    response = await siteRequest<T>("/api/mobile/admin", { method: "POST", body: { ...body, action }, accessToken: await accessToken(), timeoutMs, source: `admin:${action}` });
+    const tokens = await sessionTokens();
+    response = await siteRequest<T>("/api/mobile/admin", { method: "POST", body: { ...body, action, stepUp: tokens.stepUp ?? undefined }, accessToken: tokens.access, timeoutMs, source: `admin:${action}` });
   } catch (error) {
     if (error instanceof AdminError) throw error;
     if (error instanceof AppError && error.kind === "offline") {
@@ -50,6 +90,11 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
   const data = response.data;
   if (isServerBehind(response.status, data?.message)) throw new AdminError(SERVER_BEHIND_MESSAGE);
   if (!data) throw new AdminError("The server sent an empty answer. Try again.");
+  if (data.stepUpRequired === true) {
+    // Expired, ended, or too old for the danger zone: ask again (AdminGate shows the confirm panel).
+    await useStepUp.getState().clear();
+    throw new StepUpRequired(data.message ?? "Confirm it's you to use admin mode.");
+  }
   if (response.status === 401 || response.status === 403) throw new AdminError(data.message ?? "This account does not have admin access.");
   return data;
 }
@@ -117,7 +162,10 @@ registerActionSender(async (item) => {
     const { data } = await supabase().auth.getSession();
     const session = data.session;
     if (!session || (item.owner && session.user.id !== item.owner)) return "network";
-    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
+    await useStepUp.getState().load();
+    const stepUp = useStepUp.getState().tokenFor(session.user.id);
+    if (!stepUp) return "network";
+    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name, stepUp }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
     if (response.data?.ok) return "sent";
     return { refused: response.data?.message ?? "refused" };
   } catch (error) {

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useStepUp } from "../features/admin/step-up";
 import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
@@ -88,6 +89,8 @@ export const useAuth = create<AuthStore>((set, get) => ({
     try {
       // Personal alerts must stop reaching this phone once the member signs out.
       await releaseMemberDevice(get().session);
+      // Admin mode step-up ends with the sign-in (the server ties it to this session too).
+      await useStepUp.getState().clear();
       await supabase().auth.signOut({ scope: "local" });
     } finally {
       set({ session: null, profile: null });

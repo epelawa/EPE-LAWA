@@ -59,7 +59,8 @@ test("every app screen calls only registered actions, and the route gates web.ru
   const route = read("frontend/apps/main/app/api/mobile/admin/route.ts");
   assert.match(route, /if \(action === "web\.run"\) return isWebAction\(body\.name\) && await hasAny\(WEB_ACTIONS\[body\.name\]\.caps\);/);
   assert.match(route, /view\.storage" \|\| action === "view\.ai"\) return await hasAny\("full"\)/);
-  assert.match(route, /runWithStaffToken\(token, async \(\) => \{[\s\S]*?\}, access\.userId\)\)/, "the app user id enters the staff scope");
+  assert.match(route, /const userId = access\.userId;/);
+  assert.match(route, /runWithStaffToken\(token, async \(\) => \{[\s\S]*?\}, userId\)\)/, "the app user id enters the staff scope");
   const mobileAdmin = read("frontend/apps/main/lib/mobile-admin.ts");
   for (const action of ["web.run", "web.upload", "view.backups", "view.storage", "view.ai"]) assert.ok(mobileAdmin.includes(`"${action}"`), action);
 });

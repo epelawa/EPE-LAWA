@@ -20,6 +20,7 @@ import { listBackups } from "../../../../../admin/lib/backup-r2";
 import { listBucket } from "../../../../../admin/lib/storage-r2";
 import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
 import { formAdminClient } from "../../../../lib/form-server";
+import { STEP_UP_FRESH_MS, checkStepUp, issueStepUp, revokeStepUp } from "../../../../lib/staff-step-up";
 import { storeLogoDataUrl } from "../../../../lib/media-r2";
 
 export const runtime = "nodejs";
@@ -334,6 +335,9 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
       return target ? { ok: true, url: target.url, key: target.key } : { ok: false, message: "Photo uploads from the app are not switched on. Ask the owner to turn on direct uploads, or add the photo on the website." };
     }
     case "media.store": return await mediaStore(body);
+    // Answered in POST before any role check.
+    case "admin.step-up":
+    case "admin.step-down": return { ok: false, message: "Unknown admin action." };
     case "view.backups": return await backupsView();
     case "view.storage": return await storageView();
     case "view.ai": return await aiView();
@@ -372,13 +376,41 @@ export async function POST(request: Request): Promise<Response> {
   if (typeof action !== "string" || !(MOBILE_ADMIN_ACTIONS as readonly string[]).includes(action)) return reply(400, { ok: false, message: "Unknown admin action." });
 
   const access = await getAdminAccessForToken(token);
-  if (!access.allowed) return reply(403, { ok: false, message: "This account does not have admin access." });
+  if (!access.allowed || !access.userId) return reply(403, { ok: false, message: "This account does not have admin access." });
+  const userId = access.userId;
+  const stepUpToken = typeof body.stepUp === "string" ? body.stepUp : "";
+
+  // Step-up: admin mode needs a short-lived confirmation (password, or a sign-in in the
+  // last 10 minutes) on top of the ordinary app session; danger-zone actions need a fresh one.
+  try {
+    if (action === "admin.step-up") {
+      const { data } = await formAdminClient().auth.admin.getUserById(userId);
+      const outcome = await issueStepUp({
+        userId,
+        accessToken: token,
+        email: data.user?.email ?? null,
+        password: typeof body.password === "string" ? body.password.slice(0, 200) : undefined,
+        device: str(body, "device", 120),
+      });
+      return reply(outcome.ok ? 200 : outcome.reason === "locked" ? 429 : 401, outcome.ok ? { ok: true, stepUp: outcome.token, expiresAt: outcome.expiresAt } : { ok: false, stepUpRequired: true, reason: outcome.reason, message: outcome.message });
+    }
+    if (action === "admin.step-down") {
+      await revokeStepUp(userId, stepUpToken);
+      return reply(200, { ok: true });
+    }
+    const step = await checkStepUp(userId, token, stepUpToken, action.startsWith("danger.") ? STEP_UP_FRESH_MS : undefined);
+    if (step !== "ok") {
+      return reply(401, { ok: false, stepUpRequired: true, reason: step, message: step === "stale" ? "Confirm your password again to use the danger zone." : "Confirm it's you to use admin mode." });
+    }
+  } catch {
+    return reply(500, { ok: false, message: "Admin mode could not be checked. Try again in a moment." });
+  }
   try {
     return reply(200, await runWithStaffToken(token, async () => {
       // Each role sees only its own tools; the server checks the same thing.
       if (!(await allowedFor(action as MobileAdminAction, body))) return { ok: false, message: "Your role does not allow this." };
       return await run(action as MobileAdminAction, body);
-    }, access.userId));
+    }, userId));
   } catch {
     return reply(500, { ok: false, message: "Something went wrong on the server. Try again in a moment." });
   }

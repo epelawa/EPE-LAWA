@@ -19,7 +19,8 @@ import { SubTabSwipe } from "../../components/ui/sub-tab-swipe";
 import { haptic } from "../../lib/haptics";
 import { useAuth } from "../../stores/auth";
 import { can, useAdminMode, type AdminCapability } from "./mode";
-import { adminErrorText } from "./api";
+import { adminErrorText, confirmStepUp } from "./api";
+import { useStepUp } from "./step-up";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "live";
@@ -197,7 +198,64 @@ export function AdminGate({ capability, children }: { capability?: AdminCapabili
       </View>
     );
   }
-  return <>{children}</>;
+  return <StepUpGate userId={userId}>{children}</StepUpGate>;
+}
+
+/**
+ * Admin mode needs a step-up on top of the ordinary sign-in: the password (or a sign-in
+ * in the last 10 minutes, tried silently first) unlocks it for 12 hours on this phone.
+ */
+function StepUpGate({ userId, children }: { userId: string; children: ReactNode }) {
+  const token = useStepUp((s) => s.tokenFor(userId));
+  const loaded = useStepUp((s) => s.loaded);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [triedSilent, setTriedSilent] = useState(false);
+  useEffect(() => { void useStepUp.getState().load(); }, []);
+  useEffect(() => {
+    if (!loaded || token || triedSilent) return;
+    setTriedSilent(true);
+    // Just signed in? No password needed.
+    void confirmStepUp().catch(() => undefined);
+  }, [loaded, token, triedSilent]);
+  if (token) return <>{children}</>;
+  if (!loaded || !triedSilent) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.royalSteel} />
+      </View>
+    );
+  }
+  const submit = async () => {
+    if (!password) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await confirmStepUp(password);
+      haptic.success();
+      setPassword("");
+    } catch (error) {
+      haptic.error();
+      setMessage(error instanceof Error ? error.message : "Admin mode could not be opened.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.denied}>
+      <View style={styles.deniedIcon}><Ionicons name="shield-checkmark-outline" size={26} color={colors.royalSteel} /></View>
+      <AppText variant="title" style={styles.centerText}>Confirm it's you</AppText>
+      <AppText variant="small" tone="muted" style={styles.centerText}>
+        Enter your password to open admin mode on this phone for 12 hours. Signed in with Google? Sign out and sign in again, then open admin mode within 10 minutes.
+      </AppText>
+      <View style={styles.stepUpField}>
+        <TextField label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={() => void submit()} error={message ?? undefined} />
+      </View>
+      <Button label={busy ? "Checking..." : "Open admin mode"} onPress={() => void submit()} disabled={busy || !password} />
+      <Button label="Back to the member app" variant="ghost" onPress={toMemberApp} />
+    </View>
+  );
 }
 
 export function Section({ title, note, count, children, action }: { title: string; note?: string; count?: number; children: ReactNode; action?: ReactNode }) {
@@ -411,6 +469,7 @@ export const adminStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  stepUpField: { alignSelf: "stretch" },
   roles: { gap: spacing.sm },
   role: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, minHeight: touch.min, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.white },
   roleOn: { borderColor: colors.royalSteel, backgroundColor: colors.mist },

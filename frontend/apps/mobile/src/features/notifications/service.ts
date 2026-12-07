@@ -20,6 +20,7 @@
  *    topic switches — no account needed for news alerts.
  */
 import * as Notifications from "expo-notifications";
+import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import type { Session } from "@supabase/supabase-js";
@@ -189,9 +190,58 @@ export function deviceName(): string {
 
 const bearer = (session: Session) => `Bearer ${session.access_token}`;
 
+/*
+ * Release keys: the website returns one with every member registration. The phone
+ * keeps { token, key } for the signed-in member so sign-out can detach the row
+ * without fetching the Expo token again (slow on Android) and, if the phone is
+ * offline, later without any session (mobile_device_release). Kept in the keystore.
+ */
+const RELEASE_KEY = "epelawa.push-release.v1";
+const PENDING_KEY = "epelawa.push-release-pending.v1";
+type Release = { userId: string; token: string; key: string };
+
+async function readSecure<T>(name: string, fallback: T): Promise<T> {
+  try {
+    const raw = await SecureStore.getItemAsync(name);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeSecure(name: string, value: unknown): Promise<void> {
+  try {
+    if (value === null) await SecureStore.deleteItemAsync(name);
+    else await SecureStore.setItemAsync(name, JSON.stringify(value));
+  } catch {
+    // Best effort: the JWT path still runs at sign-out.
+  }
+}
+
+async function releaseWithKey(release: Pick<Release, "token" | "key">): Promise<boolean> {
+  try {
+    const { data, error } = await supabase().rpc("mobile_device_release", { p_token: release.token, p_key: release.key });
+    // false = already gone (or re-registered by someone else): nothing left to do.
+    return !error && (data === true || data === false);
+  } catch {
+    return false;
+  }
+}
+
+/** Retry releases that could not reach the server at sign-out (startup, back online, before guest registration). */
+export async function flushPendingReleases(): Promise<void> {
+  const pending = await readSecure<Array<Pick<Release, "token" | "key">>>(PENDING_KEY, []);
+  if (!pending.length) return;
+  const left: Array<Pick<Release, "token" | "key">> = [];
+  for (const item of pending.slice(-10)) {
+    if (!(await releaseWithKey(item))) left.push(item);
+  }
+  await writeSecure(PENDING_KEY, left.length ? left : null);
+}
+
 /** Member device row through the website route (owner-only under RLS). */
 async function registerMemberDevice(session: Session, token: string): Promise<void> {
-  const { ok, data } = await siteRequest<{ saved?: boolean; error?: string }>("/api/mobile/push/register", {
+  const { ok, data } = await siteRequest<{ saved?: boolean; error?: string; releaseKey?: string }>("/api/mobile/push/register", {
     method: "POST",
     authorization: bearer(session),
     body: { token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION, deviceName: deviceName() },
@@ -199,6 +249,7 @@ async function registerMemberDevice(session: Session, token: string): Promise<vo
     source: "push_register",
   });
   if (!ok || data?.saved !== true) throw toAppError(new Error(data?.error ?? "push_register_failed"), "push_register");
+  if (typeof data.releaseKey === "string") await writeSecure(RELEASE_KEY, { userId: session.user.id, token, key: data.releaseKey } satisfies Release);
 }
 
 /** The fan-out targets members through notification_preferences, so save the topics there too. */
@@ -234,6 +285,8 @@ export async function registerDevice(session: Session | null, topics: PushTopics
     await registerMemberDevice(session, token);
     await saveMemberTopics(session, topics);
   } else {
+    // A previous member's row must be gone first, or the guest row cannot take this token.
+    await flushPendingReleases();
     await registerGuestDevice(token, topics);
   }
   return token;
@@ -326,18 +379,30 @@ export async function disablePushDevice(session: Session | null): Promise<void> 
  */
 export async function releaseMemberDevice(session: Session | null): Promise<void> {
   if (!session) return;
+  const saved = await readSecure<Release | null>(RELEASE_KEY, null);
+  const known = saved && saved.userId === session.user.id ? saved : null;
+  await writeSecure(RELEASE_KEY, null);
   // Released even when notifications were switched off later (the row may still exist).
   // On timeout the request is aborted, so a late cleanup can't remove a fresh sign-in's row.
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let released = false;
   const work = (async () => {
-    const token = await expoPushToken();
+    // The token this phone registered: no Expo round trip needed (slow on Android).
+    const token = known?.token ?? (await expoPushToken());
     if (!token || abort.signal.aborted) return;
-    await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_release", timeoutMs: 4000, signal: abort.signal });
+    const response = await siteRequest("/api/mobile/push/register", { method: "DELETE", authorization: bearer(session), body: { token }, source: "push_release", timeoutMs: 4000, signal: abort.signal });
+    released = response.ok;
   })().catch(() => undefined);
   await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, 4000)))]);
   if (timer) clearTimeout(timer);
   abort.abort();
+  if (released || !known) return;
+  // Offline or slow: detach with the release key now, or keep it and retry later.
+  if (!(await releaseWithKey(known))) {
+    const pending = await readSecure<Array<Pick<Release, "token" | "key">>>(PENDING_KEY, []);
+    await writeSecure(PENDING_KEY, [...pending, { token: known.token, key: known.key }].slice(-10));
+  }
 }
 
 /** For diagnostics in Account: where registrations are sent. */

@@ -101,3 +101,39 @@ test("swipe navigation: sections in bar order, sub-tabs hand over at the ends, c
   assert.match(mobile("app/_layout.tsx"), /<GestureHandlerRootView style=\{styles\.flex\}>/);
   assert.match(mobile("src/components/ui/tab-bar.tsx"), /position\.interpolate/);
 });
+
+test("admin mode needs a staff step-up bound to the member and the sign-in session", () => {
+  const sql = read("backend/supabase/migrations/20270114095000_staff_step_up.sql");
+  assert.match(sql, /token_hash text not null unique check \(token_hash ~ '\^\[0-9a-f\]\{64\}\$'\)/);
+  assert.match(sql, /expires_at <= created_at \+ interval '12 hours'/);
+  assert.match(sql, /revoke all on public\.staff_step_up_sessions from public, anon, authenticated/);
+  const lib = read("frontend/apps/main/lib/staff-step-up.ts");
+  assert.match(lib, /row\.auth_session_id !== claims\.session_id/);
+  assert.match(lib, /STEP_UP_MAX_FAILURES = 5/);
+  const route = read("frontend/apps/main/app/api/mobile/admin/route.ts");
+  assert.match(route, /checkStepUp\(userId, token, stepUpToken, action\.startsWith\("danger\."\) \? STEP_UP_FRESH_MS : undefined\)/);
+  assert.ok(route.indexOf("checkStepUp(") < route.indexOf("runWithStaffToken(token"), "the step-up is checked before any admin work");
+  const ui = read("frontend/apps/mobile/src/features/admin/ui.tsx");
+  assert.match(ui, /return <StepUpGate userId=\{userId\}>\{children\}<\/StepUpGate>;/);
+  assert.match(read("frontend/apps/mobile/src/stores/auth.ts"), /await useStepUp\.getState\(\)\.clear\(\);\s+await supabase\(\)\.auth\.signOut/);
+});
+
+test("sign-out detaches push with a release key, even offline or when the Expo token is slow", () => {
+  const sql = read("backend/supabase/migrations/20270114096000_push_release_key.sql");
+  assert.match(sql, /release_key_hash = encode\(sha256\(convert_to\(p_key, 'UTF8'\)\), 'hex'\)/);
+  assert.match(sql, /and user_id is not null/);
+  assert.match(read("frontend/apps/main/app/api/mobile/push/register/route.ts"), /return Response\.json\(\{ saved: true, releaseKey \}/);
+  const service = read("frontend/apps/mobile/src/features/notifications/service.ts");
+  assert.match(service, /const token = known\?\.token \?\? \(await expoPushToken\(\)\);/);
+  assert.match(service, /await flushPendingReleases\(\);\s+await registerGuestDevice\(token, topics\);/);
+  assert.match(read("frontend/apps/mobile/src/hooks/use-push-registration.ts"), /void flushPendingReleases\(\);/);
+});
+
+test("retired marketplace order functions are no longer callable and CI runs the staff smoke suite", () => {
+  const sql = read("backend/supabase/migrations/20270114097000_revoke_retired_order_rpcs.sql");
+  assert.match(sql, /revoke all on function public\.marketplace_order_request\(uuid, integer, text, text, text, text, text, text\) from public, anon, authenticated;/);
+  assert.match(sql, /revoke all on function public\.order_advance\(uuid, text, text\) from public, anon, authenticated;/);
+  const workflow = read(".github/workflows/browser-smoke.yml");
+  assert.match(workflow, /run: pnpm test:admin-smoke/);
+  assert.match(read("package.json"), /"test:admin-smoke": "playwright test --config=playwright\.admin-smoke\.config\.ts"/);
+});

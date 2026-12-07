@@ -37,6 +37,9 @@ export const MOBILE_ADMIN_ACTIONS = [
   "view.ai",
   // One compressed image (data URL) stored for Itan Ilu Mi stories or payment proof.
   "media.store",
+  // Step-up for admin mode (handled before the role check; see lib/staff-step-up.ts).
+  "admin.step-up",
+  "admin.step-down",
 ] as const;
 
 export type MobileAdminAction = (typeof MOBILE_ADMIN_ACTIONS)[number];

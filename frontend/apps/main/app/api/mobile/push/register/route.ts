@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "../../../../../lib/supabase";
 import { formRateAllowance, formRateLimitedMessage, formRateUnavailableMessage } from "../../../../../lib/form-server";
@@ -86,11 +87,14 @@ export async function POST(request: Request): Promise<Response> {
     // RPC so the member insert never collides with it.
     await db.rpc("mobile_device_unregister_guest", { p_token: token });
     await db.from("mobile_devices").delete().eq("expo_push_token", token);
+    // A release key lets the phone detach this row at sign-out even without a session
+    // (mobile_device_release); only its hash is stored.
+    const releaseKey = randomBytes(24).toString("base64url");
     const { error: writeError } = await db
       .from("mobile_devices")
-      .insert({ user_id: userId, expo_push_token: token, platform, app_version: appVersion, enabled: true, device_name: deviceName });
+      .insert({ user_id: userId, expo_push_token: token, platform, app_version: appVersion, enabled: true, device_name: deviceName, release_key_hash: createHash("sha256").update(releaseKey, "utf8").digest("hex") });
     if (writeError) return error(503, "Could not save the device. Please try again in a minute.");
-    return Response.json({ saved: true }, { headers: NO_STORE });
+    return Response.json({ saved: true, releaseKey }, { headers: NO_STORE });
   } catch {
     return error(503, "Could not save the device. Please try again in a minute.");
   }
