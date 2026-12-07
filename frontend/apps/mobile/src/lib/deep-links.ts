@@ -23,11 +23,14 @@ export const DEEP_LINK_ROUTES = {
   messages: "/messages",
   notifications: "/notifications",
   "my-businesses": "/my-businesses",
+  itan: "/(tabs)/itan",
+  "itan-story": "/itan-story",
+  "support-tickets": "/support-tickets",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
 
-const TAB_ROUTES: DeepLinkRoute[] = ["home", "news", "square", "discover", "radio"];
+const TAB_ROUTES: DeepLinkRoute[] = ["home", "news", "square", "discover", "radio", "itan"];
 
 /**
  * Website paths that pushes and shared links carry, mapped onto app routes:
@@ -41,7 +44,7 @@ const WEB_ALIASES: { prefix: string[]; route: DeepLinkRoute }[] = [
   { prefix: ["who-is-who"], route: "person" },
 ];
 
-const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", forum: "square", map: "map-ai", events: "events", "business-directory": "discover", "who-is-who": "discover" };
+const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", "itan-ilu-mi": "itan", forum: "square", map: "map-ai", events: "events", "business-directory": "discover", "who-is-who": "discover" };
 
 const SEGMENT = /^[a-z0-9-]{1,120}$/i;
 /** Member handles: the profiles.handle rule (lowercase letters, digits, underscore). */
@@ -71,12 +74,32 @@ function socialRoute(first: string, rest: string[]): string | null | undefined {
  * Account pages: the website's dashboard is where notifications live, and its
  * "businesses" sub-page lists a member's own listings (business decisions link there).
  */
-function accountRoute(first: string, rest: string[]): string | null | undefined {
-  // Health alerts sent to admins open the native Backups screen (staff-gated).
-  if (first === "admin") return rest.length === 1 && rest[0] === "backups" ? "/admin/backups" : null;
+function accountRoute(first: string, rest: string[], query = ""): string | null | undefined {
+  // Admin alerts open native admin screens; each one checks the staff capability itself.
+  if (first === "admin") return adminRoute(rest, query);
+  // Support tickets: the list, or one ticket (the screen checks it is yours).
+  if (first === "support-tickets") {
+    if (!rest.length) return DEEP_LINK_ROUTES["support-tickets"];
+    return rest.length === 1 && UUID.test(rest[0]) ? `${DEEP_LINK_ROUTES["support-tickets"]}/${rest[0].toLowerCase()}` : null;
+  }
   if (first !== "dashboard") return undefined;
   if (!rest.length) return DEEP_LINK_ROUTES.notifications;
   return rest.length === 1 && rest[0] === "businesses" ? DEEP_LINK_ROUTES["my-businesses"] : null;
+}
+
+/**
+ * Admin alert links (admin_notification_log.url): /admin/business?id=<uuid> opens
+ * the listing review, /admin/support/<uuid> a ticket, /admin/alerts the alert
+ * settings, plus a few dashboards. Anything else is refused.
+ */
+function adminRoute(rest: string[], query: string): string | null {
+  const id = /(?:^|&)id=([0-9a-f-]{36})(?:&|$)/i.exec(query)?.[1] ?? "";
+  if (rest.length === 1 && rest[0] === "business") return UUID.test(id) ? `/admin/listing-review?id=${id.toLowerCase()}` : null;
+  if (rest.length === 2 && rest[0] === "support") return UUID.test(rest[1]) ? `/admin/support/${rest[1].toLowerCase()}` : null;
+  if (rest.length === 1 && rest[0] === "alerts") return "/admin/alert-rules";
+  if (rest.length === 1 && ["backups", "listings", "itan", "alert-rules", "businesses", "reports"].includes(rest[0])) return `/admin/${rest[0]}`;
+  if (rest.length === 1 && rest[0] === "support") return "/admin/support";
+  return null;
 }
 
 function pathOf(raw: string): string | null {
@@ -100,10 +123,11 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   const path = pathOf(rawPath);
   if (path === null) return null;
   const parts = path.split(/[?#]/)[0].split("/").filter(Boolean);
+  const query = (path.split("#")[0].split("?")[1] ?? "").slice(0, 300);
   const [first = "", ...rest] = parts;
   const social = socialRoute(first, rest);
   if (social !== undefined) return social;
-  const account = accountRoute(first, rest);
+  const account = accountRoute(first, rest, query);
   if (account !== undefined) return account;
 
   for (const alias of WEB_ALIASES) {

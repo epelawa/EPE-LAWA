@@ -1,7 +1,7 @@
 import { forwardRef, useState, type ComponentRef, type ReactNode } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { colors, radius, spacing } from "../../theme";
-import { AppText } from "./text";
+import { AppText, useTextScale } from "./text";
 
 type Props = TextInputProps & {
   label: string;
@@ -13,6 +13,7 @@ type Props = TextInputProps & {
 /** Labelled input with focus ring, hint and inline error. */
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(function TextField({ label, hint, error, trailing, style, multiline, ...rest }, ref) {
   const [focused, setFocused] = useState(false);
+  const scale = useTextScale();
   return (
     <View style={styles.wrap}>
       <AppText variant="small" style={styles.label}>
@@ -23,7 +24,8 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
           ref={ref}
           accessibilityLabel={label}
           placeholderTextColor={colors.silver}
-          style={[styles.input, multiline && styles.inputMultiline, style]}
+          style={[styles.input, { fontSize: Math.round(16 * scale) }, multiline && styles.inputMultiline, style]}
+          maxFontSizeMultiplier={Math.max(1, 2 / scale)}
           multiline={multiline}
           onFocus={(event) => {
             setFocused(true);

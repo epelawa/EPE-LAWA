@@ -39,7 +39,7 @@ export default function AdminBusinessEditor() {
 
 function Editor() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; edit?: string }>();
   const id = typeof params.id === "string" && UUID.test(params.id) ? params.id : null;
   const data = useQuery({
     queryKey: [...KEY, id],
@@ -71,6 +71,10 @@ function Editor() {
     setLogo(null);
     setLoaded(ref);
   }, [data.data, biz, loaded]);
+  // New listings open the review screen (owner, photos, plan, payment, decision); "Edit listing details" comes back here.
+  useEffect(() => {
+    if (biz && params.edit !== "1" && (biz.status === "submitted" || biz.status === "reviewing")) router.replace({ pathname: "/admin/listing-review", params: { id: biz.id } });
+  }, [biz, params.edit, router]);
   const { run, busy } = useWebAction([KEY, ["admin", "biz-listings"], ["admin", "biz-directory"]]);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 

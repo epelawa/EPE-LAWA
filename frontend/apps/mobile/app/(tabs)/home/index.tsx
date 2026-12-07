@@ -12,6 +12,7 @@ import { AppText } from "../../../src/components/ui/text";
 import { Avatar } from "../../../src/components/ui/avatar";
 import { IconButton } from "../../../src/components/ui/icon-button";
 import { SectionHeader } from "../../../src/components/ui/section-header";
+import { ItanStrip } from "../../../src/features/itan/strip";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { StoryHero, StoryRow, StoryTile } from "../../../src/components/content/story-cards";
@@ -210,6 +211,9 @@ export default function HomeScreen() {
             )}
           </Section>
         </View>
+
+        {/* Itan Ilu Mi (hides itself until a story is published) */}
+        <ItanStrip />
 
         {/* Trending now */}
         <View style={styles.section}>

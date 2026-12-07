@@ -8,7 +8,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const html = await import("../apps/mobile/src/features/map-ai/map-html.ts");
 
 test("map page loads Leaflet only with subresource integrity", () => {
-  const page = html.mapHtml("dark");
+  const page = html.mapHtml("light");
   assert.match(page, /leaflet@1\.9\.4\/dist\/leaflet\.js" integrity="sha384-[A-Za-z0-9+/=]{64}"/);
   assert.match(page, /leaflet@1\.9\.4\/dist\/leaflet\.css" integrity="sha384-[A-Za-z0-9+/=]{64}"/);
   assert.match(page, /OpenStreetMap/, "map tiles must credit OpenStreetMap");
@@ -18,7 +18,7 @@ test("map page loads Leaflet only with subresource integrity", () => {
 });
 
 test("map routes come from a real router and fall back honestly", () => {
-  const page = html.mapHtml("dark");
+  const page = html.mapHtml("light");
   const router = page.match(/var url = "([^"]+)"/);
   assert.ok(router, "the page builds a router URL");
   const routerUrl = new URL(router[1]);
@@ -50,7 +50,7 @@ test("map WebView is locked down like the live player", () => {
 
 test("Map AI screen is the map + answer sheet layout and keeps its features", () => {
   const screen = read("app/map-ai/index.tsx");
-  for (const piece of ["<AskMapView", "PanResponder", "<AskAnswer", 'placeholder="Ask a question"', "voice.start()", "setHistoryOpen(true)", "newChat", "useMyLocation", "reportAnswer", "toggleSpeak", "retry", "waiting", '<StatusBar style="light"']) {
+  for (const piece of ["<AskMapView", "PanResponder", "<AskAnswer", 'placeholder="Ask a question"', "voice.start()", "setHistoryOpen(true)", "newChat", "useMyLocation", "reportAnswer", "toggleSpeak", "retry", "waiting", '<StatusBar style="dark"']) {
     assert.ok(screen.includes(piece), `Map AI screen lost ${piece}`);
   }
   const answer = read("src/features/map-ai/ask-answer.tsx");
@@ -63,13 +63,14 @@ test("Map AI screen is the map + answer sheet layout and keeps its features", ()
 });
 
 test("map tiles need no API key and fall back instead of showing a broken map", () => {
-  const page = html.mapHtml("dark");
+  const page = html.mapHtml("light");
   // CARTO basemaps now return an "API key required" image instead of the map.
   assert.doesNotMatch(page, /cartocdn|basemaps\.carto/);
   const tileHosts = [...page.matchAll(/"(https:\/\/[^"{]+)/g)].map((m) => new URL(m[1]).host);
   assert.ok(tileHosts.some((host) => host === "server.arcgisonline.com"), "Esri night, street and satellite tiles");
   assert.ok(tileHosts.some((host) => host === "tile.openstreetmap.org"), "OpenStreetMap street tiles");
-  assert.match(page, /Canvas\/World_Dark_Gray_Base/);
+  assert.match(page, /Canvas\/World_Light_Gray_Base/, "the map is always light, even in dark mode");
+  assert.doesNotMatch(page, /World_Dark_Gray/);
   assert.match(page, /Reference\/World_Boundaries_and_Places/, "satellite has place labels");
   assert.match(page, /failed >= 6 && loaded === 0/, "a failing provider switches to the backup style");
   assert.match(page, /OpenStreetMap<\/a> contributors/, "OpenStreetMap attribution stays visible");

@@ -86,6 +86,45 @@ export function ensureChannels(): Promise<void> {
         importance: Notifications.AndroidImportance.DEFAULT,
         lightColor: colors.cobalt,
       }),
+      Notifications.setNotificationChannelAsync("listings", {
+        name: "Your listings",
+        description: "Status changes, reminders and renewals for your business listings",
+        importance: Notifications.AndroidImportance.HIGH,
+        lightColor: colors.cobalt,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("support", {
+        name: "Help & Support",
+        description: "Replies and status changes on your support tickets",
+        importance: Notifications.AndroidImportance.HIGH,
+        lightColor: colors.cobalt,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("journey", {
+        name: "Journeys",
+        description: "Arrival alerts while Map AI guides a journey",
+        importance: Notifications.AndroidImportance.HIGH,
+        lightColor: colors.cobalt,
+        showBadge: false,
+      }),
+      Notifications.setNotificationChannelAsync("admin", {
+        name: "Admin alerts",
+        description: "Team alerts for staff accounts: new listings, tickets and reports",
+        importance: Notifications.AndroidImportance.HIGH,
+        lightColor: colors.cobalt,
+        showBadge: true,
+      }),
+      Notifications.setNotificationChannelAsync("admin_urgent", {
+        name: "Urgent admin alerts",
+        description: "Urgent team alerts; they ring and repeat until opened",
+        importance: Notifications.AndroidImportance.MAX,
+        sound: "default",
+        vibrationPattern: [0, 400, 200, 400, 200, 400],
+        bypassDnd: false,
+        lightColor: colors.danger,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        showBadge: true,
+      }),
       Notifications.setNotificationChannelAsync("community", {
         name: "Village Square",
         description: "Replies and activity in community discussions",
@@ -139,6 +178,15 @@ export async function expoPushToken(): Promise<string | null> {
   return EXPO_TOKEN.test(token.data) ? token.data : null;
 }
 
+/** "Samsung SM-A155F" — shown in Active devices so members can tell their phones apart. */
+export function deviceName(): string {
+  const c = (Platform.constants ?? {}) as { Brand?: string; Model?: string; Manufacturer?: string; systemName?: string };
+  const brand = (c.Brand || c.Manufacturer || "").trim();
+  const model = (c.Model || "").trim();
+  const label = [brand && !model.toLowerCase().startsWith(brand.toLowerCase()) ? brand.charAt(0).toUpperCase() + brand.slice(1) : "", model].filter(Boolean).join(" ");
+  return (label || (Platform.OS === "ios" ? "iPhone" : "Android phone")).slice(0, 80);
+}
+
 const bearer = (session: Session) => `Bearer ${session.access_token}`;
 
 /** Member device row through the website route (owner-only under RLS). */
@@ -146,7 +194,7 @@ async function registerMemberDevice(session: Session, token: string): Promise<vo
   const { ok, data } = await siteRequest<{ saved?: boolean; error?: string }>("/api/mobile/push/register", {
     method: "POST",
     authorization: bearer(session),
-    body: { token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION },
+    body: { token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION, deviceName: deviceName() },
     retries: 2,
     source: "push_register",
   });

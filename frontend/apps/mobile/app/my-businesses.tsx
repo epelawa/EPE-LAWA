@@ -25,6 +25,9 @@ import { errorMessage } from "../src/lib/errors";
 import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
 import { fetchSubmitCategories } from "../src/features/discover/submit";
+import { OrderCard } from "../src/features/listings/order-card";
+import { dueKobo, fetchMyOrders, fetchPlans, renewListing, type Order } from "../src/features/listings/api";
+import { durationLabel, naira } from "../src/features/listings/format";
 import {
   draftFrom, fetchMyBusinesses, resubmitBusiness, statusLabel, validateResubmit,
   type MyBusiness, type ResubmitDraft, type ResubmitKey,
@@ -41,12 +44,15 @@ export default function MyBusinessesScreen() {
   const editing = editingState && editingState.owner === session?.user.id ? editingState.business : null;
   const setEditing = (business: MyBusiness | null) => setEditingState(business && session ? { owner: session.user.id, business } : null);
   const list = useQuery({ queryKey: ["my-businesses", session?.user.id], queryFn: fetchMyBusinesses, enabled: Boolean(session) });
+  const orders = useQuery({ queryKey: ["my-businesses", "orders", session?.user.id], queryFn: fetchMyOrders, enabled: Boolean(session), refetchInterval: 60_000 });
+  const [renewing, setRenewing] = useState<MyBusiness | null>(null);
+  const latestOrder = (businessId: string) => (orders.data ?? []).find((order) => order.business_id === businessId) ?? null;
   const top = insets.top + DETAIL_BAR_HEIGHT + spacing.sm;
 
   if (!session) {
     return (
       <View style={styles.screen}>
-        <DetailHeader title="Your businesses" />
+        <DetailHeader title="My Listings" />
         <View style={[styles.center, { paddingTop: top }]}>
           <EmptyState icon="storefront-outline" title="Sign in to see your listings" note="Track the businesses you added and fix any our team sent back." actionLabel="Sign in" onAction={() => gate("/my-businesses")} />
         </View>
@@ -56,7 +62,7 @@ export default function MyBusinessesScreen() {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title="Your businesses" />
+      <DetailHeader title="My Listings" />
       {list.isPending ? (
         <View style={[styles.pad, { paddingTop: top }]}>{[0, 1].map((i) => <Skeleton key={i} height={120} />)}</View>
       ) : list.isError ? (
@@ -66,19 +72,20 @@ export default function MyBusinessesScreen() {
           data={list.data}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingTop: top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void Promise.all([list.refetch(), orders.refetch()])} />}
           ListHeaderComponent={<AppText variant="small" tone="muted">Listings you added to the business directory. Our team reviews each one before it goes live.</AppText>}
           ListEmptyComponent={<EmptyState icon="storefront-outline" title="No listings yet" note="Add your shop, salon, school or service so people in Epe can find it." actionLabel="Add your business" onAction={() => router.push("/business/submit" as Href)} />}
           ListFooterComponent={list.data?.length ? <Button label="Add another business" variant="secondary" icon="add" onPress={() => router.push("/business/submit" as Href)} /> : undefined}
-          renderItem={({ item }) => <ListingCard business={item} onEdit={() => setEditing(item)} onOpen={item.slug ? () => router.push(`/business/${item.slug}` as Href) : undefined} />}
+          renderItem={({ item }) => <ListingCard business={item} order={latestOrder(item.id)} onRenew={() => setRenewing(item)} onEdit={() => setEditing(item)} onOpen={item.slug ? () => router.push(`/business/${item.slug}` as Href) : undefined} />}
         />
       )}
+      {renewing ? <RenewSheet business={renewing} onClose={() => setRenewing(null)} /> : null}
       {editing ? <ResubmitSheet business={editing} accessToken={session.access_token} onClose={() => setEditing(null)} /> : null}
     </View>
   );
 }
 
-function ListingCard({ business, onEdit, onOpen }: { business: MyBusiness; onEdit: () => void; onOpen?: () => void }) {
+function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: MyBusiness; order: Order | null; onEdit: () => void; onOpen?: () => void; onRenew: () => void }) {
   const status = statusLabel(business.status);
   const declined = business.status === "rejected";
   return (
@@ -102,9 +109,63 @@ function ListingCard({ business, onEdit, onOpen }: { business: MyBusiness; onEdi
       ) : (
         <AppText variant="small" tone="muted">Our team will review it soon. You will get a notification when it is decided.</AppText>
       )}
+      {order ? (
+        <OrderCard
+          status={order.status}
+          startsAt={order.starts_at}
+          endsAt={order.ends_at}
+          paidKobo={order.amount_paid_kobo}
+          dueKobo={dueKobo(order)}
+          onRenew={onRenew}
+          order={{
+            reference: order.reference,
+            businessName: business.name,
+            planName: order.plan_snapshot?.name ?? null,
+            durationHours: order.duration_hours,
+            totalKobo: dueKobo(order),
+            startMode: order.start_mode,
+            startAt: order.requested_start_at,
+            custom: order.custom_request,
+          }}
+        />
+      ) : null}
       {declined ? <Button label="Edit and send again" icon="create-outline" onPress={onEdit} /> : null}
       {business.status === "published" && onOpen ? <Button label="View listing" variant="ghost" icon="open-outline" onPress={onOpen} /> : null}
     </View>
+  );
+}
+
+function RenewSheet({ business, onClose }: { business: MyBusiness; onClose: () => void }) {
+  const client = useQueryClient();
+  const plans = useQuery({ queryKey: ["listings", "plans"], queryFn: fetchPlans, staleTime: 5 * 60_000 });
+  const [planId, setPlanId] = useState<string | null>(null);
+  const [promo, setPromo] = useState("");
+  const [custom, setCustom] = useState("");
+  const renew = useMutation({
+    mutationFn: () => renewListing(business.id, planId, promo, custom),
+    onSuccess: (result) => {
+      haptic.success();
+      showToast(`Renewal ${result.reference} started. Chat with the admin on WhatsApp to pay; the time is added on top.`, { icon: "checkmark-circle", durationMs: 6000 });
+      void client.invalidateQueries({ queryKey: ["my-businesses"] });
+      onClose();
+    },
+    onError: (error) => { haptic.error(); showToast(errorMessage(error), { icon: "alert-circle" }); },
+  });
+  return (
+    <Sheet visible onClose={onClose} title={`Renew ${business.name}`} subtitle="New time is added on top of what is left. Today’s prices apply.">
+      <View style={styles.chips}>
+        {(plans.data ?? []).map((plan) => (
+          <Chip key={plan.id} label={`${plan.name} · ${durationLabel(plan.duration_hours)}${plan.price_kobo > 0 ? ` · ${naira(plan.price_kobo)}` : ""}`} selected={planId === plan.id} onPress={() => setPlanId(plan.id)} />
+        ))}
+        <Chip label="Custom / Negotiate" selected={planId === null} onPress={() => setPlanId(null)} />
+      </View>
+      {planId ? (
+        <TextField label="Promo code" value={promo} onChangeText={(v) => setPromo(v.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24))} autoCapitalize="characters" />
+      ) : (
+        <TextField label="What do you need?" value={custom} onChangeText={(v) => setCustom(v.slice(0, 1000))} multiline />
+      )}
+      <Button label="Start renewal" icon="refresh" loading={renew.isPending} disabled={!planId && custom.trim().length < 5} onPress={() => renew.mutate()} />
+    </Sheet>
   );
 }
 

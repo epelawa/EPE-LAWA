@@ -1,8 +1,9 @@
 /**
  * The page inside Map AI's map (a locked-down WebView running Leaflet).
  *
- * - Tiles need no API key: Esri Dark Gray Canvas (night), OpenStreetMap
- *   (streets) and Esri World Imagery with place labels (satellite). If a
+ * - Always a light map, even when the phone is in dark mode: Esri Light Gray
+ *   Canvas (default), OpenStreetMap (streets) and Esri World Imagery with
+ *   place labels (satellite). Tiles need no API key. If a
  *   provider keeps failing (blocked, offline, key now required) the page
  *   switches to a backup layer instead of showing a broken map. CARTO is not
  *   used: its basemaps now answer with an "API key required" image.
@@ -25,7 +26,7 @@ const LEAFLET_JS_SRI = "sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGB
 const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
 const LEAFLET_CSS_SRI = "sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H";
 
-export type MapLayer = "dark" | "streets" | "satellite";
+export type MapLayer = "light" | "streets" | "satellite";
 export type MapPoint = { lat: number; lng: number };
 export type MapPin = MapPoint & { name: string; verified: boolean };
 export type MapRouteRequest = { from: MapPoint & { name: string }; to: MapPoint & { name: string } };
@@ -36,7 +37,10 @@ export type MapCommand =
   | { type: "focus"; lat: number; lng: number; zoom?: number }
   | { type: "layer"; layer: MapLayer }
   | { type: "pad"; bottom: number }
-  | { type: "fit" };
+  | { type: "fit" }
+  /** Journey mode: the route to follow (already fetched by the app) and the live position. */
+  | { type: "journey"; line: Array<[number, number]> | null; destination: (MapPoint & { name: string }) | null }
+  | { type: "me"; lat: number; lng: number; heading: number | null; follow: boolean };
 
 /** Messages the page sends to the app. */
 export type MapEvent =
@@ -75,17 +79,18 @@ export function mapHtml(initialLayer: MapLayer): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <link rel="stylesheet" href="${LEAFLET_CSS}" integrity="${LEAFLET_CSS_SRI}" crossorigin="anonymous" />
 <style>
-  html, body, #map { margin: 0; height: 100%; width: 100%; background: #0A1023; }
-  .leaflet-container { background: #0A1023; font-family: -apple-system, Roboto, sans-serif; }
-  .leaflet-control-attribution { background: rgba(10,16,35,.6) !important; color: #A6B2C5 !important; font-size: 9px; }
-  .leaflet-control-attribution a { color: #A7C5F5 !important; }
+  html, body, #map { margin: 0; height: 100%; width: 100%; background: #F4F6F9; }
+  .leaflet-container { background: #F4F6F9; font-family: -apple-system, Roboto, sans-serif; }
+  .leaflet-control-attribution { background: rgba(255,255,255,.85) !important; color: #4A5568 !important; font-size: 9px; }
+  .leaflet-control-attribution a { color: #1A56DB !important; }
   .pin { display: flex; align-items: center; gap: 6px; transform: translate(-14px, -14px); white-space: nowrap; }
-  .pin-dot { width: 28px; height: 28px; border-radius: 14px; background: #F25F5C; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
-  .pin-dot.verified { background: #26A269; }
+  .pin-dot { width: 30px; height: 30px; border-radius: 15px; background: #D92D20; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(10,16,35,.45); display: flex; align-items: center; justify-content: center; }
+  .pin-dot.verified { background: #0E7A43; }
   .pin-dot svg { width: 14px; height: 14px; fill: #fff; }
   .pin-label { color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 6px #000; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
   .light .pin-label { color: #0A1023; text-shadow: 0 0 3px #fff, 0 0 6px #fff; }
-  .me { width: 18px; height: 18px; border-radius: 9px; background: #477FE0; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(71,127,224,.25); transform: translate(-9px, -9px); }
+  .me { width: 20px; height: 20px; border-radius: 10px; background: #1A56DB; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(26,86,219,.22), 0 2px 6px rgba(10,16,35,.4); transform: translate(-10px, -10px); }
+  .me.heading::after { content: ""; position: absolute; left: 4px; top: -11px; border: 6px solid transparent; border-bottom: 9px solid #1A56DB; }
   .bubble { transform: translate(-50%, -120%); background: #1A56DB; color: #fff; border-radius: 8px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-size: 13px; line-height: 1.2; white-space: nowrap; }
   .bubble b { display: flex; align-items: center; gap: 5px; font-size: 15px; }
   .bubble svg { width: 16px; height: 16px; fill: #fff; }
@@ -109,9 +114,9 @@ export function mapHtml(initialLayer: MapLayer): string {
   }
   // Every style is a group (base + optional labels) with a backup style.
   var styles = {
-    dark: {
-      make: function () { return L.layerGroup([esri("Canvas/World_Dark_Gray_Base", { attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }), esri("Canvas/World_Dark_Gray_Reference")]); },
-      backup: "streets", light: false
+    light: {
+      make: function () { return L.layerGroup([esri("Canvas/World_Light_Gray_Base", { attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }), esri("Canvas/World_Light_Gray_Reference")]); },
+      backup: "streets", light: true
     },
     streets: {
       make: function () { return L.layerGroup([L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: OSM })]); },
@@ -151,6 +156,15 @@ export function mapHtml(initialLayer: MapLayer): string {
   }
   setLayer(${layer});
   var overlay = L.layerGroup().addTo(map);
+  var journeyLayer = L.layerGroup().addTo(map);
+  var meMarker = null;
+  var journeyOn = false;
+  function meIcon(heading) {
+    var dot = document.createElement("div");
+    dot.className = "me" + (typeof heading === "number" ? " heading" : "");
+    if (typeof heading === "number") dot.style.transform = "translate(-10px, -10px) rotate(" + Math.round(heading) + "deg)";
+    return L.divIcon({ html: dot, className: "", iconSize: [0, 0] });
+  }
   var padBottom = 0;
   var lastBounds = null;
   var routeToken = 0;
@@ -181,7 +195,8 @@ export function mapHtml(initialLayer: MapLayer): string {
   function straightLine(route) {
     var a = L.latLng(route.from.lat, route.from.lng), b = L.latLng(route.to.lat, route.to.lng);
     var meters = a.distanceTo(b);
-    L.polyline([a, b], { color: "#A7C5F5", weight: 4, opacity: .9, dashArray: "8 10" }).addTo(overlay);
+    L.polyline([a, b], { color: "#fff", weight: 8, opacity: .9 }).addTo(overlay);
+    L.polyline([a, b], { color: "#5A6A86", weight: 4, opacity: 1, dashArray: "8 10" }).addTo(overlay);
     bubble(L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2), km(meters), "straight line", true);
     send({ type: "route", ok: false, seconds: null, meters: meters, via: "" });
   }
@@ -195,8 +210,9 @@ export function mapHtml(initialLayer: MapLayer): string {
       var best = data && data.routes && data.routes[0];
       if (!best || !best.geometry || !best.geometry.coordinates || best.geometry.coordinates.length < 2) { straightLine(route); return; }
       var line = best.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
-      L.polyline(line, { color: "#00E5FF", weight: 12, opacity: .22, lineCap: "round" }).addTo(overlay);
-      L.polyline(line, { color: "#00E5FF", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
+      // High-contrast route on the light map: white casing under a strong blue line.
+      L.polyline(line, { color: "#fff", weight: 11, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
+      L.polyline(line, { color: "#1A56DB", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
       bubble(line[Math.floor(line.length / 2)], minutes(best.duration), km(best.distance), false);
       lastBounds = lastBounds ? lastBounds.extend(L.latLngBounds(line)) : L.latLngBounds(line);
       fit();
@@ -211,6 +227,25 @@ export function mapHtml(initialLayer: MapLayer): string {
     if (command.type === "pad") { padBottom = Math.max(0, Number(command.bottom) || 0); fit(); return; }
     if (command.type === "fit") { fit(); return; }
     if (command.type === "focus") { map.flyTo([command.lat, command.lng], command.zoom || 16, { duration: .6 }); return; }
+    if (command.type === "journey") {
+      journeyLayer.clearLayers();
+      journeyOn = Boolean(command.line && command.line.length > 1);
+      overlay.eachLayer(function (layer) { if (layer.setStyle) layer.setStyle({ opacity: journeyOn ? 0 : 1 }); });
+      if (!journeyOn) return;
+      var line = command.line.filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); });
+      L.polyline(line, { color: "#fff", weight: 12, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(journeyLayer);
+      L.polyline(line, { color: "#1A56DB", weight: 7, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(journeyLayer);
+      if (command.destination) L.marker([command.destination.lat, command.destination.lng], { icon: pinIcon({ name: command.destination.name, verified: true }), interactive: false, zIndexOffset: 900 }).addTo(journeyLayer);
+      map.fitBounds(L.latLngBounds(line), { paddingTopLeft: [40, 120], paddingBottomRight: [40, 60 + padBottom], maxZoom: 17 });
+      return;
+    }
+    if (command.type === "me") {
+      var at = [command.lat, command.lng];
+      if (!meMarker) meMarker = L.marker(at, { icon: meIcon(command.heading), interactive: false, zIndexOffset: 2000 }).addTo(map);
+      else { meMarker.setLatLng(at); meMarker.setIcon(meIcon(command.heading)); }
+      if (command.follow) map.panTo(at, { animate: true, duration: .5 });
+      return;
+    }
     if (command.type !== "data") return;
     routeToken++;
     overlay.clearLayers();

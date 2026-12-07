@@ -347,7 +347,7 @@ export default function MapAiScreen() {
   const pins = useMemo(() => pinsFor(latestReply), [latestReply]);
   const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint?.lat, userPoint?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
-  const [layer, setLayer] = useState<MapLayer>("dark");
+  const [layer, setLayer] = useState<MapLayer>("light");
   const mapRef = useRef<MapViewHandle>(null);
   const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
 
@@ -402,24 +402,24 @@ export default function MapAiScreen() {
     showToast(name, { icon: "location-outline" });
   }, []);
 
-  const layerOrder: MapLayer[] = ["dark", "streets", "satellite"];
-  const layerName = { dark: "Night map", streets: "Street map", satellite: "Satellite" } as const;
+  const layerOrder: MapLayer[] = ["light", "streets", "satellite"];
+  const layerName = { light: "Light map", streets: "Street map", satellite: "Satellite" } as const;
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
         <AskMapView ref={mapRef} pins={pins} user={userPoint} route={route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
-            <Ionicons name="arrow-back" size={22} color={colors.white} />
+            <Ionicons name="arrow-back" size={22} color={colors.navy} />
           </Pressable>
           <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel={location ? `Your area: ${location.label}. Change` : "Choose your area"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
-            <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={ask.accent} />
+            <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={colors.royalSteel} />
             <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? location.label : "Set your area"}</AppText>
-            <Ionicons name="chevron-down" size={14} color={ask.muted} />
+            <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
           </Pressable>
           <View style={styles.flex} />
           <Pressable
@@ -433,13 +433,13 @@ export default function MapAiScreen() {
             accessibilityLabel={`Map style: ${layerName[layer]}. Change`}
             style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}
           >
-            <Ionicons name="layers-outline" size={22} color={colors.white} />
+            <Ionicons name="layers-outline" size={22} color={colors.navy} />
           </Pressable>
         </View>
         <Animated.View style={[styles.mapSide, { bottom: Animated.add(sheetHeight, spacing.md) }]} pointerEvents="box-none">
           {pins.length ? (
             <Pressable onPress={() => mapRef.current?.fit()} accessibilityRole="button" accessibilityLabel="Show all places" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
-              <Ionicons name="scan-outline" size={21} color={colors.white} />
+              <Ionicons name="scan-outline" size={21} color={colors.navy} />
             </Pressable>
           ) : null}
           <Pressable
@@ -452,7 +452,7 @@ export default function MapAiScreen() {
             accessibilityLabel={userPoint ? "Show my location" : "Use my location"}
             style={({ pressed }) => [styles.mapButton, styles.locateButton, pressed && styles.pressed]}
           >
-            {locating ? <ActivityIndicator size="small" color={ask.accent} /> : <Ionicons name={userPoint ? "locate" : "locate-outline"} size={22} color={ask.accent} />}
+            {locating ? <ActivityIndicator size="small" color={colors.royalSteel} /> : <Ionicons name={userPoint ? "locate" : "locate-outline"} size={22} color={colors.royalSteel} />}
           </Pressable>
         </Animated.View>
 
@@ -463,7 +463,7 @@ export default function MapAiScreen() {
               <View style={styles.handle} />
             </Pressable>
             <View style={styles.sheetHead}>
-              <Ionicons name="sparkles" size={22} color={ask.accent} />
+              <Ionicons name="sparkles" size={22} color={colors.royalSteel} />
               <AppText variant="headline" style={styles.sheetTitle}>Map AI</AppText>
               <View style={styles.flex} />
               <Pressable onPress={() => setHistoryOpen(true)} accessibilityRole="button" accessibilityLabel="Past conversations" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
@@ -796,10 +796,11 @@ const styles = StyleSheet.create({
   // map controls
   mapTop: { position: "absolute", left: spacing.md, right: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   mapSide: { position: "absolute", right: spacing.md, gap: spacing.sm, alignItems: "flex-end" },
-  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(23,38,74,0.92)", alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: ask.line, ...shadow.raised },
+  // White map controls on the always-light map.
+  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised },
   locateButton: { width: 56, height: 56, borderRadius: 18 },
-  areaChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "55%", height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: "rgba(23,38,74,0.92)", borderWidth: StyleSheet.hairlineWidth, borderColor: ask.line },
-  areaChipText: { color: ask.text, fontWeight: "600", flexShrink: 1 },
+  areaChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "55%", height: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  areaChipText: { color: colors.navy, fontWeight: "600", flexShrink: 1 },
   // sheet
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: ask.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden", ...shadow.raised },
   handleArea: { alignItems: "center", paddingTop: spacing.sm, paddingBottom: spacing.xs },

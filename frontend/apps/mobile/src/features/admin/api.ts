@@ -56,8 +56,32 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
 }
 
 /** Plain-language text for a database refusal. */
+/** Named refusals raised by the listings, Itan, support and alert functions. */
+const NAMED_REFUSALS: Record<string, string> = {
+  owner_not_viewed: "Open the owner details first. Approval stays locked until someone has checked who sent the listing.",
+  payment_not_paid: "Payment is not marked Paid yet. Record the payment first, or ask a Super admin to override with a reason.",
+  override_needs_super_admin: "Only a Super admin can approve without the checks.",
+  reason_required: "Write a reason of at least 5 characters.",
+  use_review_or_adjust: "Use Approve / Pause / Extend for that change.",
+  invalid_amount: "Enter an amount above zero.",
+  order_not_found: "This order no longer exists. Pull down to refresh.",
+  business_not_found: "This listing no longer exists.",
+  renewal_pending: "A renewal is already waiting for payment.",
+  invalid_adjustment: "That change does not fit this listing's current state (pause only live listings, resume only paused ones; hours must be above zero).",
+  invalid_whatsapp: "Enter the WhatsApp number with digits only, like 2348031234567.",
+  invalid_bank: "Fill in the bank name, account name and a 10-digit account number.",
+  unknown_setting: "That setting does not exist.",
+  setting_too_long: "That text is too long.",
+  super_admin_only: "Only a Super admin can change this.",
+  order_not_activatable: "This order cannot go live in its current state.",
+  photo_not_found: "That photo no longer exists. Pull down to refresh.",
+  invalid_start: "Choose a start time in the future.",
+  device_not_found: "That device is no longer signed in.",
+};
+
 export function refusal(error: { message?: string; code?: string } | null): string {
   const message = error?.message ?? "";
+  if (NAMED_REFUSALS[message.trim()]) return NAMED_REFUSALS[message.trim()]!;
   // "permission denied for table x" is a missing database grant, not the person's role.
   if (/permission denied for (table|view|relation|sequence|function|schema)/i.test(message)) return "This part of the database is not open to staff yet (a setup problem, not your role). The nightly self-check repairs it; tell the owner if it lasts.";
   if (/forbidden|permission|not allowed|denied|42501/i.test(message) || error?.code === "42501") return "Your role does not allow this.";
