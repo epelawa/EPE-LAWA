@@ -110,6 +110,16 @@ const dataServer = createHttpsServer({ key: readFileSync(keyPath), cert: readFil
     respond(response, 200, allowed);
     return;
   }
+  // The same-origin staff menu (main/app/admin/layout.tsx) lists only the links this
+  // person's capabilities open; it reads them in one call. Mirrors has_capability above.
+  if (request.method === "POST" && url.pathname === "/rest/v1/rpc/staff_my_capabilities") {
+    if (mode === "capability-error") {
+      respond(response, 503, { code: "LOCAL_CAPABILITY_UNAVAILABLE", message: "The isolated fixture is simulating an unavailable permission check." });
+      return;
+    }
+    respond(response, 200, mode === "denied" ? [] : ["admin.access", ...capabilities]);
+    return;
+  }
   if (request.method === "POST" && url.pathname === "/rest/v1/rpc/staff_roles_authorized") {
     respond(response, 200, mode !== "denied");
     return;
