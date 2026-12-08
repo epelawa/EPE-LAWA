@@ -130,15 +130,21 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 
 1. **11 — Device checks of the adaptive bar and notifications** on a real phone. Needs the next production build installed.
 2. **D** — 15 truthful plan: done (`4fc3e14`). 16 durable audit evidence: done (migration `20270119090000`, applied live; tests in `backend/tests/schema.test.mjs`; evidence index `docs/evidence/README.md`). 17 archived forum media and counts: done (migration `20270119091000`, applied live: profiles no longer report archived forum counts, forum categories can no longer be followed; the forum never stored media).
-3. **E, G, H** — Phase E, Phase G, then Phase H (full review, tests, PR).
-4. **F — iOS, last:** HIG pass, Face ID, APNs, background audio, payments store-policy flag, store compliance, TestFlight.
-5. **Not now:** calls in the Square.
+3. **Done on the turn-115 PR ("all at once"):**
+   - **Android Google sign-in:** native sheet only, never a browser. The token is requested for the Firebase project's web client (`751874381073-…`), where the fingerprints are registered; the installed build's SHA-1 shows under Account → long-press the version. Owner: add that client ID in Supabase (production.md §16).
+   - **E — account flows:** sign-in messages point to the real recovery (6-digit codes; "joined with Google" hint); sign-up, verify, reset and Google profile creation checked end to end.
+   - **G — small phones (320–380 dp):** buttons keep whole labels, dialogs stack long actions, chat voice/poll bubbles fit, the group invite scrolls above the keyboard; every screen scrolls.
+   - **H — review and tests:** `frontend/tests/phase-efgh.test.mjs`, backend test for `20270121090000`; full suites green.
+   - **F — iOS:** permission texts for every native feature, background audio + journey location, privacy manifest, Face ID, APNs through Expo push, **Sign in with Apple** (guideline 4.8), iPhone Google URL scheme when an iOS client is set, **store-policy switch** (migration `20270121090000`, applied live: listing prices and bank details hidden on iPhone until the owner turns them on in Admin Settings), manual `ios-release.yml` (EAS build, optional TestFlight).
+4. **Not now:** calls in the Square.
 
 **Owner tasks (cannot be done from the repository):**
 
 - Start a **new production app build** (the phone build `103e211` predates step-up, the update popup and the tour).
 - Public **Google Play listing**: until it exists, the website's app buttons honestly say the app is not on the Play Store, and Admin → App updates should stay empty (its "Update now" opens the Play Store listing).
 - **Restore drill** for backups; **branch protection** on `main`; **final legal details**; an independent **E2EE audit**; **store accounts and listings**; the **payments store-policy decision** for iOS.
+- **Sign-in setup:** Supabase → Google → Client IDs add `751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com`; Supabase → Apple → enable with Client ID `com.epelawa.mobile`; Firebase Android app: every signing SHA-1 (EAS keystore and Play App Signing).
+- **iOS (when the Apple Developer account exists):** `eas credentials --platform ios` once, repository variable `ASC_APP_ID`, then Actions → iOS release build; answer the export-compliance question in App Store Connect.
 - Radio: Guts FM stream rights (O12) and the official stream URL; Resend domain and VAPID variables in Vercel (if website email/push are wanted).
 
 ---
