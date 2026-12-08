@@ -124,7 +124,9 @@ test("Map AI finds the phone's position by itself and sends it with every questi
   assert.match(screen, /await locateNow\(here \? 2500 : SEND_FIX_WAIT_MS\)/);
   assert.match(screen, /location: useMapLocation\.getState\(\)\.location,/);
   assert.match(screen, /destination: useMapLocation\.getState\(\)\.destination,/);
-  // Refused: the area list, or a long press on the map.
-  assert.match(screen, /onSetHere=\{\(point\) => \{ setPinned\(point\.lat, point\.lng\)/);
+  // Refused: the area list, or a long press on the map ("I'm here" is the first choice, turn 132).
+  assert.match(screen, /onSetHere=\{\(point\) => void onMapHold\(point\)\}/);
+  assert.match(screen, /\{ id: "start", label: "I'm here \(start from this spot\)" \}/);
+  assert.match(screen, /if \(choice === "start"\) \{\s*setPinned\(point\.lat, point\.lng\);/);
   assert.match(mobile("src/features/map-ai/map-html.ts"), /map\.on\("contextmenu"/);
 });

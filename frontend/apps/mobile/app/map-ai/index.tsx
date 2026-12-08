@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { ScrollView } from "../../src/components/ui/scroll";
 import * as Location from "expo-location";
@@ -28,7 +28,11 @@ import { openShare } from "../../src/components/ui/share-sheet";
 import { useMapAiHistory } from "../../src/features/map-ai/history";
 import { answerText as plainAnswer, findSavedAnswers, historyBucket, newConversationId, type ChatMessage, type SavedAnswer } from "../../src/features/map-ai/history-core";
 import { useOffline } from "../../src/hooks/use-offline";
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, useQuery } from "@tanstack/react-query";
+import { useMapPlaces } from "../../src/features/map-ai/places";
+import { distanceMeters, pointLink, QUICK_CATEGORIES, recentQuestions, tripWeatherLine, weatherTownFor } from "../../src/features/map-ai/map-tools";
+import { distanceText } from "../../src/features/map-ai/ask-answer";
+import { fetchForecast, WEATHER_PLACES } from "../../src/features/weather/forecast";
 import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
 import { relativeTime } from "../../src/lib/dates";
 import { haptic } from "../../src/lib/haptics";
@@ -326,6 +330,9 @@ export default function MapAiScreen() {
         const reply = finalReply as AssistantReply | null;
         if (reply) {
           setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
+          // A gentle tap and a spoken cue when the answer is ready (for screen readers too).
+          haptic.success();
+          AccessibilityInfo.announceForAccessibility("Map AI answered");
           if (useMapAiHistory.getState().speakAnswers) {
             // The question was appended above, so the answer lands at messages.length + 1.
             const index = messages.length + 1;
@@ -409,7 +416,9 @@ export default function MapAiScreen() {
   const pins = useMemo(() => withGoal(pinsFor(latestReply), goal), [latestReply, goal]);
   const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint?.lat, userPoint?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
-  const [layer, setLayer] = useState<MapLayer>("light");
+  const [layer, setLayer] = useState<MapLayer>(() => useMapAiHistory.getState().mapLayer);
+  // The style picked last time comes back once the saved preferences have loaded.
+  useEffect(() => { if (history.loaded) setLayer(history.mapLayer); }, [history.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapRef = useRef<MapViewHandle>(null);
   // Journey mode: the first place in the latest answer is the destination.
   const destination = pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, name: pins[0].name } : null;
@@ -474,10 +483,115 @@ export default function MapAiScreen() {
     }
   }, [restingHeight, snaps.mid, snapTo]);
 
-  const onPinPress = useCallback((name: string) => {
+  const savedPlaces = useMapPlaces((s) => s.saved);
+  const togglePlace = useMapPlaces((s) => s.toggle);
+  useEffect(() => { void useMapPlaces.getState().load(); }, []);
+
+  // Tapping a pin: how far it is, and what to do with it.
+  const onPinPress = useCallback(async (name: string) => {
     haptic.select();
-    showToast(name, { icon: "location-outline" });
-  }, []);
+    const pin = pins.find((p) => p.name === name);
+    if (!pin) { showToast(name, { icon: "location-outline" }); return; }
+    const away = userPoint ? `${distanceText(distanceMeters(userPoint, pin))} from you (straight line)` : undefined;
+    const saved = savedPlaces.some((p) => p.label.toLowerCase() === name.toLowerCase());
+    const choice = await showDialog({
+      title: name,
+      message: away,
+      icon: "location-outline",
+      actions: [
+        { id: "go", label: "Directions here" },
+        { id: "ask", label: "Ask about this place" },
+        { id: "save", label: saved ? "Remove from saved places" : "Save this place" },
+        { id: "share", label: "Share location" },
+        { id: "cancel", label: "Cancel", style: "cancel" },
+      ],
+    });
+    if (choice === "go") {
+      useMapLocation.getState().setDestination({ kind: "place", label: name, latitude: pin.lat, longitude: pin.lng });
+      useMapPlaces.getState().remember({ label: name, latitude: pin.lat, longitude: pin.lng });
+      sendRef.current(`How do I get to ${name}?`);
+    } else if (choice === "ask") {
+      sendRef.current(`Tell me about ${name}: opening hours, phone number and what it offers.`);
+    } else if (choice === "save") {
+      const now = togglePlace({ label: name, latitude: pin.lat, longitude: pin.lng });
+      haptic.success();
+      showToast(now ? "Saved. Find it under “To” any time" : "Removed from saved places", { icon: now ? "star" : "star-outline" });
+    } else if (choice === "share") {
+      openShare({ title: name, url: pointLink(pin), text: `${name} on the map` });
+    }
+  }, [pins, userPoint, savedPlaces, togglePlace]);
+
+  // Pressing and holding the map: start here, go here, or share the spot.
+  const onMapHold = useCallback(async (point: MapPoint) => {
+    haptic.select();
+    const choice = await showDialog({
+      title: "This spot on the map",
+      message: userPoint ? `${distanceText(distanceMeters(userPoint, point))} from you (straight line)` : undefined,
+      icon: "pin-outline",
+      actions: [
+        { id: "start", label: "I'm here (start from this spot)" },
+        { id: "go", label: "Go here" },
+        { id: "share", label: "Share this spot" },
+        { id: "cancel", label: "Cancel", style: "cancel" },
+      ],
+    });
+    if (choice === "start") {
+      setPinned(point.lat, point.lng);
+      setLocationNote("");
+      showToast("Starting point set here", { icon: "location-outline" });
+    } else if (choice === "go") {
+      useMapLocation.getState().setDestination({ kind: "place", label: "Point on the map", latitude: point.lat, longitude: point.lng });
+      showToast("Destination set. Ask anything about getting there", { icon: "flag-outline" });
+    } else if (choice === "share") {
+      openShare({ title: "A spot in Epe Division", url: pointLink(point), text: "Here on the map" });
+    }
+  }, [userPoint, setPinned]);
+
+  const shareMyLocation = () => {
+    if (!userPoint) { void useMyLocation(); return; }
+    haptic.tap();
+    openShare({ title: "My location", url: pointLink(userPoint), text: "I'm here" });
+  };
+
+  const [townsOpen, setTownsOpen] = useState(false);
+  const jumpToTown = (town: (typeof WEATHER_PLACES)[number]) => {
+    setTownsOpen(false);
+    haptic.select();
+    if (restingHeight > snaps.mid) snapTo(snaps.low);
+    mapRef.current?.focus({ lat: town.latitude, lng: town.longitude, zoom: 15 });
+  };
+
+  // Map options: the style (remembered), jump to a town, share where I am.
+  const pickLayer = async () => {
+    const choice = await showDialog({
+      title: "Map options",
+      icon: "layers-outline",
+      actions: [
+        ...layerOrder.map((id) => ({ id, label: id === layer ? `${layerName[id]} ✓` : layerName[id] })),
+        { id: "towns", label: "Jump to a town" },
+        { id: "share", label: userPoint ? "Share my location" : "Find and share my location" },
+        { id: "cancel", label: "Cancel", style: "cancel" as const },
+      ],
+    });
+    if (choice === "towns") { setTownsOpen(true); return; }
+    if (choice === "share") { shareMyLocation(); return; }
+    const next = layerOrder.find((id) => id === choice);
+    if (!next || next === layer) return;
+    haptic.select();
+    setLayer(next);
+    history.setPref("mapLayer", next);
+  };
+
+  // Trip weather: rain soon at the destination town (Open-Meteo, cached like the Weather page).
+  const goalTown = useMemo(() => weatherTownFor(WEATHER_PLACES, goal ? { label: goal.label, latitude: goal.latitude, longitude: goal.longitude } : null), [goal]);
+  const tripForecast = useQuery({
+    queryKey: goalTown ? ["weather", "forecast", goalTown.id, goalTown.latitude.toFixed(2), goalTown.longitude.toFixed(2)] : ["weather", "forecast", "none"],
+    queryFn: () => fetchForecast(goalTown!),
+    enabled: Boolean(goalTown) && !offline,
+    staleTime: 30 * 60_000,
+  });
+  const weatherLine = goalTown && tripForecast.data ? tripWeatherLine(goalTown.name.replace(/ town$/, ""), tripForecast.data.hours) : null;
+  const recent = useMemo(() => recentQuestions(history.conversations, 3), [history.conversations]);
 
   const layerOrder: MapLayer[] = ["light", "streets", "satellite"];
   const layerName = { light: "Light map", streets: "Street map", satellite: "Satellite" } as const;
@@ -486,7 +600,7 @@ export default function MapAiScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
-        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} onSetHere={(point) => { setPinned(point.lat, point.lng); setLocationNote(""); haptic.select(); showToast("Starting point set here", { icon: "location-outline" }); }} journey={journeyOverlay} />
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -502,19 +616,24 @@ export default function MapAiScreen() {
             <Pressable onPress={() => setGoalOpen(true)} accessibilityRole="button" accessibilityLabel={goal ? `To: ${goal.label}. Change` : "Choose where you are going"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
               <Ionicons name="flag-outline" size={15} color={goal ? colors.royalSteel : colors.inkMuted} />
               <AppText variant="small" numberOfLines={1} style={[styles.areaChipText, !goal && styles.chipPlaceholder]}>{goal ? goal.label : "To: choose destination"}</AppText>
-              <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
+              {goal ? (
+                <Pressable onPress={() => { haptic.select(); setGoal(null); showToast("Destination cleared", { icon: "flag-outline" }); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Clear destination ${goal.label}`}>
+                  <Ionicons name="close-circle" size={17} color={colors.inkMuted} />
+                </Pressable>
+              ) : <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />}
             </Pressable>
+            {weatherLine ? (
+              <View style={styles.weatherChip} accessibilityLiveRegion="polite">
+                <Ionicons name={/^Rain likely/.test(weatherLine) ? "rainy-outline" : "partly-sunny-outline"} size={14} color={colors.royalSteel} />
+                <AppText variant="caption" numberOfLines={2} style={styles.weatherText}>{weatherLine}</AppText>
+              </View>
+            ) : null}
           </View>
           <View style={styles.flex} />
           <Pressable
-            onPress={() => {
-              const next = layerOrder[(layerOrder.indexOf(layer) + 1) % layerOrder.length]!;
-              haptic.select();
-              setLayer(next);
-              showToast(layerName[next], { icon: "layers-outline" });
-            }}
+            onPress={() => void pickLayer()}
             accessibilityRole="button"
-            accessibilityLabel={`Map style: ${layerName[layer]}. Change`}
+            accessibilityLabel={`Map options. Style: ${layerName[layer]}`}
             style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}
           >
             <Ionicons name="layers-outline" size={22} color={colors.heading} />
@@ -572,6 +691,23 @@ export default function MapAiScreen() {
                 <AppText variant="small" style={styles.introText}>
                   Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.
                 </AppText>
+                <View style={styles.categories} accessibilityLabel="Find the nearest">
+                  {QUICK_CATEGORIES.map((c) => (
+                    <Pressable key={c.key} onPress={() => void send(c.question)} accessibilityRole="button" accessibilityLabel={`Nearest ${c.label.toLowerCase()}`} style={({ pressed }) => [styles.category, pressed && styles.pressed]}>
+                      <Ionicons name={c.icon as keyof typeof Ionicons.glyphMap} size={16} color={ask.accent} />
+                      <AppText variant="small" style={styles.lightText}>{c.label}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
+                {recent.length ? <AppText variant="label" style={styles.introLabel}>Asked recently</AppText> : null}
+                {recent.map((question) => (
+                  <Pressable key={`recent-${question}`} onPress={() => void send(question)} accessibilityRole="button" accessibilityLabel={`Ask again: ${question}`} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+                    <Ionicons name="time-outline" size={20} color={ask.accent} />
+                    <AppText variant="body" style={[styles.flex, styles.lightText]} numberOfLines={2}>{question}</AppText>
+                    <Ionicons name="arrow-up-outline" size={16} color={ask.muted} style={styles.diagonal} />
+                  </Pressable>
+                ))}
+                {recent.length ? <AppText variant="label" style={styles.introLabel}>Try asking</AppText> : null}
                 {SUGGESTIONS.map((suggestion) => (
                   <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
                     <Ionicons name="navigate-circle-outline" size={20} color={ask.accent} />
@@ -786,6 +922,20 @@ export default function MapAiScreen() {
           </ScrollView>
         </View>
       </Sheet>
+      <Sheet visible={townsOpen} onClose={() => setTownsOpen(false)} title="Jump to a town" subtitle="Moves the map there. Your starting point stays the same.">
+        <ScrollView style={styles.areaList}>
+          {WEATHER_PLACES.map((town) => (
+            <Pressable key={town.id} onPress={() => jumpToTown(town)} accessibilityRole="button" style={styles.area}>
+              <Ionicons name="business-outline" size={18} color={colors.royalSteel} />
+              <View style={styles.flex}>
+                <AppText variant="body">{town.name}</AppText>
+                {town.area ? <AppText variant="caption">{town.area}</AppText> : null}
+              </View>
+              {userPoint ? <AppText variant="caption">{distanceText(distanceMeters(userPoint, { lat: town.latitude, lng: town.longitude }))}</AppText> : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Sheet>
       <DestinationPicker
         visible={goalOpen}
         onClose={() => setGoalOpen(false)}
@@ -912,6 +1062,11 @@ const styles = StyleSheet.create({
   headButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: ask.card, alignItems: "center", justifyContent: "center" },
   thread: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.lg },
   intro: { gap: spacing.sm },
+  introLabel: { color: ask.muted, marginTop: spacing.sm },
+  categories: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.xs },
+  category: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: ask.card },
+  weatherChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  weatherText: { color: colors.heading, flexShrink: 1 },
   introTitle: { color: ask.text },
   introText: { color: ask.muted, marginBottom: spacing.xs },
   suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: ask.card, borderRadius: radius.lg, padding: spacing.md },

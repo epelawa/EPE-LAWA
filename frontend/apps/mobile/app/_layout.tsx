@@ -232,6 +232,7 @@ export default function RootLayout() {
                   <Stack.Screen name="chat-search" />
                   <Stack.Screen name="chat-safety/[user]" />
                   <Stack.Screen name="chat-devices" />
+                  <Stack.Screen name="chat-privacy" />
                   <Stack.Screen name="settings-navigation" />
                   {/* Map pans must never read as "go back": back is the edge swipe or the back button. */}
                   <Stack.Screen name="map-ai/index" options={{ fullScreenGestureEnabled: false }} />

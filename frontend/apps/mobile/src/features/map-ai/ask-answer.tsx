@@ -15,6 +15,8 @@ import { AppText } from "../../components/ui/text";
 import { colors, radius, spacing } from "../../theme";
 import { haptic } from "../../lib/haptics";
 import { openPlace } from "./answer";
+import { arrivalTime } from "./map-tools";
+import { openShare } from "../../components/ui/share-sheet";
 import type { MapPin, MapPoint, MapRouteRequest } from "./map-html";
 import type { RouteResult } from "./map-view";
 import type { AssistantPlace, AssistantReply } from "./types";
@@ -144,6 +146,13 @@ function RichLine({ text, places, onPlace, style }: { text: string; places: Assi
 export function RouteCard({ route, result }: { route: MapRouteRequest; result: RouteResult | null }) {
   const title = !result ? "Finding the road route…" : result.ok && result.seconds !== null ? durationText(result.seconds) : `${distanceText(result.meters)} away`;
   const sub = !result ? null : result.ok ? `${distanceText(result.meters)} by road · without traffic` : "Straight-line distance (no road route found)";
+  // "Arrive about 4:05 pm" if you leave now (free-flow time, so traffic can make it later).
+  const arrive = result?.ok && result.seconds !== null ? `Arrive about ${arrivalTime(result.seconds)} if you leave now` : null;
+  const shareDirections = () => {
+    haptic.tap();
+    const time = result?.ok && result.seconds !== null ? ` (about ${durationText(result.seconds)} by car without traffic)` : "";
+    openShare({ title: `${route.from.name} to ${route.to.name}`, url: directionsUrl(route), text: `Directions from ${route.from.name} to ${route.to.name}${time}` });
+  };
   return (
     <View style={styles.routeCard}>
       <View style={styles.flex}>
@@ -154,7 +163,11 @@ export function RouteCard({ route, result }: { route: MapRouteRequest; result: R
         <AppText variant="small" style={styles.routeMeta} numberOfLines={2}>{route.from.name} to {route.to.name}</AppText>
         {result?.via ? <AppText variant="small" style={styles.routeMeta} numberOfLines={1}>via {result.via}</AppText> : null}
         {sub ? <AppText variant="caption" style={styles.routeNote}>{sub}</AppText> : null}
+        {arrive ? <AppText variant="caption" style={styles.routeArrive}>{arrive}</AppText> : null}
       </View>
+      <Pressable onPress={shareDirections} accessibilityRole="button" accessibilityLabel={`Share directions from ${route.from.name} to ${route.to.name}`} style={({ pressed }) => [styles.routeShare, pressed && styles.pressed]}>
+        <Ionicons name="share-outline" size={20} color={ask.text} />
+      </Pressable>
       <Pressable
         onPress={() => { haptic.tap(); void Linking.openURL(directionsUrl(route)); }}
         accessibilityRole="button"
@@ -268,6 +281,8 @@ const styles = StyleSheet.create({
   routeTime: { color: ask.text },
   routeMeta: { color: ask.soft, marginTop: 4 },
   routeNote: { color: ask.muted, marginTop: 2 },
+  routeArrive: { color: ask.accent, marginTop: 2, fontWeight: "700" },
+  routeShare: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" },
   routeGo: { width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(0,229,255,0.12)", alignItems: "center", justifyContent: "center" },
   modes: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   mode: { flexGrow: 1, flexBasis: "46%", backgroundColor: ask.card, borderRadius: radius.md, padding: spacing.md, gap: 4 },

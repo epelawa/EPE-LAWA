@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavScroll } from "../../../src/features/navigation/nav-layout";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -11,6 +11,7 @@ import { Fab } from "../../../src/components/ui/fab";
 import { PageHeader } from "../../../src/components/ui/page-header";
 import { IconButton } from "../../../src/components/ui/icon-button";
 import { SearchBar } from "../../../src/components/ui/search-bar";
+import { Chip } from "../../../src/components/ui/chip";
 import { Button } from "../../../src/components/ui/button";
 import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/state-views";
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
@@ -19,20 +20,34 @@ import { confirmDialog, showDialog, showToast } from "../../../src/components/ui
 import { RowBoundary } from "../../../src/components/ui/row-boundary";
 import { useAuthGate } from "../../../src/lib/auth-intent";
 import { useAuth } from "../../../src/stores/auth";
+import { useOffline } from "../../../src/hooks/use-offline";
 import { haptic } from "../../../src/lib/haptics";
 import { errorMessage } from "../../../src/lib/errors";
 import { ChatAvatar } from "../../../src/features/chat/components/chat-avatar";
 import { InboxItem } from "../../../src/features/chat/components/inbox-item";
 import { useInbox } from "../../../src/features/chat/hooks";
 import {
-  discover, join, leave, markRead, MUTE_OPTIONS, setMine, type DiscoverRow, type InboxRow,
+  discover, join, leave, markRead, MUTE_OPTIONS, presenceMany, savedId, setMine, type DiscoverRow, type InboxRow,
 } from "../../../src/features/chat/api";
+import { readAllDrafts } from "../../../src/features/chat/drafts";
+import { clock } from "../../../src/features/chat/format";
+import {
+  compactCount, filterCounts, INBOX_FILTERS, matchesFilter, PIN_LIMIT, rowMatches, unreadSummary, type InboxFilter,
+} from "../../../src/features/chat/inbox-tools";
 
-const TABS = [{ key: "chats", label: "Chats" }, { key: "groups", label: "Groups" }] as const;
+const TAB_COUNT = 2;
 
 /**
  * The Square: chats (General Group pinned on top, then DMs and groups by
  * latest message) and groups (joined + public groups to discover).
+ *
+ * Turn 132: filter chips (All, Unread, Mentions, Personal, Groups) with counts,
+ * unread totals on the section tabs, a ⋯ menu (mark all read, Saved Messages,
+ * starred, QR, privacy, devices), "You:" / type icons / "Draft:" in previews,
+ * online dots (privacy-checked on the server), @handle search with the match in
+ * bold plus "Search messages for …", "View info" in the long-press menu, a pin
+ * limit, unread count on Archived, back-to-top, an offline "chats from" note
+ * and compact member counts in Discover.
  */
 export default function SquareScreen() {
   const router = useRouter();
@@ -46,8 +61,21 @@ export default function SquareScreen() {
   const [unlocked, setUnlocked] = useState(false);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [showTop, setShowTop] = useState(false);
+  const listRef = useRef<FlatList<InboxRow>>(null);
   const inbox = useInbox();
   const client = useQueryClient();
+  const myId = useAuth((s) => s.session?.user.id ?? null);
+  const offline = useOffline();
+
+  // Unsent drafts come back each time the Square is shown (they're saved from inside a chat).
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    void readAllDrafts().then((all) => { if (live) setDrafts(all); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []));
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 300);
@@ -55,20 +83,32 @@ export default function SquareScreen() {
   }, [query]);
 
   const rows = inbox.rows;
-  const visible = useMemo(() => {
-    const needle = search.toLowerCase();
-    return rows.filter((row) => {
-      if (row.locked && !unlocked) return false;
-      if (Boolean(row.archived) !== showArchived && row.kind !== "general") return false;
-      if (showArchived && row.kind === "general") return false;
-      if (needle && !row.title.toLowerCase().includes(needle) && !(row.last?.body ?? "").toLowerCase().includes(needle)) return false;
-      return true;
-    });
-  }, [rows, search, showArchived, unlocked]);
-  const archivedCount = rows.filter((r) => r.archived && !r.locked).length;
+  // The chats this folder shows before the filter chip and the search are applied.
+  const inFolder = useMemo(() => rows.filter((row) => {
+    if (row.locked && !unlocked) return false;
+    if (Boolean(row.archived) !== showArchived && row.kind !== "general") return false;
+    if (showArchived && row.kind === "general") return false;
+    return true;
+  }), [rows, showArchived, unlocked]);
+  const counts = useMemo(() => filterCounts(inFolder), [inFolder]);
+  const visible = useMemo(() => inFolder.filter((row) => matchesFilter(row, filter) && rowMatches(row, search)), [inFolder, filter, search]);
+  const archivedRows = rows.filter((r) => r.archived && !r.locked);
+  const archivedCount = archivedRows.length;
+  const archivedUnread = archivedRows.filter((r) => r.unread > 0).length;
   const lockedCount = rows.filter((r) => r.locked).length;
   const groups = useMemo(() => rows.filter((r) => r.kind === "group" || r.kind === "channel" || r.kind === "general"), [rows]);
   const discoverQuery = useQuery({ queryKey: ["chat", "discover", search], queryFn: () => discover(search), enabled: signedIn && tab === 1, staleTime: 60_000 });
+  const summary = useMemo(() => unreadSummary(rows.filter((r) => !r.archived && !r.locked)), [rows]);
+  const chatsUnread = rows.filter((r) => r.unread > 0 && !r.archived && !r.locked && !r.muted).length;
+  const groupsUnread = groups.filter((r) => r.unread > 0 && !r.archived && !r.locked && !r.muted).length;
+  const tabs = useMemo(() => [
+    { key: "chats", label: chatsUnread ? `Chats · ${chatsUnread}` : "Chats" },
+    { key: "groups", label: groupsUnread ? `Groups · ${groupsUnread}` : "Groups" },
+  ], [chatsUnread, groupsUnread]);
+  // Online dots: only people you have a private chat with; the server applies their privacy.
+  const peerIds = useMemo(() => rows.filter((r) => r.kind === "dm" && r.peer).map((r) => r.peer!.user_id).sort(), [rows]);
+  const presence = useQuery({ queryKey: ["chat", "presence", peerIds.join(",")], queryFn: () => presenceMany(peerIds), enabled: signedIn && peerIds.length > 0 && !offline, staleTime: 45_000, refetchInterval: 60_000 });
+  const onlineIds = presence.data;
 
   const open = (row: { id: string }) => router.push(`/chats/${row.id}` as Href);
 
@@ -93,11 +133,17 @@ export default function SquareScreen() {
       ...(row.unread ? [{ id: "read", label: "Mark as read" }] : []),
       ...(row.kind !== "general" ? [{ id: "archive", label: row.archived ? "Unarchive" : "Archive" }] : []),
       ...(row.kind !== "general" && row.kind !== "saved" ? [{ id: "lock", label: row.locked ? "Remove from locked chats" : "Move to locked chats" }] : []),
+      { id: "info", label: row.kind === "dm" ? "View contact" : "View info" },
       ...(row.kind === "group" || row.kind === "channel" ? [{ id: "leave", label: "Leave", style: "destructive" as const }] : []),
       { id: "cancel", label: "Cancel", style: "cancel" as const },
     ];
     const choice = await showDialog({ title: row.title, actions });
     try {
+      if (choice === "info") { router.push(`/chat-info/${row.id}` as Href); return; }
+      if (choice === "pin" && !row.pinned_at && rows.filter((r) => r.pinned_at).length >= PIN_LIMIT) {
+        showDialog({ title: `You can pin up to ${PIN_LIMIT} chats`, message: "Unpin another chat first, then pin this one.", icon: "pin-outline" });
+        return;
+      }
       if (choice === "pin") await setMine(row.id, { pinned: !row.pinned_at });
       if (choice === "read") await markRead(row.id);
       if (choice === "archive") await setMine(row.id, { archived: !row.archived });
@@ -122,6 +168,55 @@ export default function SquareScreen() {
     }
   };
 
+  const markAllRead = async () => {
+    const unread = rows.filter((r) => r.unread > 0 && !r.locked);
+    if (!unread.length) { showToast("No unread chats", { icon: "checkmark-done-outline" }); return; }
+    if (!(await confirmDialog({ title: "Mark all as read?", message: `${unread.length} ${unread.length === 1 ? "chat" : "chats"} will be marked as read.`, confirmLabel: "Mark read" }))) return;
+    const results = await Promise.allSettled(unread.map((r) => markRead(r.id)));
+    inbox.refresh();
+    haptic.success();
+    showToast(results.some((r) => r.status === "rejected") ? "Some chats couldn't be updated. Try again." : "All chats marked as read", { icon: "checkmark-done-outline" });
+  };
+
+  const openSaved = async () => {
+    try {
+      const id = rows.find((r) => r.kind === "saved")?.id ?? (await savedId());
+      router.push(`/chats/${id}` as Href);
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
+
+  const squareMenu = async () => {
+    haptic.tap();
+    const choice = await showDialog({
+      title: "Square",
+      actions: [
+        { id: "read", label: "Mark all as read" },
+        { id: "group", label: "New group" },
+        { id: "saved", label: "Saved Messages" },
+        { id: "starred", label: "Starred messages" },
+        { id: "qr", label: "My QR code and friends" },
+        { id: "privacy", label: "Chat privacy" },
+        { id: "devices", label: "Chat devices" },
+        { id: "cancel", label: "Cancel", style: "cancel" },
+      ],
+    });
+    if (choice === "read") await markAllRead();
+    else if (choice === "group") router.push({ pathname: "/chat-new", params: { mode: "group" } } as unknown as Href);
+    else if (choice === "saved") await openSaved();
+    else if (choice === "starred") router.push({ pathname: "/chat-search", params: { starred: "1" } } as unknown as Href);
+    else if (choice === "qr") router.push("/my-qr" as Href);
+    else if (choice === "privacy") router.push("/chat-privacy" as Href);
+    else if (choice === "devices") router.push("/chat-devices" as Href);
+  };
+
+  const onListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    navScroll(event);
+    const far = event.nativeEvent.contentOffset.y > 900;
+    if (far !== showTop) setShowTop(far);
+  };
+
   if (!signedIn) {
     return (
       <View style={styles.screen}>
@@ -135,36 +230,74 @@ export default function SquareScreen() {
     <PageHeader
       title="Square"
       subtitle="Chats and groups for Epe"
-      right={<IconButton icon="search-outline" label="Search messages" onPress={() => router.push("/chat-search" as Href)} />}
+      right={
+        <View style={styles.headActions}>
+          <IconButton icon="search-outline" label="Search messages" onPress={() => router.push("/chat-search" as Href)} />
+          <IconButton icon="ellipsis-vertical" label="More Square options" onPress={() => void squareMenu()} />
+        </View>
+      }
     >
-      <SearchBar value={query} onChangeText={setQuery} placeholder={tab === 0 ? "Search chats" : "Search groups"} />
-      <SwipeChipRow items={TABS} index={tab} onChange={setTab} accessibilityLabel="Square sections" />
+      <SearchBar value={query} onChangeText={setQuery} placeholder={tab === 0 ? "Search chats, messages or @names" : "Search groups"} />
+      <SwipeChipRow items={tabs} index={tab} onChange={setTab} accessibilityLabel="Square sections" />
     </PageHeader>
   );
 
   return (
     <View style={styles.screen}>
-      <SubTabSwipe section index={tab} count={TABS.length} onChange={setTab} header={header}>
+      <SubTabSwipe section index={tab} count={TAB_COUNT} onChange={setTab} header={header}>
         {tab === 0 ? (
           <FlatList<InboxRow>
-            onScroll={navScroll}
+            ref={listRef}
+            onScroll={onListScroll}
             scrollEventThrottle={64}
             data={visible}
             keyExtractor={(row) => row.id}
             renderItem={({ item }) => (
               <RowBoundary name="chat-row">
-                <InboxItem row={item} onPress={() => open(item)} onLongPress={() => void rowMenu(item)} />
+                <InboxItem
+                  row={item}
+                  myId={myId}
+                  draft={drafts[item.id]}
+                  online={Boolean(item.peer && onlineIds?.has(item.peer.user_id))}
+                  highlight={search}
+                  onPress={() => open(item)}
+                  onLongPress={() => void rowMenu(item)}
+                />
               </RowBoundary>
             )}
             ListHeaderComponent={
               <View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityRole="tablist" accessibilityLabel="Show chats">
+                  {INBOX_FILTERS.map((f) => (
+                    <Chip
+                      key={f.key}
+                      role="tab"
+                      label={f.key === "all" || !counts[f.key] ? f.label : `${f.label} ${badgeCount(counts[f.key])}`}
+                      selected={filter === f.key}
+                      onPress={() => { haptic.select(); setFilter(f.key); }}
+                    />
+                  ))}
+                </ScrollView>
+                {offline && inbox.dataUpdatedAt ? (
+                  <View style={styles.note} accessibilityLiveRegion="polite">
+                    <Ionicons name="cloud-offline-outline" size={14} color={colors.inkMuted} />
+                    <AppText variant="caption">Offline · showing chats from {clock(new Date(inbox.dataUpdatedAt).toISOString())}</AppText>
+                  </View>
+                ) : summary && !showArchived && filter === "all" && !search ? (
+                  <View style={styles.note}>
+                    <AppText variant="caption" style={styles.flex} onPress={() => setFilter("unread")} accessibilityRole="button" accessibilityHint="Shows only unread chats">{summary}</AppText>
+                    <Pressable onPress={() => void markAllRead()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mark all chats as read">
+                      <AppText variant="caption" tone="accent" style={styles.bold}>Mark all read</AppText>
+                    </Pressable>
+                  </View>
+                ) : null}
                 {lockedCount && !showArchived ? (
                   <FolderRow icon={unlocked ? "lock-open-outline" : "lock-closed-outline"} label={unlocked ? "Hide locked chats" : "Locked chats"} count={unlocked ? undefined : lockedCount} onPress={() => void unlockFolder()} />
                 ) : null}
                 {showArchived ? (
                   <FolderRow icon="arrow-back" label="Back to chats" onPress={() => setShowArchived(false)} />
                 ) : archivedCount ? (
-                  <FolderRow icon="archive-outline" label="Archived" count={archivedCount} onPress={() => setShowArchived(true)} />
+                  <FolderRow icon="archive-outline" label="Archived" count={archivedCount} unread={archivedUnread} onPress={() => setShowArchived(true)} />
                 ) : null}
               </View>
             }
@@ -176,8 +309,29 @@ export default function SquareScreen() {
               ) : inbox.isError ? (
                 <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />
               ) : (
-                <EmptyState icon="chatbubbles-outline" title={search ? `No chats match “${search}”` : showArchived ? "No archived chats" : "No chats yet"} note="Start a chat with someone you know, or create a group." actionLabel="New chat" onAction={() => router.push("/chat-new" as Href)} />
+                search ? (
+                  <EmptyState icon="search-outline" title={`No chats match “${search}”`} note="Try another name, or search inside your messages below." />
+                ) : filter !== "all" ? (
+                  <EmptyState
+                    icon={filter === "unread" ? "checkmark-done-outline" : filter === "mentions" ? "at-outline" : filter === "personal" ? "person-outline" : "people-outline"}
+                    title={filter === "unread" ? "You're all caught up" : filter === "mentions" ? "No new mentions" : filter === "personal" ? "No personal chats here" : "No groups here"}
+                    note={filter === "unread" ? "New messages will show here." : "Show all chats to see everything."}
+                    actionLabel="Show all chats"
+                    onAction={() => setFilter("all")}
+                  />
+                ) : (
+                  <EmptyState icon="chatbubbles-outline" title={showArchived ? "No archived chats" : "No chats yet"} note="Start a chat with someone you know, or create a group." actionLabel="New chat" onAction={() => router.push("/chat-new" as Href)} />
+                )
               )
+            }
+            ListFooterComponent={
+              search.length >= 2 ? (
+                <Pressable onPress={() => router.push({ pathname: "/chat-search", params: { q: search } } as unknown as Href)} style={({ pressed }) => [styles.folder, pressed && styles.pressed]} accessibilityRole="button">
+                  <View style={styles.folderIcon}><Ionicons name="search-outline" size={20} color={colors.royalSteel} /></View>
+                  <AppText variant="body" style={styles.flex} numberOfLines={2}>Search messages for “{search}”</AppText>
+                  <Ionicons name="chevron-forward" size={18} color={colors.silver} />
+                </Pressable>
+              ) : undefined
             }
             refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => { haptic.select(); void inbox.refetch(); }} colors={[colors.royalSteel]} tintColor={colors.royalSteel} />}
             contentContainerStyle={{ paddingBottom: bottom + 72 }}
@@ -215,6 +369,17 @@ export default function SquareScreen() {
           />
         )}
       </SubTabSwipe>
+      {tab === 0 && showTop ? (
+        <Pressable
+          onPress={() => { haptic.select(); listRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
+          accessibilityRole="button"
+          accessibilityLabel="Back to the top of your chats"
+          style={({ pressed }) => [styles.toTop, { bottom: bottom + spacing.md }, pressed && styles.toTopPressed]}
+        >
+          <Ionicons name="arrow-up" size={16} color={colors.white} />
+          <AppText variant="caption" tone="inverse" style={styles.bold}>Top</AppText>
+        </Pressable>
+      ) : null}
       <Fab
         icon={tab === 0 ? "create-outline" : "people-outline"}
         label={tab === 0 ? "New chat" : "New group"}
@@ -226,12 +391,16 @@ export default function SquareScreen() {
   );
 }
 
-function FolderRow({ icon, label, count, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; count?: number; onPress: () => void }) {
+const badgeCount = (n: number) => (n > 99 ? "99+" : String(n));
+
+function FolderRow({ icon, label, count, unread = 0, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; count?: number; unread?: number; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.folder, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count}` : label}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.folder, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${label}${count ? `, ${count}` : ""}${unread ? `, ${unread} unread` : ""}`}>
       <View style={styles.folderIcon}><Ionicons name={icon} size={20} color={colors.royalSteel} /></View>
       <AppText variant="subtitle" style={styles.flex}>{label}</AppText>
-      {count ? <AppText variant="caption">{count}</AppText> : null}
+      {unread ? (
+        <View style={styles.folderUnread}><AppText variant="caption" tone="inverse" style={styles.bold}>{badgeCount(unread)}</AppText></View>
+      ) : count ? <AppText variant="caption">{count}</AppText> : null}
     </Pressable>
   );
 }
@@ -256,10 +425,14 @@ function DiscoverItem({ row, onJoined, onOpen }: { row: DiscoverRow; onJoined: (
       <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} />
       <View style={styles.flex}>
         <AppText variant="subtitle" numberOfLines={1}>{row.title}</AppText>
-        <AppText variant="small" tone="muted" numberOfLines={2}>{row.about || `${row.members} members`}</AppText>
-        <AppText variant="caption">{row.members} {row.members === 1 ? "member" : "members"}{row.join_approval ? " · approval needed" : ""}</AppText>
+        {row.about ? <AppText variant="small" tone="muted" numberOfLines={2}>{row.about}</AppText> : null}
+        <AppText variant="caption">{compactCount(row.members)} {row.members === 1 ? "member" : "members"}{row.join_approval ? " · approval needed" : ""}</AppText>
       </View>
-      <Button size="sm" variant={row.requested ? "secondary" : "primary"} label={row.requested ? "Requested" : row.join_approval ? "Ask to join" : "Join"} disabled={row.requested || busy} loading={busy} onPress={() => void act()} />
+      {row.joined ? (
+        <Button size="sm" variant="secondary" label="Open" onPress={onOpen} />
+      ) : (
+        <Button size="sm" variant={row.requested ? "secondary" : "primary"} label={row.requested ? "Requested" : row.join_approval ? "Ask to join" : "Join"} disabled={row.requested || busy} loading={busy} onPress={() => void act()} />
+      )}
     </View>
   );
 }
@@ -276,6 +449,12 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xs, color: colors.inkMuted },
   sectionNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   newGroup: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, borderRadius: radius.md },
+  headActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  filters: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  note: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, minHeight: 32 },
+  folderUnread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center" },
+  toTop: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.md, minHeight: 36, borderRadius: 18, backgroundColor: colors.navy, elevation: 3 },
+  toTopPressed: { opacity: 0.85 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

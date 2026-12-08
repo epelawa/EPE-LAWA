@@ -26,10 +26,11 @@ type Hit = { key: string; conversationId: string; messageId: string; title: stri
  * messages it has already opened, because the server can't read them.
  */
 export default function ChatSearchScreen() {
-  const { starred: starredParam } = useLocalSearchParams<{ starred?: string }>();
+  const { starred: starredParam, q } = useLocalSearchParams<{ starred?: string; q?: string }>();
   const [mode, setMode] = useState<"all" | "starred">(starredParam === "1" ? "starred" : "all");
-  const [term, setTerm] = useState("");
-  const [query, setQuery] = useState("");
+  // Square's "Search messages for …" opens this page with the words already typed.
+  const [term, setTerm] = useState(typeof q === "string" ? q.slice(0, 100) : "");
+  const [query, setQuery] = useState(typeof q === "string" ? q.trim().slice(0, 100) : "");
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const userId = useAuth((s) => s.session?.user.id ?? null);

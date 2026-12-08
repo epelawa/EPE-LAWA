@@ -1774,3 +1774,57 @@ test('20270126090000: Google members show their sign-in photo to others; nobody 
   assert.equal(await keyOf(g), null);
   assert.match(await asFails(null, `select public.member_sign_in_photo('${g}')`) ?? '', /permission denied/);
 });
+
+test('20270127090000: online, last seen and read receipts follow each member\'s privacy, both ways', async () => {
+  const a = 'cccccccc-0001-4ccc-8ccc-cccccccccccc';
+  const b = 'cccccccc-0002-4ccc-8ccc-cccccccccccc';
+  const c = 'cccccccc-0003-4ccc-8ccc-cccccccccccc';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now()), ($3, now())', [a, b, c]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'privacy_a', 'Privacy A'), ($2, 'privacy_b', 'Privacy B'), ($3, 'privacy_c', 'Privacy C') on conflict (user_id) do nothing", [a, b, c]);
+  const dm = await as(a, async () => (await rows(`select public.chat_open_dm('${b}') as id`))[0].id);
+  await db.query("insert into public.member_presence (user_id, last_seen_at) values ($1, now()), ($2, now() - interval '1 hour') on conflict (user_id) do update set last_seen_at = excluded.last_seen_at", [b, a]);
+  const peerSeen = async () => (await as(a, async () => (await rows('select public.chat_info($1) as j', [dm]))[0].j)).peer.last_seen_at;
+  const dots = async (viewer, ids) => as(viewer, async () => (await rows(`select public.chat_presence_many(array[${ids.map((x) => `'${x}'`).join(',')}]::uuid[]) as j`))[0].j);
+
+  assert.ok(await peerSeen(), 'online shows by default');
+  assert.deepEqual((await dots(a, [b, c])).map((d) => d.user_id), [b], 'online dots only for people you have a private chat with');
+  // B hides "online" but still shares last seen: no "online" while active.
+  await as(b, () => db.query(`select public.member_privacy_set('{"online":"nobody"}'::jsonb)`));
+  assert.equal(await peerSeen(), null);
+  assert.deepEqual(await dots(a, [b]), []);
+  await db.query("update public.member_presence set last_seen_at = now() - interval '10 minutes' where user_id = $1", [b]);
+  assert.ok(await peerSeen(), 'last seen still shows once B is away');
+  // Hiding your own last seen hides everyone else's from you.
+  await as(a, () => db.query(`select public.member_privacy_set('{"last_seen":"nobody"}'::jsonb)`));
+  assert.equal(await peerSeen(), null);
+  await as(a, () => db.query(`select public.member_privacy_set('{"last_seen":"everyone"}'::jsonb)`));
+  await as(b, () => db.query(`select public.member_privacy_set('{"online":"everyone"}'::jsonb)`));
+
+  // Read receipts are mutual; your own read position always comes back to you.
+  await as(b, () => db.query('select public.chat_mark_read($1, null)', [dm]));
+  const readOf = async (viewer, who) => (await as(viewer, async () => (await rows('select public.chat_info($1) as j', [dm]))[0].j)).members.find((m) => m.user_id === who).last_read_at;
+  assert.ok(await readOf(a, b));
+  await as(a, () => db.query(`select public.member_privacy_set('{"read_receipts":false}'::jsonb)`));
+  assert.equal(await readOf(a, b), null, 'receipts off: you stop seeing other people\'s');
+  assert.ok(await readOf(b, b), 'your own read position is still yours');
+  await as(a, () => db.query(`select public.member_privacy_set('{"read_receipts":true}'::jsonb)`));
+  assert.ok(await readOf(a, b));
+  assert.match(await asFails(null, `select public.chat_presence_many(array['${b}']::uuid[])`) ?? '', /permission denied/);
+  assert.match(await asFails(a, `select public.chat_presence_visible('${b}', '${a}')`) ?? '', /permission denied/);
+});
+
+test('20270127091000: a member\'s default disappearing timer applies to chats they start', async () => {
+  const a = 'cccccccc-0011-4ccc-8ccc-cccccccccccc';
+  const b = 'cccccccc-0012-4ccc-8ccc-cccccccccccc';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now())', [a, b]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'timer_a', 'Timer A'), ($2, 'timer_b', 'Timer B') on conflict (user_id) do nothing", [a, b]);
+  await db.query("insert into public.member_privacy (user_id, who_can_add) values ($1, 'everyone') on conflict (user_id) do update set who_can_add = 'everyone'", [b]);
+  await as(a, () => db.query(`select public.member_privacy_set('{"disappearing_default":604800}'::jsonb)`));
+  const dm = await as(a, async () => (await rows(`select public.chat_open_dm('${b}') as id`))[0].id);
+  assert.equal((await rows('select disappearing_seconds from public.chat_conversations where id = $1', [dm]))[0].disappearing_seconds, 604800);
+  const group = await as(a, async () => (await rows(`select public.chat_group_create('Timer group', null, null, 'private', false, array['${b}']::uuid[]) as j`))[0].j);
+  assert.equal((await rows('select disappearing_seconds from public.chat_conversations where id = $1', [group.id]))[0].disappearing_seconds, 604800);
+  await as(a, () => db.query(`select public.member_privacy_set('{"disappearing_default":0}'::jsonb)`));
+  const saved = await as(a, async () => (await rows('select public.chat_saved_id() as id'))[0].id);
+  assert.equal((await rows('select disappearing_seconds from public.chat_conversations where id = $1', [saved]))[0].disappearing_seconds, null, 'Saved Messages never disappear');
+});

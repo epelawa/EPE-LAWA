@@ -51,6 +51,11 @@ export async function readDraft(conversationId: string): Promise<string> {
   return all[conversationId] ?? "";
 }
 
+/** Every unsent draft (chat id → text), for the "Draft:" line in the Square list. */
+export async function readAllDrafts(): Promise<Record<string, string>> {
+  return { ...(await load()) };
+}
+
 export function saveDraft(conversationId: string, text: string): void {
   void load().then((all) => {
     const clean = text.slice(0, MAX_DRAFT);

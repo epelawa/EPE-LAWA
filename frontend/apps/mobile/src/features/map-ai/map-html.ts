@@ -101,6 +101,7 @@ export function mapHtml(initialLayer: MapLayer): string {
   .bubble svg { width: 16px; height: 16px; fill: #fff; }
   .bubble small { display: block; opacity: .9; font-size: 11px; }
   .bubble.straight { background: #5A6A86; }
+  .leaflet-control-scale-line { border-color: #17264A; color: #17264A; background: rgba(255,255,255,.85); font-size: 10px; }
 </style>
 </head><body>
 <div id="map"></div>
@@ -162,6 +163,12 @@ export function mapHtml(initialLayer: MapLayer): string {
     document.body.className = style.light ? "light" : "";
   }
   setLayer(${layer});
+  // A metric scale bar, kept just above the answer panel.
+  L.control.scale({ imperial: false, position: "bottomleft", maxWidth: 110 }).addTo(map);
+  function placeScale() {
+    var corner = document.querySelector(".leaflet-bottom.leaflet-left");
+    if (corner) corner.style.bottom = Math.round(padBottom) + "px";
+  }
   var overlay = L.layerGroup().addTo(map);
   var journeyLayer = L.layerGroup().addTo(map);
   var meMarker = null;
@@ -231,7 +238,7 @@ export function mapHtml(initialLayer: MapLayer): string {
   window.__epeMap = function (command) {
     if (!command || typeof command !== "object") return;
     if (command.type === "layer") { setLayer(command.layer); return; }
-    if (command.type === "pad") { padBottom = Math.max(0, Number(command.bottom) || 0); fit(); return; }
+    if (command.type === "pad") { padBottom = Math.max(0, Number(command.bottom) || 0); placeScale(); fit(); return; }
     if (command.type === "fit") { fit(); return; }
     if (command.type === "focus") { map.flyTo([command.lat, command.lng], command.zoom || 16, { duration: .6 }); return; }
     if (command.type === "journey") {
@@ -257,6 +264,7 @@ export function mapHtml(initialLayer: MapLayer): string {
     routeToken++;
     overlay.clearLayers();
     padBottom = Math.max(0, Number(command.padBottom) || 0);
+    placeScale();
     var points = [];
     (command.pins || []).forEach(function (pin) {
       var marker = L.marker([pin.lat, pin.lng], { icon: pinIcon(pin), keyboard: false }).addTo(overlay);
