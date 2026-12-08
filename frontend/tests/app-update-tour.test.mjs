@@ -56,7 +56,7 @@ test("the admin form gives plain messages and the same rules as the database", (
   assert.match(updateFormProblem(settings({ minVersion: "1.2" })), /can’t be newer/);
   assert.match(updateFormProblem(settings({ latestVersion: "", minVersion: "1.0" })), /latest version before a minimum/);
   assert.match(updateFormProblem(settings({ notes: "x".repeat(501) })), /under 500/);
-  assert.match(updateFormProblem(settings({ iosUrl: "https://example.com" })), /apps\.apple\.com/);
+  assert.equal(updateFormProblem(settings({ iosUrl: "https://example.com" })), "The App Store link must start with https://apps.apple.com/.");
   assert.deepEqual(Object.keys(updatePayload(settings())).sort(), ["ios_url", "latest_version", "min_version", "notes"]);
   const migration = read("backend/supabase/migrations/20270118090000_app_update_settings.sql");
   for (const code of ["minimum_above_latest", "invalid_version", "notes_too_long", "invalid_ios_url", "invalid_app_update"]) assert.ok(migration.includes(code), code);
