@@ -20,6 +20,8 @@ import { haptic } from "../../lib/haptics";
 import { GlassFill, useReduceTransparency } from "./glass";
 import { useAdminMode } from "../../features/admin/mode";
 import { useUnreadAdminCount, useUnreadCount } from "../../features/notifications/unread";
+import { useUnreadChats } from "../../features/chat/hooks";
+import { badgeText } from "../../features/chat/format";
 import { useTourTarget } from "../../features/tour/store";
 import { TourSpot } from "../../features/tour/spot";
 import { NAV, SECTION_LABELS, activeWidth, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
@@ -86,6 +88,11 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
   const fullScreenVideo = useGestures((g) => Boolean(g.locks.video));
   const [moreOpen, setMoreOpen] = useState(false);
   const iosGlass = Platform.OS === "ios" && !reduceTransparency;
+  // Unread messages (muted and archived chats excluded) on Square, the same badge as
+  // each chat row in the inbox. If Square sits inside More, More carries the badge.
+  const chatUnread = useUnreadChats();
+  const badges: Partial<Record<string, number>> = { square: chatUnread };
+  if ((layout.more as string[]).includes("square")) badges.more = chatUnread;
 
   const routeByKey = useMemo(() => new Map(state.routes.map((route) => [tabKey(route.name), route])), [state.routes]);
   const activeKey = tabKey(state.routes[state.index]?.name ?? "home");
@@ -137,18 +144,18 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
           {iosGlass ? <GlassFill /> : null}
           {layout.pill.map((key) => (
             <TourSpot key={key} id={`nav.${key}`}>
-              <RailItem sectionKey={key} focused={activeKey === key} onPress={() => go(key)} />
+              <RailItem sectionKey={key} focused={activeKey === key} onPress={() => go(key)} badge={badges[key]} />
             </TourSpot>
           ))}
           {layout.more.length ? (
             <TourSpot id="nav.more">
-              <RailItem sectionKey={activeInMore ? (activeKey as SectionKey) : "more"} focused={activeInMore} onPress={() => setMoreOpen(true)} radioDot={layout.more.includes("radio")} />
+              <RailItem sectionKey={activeInMore ? (activeKey as SectionKey) : "more"} focused={activeInMore} onPress={() => setMoreOpen(true)} radioDot={layout.more.includes("radio")} badge={badges.more} />
             </TourSpot>
           ) : null}
           <View style={styles.flex} />
           <MeButton focused={activeKey === "me"} size={52} onPress={() => go("me")} />
         </View>
-        <MoreSheet visible={moreOpen} sections={layout.more} activeKey={activeKey} onClose={() => setMoreOpen(false)} onOpen={(key) => { setMoreOpen(false); go(key); }} />
+        <MoreSheet visible={moreOpen} sections={layout.more} activeKey={activeKey} badges={badges} onClose={() => setMoreOpen(false)} onOpen={(key) => { setMoreOpen(false); go(key); }} />
       </Animated.View>
     );
   }
@@ -176,11 +183,12 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
         reduce={reduce}
         glass={iosGlass}
         radioDot={layout.more.includes("radio")}
+        badges={badges}
         onPress={(key) => (key === "more" ? setMoreOpen(true) : go(key))}
         onLongPress={(key) => { const route = routeByKey.get(key); if (route) emitter.emit({ type: "tabLongPress", target: route.key }); }}
       />
       <MeButton focused={activeKey === "me"} size={layout.geometry.meSize} onPress={() => go("me")} />
-      <MoreSheet visible={moreOpen} sections={layout.more} activeKey={activeKey} onClose={() => setMoreOpen(false)} onOpen={(key) => { setMoreOpen(false); go(key); }} />
+      <MoreSheet visible={moreOpen} sections={layout.more} activeKey={activeKey} badges={badges} onClose={() => setMoreOpen(false)} onOpen={(key) => { setMoreOpen(false); go(key); }} />
     </Animated.View>
   );
 }
@@ -192,7 +200,7 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
  * ease-out) and the highlight slides and resizes with them. Reduce motion:
  * no sliding, the highlight fades to its new place.
  */
-function Pill({ items, activeSlot, width, layout, position, reduce, glass, radioDot, onPress, onLongPress }: {
+function Pill({ items, activeSlot, width, layout, position, reduce, glass, radioDot, badges, onPress, onLongPress }: {
   items: PillItem[];
   position: BottomTabBarProps["position"];
   activeSlot: string;
@@ -201,6 +209,7 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   reduce: boolean;
   glass: boolean;
   radioDot: boolean;
+  badges: Partial<Record<string, number>>;
   onPress: (key: string) => void;
   onLongPress: (key: string) => void;
 }) {
@@ -265,12 +274,13 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
                 onLongPress={() => onLongPress(item.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
-                accessibilityLabel={item.key === "more" ? (focused ? `More: ${text}` : "More sections") : text}
+                accessibilityLabel={withUnread(item.key === "more" ? (focused ? `More: ${text}` : "More sections") : text, badges[item.key])}
                 style={[styles.item, { flexDirection: geometry.stacked ? "column" : "row", gap: geometry.stacked ? 1 : 6 }]}
               >
                 <Animated.View style={{ opacity: follow }}>
                   <Ionicons name={focused ? on : off} size={geometry.iconSize} color={focused ? colors.white : colors.silver} />
                   {item.key === "more" && radioDot ? <RadioDot /> : null}
+                  <ChatBadge count={badges[item.key]} />
                 </Animated.View>
                 {focused ? (
                   <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: font, lineHeight: Math.ceil(font * 1.25) }]}>
@@ -289,6 +299,22 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
 
 function labelFor(section: SectionKey | "more"): string {
   return section === "more" ? "More" : SECTION_LABELS[section];
+}
+
+/** Adds "N unread messages" to a tab's spoken name when it carries a badge. */
+function withUnread(label: string, count: number | undefined): string {
+  return count && count > 0 ? `${label}, ${count} unread ${count === 1 ? "message" : "messages"}` : label;
+}
+
+/** Unread messages on Square: the inbox's own badge (cobalt, white count, 99+), pinned to the icon. */
+function ChatBadge({ count }: { count: number | undefined }) {
+  if (!count || count <= 0) return null;
+  const label = badgeText(count);
+  return (
+    <View style={[styles.chatBadge, label.length > 1 && styles.chatBadgeWide]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <AppText fixedSize variant="caption" maxFontSizeMultiplier={1} style={styles.chatBadgeText}>{label}</AppText>
+    </View>
+  );
 }
 
 /** A small live dot on More while the radio plays and Radio sits inside More. */
@@ -329,14 +355,15 @@ function MeButton({ focused, size, onPress }: { focused: boolean; size: number; 
   );
 }
 
-function RailItem({ sectionKey, focused, onPress, radioDot }: { sectionKey: SectionKey | "more"; focused: boolean; onPress: () => void; radioDot?: boolean }) {
+function RailItem({ sectionKey, focused, onPress, radioDot, badge }: { sectionKey: SectionKey | "more"; focused: boolean; onPress: () => void; radioDot?: boolean; badge?: number }) {
   const [on, off] = sectionKey === "more" ? (["grid", "grid-outline"] as const) : ICONS[sectionKey];
   const text = labelFor(sectionKey);
   return (
-    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={text} style={[styles.railItem, focused && styles.railItemOn]}>
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={withUnread(text, badge)} style={[styles.railItem, focused && styles.railItemOn]}>
       <View>
         <Ionicons name={focused ? on : off} size={22} color={focused ? colors.white : colors.silver} />
         {radioDot ? <RadioDot /> : null}
+        <ChatBadge count={badge} />
       </View>
       <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1} style={[styles.label, { color: focused ? colors.white : colors.silver, fontSize: 10, lineHeight: 13 }]}>
         {text}
@@ -346,7 +373,7 @@ function RailItem({ sectionKey, focused, onPress, radioDot }: { sectionKey: Sect
 }
 
 /** More: the sections that did not fit, plus quick settings. */
-function MoreSheet({ visible, sections, activeKey, onClose, onOpen }: { visible: boolean; sections: SectionKey[]; activeKey: string; onClose: () => void; onOpen: (key: SectionKey) => void }) {
+function MoreSheet({ visible, sections, activeKey, badges, onClose, onOpen }: { visible: boolean; sections: SectionKey[]; activeKey: string; badges: Partial<Record<string, number>>; onClose: () => void; onOpen: (key: SectionKey) => void }) {
   const playing = useRadioStore((s) => isActive(s.status));
   const shortcut = (href: string) => { onClose(); router.push(href as Href); };
   return (
@@ -355,8 +382,11 @@ function MoreSheet({ visible, sections, activeKey, onClose, onOpen }: { visible:
         {sections.map((key) => {
           const focused = key === activeKey;
           return (
-            <Pressable key={key} onPress={() => onOpen(key)} accessibilityRole="button" accessibilityState={{ selected: focused }} accessibilityLabel={SECTION_LABELS[key]} style={({ pressed }) => [styles.tile, focused && styles.tileOn, pressed && styles.pressed]}>
-              <Ionicons name={focused ? ICONS[key][0] : ICONS[key][1]} size={26} color={focused ? colors.white : colors.royalSteel} />
+            <Pressable key={key} onPress={() => onOpen(key)} accessibilityRole="button" accessibilityState={{ selected: focused }} accessibilityLabel={withUnread(SECTION_LABELS[key], badges[key])} style={({ pressed }) => [styles.tile, focused && styles.tileOn, pressed && styles.pressed]}>
+              <View>
+                <Ionicons name={focused ? ICONS[key][0] : ICONS[key][1]} size={26} color={focused ? colors.white : colors.royalSteel} />
+                <ChatBadge count={badges[key]} />
+              </View>
               <AppText variant="small" style={[styles.tileLabel, focused && { color: colors.white }]} numberOfLines={1}>{SECTION_LABELS[key]}</AppText>
               {key === "radio" && playing ? <AppText variant="caption" tone={focused ? "inverse" : "accent"}>Playing</AppText> : null}
             </Pressable>
@@ -399,6 +429,9 @@ const styles = StyleSheet.create({
   highlight: { position: "absolute", backgroundColor: colors.royalSteel },
   item: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, overflow: "hidden" },
   label: { color: colors.white, fontWeight: "700", flexShrink: 1 },
+  chatBadge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", backgroundColor: colors.cobalt, borderWidth: 1.5, borderColor: colors.midnight, position: "absolute", top: -7, right: -11 },
+  chatBadgeWide: { minWidth: 24 },
+  chatBadgeText: { color: colors.white, fontSize: 10, lineHeight: 12, fontWeight: "800" },
   radioDot: { position: "absolute", top: -2, right: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live, borderWidth: 1.5, borderColor: colors.midnight },
   me: { backgroundColor: colors.midnight, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.16)", ...shadow.raised },
   meOn: { backgroundColor: colors.royalSteel },

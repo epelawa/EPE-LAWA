@@ -10,6 +10,11 @@ overrides:
   react-native-worklets: 0.13.1
   '@expo/fingerprint>minimatch': ^11.0.8
 
+patchedDependencies:
+  react-native-tab-view@4.3.5:
+    hash: 9cfb50cf52baca04e56642e75699ad852239e71846dbb863a3154c6b47c6676a
+    path: patches/react-native-tab-view@4.3.5.patch
+
 importers:
 
   .:
@@ -322,7 +327,7 @@ importers:
         version: 4.30.1(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-tab-view:
         specifier: 4.3.5
-        version: 4.3.5(react-native-pager-view@9.0.7(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 4.3.5(patch_hash=9cfb50cf52baca04e56642e75699ad852239e71846dbb863a3154c6b47c6676a)(react-native-pager-view@9.0.7(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-view-shot:
         specifier: 6.1.1
         version: 6.1.1(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -8797,7 +8802,7 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0)
       warn-once: 0.1.1
 
-  react-native-tab-view@4.3.5(react-native-pager-view@9.0.7(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+  react-native-tab-view@4.3.5(patch_hash=9cfb50cf52baca04e56642e75699ad852239e71846dbb863a3154c6b47c6676a)(react-native-pager-view@9.0.7(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.0)(react@19.3.0)

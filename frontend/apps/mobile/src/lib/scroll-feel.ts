@@ -19,6 +19,14 @@ export const SCROLL_FEEL = {
   scrollEventThrottle: 16,
 };
 
+/**
+ * Lists keep their rows drawn while their section is off-screen. Android's default
+ * (removeClippedSubviews on) detaches rows outside the viewport and only re-adds them
+ * when the list itself scrolls, so a section swiped into view showed blank first.
+ * Virtualization still unmounts far-away rows, so memory stays bounded.
+ */
+const LIST_DEFAULTS = { removeClippedSubviews: false };
+
 type WithDefaults = { defaultProps?: Record<string, unknown> };
 
 let applied = false;
@@ -32,6 +40,6 @@ export function applyScrollFeel(): void {
   if (applied) return;
   applied = true;
   for (const component of [FlatList, SectionList] as unknown as WithDefaults[]) {
-    component.defaultProps = { ...SCROLL_FEEL, ...(component.defaultProps ?? {}) };
+    component.defaultProps = { ...SCROLL_FEEL, ...LIST_DEFAULTS, ...(component.defaultProps ?? {}) };
   }
 }
