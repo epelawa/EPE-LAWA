@@ -30,7 +30,7 @@ export function insideEpeDivision(lat: number, lon: number): boolean {
 export function epeScopedQuery(query: string): string {
   const text = query.trim();
   if (!text) return "Epe, Lagos State, Nigeria";
-  return /\b(epe|eredo|ikosi|ejinrin|ibeju|lekki|lakowe|awoyaya|eleko|akodo|bogije|itoikin|noforija|ijebu[- ]?ode)\b/i.test(text)
+  return /\b(epe|eredo|ikosi|ejinrin|ejirin|ibeju|lekki|lakowe|awoyaya|abijo|eleko|akodo|bogije|orimedu|siriwon|itoikin|agbowa|orugbo|noforija|poka|odomola|odo-mola|iraye|odoragunsin|ibonwon|igbooye|imokun|ijebu[- ]?ode)\b/i.test(text)
     ? `${text}, Lagos State, Nigeria`
     : `${text}, Epe Division, Lagos State, Nigeria`;
 }

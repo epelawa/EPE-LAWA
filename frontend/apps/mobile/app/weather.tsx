@@ -88,6 +88,11 @@ export default function WeatherScreen() {
           <AppText variant="caption" tone="muted" style={styles.note}>
             {note}
           </AppText>
+        ) : place.area ? (
+          <View style={styles.placeLine}>
+            <Ionicons name="location-outline" size={13} color={colors.inkMuted} />
+            <AppText variant="caption" tone="muted">{place.name} · {place.area}</AppText>
+          </View>
         ) : null}
 
         {data ? (
@@ -258,6 +263,7 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.lg, gap: spacing.md },
   places: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   note: { paddingHorizontal: spacing.lg, marginTop: -spacing.xs, marginBottom: spacing.sm },
+  placeLine: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.lg, marginTop: -spacing.xs, marginBottom: spacing.sm },
   hero: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
   heroTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   bigTemp: { fontSize: 72, lineHeight: 80, fontWeight: "800", letterSpacing: -2 },
