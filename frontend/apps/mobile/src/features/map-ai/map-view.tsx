@@ -17,7 +17,7 @@ type WebHandle = { injectJavaScript: (script: string) => void };
 const MapWebView = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebHandle> }>;
 
 export type RouteResult = { ok: boolean; seconds: number | null; meters: number; via: string };
-export type MapViewHandle = { focus: (point: MapPoint) => void; fit: () => void };
+export type MapViewHandle = { focus: (point: MapPoint & { zoom?: number }) => void; fit: () => void };
 export type JourneyOverlay = { line: MapPoint[] | null; destination: (MapPoint & { name: string }) | null; me: (MapPoint & { heading: number | null }) | null; follow: boolean };
 
 type Props = {
@@ -45,7 +45,7 @@ export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({
   const run = useCallback((command: MapCommand) => web.current?.injectJavaScript(commandScript(command)), []);
 
   useImperativeHandle(ref, () => ({
-    focus: (point) => run({ type: "focus", lat: point.lat, lng: point.lng, zoom: 16 }),
+    focus: (point) => run({ type: "focus", lat: point.lat, lng: point.lng, zoom: point.zoom ?? 16 }),
     fit: () => run({ type: "fit" }),
   }), [run]);
 

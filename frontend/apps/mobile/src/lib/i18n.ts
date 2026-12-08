@@ -29,7 +29,7 @@ const EN = {
   "settings.account": "Account",
   "settings.account.note": "Profile, Village Square, your library and your data",
   "settings.privacy": "Privacy & Security",
-  "settings.privacy.note": "Password, devices, blocked members and app lock",
+  "settings.privacy.note": "Last seen, read receipts, password, devices, blocked members and app lock",
   "settings.notifications": "Notifications",
   "settings.notifications.note": "Chats, news, radio and app updates",
   "settings.appearance": "Appearance",

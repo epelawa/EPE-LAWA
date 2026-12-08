@@ -61,7 +61,9 @@ test("app and website: From (My location) and To (destination picker) chips, cle
   assert.match(screen, /<DestinationPicker/);
   assert.match(screen, /destination: useMapLocation\.getState\(\)\.destination/);
   assert.match(screen, /withGoal\(pinsFor\(latestReply\), goal\)/);
-  assert.equal([...screen.matchAll(/setGoal\(null\);/g)].length, 2, "new and reopened conversations start without a destination");
+  // New and reopened conversations start without a destination; the × on the To chip clears it too (turn 132).
+  assert.equal([...screen.matchAll(/setGoal\(null\);/g)].length, 3, "new and reopened conversations start without a destination");
+  assert.match(screen, /onPress=\{\(\) => \{ haptic\.select\(\); setGoal\(null\); showToast\("Destination cleared"/);
   const picker = read("frontend/apps/mobile/src/features/map-ai/destination-picker.tsx");
   for (const needle of ["In the latest answer", "Businesses", "Towns in Epe Division", "Clear destination", "searchBusinesses("]) assert.ok(picker.includes(needle), needle);
   assert.match(read("frontend/apps/mobile/src/features/map-ai/client.ts"), /body: \{ turns, location, destination: destination \?\? undefined \}/);

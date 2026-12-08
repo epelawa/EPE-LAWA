@@ -12,8 +12,11 @@ const OLD_PREFS_FILE = "map-ai-prefs.v1";
 /**
  * autoLocation: find the phone's position on open and before each question (on by default).
  * locationAsked: the one-time permission request has been shown.
+ * mapLayer: the map style the person picked last (light, streets or satellite).
  */
-type Prefs = { autoLocation: boolean; speakAnswers: boolean; locationAsked: boolean };
+type MapLayerPref = "light" | "streets" | "satellite";
+type Prefs = { autoLocation: boolean; speakAnswers: boolean; locationAsked: boolean; mapLayer: MapLayerPref };
+const LAYERS: readonly MapLayerPref[] = ["light", "streets", "satellite"];
 
 type Store = Prefs & {
   conversations: Conversation[];
@@ -36,12 +39,13 @@ export const useMapAiHistory = create<Store>((set, get) => ({
   autoLocation: true,
   speakAnswers: false,
   locationAsked: false,
+  mapLayer: "light",
   loaded: false,
   load: async () => {
     if (get().loaded) return;
     const [history, saved, old] = await Promise.all([readJson<unknown>(HISTORY_FILE, []), readJson<Partial<Prefs> | null>(PREFS_FILE, null), readJson<Partial<Prefs>>(OLD_PREFS_FILE, {})]);
     const prefs = saved ?? { speakAnswers: old.speakAnswers };
-    set({ conversations: sanitizeConversations(history), autoLocation: prefs.autoLocation !== false, speakAnswers: prefs.speakAnswers === true, locationAsked: prefs.locationAsked === true, loaded: true });
+    set({ conversations: sanitizeConversations(history), autoLocation: prefs.autoLocation !== false, speakAnswers: prefs.speakAnswers === true, locationAsked: prefs.locationAsked === true, mapLayer: LAYERS.includes(prefs.mapLayer as MapLayerPref) ? (prefs.mapLayer as MapLayerPref) : "light", loaded: true });
   },
   save: (id, messages) => {
     const conversations = upsertConversation(get().conversations, id, messages);
@@ -59,7 +63,7 @@ export const useMapAiHistory = create<Store>((set, get) => ({
   },
   setPref: (key, value) => {
     set({ [key]: value } as Partial<Store>);
-    const prefs: Prefs = { autoLocation: get().autoLocation, speakAnswers: get().speakAnswers, locationAsked: get().locationAsked };
+    const prefs: Prefs = { autoLocation: get().autoLocation, speakAnswers: get().speakAnswers, locationAsked: get().locationAsked, mapLayer: get().mapLayer };
     void writeJson(PREFS_FILE, prefs);
   },
 }));

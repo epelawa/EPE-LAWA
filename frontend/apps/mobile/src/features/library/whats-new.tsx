@@ -33,6 +33,9 @@ export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
   { icon: "image", title: "Full story photos", note: "The photo at the top of a story now shows whole, never stretched or cut off." },
   { icon: "people", title: "Faces in group chats", note: "See each member's photo beside their messages in groups, including people who joined with Google." },
   { icon: "location", title: "More Epe Division towns", note: "Weather and Map AI now know Iraye, Odomola, Poka, Noforija, Eredo, Lakowe, Awoyaya and many more." },
+  { icon: "eye-off", title: "Your chat privacy, your choice", note: "Me → Privacy & Security → Chat privacy: choose who sees your last seen, when you're online, your photo and about, turn off read receipts or typing, and pick who can add or message you." },
+  { icon: "filter", title: "A tidier Square", note: "Filter chats by Unread, Mentions, Personal or Groups, see who's online, messages you started but didn't send and “You:” in the list, and mark everything read in one tap." },
+  { icon: "map", title: "Map AI shortcuts", note: "One-tap nearest hospital, pharmacy, fuel or ATM, your recent questions, saved places, arrival times, a rain check for your trip and an easy way to share where you are." },
 ];
 
 /** Longest wait for the after-splash update check before What's New may open. */

@@ -4,27 +4,49 @@ import { colors, spacing } from "../../../theme";
 import { AppText } from "../../../components/ui/text";
 import type { InboxRow } from "../api";
 import { badgeText, inboxTime } from "../format";
+import { matchRange, previewIcon } from "../inbox-tools";
 import { ChatAvatar } from "./chat-avatar";
 
-/** One chat in a list: Square → Chats and the Home preview. */
-export function InboxItem({ row, onPress, onLongPress, background = colors.cloud }: { row: InboxRow; onPress: () => void; onLongPress?: () => void; background?: string }) {
+/**
+ * One chat in a list: Square → Chats and the Home preview.
+ * Square extras: `myId` ("You:" before your own last message), `draft` (an
+ * unsent message wins over the preview), `online` (a dot on the avatar, only
+ * when the person's privacy allows it) and `highlight` (search words in bold).
+ */
+export function InboxItem({ row, onPress, onLongPress, background = colors.cloud, myId, draft, online = false, highlight }: {
+  row: InboxRow; onPress: () => void; onLongPress?: () => void; background?: string; myId?: string | null; draft?: string; online?: boolean; highlight?: string;
+}) {
   const last = row.last;
+  const mine = Boolean(myId && last && last.sender_id === myId && last.kind !== "system" && row.kind !== "saved");
+  const body = last && !last.deleted ? last.body ?? (row.e2ee ? "Encrypted message" : "Message") : null;
+  const icon = last && !last.deleted && last.kind !== "system" ? previewIcon(last.kind, body) : null;
   // A message deleted for everyone leaves no trace here (the server skips it too).
   const preview = !last || last.deleted ? (row.kind === "general" ? "Everyone in Epe Lawa is here. Say hello!" : row.kind === "saved" ? "Notes, links and files for yourself" : "No messages yet")
-    : `${row.kind !== "dm" && last.sender_name && last.kind !== "system" ? `${last.sender_name}: ` : ""}${last.body ?? (row.e2ee ? "Encrypted message" : "Message")}`;
-  const label = `${row.title}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${preview}`;
+    : `${mine ? "You: " : row.kind !== "dm" && last.sender_name && last.kind !== "system" ? `${last.sender_name}: ` : ""}${body}`;
+  const draftText = draft?.replace(/\s+/g, " ").trim();
+  const label = `${row.title}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
+  const hit = highlight ? matchRange(row.title, highlight) : null;
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={onLongPress ? "Long-press for options" : undefined}>
-      <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} />
+      <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} online={online} />
       <View style={styles.flex}>
         <View style={styles.rowTop}>
-          <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>{row.title}</AppText>
+          <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>
+            {hit ? <>{row.title.slice(0, hit[0])}<AppText variant="subtitle" style={styles.hit}>{row.title.slice(hit[0], hit[1])}</AppText>{row.title.slice(hit[1])}</> : row.title}
+          </AppText>
           {row.peer?.verified ? <Ionicons name="checkmark-circle" size={14} color={colors.cobalt} /> : null}
           <AppText variant="caption" tone={row.unread && !row.muted ? "accent" : "muted"}>{last ? inboxTime(last.created_at) : ""}</AppText>
         </View>
         <View style={styles.rowTop}>
           {row.e2ee && row.kind !== "saved" && !last ? <Ionicons name="lock-closed" size={12} color={colors.inkMuted} /> : null}
-          <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{preview}</AppText>
+          {draftText ? (
+            <AppText variant="small" numberOfLines={1} style={styles.flex}><AppText variant="small" style={styles.draft}>Draft: </AppText>{draftText}</AppText>
+          ) : (
+            <>
+              {icon ? <Ionicons name={icon} size={14} color={colors.inkMuted} /> : null}
+              <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{preview}</AppText>
+            </>
+          )}
           {row.muted ? <Ionicons name="notifications-off" size={14} color={colors.silver} /> : null}
           {row.pinned_at || row.kind === "general" ? <Ionicons name="pin" size={14} color={colors.silver} /> : null}
           {row.mentioned ? <View style={styles.mention}><AppText variant="caption" tone="inverse" style={styles.bold}>@</AppText></View> : null}
@@ -40,6 +62,8 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
+  hit: { fontWeight: "800", color: colors.royalSteel },
+  draft: { color: colors.danger, fontWeight: "600" },
   pressed: { backgroundColor: colors.mist },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2, minHeight: 68 },
   rowTop: { flexDirection: "row", alignItems: "center", gap: 6 },

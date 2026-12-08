@@ -203,6 +203,9 @@ export const report = (kind: "message" | "user" | "group", args: { conversation?
 export const privacyGet = () => call<Privacy>("member_privacy_get");
 export const privacySet = (patch: Partial<Privacy>) => call<void>("member_privacy_set", { p_patch: patch });
 export const presencePing = () => call<void>("chat_presence_ping").catch(() => undefined);
+/** Who of these people (you have a private chat with) is online now, under their privacy settings. */
+export const presenceMany = (users: string[]) =>
+  users.length ? call<{ user_id: string; online: boolean }[]>("chat_presence_many", { p_users: users.slice(0, 200) }).then((r) => new Set((r ?? []).filter((x) => x.online).map((x) => x.user_id))) : Promise.resolve(new Set<string>());
 
 export const REPORT_REASONS = [
   { value: "spam", label: "Spam or scam" },
