@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.lg, gap: spacing.md },
   intro: { gap: spacing.md, marginBottom: spacing.xs },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   pressed: { opacity: 0.85 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },

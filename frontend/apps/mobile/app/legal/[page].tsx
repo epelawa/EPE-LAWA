@@ -164,7 +164,7 @@ export default function LegalPage() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-  card: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   h2: { marginTop: spacing.sm },
   h3: { marginTop: spacing.xs },
   p: {},

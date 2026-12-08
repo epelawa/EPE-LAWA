@@ -8,7 +8,7 @@ import { readJson, writeJson } from "../../lib/storage";
 
 const FILE = "app-prefs.v1";
 
-type Prefs = { dataSaver: boolean; saverOnMobileData: boolean; whatsNewSeen: string | null };
+type Prefs = { dataSaver: boolean; saverOnMobileData: boolean; whatsNewSeen: string | null; brandedScreenshots: boolean };
 type PrefsStore = Prefs & {
   loaded: boolean;
   cellular: boolean;
@@ -16,7 +16,12 @@ type PrefsStore = Prefs & {
   setDataSaver: (on: boolean) => void;
   setSaverOnMobileData: (on: boolean) => void;
   markWhatsNewSeen: (version: string) => void;
+  setBrandedScreenshots: (on: boolean) => void;
 };
+
+function persist(prefs: Prefs): void {
+  void writeJson(FILE, prefs);
+}
 
 let netStarted = false;
 
@@ -25,6 +30,8 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   // On by default: mobile data costs money, Wi-Fi usually does not.
   saverOnMobileData: true,
   whatsNewSeen: null,
+  // On by default: a screenshot offers a branded version to share.
+  brandedScreenshots: true,
   loaded: false,
   cellular: false,
   load: async () => {
@@ -48,19 +55,24 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
       dataSaver: saved?.dataSaver === true,
       saverOnMobileData: saved?.saverOnMobileData !== false,
       whatsNewSeen: typeof saved?.whatsNewSeen === "string" ? saved.whatsNewSeen : null,
+      brandedScreenshots: saved?.brandedScreenshots !== false,
     });
   },
   setDataSaver: (on) => {
     set({ dataSaver: on });
-    void writeJson(FILE, { dataSaver: on, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: get().whatsNewSeen });
+    persist({ dataSaver: on, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: get().whatsNewSeen, brandedScreenshots: get().brandedScreenshots });
   },
   setSaverOnMobileData: (on) => {
     set({ saverOnMobileData: on });
-    void writeJson(FILE, { dataSaver: get().dataSaver, saverOnMobileData: on, whatsNewSeen: get().whatsNewSeen });
+    persist({ dataSaver: get().dataSaver, saverOnMobileData: on, whatsNewSeen: get().whatsNewSeen, brandedScreenshots: get().brandedScreenshots });
   },
   markWhatsNewSeen: (version) => {
     set({ whatsNewSeen: version });
-    void writeJson(FILE, { dataSaver: get().dataSaver, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: version });
+    persist({ dataSaver: get().dataSaver, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: version, brandedScreenshots: get().brandedScreenshots });
+  },
+  setBrandedScreenshots: (on) => {
+    set({ brandedScreenshots: on });
+    persist({ dataSaver: get().dataSaver, saverOnMobileData: get().saverOnMobileData, whatsNewSeen: get().whatsNewSeen, brandedScreenshots: on });
   },
 }));
 

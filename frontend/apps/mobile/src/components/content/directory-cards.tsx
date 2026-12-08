@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   chipCard: {
     width: 168,
     gap: spacing.xs,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,

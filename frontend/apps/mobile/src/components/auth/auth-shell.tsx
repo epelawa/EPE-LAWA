@@ -166,11 +166,11 @@ const styles = StyleSheet.create({
   heroTop: { alignSelf: "stretch", flexDirection: "row", justifyContent: "flex-start", minHeight: 44 },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.14)", alignItems: "center", justifyContent: "center" },
   closeSpacer: { width: 44, height: 44 },
-  logoChip: { backgroundColor: colors.white, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.sm, ...shadow.card },
+  logoChip: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.sm, ...shadow.card },
   logo: { width: 96, height: 52 },
   subtitle: { maxWidth: 320 },
   middle: { flexGrow: 1, justifyContent: "center", paddingHorizontal: spacing.lg, marginTop: -spacing.xxxl, gap: spacing.md },
-  card: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.md, ...shadow.raised, width: "100%", maxWidth: 480, alignSelf: "center" },
+  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.md, ...shadow.raised, width: "100%", maxWidth: 480, alignSelf: "center" },
   bottom: { paddingTop: spacing.xl, paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: "center" },
   motifs: { flexDirection: "row", gap: spacing.lg, alignItems: "center" },
 });

@@ -39,6 +39,8 @@ let subscription: Subscription | null = null;
 /** Loaded on demand so the crypto code stays out of the launch path. */
 async function wipeChats(): Promise<void> {
   try {
+    const { clearOutbox } = await import("../features/chat/outbox");
+    clearOutbox();
     const { wipeChatsOnDevice } = await import("../features/chat/engine");
     await wipeChatsOnDevice();
   } catch {

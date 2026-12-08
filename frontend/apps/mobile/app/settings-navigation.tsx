@@ -117,7 +117,7 @@ function Choice({ label, selected, onPress, disabled }: { label: string; selecte
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, minHeight: 64 },
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cloud, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1, gap: 2 },

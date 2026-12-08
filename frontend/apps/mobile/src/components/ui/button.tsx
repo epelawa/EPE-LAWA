@@ -20,7 +20,7 @@ type Props = {
 
 const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
   primary: { bg: colors.navy, fg: colors.white, border: colors.navy },
-  secondary: { bg: colors.white, fg: colors.navy, border: colors.hairline },
+  secondary: { bg: colors.surface, fg: colors.heading, border: colors.hairline },
   ghost: { bg: "transparent", fg: colors.royalSteel, border: "transparent" },
   danger: { bg: colors.danger, fg: colors.white, border: colors.danger },
   inverse: { bg: colors.white, fg: colors.navy, border: colors.white },

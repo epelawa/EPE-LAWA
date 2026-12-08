@@ -219,15 +219,15 @@ export default function DataUsageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
-  saverCard: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  saverCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   saverRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   tabs: { flexDirection: "row", gap: spacing.sm },
-  card: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   bar: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", marginBottom: spacing.xs },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 32 },
   totalLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, paddingTop: spacing.sm },
   saving: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48 },
-  reset: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.dangerSoft, backgroundColor: colors.white },
+  reset: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.dangerSoft, backgroundColor: colors.surface },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

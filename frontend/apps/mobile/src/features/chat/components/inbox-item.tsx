@@ -9,8 +9,8 @@ import { ChatAvatar } from "./chat-avatar";
 /** One chat in a list: Square → Chats and the Home preview. */
 export function InboxItem({ row, onPress, onLongPress, background = colors.cloud }: { row: InboxRow; onPress: () => void; onLongPress?: () => void; background?: string }) {
   const last = row.last;
-  const preview = !last ? (row.kind === "general" ? "Everyone in Epe Lawa is here. Say hello!" : row.kind === "saved" ? "Notes, links and files for yourself" : "No messages yet")
-    : last.deleted ? "Message deleted"
+  // A message deleted for everyone leaves no trace here (the server skips it too).
+  const preview = !last || last.deleted ? (row.kind === "general" ? "Everyone in Epe Lawa is here. Say hello!" : row.kind === "saved" ? "Notes, links and files for yourself" : "No messages yet")
     : `${row.kind !== "dm" && last.sender_name && last.kind !== "system" ? `${last.sender_name}: ` : ""}${last.body ?? (row.e2ee ? "Encrypted message" : "Message")}`;
   const label = `${row.title}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${preview}`;
   return (

@@ -1695,3 +1695,61 @@ test('20270121090000: store.policy is public, off by default, admin-only and exa
   assert.equal(await asFails(U.admin, "select public.staff_setting_set('app.update', '{\"latest_version\":\"\",\"min_version\":\"\",\"notes\":\"\",\"ios_url\":\"\"}'::jsonb)"), null, 'app.update still works');
   assert.match(await asFails(U.admin, "select public.staff_setting_set('store.other', 'true'::jsonb)") ?? '', /unknown_setting/);
 });
+
+// --------------------------------------------------------------------------- 20270122090000
+// Chat polish: deleted messages leave no trace, stickers, @all, personal QR friend codes.
+
+test('20270122090000: deleted messages never show in the chat list, stickers are a message kind, @all is reserved', async () => {
+  for (const uid of [U.m1, U.m2]) {
+    const inbox = await as(uid, async () => (await rows('select public.chat_inbox() as j'))[0].j);
+    for (const row of inbox) assert.ok(!row.last || row.last.deleted === false, 'the preview is the newest message that still exists');
+  }
+  const send = (await rows("select pg_get_functiondef('public.chat_send(uuid,text,text,jsonb,jsonb,uuid,boolean,uuid[],jsonb,integer)'::regprocedure) d"))[0].d;
+  assert.match(send, /'share', 'sticker'\) then perform/);
+  assert.match(send, /then 'Sticker'/);
+  assert.match(send, /@\(all\|everyone\)/, 'an admin @all in an open room is an announcement');
+  const general = (await rows("select id from public.chat_conversations where kind = 'general'"))[0].id;
+  const sticker = await rows(
+    "insert into public.chat_messages (conversation_id, sender_id, kind, media) values ($1, $2, 'sticker', $3::jsonb) returning id",
+    [general, U.m1, JSON.stringify({ key: `chat/${general}/abcdefgh.webp`, size: 1200, mime: 'image/webp' })],
+  );
+  assert.equal(sticker.length, 1, 'sticker rows are accepted');
+  await db.query('delete from public.chat_messages where id = $1', [sticker[0].id]);
+  for (const handle of ['all', 'everyone', 'here', 'ALL']) {
+    assert.equal((await rows('select public.handle_is_reserved($1) r', [handle]))[0].r, true, handle);
+  }
+  assert.equal((await rows("select public.handle_is_reserved('allison') r"))[0].r, false);
+});
+
+test('20270122090000: scanning a personal QR code makes two members friends; codes can be reset', async () => {
+  const f1 = 'aaaaaaaa-0001-4aaa-8aaa-aaaaaaaaaaaa';
+  const f2 = 'aaaaaaaa-0002-4aaa-8aaa-aaaaaaaaaaaa';
+  for (const id of [f1, f2]) await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now())', [id]);
+  // (a profile is created with each new account)
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'friend_one', 'Friend One'), ($2, 'friend_two', 'Friend Two') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [f1, f2]);
+
+  const code = (await as(f1, () => rows('select public.friend_code_mine() c')))[0].c;
+  assert.match(code, /^[a-z0-9]{16}$/);
+  assert.equal((await as(f1, () => rows('select public.friend_code_mine() c')))[0].c, code, 'the same code until reset');
+  assert.match(await asFails(f1, `select public.friend_add_by_code('${code}')`) ?? '', /self/);
+  assert.match(await asFails(f2, "select public.friend_add_by_code('notarealcode0000')") ?? '', /friend_code_invalid/);
+  assert.match(await asFails(null, `select public.friend_add_by_code('${code}')`) ?? '', /permission denied/);
+  assert.match(await asFails(f2, 'select * from public.member_friend_codes') ?? '', /permission denied/, 'codes are never listed');
+
+  const added = (await as(f2, () => rows(`select public.friend_add_by_code('${code.toUpperCase()} ') j`)))[0].j;
+  assert.equal(added.user_id, f1);
+  assert.equal(added.display_name, 'Friend One');
+  const follows = await rows('select follower_id, followee_id from public.member_follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)', [f1, f2]);
+  assert.equal(follows.length, 2, 'they follow each other');
+  assert.equal(await asFails(f2, `select public.friend_add_by_code('${code}')`), null, 'scanning again is harmless');
+  assert.deepEqual((await as(f2, () => rows('select public.friends_list() j')))[0].j.map((f) => f.user_id), [f1]);
+  assert.deepEqual((await as(f1, () => rows('select public.friends_list() j')))[0].j.map((f) => f.user_id), [f2]);
+
+  const fresh = (await as(f1, () => rows('select public.friend_code_mine(true) c')))[0].c;
+  assert.notEqual(fresh, code);
+  assert.match(await asFails(f2, `select public.friend_add_by_code('${code}')`) ?? '', /friend_code_invalid/, 'an old code stops working');
+
+  await db.query('insert into public.member_blocks (blocker_id, blocked_id) values ($1, $2)', [f1, f2]);
+  assert.match(await asFails(f2, `select public.friend_add_by_code('${fresh}')`) ?? '', /blocked/);
+  assert.deepEqual((await as(f2, () => rows('select public.friends_list() j')))[0].j, [], 'blocked people drop out of friends');
+});

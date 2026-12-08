@@ -161,11 +161,11 @@ const styles = StyleSheet.create({
   head: { gap: spacing.xs, alignItems: "flex-start" },
   bubble: { maxWidth: "88%", borderRadius: radius.lg, padding: spacing.md, gap: 4 },
   mine: { alignSelf: "flex-end", backgroundColor: colors.royalSteel, borderBottomRightRadius: 4 },
-  theirs: { alignSelf: "flex-start", backgroundColor: colors.white, borderBottomLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  theirs: { alignSelf: "flex-start", backgroundColor: colors.surface, borderBottomLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   system: { textAlign: "center", alignSelf: "center" },
   images: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   image: { width: 84, height: 84, borderRadius: radius.sm, backgroundColor: colors.mist },
-  reply: { gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md },
+  reply: { gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

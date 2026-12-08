@@ -50,8 +50,8 @@ const INLINE_STYLES = StyleSheet.create({
   bold: { fontWeight: "700" },
   italic: { fontStyle: "italic" },
   strike: { textDecorationLine: "line-through" },
-  code: { fontFamily: "monospace", color: colors.navy },
-  link: { color: colors.navy, textDecorationLine: "underline" },
+  code: { fontFamily: "monospace", color: colors.heading },
+  link: { color: colors.heading, textDecorationLine: "underline" },
 });
 
 function renderInline(value: unknown, key: string): ReactNode {
@@ -92,7 +92,7 @@ function renderInline(value: unknown, key: string): ReactNode {
 
 const BASE_STYLES = {
   paragraph: { ...type.body, color: colors.ink, marginBottom: spacing.md },
-  heading: { ...type.headline, color: colors.navy, marginTop: spacing.lg, marginBottom: spacing.sm },
+  heading: { ...type.headline, color: colors.heading, marginTop: spacing.lg, marginBottom: spacing.sm },
   quote: {
     borderLeftWidth: 3,
     borderLeftColor: colors.mist,

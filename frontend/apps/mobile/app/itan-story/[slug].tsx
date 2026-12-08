@@ -143,7 +143,7 @@ function Listen({ storyId, url, seconds }: { storyId: string; url: string; secon
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
   pad: { padding: spacing.lg, gap: spacing.md },
   actions: { flexDirection: "row", gap: spacing.xs },

@@ -128,7 +128,7 @@ export function AdminScreen({ title, subtitle, children, onRefresh, home = false
         <View style={styles.flex} />
         {right}
         <Pressable onPress={toMemberApp} accessibilityRole="button" accessibilityLabel="Switch to the member app" style={styles.memberPill}>
-          <Ionicons name="swap-horizontal" size={14} color={colors.navy} />
+          <Ionicons name="swap-horizontal" size={14} color={colors.heading} />
           <AppText variant="caption" style={styles.memberPillText}>Member app</AppText>
         </Pressable>
       </View>
@@ -471,7 +471,7 @@ export const adminStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   stepUpField: { alignSelf: "stretch" },
   roles: { gap: spacing.sm },
-  role: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, minHeight: touch.min, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.white },
+  role: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, minHeight: touch.min, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   roleOn: { borderColor: colors.royalSteel, backgroundColor: colors.mist },
   roleText: { flex: 1, gap: 2 },
   screen: { flex: 1, backgroundColor: colors.cloud },
@@ -481,8 +481,8 @@ const styles = StyleSheet.create({
   barBack: { width: touch.min, height: touch.min, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.14)" },
   barBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: "rgba(255,219,41,0.14)" },
   barBadgeText: { color: colors.focus },
-  memberPill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.white },
-  memberPillText: { color: colors.navy, fontWeight: "800" },
+  memberPill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.surface },
+  memberPillText: { color: colors.heading, fontWeight: "800" },
   content: { padding: spacing.lg, gap: spacing.xl },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xxl },
   centerText: { textAlign: "center" },
@@ -492,9 +492,9 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   sectionBody: { gap: spacing.sm },
-  card: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  tile: { flexBasis: "47%", flexGrow: 1, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: 4, minHeight: 116, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  tile: { flexBasis: "47%", flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: 4, minHeight: 116, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
   tileWide: { flexBasis: "100%" },
   tileTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: spacing.xs },
   tileIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
@@ -504,12 +504,12 @@ const styles = StyleSheet.create({
   segment: { flexDirection: "row", backgroundColor: colors.mist, borderRadius: radius.pill, padding: 4, gap: 4 },
   segmentItem: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: spacing.sm },
   segmentOn: { backgroundColor: colors.navy },
-  segmentText: { color: colors.navy, fontWeight: "700" },
+  segmentText: { color: colors.heading, fontWeight: "700" },
   segmentTextOn: { color: colors.white },
   banner: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: touch.min },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.xs },
-  empty: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  empty: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   loading: { padding: spacing.xl, alignItems: "center" },
   reason: { gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
 });

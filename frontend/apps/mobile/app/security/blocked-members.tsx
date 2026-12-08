@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   intro: { marginBottom: spacing.md },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

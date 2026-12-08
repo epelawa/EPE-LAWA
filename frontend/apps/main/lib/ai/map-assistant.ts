@@ -282,7 +282,9 @@ export async function answerMapQuestionStream(
     ? { latitude: location.latitude, longitude: location.longitude }
     : null;
   // A starting point is needed and unknown: ask for it before spending a model call.
-  if (!location && needsLocation(question) && !justAskedLocation(turns)) {
+  // With a destination already chosen, answer about the place right away instead
+  // (the reply still asks for a starting point through the location card).
+  if (!location && !destination && needsLocation(question) && !justAskedLocation(turns)) {
     const reply: AssistantReply = {
       answer: LOCATION_QUESTION, options: [], places: [], offTopic: false, grounded: false, unsure: false, park: "", followUps: [],
       verified: { fares: null, hours: null }, nearestKnown: null, language, fallback: false, needsLocation: true,
@@ -426,7 +428,7 @@ export async function answerMapQuestionStream(
     places,
     grounded: fresh.length > 0,
     followUps: result.data.offTopic ? [] : result.data.followUps.length ? result.data.followUps : journey ? DEFAULT_FOLLOW_UPS.journey : places.length ? DEFAULT_FOLLOW_UPS.place : result.data.unsure ? [...CLARIFY_FOLLOW_UPS] : [],
-    needsLocation: !location && result.data.answer.includes(LOCATION_QUESTION),
+    needsLocation: !location && (result.data.answer.includes(LOCATION_QUESTION) || (Boolean(destination) && needsLocation(question))),
     verified,
     nearestKnown: result.data.unsure || (!places.length && !result.data.offTopic && !journey) ? nearestKnown : null,
     language,

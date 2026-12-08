@@ -345,7 +345,7 @@ export default function ArticleScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, justifyContent: "center" },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.navy, overflow: "hidden" },
   sheet: {
     marginTop: -radius.xl,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     paddingHorizontal: spacing.lg,
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   webLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
   webRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 44 },
   topButton: { position: "absolute", right: spacing.lg, zIndex: 22 },
-  toast: { position: "absolute", alignSelf: "center", backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, zIndex: 23 },
+  toast: { position: "absolute", alignSelf: "center", backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, zIndex: 23 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

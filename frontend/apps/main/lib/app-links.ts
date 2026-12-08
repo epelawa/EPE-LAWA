@@ -19,7 +19,7 @@ export const ANDROID_PACKAGE = "com.epelawa.mobile";
 export const IOS_BUNDLE_ID = "com.epelawa.mobile";
 
 /** Website paths the app opens natively; mirrors the Android intent filter in app.json. */
-export const APP_LINK_PATHS = ["/", "/news", "/news/*", "/forum", "/join/*", "/business-directory", "/business-directory/*", "/who-is-who", "/who-is-who/*", "/events", "/live", "/radio", "/map", "/members/*", "/chats", "/chats/*"] as const;
+export const APP_LINK_PATHS = ["/", "/news", "/news/*", "/forum", "/join/*", "/friend/*", "/business-directory", "/business-directory/*", "/who-is-who", "/who-is-who/*", "/events", "/live", "/radio", "/map", "/members/*", "/chats", "/chats/*"] as const;
 
 /** Whether the app can show this website page (drives the "Open in app" banner). */
 export function appHandlesPath(pathname: string): boolean {

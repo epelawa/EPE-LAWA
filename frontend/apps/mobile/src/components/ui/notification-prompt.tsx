@@ -135,7 +135,7 @@ export function NotificationPrompt() {
             <View style={styles.bellWrap}>
               <Animated.View style={[styles.ring, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />
               <View style={styles.bell}>
-                <Ionicons name="notifications" size={30} color={colors.navy} />
+                <Ionicons name="notifications" size={30} color={colors.heading} />
               </View>
             </View>
             <AppText variant="headline" tone="inverse" style={styles.center}>
@@ -171,15 +171,15 @@ export function NotificationPrompt() {
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: "center", padding: spacing.xl },
-  sheet: { backgroundColor: colors.white, borderRadius: radius.xl, overflow: "hidden", ...shadow.raised },
+  sheet: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: "hidden", ...shadow.raised },
   hero: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
   bellWrap: { width: 72, height: 72, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
   ring: { position: "absolute", width: 72, height: 72, borderRadius: 36, backgroundColor: colors.iceBlue },
-  bell: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  bell: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   center: { textAlign: "center" },
   body: { padding: spacing.lg, gap: spacing.md },
   topic: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.cloud },
-  topicIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  topicIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   topicCopy: { flex: 1, gap: 2 },
   pressed: { opacity: 0.6 },
 });

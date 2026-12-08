@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing.sm, marginBottom: spacing.xs },
   explain: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.lg, padding: spacing.md },
   storage: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.xs },
-  row: { flexDirection: "row", alignItems: "center", backgroundColor: colors.white, borderRadius: radius.card, paddingRight: spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: radius.card, paddingRight: spacing.sm },
   rowMain: { flex: 1, flexDirection: "row", gap: spacing.md, padding: spacing.md, alignItems: "flex-start" },
   rowPressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
@@ -214,14 +214,14 @@ const styles = StyleSheet.create({
   action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   progressWrap: { gap: 4, marginTop: 4 },
   track: { height: 4, borderRadius: 2, backgroundColor: "rgba(127,140,170,0.3)", overflow: "hidden" },
-  trackFill: { height: 4, backgroundColor: colors.white },
+  trackFill: { height: 4, backgroundColor: colors.surface },
   trackFillBlue: { height: 4, backgroundColor: colors.royalSteel },
   player: { backgroundColor: colors.navy, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   playerTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   playerClose: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
   playerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   playerButtons: { flexDirection: "row", alignItems: "center", gap: spacing.xl },
-  playButton: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
+  playButton: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

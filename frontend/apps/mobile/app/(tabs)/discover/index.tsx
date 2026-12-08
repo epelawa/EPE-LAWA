@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   dim: { opacity: 0.85 },
   pressed: { opacity: 0.9 },
-  segments: { flexDirection: "row", backgroundColor: colors.white, borderRadius: radius.pill, padding: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  segments: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: radius.pill, padding: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   segment: { flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", minHeight: 40, borderRadius: radius.pill },
   segmentOn: { backgroundColor: colors.navy },
   segmentLabel: { fontWeight: "700" },

@@ -17,7 +17,9 @@ import { haptic } from "../../../lib/haptics";
 import { publicMediaUrl } from "../../../lib/media";
 import { MESSAGE_MAX, type ChatContent, type Member } from "../api";
 import { fileCheck, preparePhoto, type UploadInput } from "../media";
-import { firstUrl } from "../format";
+import { firstUrl, mentionsEveryone } from "../format";
+import { stickerFile, type Sticker } from "../stickers";
+import { ExpressionSheet } from "./expression-sheet";
 import { fetchLinkPreview } from "../link-preview";
 import { formatDuration } from "./message-parts";
 
@@ -30,6 +32,10 @@ type Props = {
   initialText?: string;
   members: Member[];
   myId: string;
+  /** "@all" / "@everyone" may be used here. */
+  allowEveryone?: boolean;
+  /** Encrypted chats: the phone lists every member as mentioned (the server can't read "@all"). */
+  expandEveryone?: boolean;
   allowPolls: boolean;
   onCancelContext: () => void;
   onSend: (outgoing: Outgoing) => void;
@@ -37,11 +43,12 @@ type Props = {
 };
 
 /** Text, emoji (keyboard), attachments, voice notes, polls, mentions and link previews. */
-export function Composer({ disabledReason, replyLabel, editing, initialText, members, myId, allowPolls, onCancelContext, onSend, onTyping }: Props) {
+export function Composer({ disabledReason, replyLabel, editing, initialText, members, myId, allowEveryone = false, expandEveryone = false, allowPolls, onCancelContext, onSend, onTyping }: Props) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(initialText ?? "");
   const [attachOpen, setAttachOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [expressionsOpen, setExpressionsOpen] = useState(false);
   const [mentioned, setMentioned] = useState<Map<string, string>>(new Map());
   const [preview, setPreview] = useState<ChatContent["link"] | null>(null);
   const [previewOff, setPreviewOff] = useState<string | null>(null);
@@ -70,6 +77,8 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
     if (mentionQuery === null) return [];
     return members.filter((m) => m.user_id !== myId && m.handle && (m.handle.startsWith(mentionQuery) || m.display_name.toLowerCase().includes(mentionQuery))).slice(0, 5);
   }, [mentionQuery, members, myId]);
+  // "@all" is offered first while typing "@", "@a", "@al"… (or "@ev…" for @everyone).
+  const offerEveryone = allowEveryone && mentionQuery !== null && ("all".startsWith(mentionQuery) || "everyone".startsWith(mentionQuery));
 
   if (disabledReason) {
     return (
@@ -88,7 +97,10 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
   const sendText = () => {
     const body = text.trim();
     if (!body) return;
-    const ids = [...mentioned.entries()].filter(([, handle]) => body.includes(`@${handle}`)).map(([id]) => id);
+    const picked = [...mentioned.entries()].filter(([, handle]) => body.includes(`@${handle}`)).map(([id]) => id);
+    // @all mentions the whole chat: everyone is notified, even with the chat muted.
+    const everyone = allowEveryone && expandEveryone && mentionsEveryone(body) ? members.filter((m) => m.user_id !== myId).map((m) => m.user_id) : [];
+    const ids = [...new Set([...picked, ...everyone])];
     onSend({ content: { t: "text", body, ...(preview && !editing ? { link: preview } : {}) }, mentions: ids });
     setText("");
     setMentioned(new Map());
@@ -114,6 +126,15 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
       onSend({ content: { t: "image", body: caption }, upload: { uri: photo.uri, mime: "image/jpeg", width: photo.width, height: photo.height }, mentions: [] });
     }
     setText("");
+  };
+
+  const sendSticker = (sticker: Sticker) => {
+    setExpressionsOpen(false);
+    onSend({
+      content: { t: "sticker", sticker: { video: sticker.video, animated: sticker.animated } },
+      upload: { uri: stickerFile(sticker).uri, mime: sticker.mime, name: sticker.file, width: sticker.w, height: sticker.h },
+      mentions: [],
+    });
   };
 
   const pickDocument = async () => {
@@ -170,8 +191,20 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
 
   return (
     <View style={[styles.wrap, { paddingBottom: insets.bottom + spacing.sm }]}>
-      {suggestions.length ? (
+      {suggestions.length || offerEveryone ? (
         <View style={styles.suggestions} accessibilityRole="list">
+          {offerEveryone ? (
+            <Pressable
+              onPress={() => setText(text.replace(/@([a-z0-9_]{0,24})$/i, "@all "))}
+              style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Mention everyone in this chat"
+            >
+              <View style={styles.everyoneIcon}><Ionicons name="people" size={16} color={colors.white} /></View>
+              <AppText variant="small" style={styles.flex} numberOfLines={1}>Everyone in this chat</AppText>
+              <AppText variant="caption">@all</AppText>
+            </Pressable>
+          ) : null}
           {suggestions.map((m) => (
             <Pressable
               key={m.user_id}
@@ -218,6 +251,7 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
           {!editing ? (
             <Pressable onPress={() => setAttachOpen(true)} style={styles.round} accessibilityRole="button" accessibilityLabel="Attach"><Ionicons name="add" size={26} color={colors.royalSteel} /></Pressable>
           ) : null}
+          <View style={styles.inputWrap}>
           <TextInput
             ref={input}
             value={text}
@@ -226,9 +260,15 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
             placeholderTextColor={colors.inkMuted}
             multiline
             maxLength={MESSAGE_MAX}
-            style={styles.input}
+            style={[styles.input, styles.inputInWrap, !editing && styles.inputWithButton]}
             accessibilityLabel="Message"
           />
+          {!editing ? (
+            <Pressable onPress={() => setExpressionsOpen(true)} hitSlop={6} style={styles.smiley} accessibilityRole="button" accessibilityLabel="Emoji and stickers">
+              <Ionicons name="happy-outline" size={24} color={colors.inkMuted} />
+            </Pressable>
+          ) : null}
+          </View>
           {text.trim() || editing ? (
             <Pressable onPress={sendText} disabled={!text.trim()} style={[styles.send, !text.trim() && styles.off]} accessibilityRole="button" accessibilityLabel={editing ? "Save edit" : "Send"}>
               <Ionicons name={editing ? "checkmark" : "send"} size={20} color={colors.white} />
@@ -250,6 +290,12 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
           {allowPolls ? <AttachTile icon="stats-chart" label="Poll" onPress={() => { setAttachOpen(false); setPollOpen(true); }} /> : null}
         </View>
       </Sheet>
+      <ExpressionSheet
+        visible={expressionsOpen}
+        onClose={() => setExpressionsOpen(false)}
+        onEmoji={(emoji) => setText((current) => (current + emoji).slice(0, MESSAGE_MAX))}
+        onSticker={sendSticker}
+      />
       <PollSheet visible={pollOpen} onClose={() => setPollOpen(false)} onCreate={(poll) => { setPollOpen(false); onSend({ content: { t: "poll", poll }, mentions: [] }); }} />
     </View>
   );
@@ -293,17 +339,22 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: "center" },
   pressed: { opacity: 0.75 },
-  wrap: { backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs },
+  wrap: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs },
   row: { flexDirection: "row", alignItems: "flex-end", gap: spacing.xs },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  inputWrap: { flex: 1, justifyContent: "flex-end" },
+  inputInWrap: { flex: 0, flexGrow: 0, alignSelf: "stretch" },
+  inputWithButton: { paddingRight: 44 },
+  smiley: { position: "absolute", right: 6, bottom: 4, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  everyoneIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, backgroundColor: colors.cloud, paddingHorizontal: spacing.md, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.ink },
   recordingBox: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   off: { opacity: 0.45 },
   context: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 6, backgroundColor: colors.cloud, borderRadius: radius.sm },
-  blocked: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hairline },
-  suggestions: { backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline },
+  blocked: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline },
+  suggestions: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline },
   suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 44 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, paddingVertical: spacing.md },
   tile: { width: 84, alignItems: "center", gap: 6, paddingVertical: spacing.xs },

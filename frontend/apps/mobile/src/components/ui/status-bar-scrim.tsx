@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../theme";
+import { theme } from "../../theme/mode";
 import { LAUNCH_WHITE } from "./animated-splash";
 
 /**
@@ -34,7 +35,7 @@ export function statusToneFor(segments: readonly string[]): StatusTone {
   const top = segments[0] === "(tabs)" ? `(tabs)/${segments[1] ?? "home"}` : path;
   if (NAVY_TOP_ROUTES.has(top) || NAVY_TOP_ROUTES.has(path)) return { band: colors.midnight, icons: "light" };
   // Tab pages sit on the light "cloud" background; stack screens have white headers.
-  return { band: segments[0] === "(tabs)" ? colors.cloud : colors.white, icons: "dark" };
+  return { band: segments[0] === "(tabs)" ? colors.cloud : colors.surface, icons: theme.dark ? "light" : "dark" };
 }
 
 export function StatusBarScrim({ launching = false }: { launching?: boolean }) {

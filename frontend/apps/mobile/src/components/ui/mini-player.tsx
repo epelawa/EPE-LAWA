@@ -86,7 +86,7 @@ export function MiniPlayer() {
           accessibilityLabel={active ? "Pause radio" : "Play radio"}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
-          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.navy} style={active ? undefined : styles.playIcon} />
+          <Ionicons name={active ? "pause" : "play"} size={18} color={colors.heading} style={active ? undefined : styles.playIcon} />
         </Pressable>
         <Pressable
           onPress={() => {
@@ -125,9 +125,9 @@ const styles = StyleSheet.create({
   },
   art: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   eq: { flexDirection: "row", alignItems: "center", gap: 3, height: 18 },
-  eqBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: colors.white },
+  eqBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: colors.surface },
   info: { flex: 1, minWidth: 0 },
-  button: { width: 38, height: 38, borderRadius: radius.pill, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  button: { width: 38, height: 38, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   close: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.8 },
   playIcon: { marginLeft: 2 },

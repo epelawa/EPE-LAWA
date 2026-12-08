@@ -77,7 +77,7 @@ export function JourneyCard({ destination, bottom, onStarted }: { destination: D
       <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>{target.name}</AppText>
       {j.phase === "active" ? (
         <Pressable onPress={j.toggleMute} accessibilityRole="button" accessibilityLabel={j.muted ? "Turn spoken guidance on" : "Mute spoken guidance"} style={styles.iconButton}>
-          <Ionicons name={j.muted ? "volume-mute" : "volume-high"} size={20} color={colors.navy} />
+          <Ionicons name={j.muted ? "volume-mute" : "volume-high"} size={20} color={colors.heading} />
         </Pressable>
       ) : null}
       {j.phase !== "active" ? (
@@ -212,18 +212,18 @@ export function JourneyBanner({ top }: { top: number }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   // Leaves room on the right for the map's side buttons.
-  card: { position: "absolute", left: spacing.md, right: spacing.md + 64, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, ...shadow.raised },
+  card: { position: "absolute", left: spacing.md, right: spacing.md + 64, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, ...shadow.raised },
   arrived: { borderWidth: 2, borderColor: colors.success },
   planRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
   planIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  away: { fontWeight: "700", color: colors.navy },
+  away: { fontWeight: "700", color: colors.heading },
   waiting: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   modes: { flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" },
   mode: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.mist },
   modeOn: { backgroundColor: colors.royalSteel },
-  modeText: { color: colors.navy, fontWeight: "700" },
+  modeText: { color: colors.heading, fontWeight: "700" },
   modeTextOn: { color: colors.white },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
   stats: { flexDirection: "row", gap: spacing.md },

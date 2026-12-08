@@ -14,7 +14,7 @@ export type MediaRef = {
   k?: string;
 };
 export type ChatContent = {
-  t: "text" | "image" | "video" | "voice" | "document" | "location" | "poll" | "share" | "edit";
+  t: "text" | "image" | "video" | "voice" | "document" | "location" | "poll" | "share" | "sticker" | "edit";
   body?: string;
   media?: MediaRef;
   reply?: { id: string; preview: string; sender?: string };
@@ -22,6 +22,8 @@ export type ChatContent = {
   share?: { kind: string; title: string; url: string; image?: string | null };
   location?: { lat: number; lng: number; label?: string };
   link?: { url: string; title?: string; description?: string; image?: string };
+  /** For t = "sticker": a still or animated image (WebP, PNG, GIF) or a short looping video. */
+  sticker?: { video?: boolean; animated?: boolean; emoji?: string };
   /** For t = "edit": the message being replaced. */
   target?: string;
 };
@@ -111,6 +113,8 @@ export const CHAT_ERROR_COPY: Record<string, string> = {
   device_limit: "You have 5 devices. Remove one in Me → Privacy → Devices.",
   device_pending: "Approve this phone from one of your other devices first (Me → Privacy → Devices).",
   invalid: "That couldn't be sent. Check it and try again.",
+  friend_code_invalid: "That QR code isn't valid any more. Ask them to show it again.",
+  self: "That's your own QR code.",
 };
 
 export function chatErrorText(code: string | null | undefined): string {
@@ -146,6 +150,12 @@ export const openDm = (userId: string) => call<string>("chat_open_dm", { p_user:
 /** "Message" on a business page: the chat with the listing's owner (the owner's id never reaches the app). */
 export const openBusinessChat = (slug: string) => call<string>("business_open_chat", { p_slug: slug });
 export const savedId = () => call<string>("chat_saved_id");
+
+/** Personal QR codes: scanning someone's code makes you friends (you follow each other). */
+export type Friend = { user_id: string; handle: string | null; display_name: string; avatar_key: string | null; verified: boolean; since?: string };
+export const friendCodeMine = (reset = false) => call<string>("friend_code_mine", { p_reset: reset });
+export const friendAddByCode = (code: string) => call<Friend>("friend_add_by_code", { p_code: code });
+export const friendsList = () => call<Friend[]>("friends_list").then((rows) => rows ?? []);
 export const generalId = () => call<string | null>("chat_general_id");
 
 export type SendArgs = {
@@ -236,6 +246,7 @@ export function previewOf(content: ChatContent | null, fallbackKind?: string): s
     case "location": return content.location?.label ? `Location: ${content.location.label}` : "Location";
     case "poll": return `Poll: ${content.poll?.question ?? ""}`;
     case "share": return content.share?.title ?? "Shared from Epe Lawa";
+    case "sticker": return content.sticker?.emoji ? `${content.sticker.emoji} Sticker` : "Sticker";
     default: return "Message";
   }
 }
@@ -252,6 +263,7 @@ export function plainContent(message: ServerMessage): ChatContent | null {
     case "location": return { t: "location", location: payload.location as ChatContent["location"], reply };
     case "poll": return { t: "poll", poll: { question: String(payload.question ?? ""), options: (payload.options as string[]) ?? [], multi: Boolean(payload.multi) } };
     case "share": return { t: "share", body: message.body ?? undefined, share: payload.share as ChatContent["share"], reply };
+    case "sticker": return { t: "sticker", media: message.media ?? undefined, sticker: (payload.sticker as ChatContent["sticker"]) ?? {}, reply };
     case "system": return { t: "text", body: message.body ?? "" };
     default: return null;
   }

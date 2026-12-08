@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   listHeader: { gap: spacing.md, marginBottom: spacing.sm },
   breaking: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.midnight, borderRadius: radius.lg, padding: spacing.md },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.live, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.surface },
   end: { textAlign: "center", paddingVertical: spacing.xl },
 });
 

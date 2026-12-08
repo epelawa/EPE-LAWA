@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   center: { textAlign: "center" },
-  card: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, marginHorizontal: 0 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, marginHorizontal: 0 },
   intro: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
   doneIcon: { alignSelf: "center", width: 68, height: 68, borderRadius: 34, backgroundColor: colors.successSoft, alignItems: "center", justifyContent: "center" },

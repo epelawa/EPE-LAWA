@@ -57,15 +57,20 @@ export function firstUrl(text: string | undefined): string | null {
   return match ? match[0].replace(/[).,!?]+$/, "") : null;
 }
 
-export type Segment = { type: "text" | "link" | "mention"; value: string };
+export type Segment = { type: "text" | "link" | "mention" | "everyone"; value: string };
 const TOKEN = /(https?:\/\/[^\s<>"']+|@[a-z0-9_]{3,24})/gi;
+/** "@all" and "@everyone" mention the whole chat; they are never a member's username. */
+export const EVERYONE = /^@(all|everyone)$/i;
+export function mentionsEveryone(text: string): boolean {
+  return /(^|\s)@(all|everyone)(?![a-z0-9_])/i.test(text);
+}
 export function segments(text: string): Segment[] {
   const out: Segment[] = [];
   let last = 0;
   for (const match of text.matchAll(TOKEN)) {
     const index = match.index ?? 0;
     if (index > last) out.push({ type: "text", value: text.slice(last, index) });
-    out.push({ type: match[0].startsWith("@") ? "mention" : "link", value: match[0] });
+    out.push({ type: match[0].startsWith("@") ? (EVERYONE.test(match[0]) ? "everyone" : "mention") : "link", value: match[0] });
     last = index + match[0].length;
   }
   if (last < text.length) out.push({ type: "text", value: text.slice(last) });

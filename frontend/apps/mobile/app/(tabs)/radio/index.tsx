@@ -134,7 +134,7 @@ export default function RadioScreen() {
             accessibilityLabel={active ? `Pause ${stationLabel(station)}` : `Play ${stationLabel(station)}`}
             style={({ pressed }) => [styles.dial, pressed && styles.pressed]}
           >
-            <Ionicons name={busy ? "radio" : active ? "pause" : "play"} size={44} color={colors.navy} style={!active && !busy ? { marginLeft: 6 } : undefined} />
+            <Ionicons name={busy ? "radio" : active ? "pause" : "play"} size={44} color={colors.heading} style={!active && !busy ? { marginLeft: 6 } : undefined} />
           </Pressable>
         </View>
 
@@ -292,19 +292,19 @@ const styles = StyleSheet.create({
   liveRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   liveBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)" },
   liveBadgeOn: { backgroundColor: colors.live },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.surface },
   dialWrap: { alignSelf: "center", width: 180, height: 180, alignItems: "center", justifyContent: "center", marginVertical: spacing.lg },
   ring: { position: "absolute", width: 130, height: 130, borderRadius: 65, backgroundColor: colors.iceBlue },
-  dial: { width: 130, height: 130, borderRadius: 65, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", borderWidth: 6, borderColor: "rgba(167,197,245,0.6)" },
+  dial: { width: 130, height: 130, borderRadius: 65, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: 6, borderColor: "rgba(167,197,245,0.6)" },
   status: { opacity: 0.9, marginTop: spacing.xs },
   stop: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.16)", marginTop: spacing.sm },
-  sleepCard: { marginHorizontal: spacing.lg, marginTop: spacing.lg, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  sleepCard: { marginHorizontal: spacing.lg, marginTop: spacing.lg, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   sleepHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   sleepIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   sleepChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   body: { padding: spacing.lg, gap: spacing.md },
   stations: { gap: spacing.sm },
-  station: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
+  station: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
   stationOn: { borderColor: colors.cobalt, backgroundColor: colors.mist },
   stationIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   stationIconOn: { backgroundColor: colors.royalSteel },
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -spacing.lg },
   days: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   slots: { gap: spacing.sm },
-  slot: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  slot: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   slotLive: { borderColor: colors.live, borderWidth: 1 },
   slotTime: { width: 72 },
   onAirTag: { backgroundColor: colors.live, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },

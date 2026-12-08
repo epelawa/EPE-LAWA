@@ -37,6 +37,8 @@ import { useAdminMode } from "../src/features/admin/mode";
 import { currentAppBuild, currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
 import { useTour } from "../src/features/tour/store";
 import { useDataSaverEnabled } from "../src/features/data/saver";
+import { reloadAppAsync } from "expo";
+import { saveThemeMode, theme, THEME_MODES, themeWouldChange, type ThemeMode } from "../src/theme/mode";
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
@@ -136,6 +138,8 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
   const queryClient = useQueryClient();
   const dataSaver = usePrefs((s) => s.dataSaver);
   const setDataSaver = usePrefs((s) => s.setDataSaver);
+  const brandedScreenshots = usePrefs((s) => s.brandedScreenshots);
+  const setBrandedScreenshots = usePrefs((s) => s.setBrandedScreenshots);
   const saverNow = useDataSaverEnabled();
   const swipeSections = useGestures((g) => g.sections);
   const swipeTabs = useGestures((g) => g.subTabs);
@@ -233,6 +237,32 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
       showToast("Fingerprint copied", { icon: "copy-outline" });
     }
   };
+  // Light / dark / automatic. Screens paint their colours once, so a change restarts the app to repaint everything.
+  const [themeMode, setThemeMode] = useState<ThemeMode>(theme.mode);
+  const pickTheme = async (mode: ThemeMode) => {
+    if (mode === themeMode) return;
+    haptic.select();
+    const previous = themeMode;
+    setThemeMode(mode);
+    saveThemeMode(mode);
+    if (!themeWouldChange(mode)) { theme.mode = mode; return; }
+    const ok = await confirmDialog({
+      title: theme.dark ? "Switch to light mode?" : "Switch to dark mode?",
+      message: "EPE LAWA restarts for a moment to change its colours. Nothing you've saved is lost.",
+      confirmLabel: "Restart now",
+    });
+    if (!ok) {
+      setThemeMode(previous);
+      saveThemeMode(previous);
+      return;
+    }
+    try {
+      await reloadAppAsync("Theme changed");
+    } catch {
+      showToast("Your choice is saved. Close and reopen EPE LAWA to see it.", { durationMs: 5000 });
+    }
+  };
+
   const takeTour = () => {
     haptic.select();
     router.navigate("/(tabs)/home" as Href);
@@ -328,24 +358,44 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           <Group label="Village Square">
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
             <Row icon="chatbubbles-outline" label="Chats" note="Your chats and groups in the Village Square" onPress={() => router.navigate("/(tabs)/square" as Href)} />
+            <Row icon="qr-code-outline" label="My QR code" note="Friends scan it to add you. Your friends list is here too" onPress={() => router.push("/my-qr" as Href)} />
             <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats" onPress={() => router.push("/chat-devices" as Href)} />
             <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" right={unread > 0 ? <CountBadge count={unread} /> : undefined} onPress={() => router.push("/notifications" as Href)} />
             <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
           </Group>
         ) : null}
 
-        <Group label="Your library">
-          <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
-          <Row icon="time-outline" label="Reading history" note={library.recent.length ? `${library.recent.length} recent stories` : "Stories you open appear here"} onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
-        </Group>
-
-        <Group label="Reading">
-          <Row
-            icon="flame-outline"
-            label={readStreak > 1 ? `${readStreak}-day reading streak` : readStreak === 1 ? "You read today" : "Start a reading streak"}
-            note={weekDays ? `Read on ${weekDays} of the last 7 days · kept only on this phone` : "Open a story a day to build your streak"}
-          />
+        <Group label="Appearance">
           <View style={styles.textSize}>
+            <View style={styles.textSizeHead}>
+              <View style={styles.rowIcon}>
+                <Ionicons name={theme.dark ? "moon-outline" : "sunny-outline"} size={18} color={colors.royalSteel} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="body">Dark mode</AppText>
+                <AppText variant="caption">{themeMode === "system" ? "Follows your phone's light or dark setting" : themeMode === "dark" ? "Dark colours, easier on the eyes at night" : "Light colours"}</AppText>
+              </View>
+            </View>
+            <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
+              {THEME_MODES.map((mode) => {
+                const selected = themeMode === mode.value;
+                return (
+                  <Pressable
+                    key={mode.value}
+                    onPress={() => void pickTheme(mode.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={mode.label}
+                    style={[styles.segmentItem, styles.segmentWide, selected && styles.segmentOn]}
+                  >
+                    <Ionicons name={mode.icon} size={16} color={selected ? colors.white : colors.navy} />
+                    <AppText fixedSize style={{ fontSize: 14, fontWeight: "700", color: selected ? colors.white : colors.navy }}>{mode.label}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <View style={[styles.textSize, styles.divided]}>
             <View style={styles.textSizeHead}>
               <View style={styles.rowIcon}>
                 <Ionicons name="text-outline" size={18} color={colors.royalSteel} />
@@ -382,14 +432,26 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
               <AppText variant="caption">Applies to Home, News, Square, Discover, Radio, Itan Ilu Mi, listings, Map, settings and admin. Your phone’s own font size is respected too.</AppText>
             </View>
           </View>
+          <Row
+            icon="image-outline"
+            label="Branded screenshots"
+            note={Platform.OS === "android" && Number(Platform.Version) < 34 ? "Needs Android 14 or newer" : "After a screenshot, offer a version framed with the EPE LAWA look"}
+            right={<Switch value={brandedScreenshots} onValueChange={(v) => { haptic.select(); setBrandedScreenshots(v); }} {...toggleColors} accessibilityLabel="Branded screenshots" />}
+          />
         </Group>
 
-        <Group label="Navigation">
+        <Group label="Your library">
+          <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
+          <Row icon="time-outline" label="Reading history" note={library.recent.length ? `${library.recent.length} recent stories` : "Stories you open appear here"} onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
+          <Row
+            icon="flame-outline"
+            label={readStreak > 1 ? `${readStreak}-day reading streak` : readStreak === 1 ? "You read today" : "Start a reading streak"}
+            note={weekDays ? `Read on ${weekDays} of the last 7 days · kept only on this phone` : "Open a story a day to build your streak"}
+          />
+        </Group>
+
+        <Group label="Navigation and gestures">
           <Row icon="apps-outline" label="Customize the bottom bar" note="Choose which sections sit in the bar and which go in More" onPress={() => router.push("/settings-navigation" as Href)} />
-          <Row icon="hand-left-outline" label="Take the app tour" note="Short tips that point out each part of the app" onPress={takeTour} />
-        </Group>
-
-        <Group label="Gestures">
           <Row
             icon="swap-horizontal-outline"
             label="Swipe between sections"
@@ -408,6 +470,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
             note="A light tick when a swipe lands on a new page"
             right={<Switch value={swipeHaptics} onValueChange={(v) => { if (v) haptic.select(); setGesture("haptics", v); }} {...toggleColors} accessibilityLabel="Haptic feedback on swipe" />}
           />
+          <Row icon="hand-left-outline" label="Take the app tour" note="Short tips that point out each part of the app" onPress={takeTour} />
         </Group>
 
         <Group label="Data and storage">
@@ -510,11 +573,11 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center", gap: 2, paddingHorizontal: spacing.xs },
   statRule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: "rgba(255,255,255,0.25)" },
   publicProfile: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 },
-  guestCard: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  guestCard: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   guestIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   guestButtons: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   groupLabel: { paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.sm },
-  group: { marginHorizontal: spacing.lg, backgroundColor: colors.white, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  group: { marginHorizontal: spacing.lg, backgroundColor: colors.surface, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   rowIconDanger: { backgroundColor: colors.dangerSoft },
@@ -524,6 +587,8 @@ const styles = StyleSheet.create({
   segment: { flexDirection: "row", backgroundColor: colors.mist, borderRadius: radius.pill, padding: 4, gap: 4 },
   segmentItem: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: colors.navy },
+  segmentWide: { flexDirection: "row", gap: 6 },
+  divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   version: { textAlign: "center", marginTop: spacing.xl },
 });
 

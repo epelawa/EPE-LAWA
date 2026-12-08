@@ -4,7 +4,7 @@
     "slug": "epe-lawa-mobile",
     "version": "1.0.0",
     "orientation": "default",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "epelawa",
     "icon": "./assets/icon.png",
     "android": {
@@ -43,6 +43,11 @@
               "scheme": "https",
               "host": "epelawa.com",
               "pathPrefix": "/join/"
+            },
+            {
+              "scheme": "https",
+              "host": "epelawa.com",
+              "pathPrefix": "/friend/"
             },
             {
               "scheme": "https",

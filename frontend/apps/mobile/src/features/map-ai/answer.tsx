@@ -84,11 +84,11 @@ export function AnswerBody({
               </View>
               <View style={styles.placeActions}>
                 <Pressable onPress={() => openPlace(place)} accessibilityRole="button" accessibilityLabel={`Open ${place.name} in Google Maps`} style={({ pressed }) => [styles.placeButton, pressed && styles.pressed]}>
-                  <Ionicons name="navigate" size={14} color={colors.cloud} />
+                  <Ionicons name="navigate" size={14} color={colors.white} />
                   <AppText variant="caption" style={styles.placeButtonText}>Directions</AppText>
                 </Pressable>
                 <Pressable onPress={() => sharePlace(place)} accessibilityRole="button" accessibilityLabel={`Share ${place.name}`} style={({ pressed }) => [styles.placeGhost, pressed && styles.pressed]}>
-                  <Ionicons name="share-outline" size={14} color={colors.navy} />
+                  <Ionicons name="share-outline" size={14} color={colors.heading} />
                   <AppText variant="caption" style={styles.placeGhostText}>Share</AppText>
                 </Pressable>
               </View>
@@ -149,14 +149,14 @@ const styles = StyleSheet.create({
   pinSource: { color: colors.success, fontWeight: "600" },
   placeActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   placeButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  placeButtonText: { color: colors.cloud, fontWeight: "600" },
+  placeButtonText: { color: colors.white, fontWeight: "600" },
   placeGhost: { flexDirection: "row", alignItems: "center", gap: 4, borderColor: colors.navy, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  placeGhostText: { color: colors.navy, fontWeight: "600" },
+  placeGhostText: { color: colors.heading, fontWeight: "600" },
   nearestCard: { padding: spacing.md, backgroundColor: colors.mist },
-  nearestName: { color: colors.navy, fontWeight: "700", marginTop: spacing.xs },
+  nearestName: { color: colors.heading, fontWeight: "700", marginTop: spacing.xs },
   verified: { fontStyle: "italic" },
   followUps: { gap: spacing.sm, paddingVertical: 2 },
-  chip: { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6, backgroundColor: colors.white },
-  chipText: { color: colors.navy, fontWeight: "600" },
+  chip: { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6, backgroundColor: colors.surface },
+  chipText: { color: colors.heading, fontWeight: "600" },
   pressed: { opacity: 0.8 },
 });

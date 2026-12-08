@@ -47,7 +47,7 @@ export function Avatar({ name, uri, size = 40, square = false }: { name: string 
 
 const styles = StyleSheet.create({
   image: { backgroundColor: colors.mist },
-  logo: { backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  logo: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   fallback: { alignItems: "center", justifyContent: "center" },
   letters: { fontWeight: "800", lineHeight: undefined },
 });

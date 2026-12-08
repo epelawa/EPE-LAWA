@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
-    backgroundColor: colors.inkSoft,
+    backgroundColor: colors.navy,
     paddingBottom: spacing.xs,
     zIndex: zIndex.banner,
   },

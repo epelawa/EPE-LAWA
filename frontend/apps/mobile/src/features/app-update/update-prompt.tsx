@@ -83,7 +83,7 @@ export function AppUpdatePrompt() {
         <Animated.View style={[styles.sheet, { transform: [{ scale }] }]} accessibilityViewIsModal>
           <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
             <View style={styles.badge}>
-              <Ionicons name={required ? "arrow-up-circle" : "sparkles"} size={30} color={colors.navy} />
+              <Ionicons name={required ? "arrow-up-circle" : "sparkles"} size={30} color={colors.heading} />
             </View>
             <AppText variant="headline" tone="inverse" style={styles.center} accessibilityRole="header">
               {required ? "Please update EPE LAWA" : "A new version of EPE LAWA is ready"}
@@ -114,9 +114,9 @@ export function AppUpdatePrompt() {
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: "center", padding: spacing.xl },
-  sheet: { backgroundColor: colors.white, borderRadius: radius.xl, overflow: "hidden", ...shadow.raised },
+  sheet: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: "hidden", ...shadow.raised },
   hero: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
-  badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
+  badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
   center: { textAlign: "center" },
   body: { padding: spacing.lg, gap: spacing.md },
   notes: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.cloud },

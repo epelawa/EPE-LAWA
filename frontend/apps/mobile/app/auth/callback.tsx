@@ -10,7 +10,17 @@ import { colors, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { completeGoogleRedirect } from "../../src/features/auth/google";
-import { errorMessage } from "../../src/lib/errors";
+import { toAppError } from "../../src/lib/errors";
+import { withDeadline } from "../../src/lib/with-timeout";
+
+/** Plain words for every way the return from Google can end (no codes or technical text). */
+function problemText(error: unknown, cancelled: boolean): string {
+  if (cancelled) return "You closed Google sign-in before it finished. You can try again or use your email instead.";
+  const kind = toAppError(error, "google_redirect").kind;
+  if (kind === "offline") return "Your phone lost its connection while signing in. Check your signal and try again.";
+  if (kind === "timeout") return "Google took too long to answer. Please try again.";
+  return "Google didn't confirm your sign-in this time. Please try again, or sign in with your email.";
+}
 import { useAuth } from "../../src/stores/auth";
 
 export default function AuthCallback() {
@@ -20,13 +30,14 @@ export default function AuthCallback() {
 
   useEffect(() => {
     const query = [params.code ? `code=${encodeURIComponent(params.code)}` : "", params.error ? `error=${encodeURIComponent(params.error)}` : "", params.error_description ? `error_description=${encodeURIComponent(params.error_description)}` : ""].filter(Boolean).join("&");
-    completeGoogleRedirect(`epelawa://auth/callback?${query}`)
+    const cancelled = params.error === "access_denied";
+    withDeadline(completeGoogleRedirect(`epelawa://auth/callback?${query}`), 20_000, "google_redirect")
       .then((success) => {
-        if (!success) throw new Error("Google sign-in did not complete.");
+        if (!success) throw new Error("not completed");
         const intent = consumePendingIntent();
         router.replace((intent ?? "/(tabs)/home") as never);
       })
-      .catch((cause) => setProblem(errorMessage(cause)));
+      .catch((cause: unknown) => setProblem(problemText(cause, cancelled)));
   }, [params.code, params.error, params.error_description]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -39,7 +50,7 @@ export default function AuthCallback() {
           <AppText variant="body" tone="soft" style={styles.center}>
             {problem}
           </AppText>
-          <Button label="Back to sign in" onPress={() => router.replace("/auth/sign-in")} />
+          <Button label="Try again" icon="refresh" onPress={() => router.replace("/auth/sign-in")} />
         </>
       ) : (
         <>

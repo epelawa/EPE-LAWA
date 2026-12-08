@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   badge: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: colors.live, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.sm },
   badgePaused: { backgroundColor: colors.focus },
   badgeText: { color: colors.white, fontWeight: "800", letterSpacing: 1 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.white },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.surface },
   dotPaused: { backgroundColor: colors.midnight },
   saver: { backgroundColor: "rgba(10,16,35,0.7)", paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.sm },
   saverText: { color: colors.white, fontWeight: "600" },

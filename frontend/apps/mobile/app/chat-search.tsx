@@ -119,7 +119,7 @@ export default function ChatSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
   top: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingVertical: spacing.sm },
   subhead: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, color: colors.inkMuted },

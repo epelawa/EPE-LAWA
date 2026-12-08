@@ -230,8 +230,8 @@ export default function SignInScreen() {
         </View>
 
         <Pressable onPress={() => router.push("/auth/sign-up")} accessibilityRole="link" style={({ pressed }) => [styles.create, pressed && styles.pressed]}>
-          <Ionicons name="person-add-outline" size={18} color={colors.navy} />
-          <AppText variant="subtitle" style={{ color: colors.navy }}>
+          <Ionicons name="person-add-outline" size={18} color={colors.heading} />
+          <AppText variant="subtitle" style={{ color: colors.heading }}>
             Create a free account
           </AppText>
         </Pressable>

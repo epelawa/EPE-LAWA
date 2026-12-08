@@ -122,7 +122,7 @@ const TARGETS: Target[] = [
     id: "copy",
     label: "Copy link",
     icon: "link",
-    color: colors.navy,
+    color: colors.heading,
     run: async (r) => {
       await Clipboard.setStringAsync(r.url);
       haptic.success();

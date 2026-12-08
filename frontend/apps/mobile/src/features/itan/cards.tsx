@@ -76,7 +76,7 @@ export function ItanRow({ story }: { story: ItanStory }) {
 function Badge({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {
   return (
     <View style={styles.badge}>
-      <Ionicons name={icon} size={11} color={colors.navy} />
+      <Ionicons name={icon} size={11} color={colors.heading} />
       <AppText variant="caption" style={styles.badgeText}>{label}</AppText>
     </View>
   );
@@ -100,9 +100,9 @@ const styles = StyleSheet.create({
   coverText: { padding: spacing.md, gap: 2 },
   badges: { position: "absolute", left: spacing.sm, top: spacing.sm, flexDirection: "row", gap: 4 },
   badge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.focus, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
-  badgeText: { color: colors.navy, fontWeight: "800" },
+  badgeText: { color: colors.heading, fontWeight: "800" },
   saved: { position: "absolute", right: spacing.sm, top: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, minHeight: 88 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, minHeight: 88 },
   thumb: { width: 76, height: 76, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   icons: { gap: spacing.xs, alignItems: "center" },
 });
