@@ -19,11 +19,11 @@ test('homepage preserves all 52 credited photos and restores its two original he
   const source=read('frontend/apps/main/app/page.tsx');
   const carousel=read('frontend/apps/main/components/hero-carousel.tsx');
   const credits=read('docs/hero-image-sources.md');
-  const heroCss=read('frontend/apps/main/app/hero-logo.css');
+  const heroCss=read('frontend/apps/main/app/home.css');
   const manifest=JSON.parse(read('frontend/apps/main/lib/hero-images.json'));
   assert.match(source,/<HeroCarousel>/);
   assert.match(source,/"home.title.line1"/);
-  assert.match(source,/getLatestStories\(3\)/);
+  assert.match(source,/getLatestStories\(FRONT_PAGE_STORIES\)/);  // website redesign: lead + rail of four + three more
   assert.match(source,/aria-labelledby="home-radio-title"/);
   assert.equal(manifest.length,54);
   assert.equal(manifest.slice(2).length,52);
@@ -76,7 +76,7 @@ test('homepage story cards use published covers',()=>{
   const data=read('frontend/apps/main/lib/home-data.ts');
   const home=read('frontend/apps/main/app/page.tsx');
   const newsImage=read('frontend/apps/main/components/news-image.tsx');
-  const styles=read('frontend/apps/main/app/hero-logo.css');
+  const styles=read('frontend/apps/main/app/home.css');
   assert.match(data,/author_name/);
   assert.match(data,/cover_url,cover_alt/);
   assert.match(data,/publishedNewsCover\(row\)/);
@@ -87,8 +87,8 @@ test('homepage story cards use published covers',()=>{
   assert.match(home,/index === 0 \? "home-story-item home-story-item--lead"/);
   assert.match(home,/home-story-item--support/);
   assert.match(home,/"home.byline.unavailable"/);
-  assert.match(styles,/\.home-story-cover-link \{[^}]*aspect-ratio:\s*16\s*\/\s*10/);
-  assert.match(styles,/\.home-story-list--3 \{[^}]*grid-template-columns:\s*minmax\(0,\s*2fr\)\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(styles,/\.home-story-cover-link \{[^}]*aspect-ratio:\s*16\s*\/\s*9/);  // website redesign: 16:9 lead
+  assert.match(styles,/\.home-front > \.home-story-list \{[^}]*grid-template-columns:\s*minmax\(0,\s*2fr\)\s*minmax\(0,\s*1fr\)/);  // lead beside a rail of four
   assert.match(styles,/\.home-story-item--support \.home-story-cover-link \{[^}]*aspect-ratio:\s*4\s*\/\s*3/);
   assert.match(styles,/\.home-story-cover-attribution/);
   assert.match(styles,/\.home-story-cover--unavailable/);

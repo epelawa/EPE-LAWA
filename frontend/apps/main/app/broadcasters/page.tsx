@@ -45,7 +45,7 @@ export default async function BroadcastersPage() {
 
   return (
     <PageFrame className="ui-stack">
-      <PageIntro
+      <PageIntro kicker="Radio & Live"
         title="Broadcasters"
         description="The voices of EPE LAWA Radio: presenters, producers and the people behind the programmes you hear every week."
         meta={<span>Published roster · Maintained by the radio team</span>}

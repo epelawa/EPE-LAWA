@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { BellIcon } from "./icons";
 import { OPEN_NOTIFICATIONS_EVENT } from "./notification-centre";
-import { anotherDialogIsOpen } from "../lib/site-search-events";
+import { anotherDialogIsOpen, anotherPromptIsShowing } from "../lib/site-search-events";
 import {
   currentSubscription, enablePush, markOnboarding, onboardingSeen, pushPermission, pushSupport, syncPush, type PushTopics,
 } from "../lib/push-client";
@@ -73,7 +73,7 @@ export default function PushOnboarding({ smokeTest = false }: { smokeTest?: bool
     let timer = 0;
     const attempt = async () => {
       if (cancelled) return;
-      if (document.visibilityState !== "visible" || anotherDialogIsOpen() || busyWithForm()) {
+      if (document.visibilityState !== "visible" || anotherDialogIsOpen() || anotherPromptIsShowing() || busyWithForm()) {
         timer = window.setTimeout(attempt, 4000);
         return;
       }

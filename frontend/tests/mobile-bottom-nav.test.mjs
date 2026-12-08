@@ -5,7 +5,7 @@ import {mobileNavigationCurrentState, shouldRenderMobileNavigation} from '../app
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const nav=read('../apps/main/components/mobile-bottom-nav.tsx');
 const css=read('../apps/main/components/navigation-refinement.css');
-const homeCss=read('../apps/main/app/hero-logo.css');
+const homeCss=read('../apps/main/app/home.css');
 const layout=read('../apps/main/app/layout.tsx');
 const dashboardCss=read('../apps/main/app/dashboard/dashboard.module.css');
 const dashboard=read('../apps/main/app/dashboard/page.tsx');
@@ -63,7 +63,7 @@ test('private screens are excluded; mobile bar has keyboard/touch access and no 
   assert.match(css,/body:has\(\.mobile-bottom-nav\)[^{]*\{[^}]*height:\s*100dvh[^}]*overflow:\s*hidden/);
   assert.match(css,/body:has\(\.mobile-bottom-nav\) \.site-main\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/);
   assert.match(css,/body:has\(\.mobile-bottom-nav\) \.site-footer\s*\{[^}]*display:\s*none/);
-  assert.match(homeCss,/\.public-home\s+\.home-news\s*\{[^}]*padding-top:\s*32px/);
+  assert.match(homeCss,/\.public-home\s+\.home-news\s*\{[^}]*padding-block:\s*clamp\(36px/);
   assert.match(css,/env\(safe-area-inset-bottom,\s*0px\)/);
   assert.match(css,/\.mobile-bottom-nav__link:focus-visible/);
   assert.match(css,/body:has\(\.mobile-bottom-nav\) \.toast-region\s*\{[^}]*bottom:\s*calc\(var\(--mobile-nav-clearance,68px\)/);

@@ -12,8 +12,8 @@ test("homepage audit: one tagline, one hero CTA, shortcut stubs after the hero, 
   const page = read("frontend/apps/main/app/page.tsx");
   const header = read("frontend/apps/main/components/site-header.tsx");
   const footer = read("frontend/apps/main/components/news-footer.tsx");
-  const homeCss = read("frontend/apps/main/app/home-client-refresh.css");
-  const heroCss = read("frontend/apps/main/app/hero-logo.css");
+  const homeCss = read("frontend/apps/main/app/home.css");
+  const heroCss = read("frontend/apps/main/app/home.css");
 
   assert.match(i18n, /"home\.title\.line1": "The Voice of"/);
   assert.match(i18n, /"home\.title\.line2": "Epe Division"/);
@@ -28,7 +28,7 @@ test("homepage audit: one tagline, one hero CTA, shortcut stubs after the hero, 
   assert.match(page, /<nav className="home-shortcuts" aria-label="Explore EPE LAWA">/);
   assert.equal([...page.matchAll(/home\.shortcut\./g)].length, 6, "six shortcut stubs after the hero");
   assert.match(homeCss, /\.home-shortcuts \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
-  assert.match(homeCss, /@media \(prefers-reduced-motion: reduce\) \{ \.home-shortcuts a \{ transition: none; \}/);
+  assert.match(homeCss, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.home-shortcuts a \{ transition: none; \}/);
 
   assert.match(header, /label: "About", routes: \[\["\/about", "About"\], \["\/contact", "Contact"\], \["\/advertise", "Advertise"\]\]/);
   // Owner brief 2026-11-29: the bottom row is © · Photo credits · Privacy · Contact; Terms and
@@ -173,7 +173,7 @@ test("home sections paint immediately: no scroll-triggered reveal machinery", ()
   assert.match(homeSections, /home-section-reveal/);
   const publicCss = read("frontend/apps/main/app/globals.css");
   assert.doesNotMatch(publicCss, /\.reveal\b|\.reveal\[/);
-  const homeCss = read("frontend/apps/main/app/home-client-refresh.css");
+  const homeCss = read("frontend/apps/main/app/home.css");
   assert.doesNotMatch(homeCss, /data-visible|animation-timeline/);
 });
 
@@ -296,7 +296,7 @@ test("the notification onboarding card is compact", () => {
 });
 
 test("homepage shortcut tiles keep their colour gradients (client request)", () => {
-  const homeCss = read("frontend/apps/main/app/home-client-refresh.css");
+  const homeCss = read("frontend/apps/main/app/home.css");
   for (const gradient of ["#2458b1, #071d49", "#258052, #075235", "#7956ad, #493274", "#b9582b, #82371e", "#167c93, #085469", "#415cab, #24396e"]) {
     assert.ok(homeCss.includes(`linear-gradient(145deg, ${gradient})`), `shortcut gradient ${gradient} is present`);
   }

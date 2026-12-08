@@ -209,7 +209,7 @@ test('homepage hero gallery is sourced, responsive, eager and resource-aware', a
   const source = await readProjectFile('frontend/apps/main/components/hero-carousel.tsx');
   const page = await readProjectFile('frontend/apps/main/app/page.tsx');
   const icons = await readProjectFile('frontend/apps/main/components/icons.tsx');
-  const styles = await readProjectFile('frontend/apps/main/app/hero-logo.css');
+  const styles = await readProjectFile('frontend/apps/main/app/home.css');
   const credits = await readProjectFile('docs/hero-image-sources.md');
   const manifest = JSON.parse(await readProjectFile('frontend/apps/main/lib/hero-images.json'));
   const layout = await readProjectFile('frontend/apps/main/app/layout.tsx');

@@ -1,12 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "../components/site-link";
-import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, CompassIcon, BuildingIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon } from "../components/icons";
+import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, CompassIcon, BuildingIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon, CheckIcon } from "../components/icons";
 import { formatPublishedDate } from "../lib/dates";
-import { getLatestStories, getHomeBreakingStories, type LatestStory, type HomeBreakingStory, type PublicListResult } from "../lib/home-data";
-import "./hero-logo.css";
-import "./connection-panel.css";
-import "./home-client-refresh.css";
+import { getLatestStories, getHomeBreakingStories, getHomeBusinesses, getHomePlaces, getHomeEvents, type LatestStory, type HomeBreakingStory, type PublicListResult, type HomeBusiness, type HomePlace, type HomeEvent } from "../lib/home-data";
+import "./home.css";
 import CookieBanner from "../components/cookie-banner";
 import HeroCarousel from "../components/hero-carousel";
 import NewsImage from "../components/news-image";
@@ -17,10 +15,13 @@ import { BreakingBadge } from "../components/breaking-news";
 import { HomeSectionReveal } from "../components/home-sections";
 import SitePoll from "../components/site-poll";
 import HomeLivePill from "../components/home-live-pill";
+import EpePhoto from "../components/epe-photo";
 import { t, type SiteLanguage } from "../lib/i18n";
 import StructuredData from "../components/structured-data";
 import SponsorSlot, { AdvertiseCallout } from "../components/sponsor-slot";
 import { organizationSchema, websiteSchema } from "../lib/structured-data";
+import { businessHref, businessInitials } from "../lib/business-directory";
+import { PLAY_STORE_URL } from "../lib/app-store";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" }, languages: { en: "/", "x-default": "/" } },
@@ -34,11 +35,17 @@ const HOME_LANGUAGE: SiteLanguage = "en";
 // slot would keep showing the build-time line-up forever.
 export const revalidate = 60;
 
+/** Lead story + up to four in the rail + a row of more. */
+const FRONT_PAGE_STORIES = 8;
+
 export default function Home() {
   const renderedAt = Date.now();
-  // Start both reads together; neither blocks the static hero and discovery content.
-  const storiesPromise = getLatestStories(3);
+  // Start every read together; none of them blocks the static hero and discovery content.
+  const storiesPromise = getLatestStories(FRONT_PAGE_STORIES);
   const breakingPromise = getHomeBreakingStories(renderedAt);
+  const businessesPromise = getHomeBusinesses(3);
+  const placesPromise = getHomePlaces(4);
+  const eventsPromise = getHomeEvents(renderedAt, 3);
   const lang = HOME_LANGUAGE;
 
   return (
@@ -46,11 +53,13 @@ export default function Home() {
       <StructuredData data={[websiteSchema(), organizationSchema()]} />
       <section className="home-hero" aria-labelledby="home-title">
         <HeroCarousel>
-          <div className="home-hero__content ep-container">
-            <h1 id="home-title">{t(lang, "home.title.line1")}<br />{t(lang, "home.title.line2")}</h1>
+          <div className="home-hero__content">
+            <p className="home-hero__kicker">EPE LAWA · Epe Division, Lagos State</p>
+            <h1 id="home-title">{t(lang, "home.title.line1")}<br /><span className="home-hero__accent">{t(lang, "home.title.line2")}</span></h1>
             <p className="home-hero__lede">{t(lang, "home.lede")}</p>
             <div className="home-hero__actions">
               <Link href="/news" className="btn-primary">{t(lang, "home.cta.news")} <ArrowRightIcon size={17} aria-hidden="true" /></Link>
+              <Link href="/radio" className="home-hero__listen"><ListenShortcutIcon size={18} aria-hidden="true" /> Listen live</Link>
             </div>
           </div>
         </HeroCarousel>
@@ -58,8 +67,13 @@ export default function Home() {
 
       <Suspense fallback={null}><HomeBreaking storiesPromise={breakingPromise} renderedAt={renderedAt} /></Suspense>
 
+      <Suspense fallback={<HomeNewsSkeleton />}><HomeNews storiesPromise={storiesPromise} renderedAt={renderedAt} lang={lang} /></Suspense>
 
       <HomeSectionReveal><div className="ep-container home-discovery">
+        <div className="home-section-head">
+          <h2 id="explore-title">Explore EPE LAWA</h2>
+          <p>Everything the community has built, in one place.</p>
+        </div>
         {/* Shortcuts come first in the DOM as well as visually, so reading and tab order match what is seen. */}
         <nav className="home-shortcuts" aria-label="Explore EPE LAWA">
           {[
@@ -69,11 +83,15 @@ export default function Home() {
             { href: "/business-directory", label: t(lang, "home.shortcut.business"), Icon: BuildingIcon },
             { href: "/events", label: t(lang, "home.shortcut.events"), Icon: CalendarShortcutIcon },
             { href: "/forum", label: t(lang, "home.shortcut.forum"), Icon: MessageCircleIcon },
-          ].map(({ href, label, Icon }) => <Link href={href} key={href}><span aria-hidden="true"><Icon size={25} /></span><span>{label}</span></Link>)}
+          ].map(({ href, label, Icon }) => <Link href={href} key={href}><span aria-hidden="true"><Icon size={24} /></span><span>{label}</span></Link>)}
         </nav>
+      </div></HomeSectionReveal>
+
+      <HomeSectionReveal><div className="ep-container">
         <section className="home-radio" aria-labelledby="home-radio-title">
-          <span className="home-radio__icon" aria-hidden="true"><ListenShortcutIcon size={32} /></span>
-          <div>
+          <span className="home-radio__icon" aria-hidden="true"><ListenShortcutIcon size={30} /></span>
+          <div className="home-radio__copy">
+            <p className="home-kicker home-kicker--light">Listen now</p>
             <h2 id="home-radio-title">Live radio</h2>
             <p>{t(lang, "home.radio.subtitle")}</p>
             <ul className="home-radio__stations" aria-label="Stations on EPE LAWA Radio">
@@ -86,27 +104,75 @@ export default function Home() {
         </section>
       </div></HomeSectionReveal>
 
-      <Suspense fallback={<AdvertiseCallout />}><SponsorSlot /></Suspense>
+      <HomeSectionReveal><section className="home-itan" aria-labelledby="home-itan-title">
+        <div className="ep-container home-itan__inner">
+          <EpePhoto slug="07-epe-boy-building-a-canoe-jpg" sizes="(min-width: 961px) 560px, 100vw" className="home-itan__photo" />
+          <div className="home-itan__copy">
+            <p className="home-kicker">Ìtàn Ilú Mi · My Community History</p>
+            <h2 id="home-itan-title">The stories of our towns, kept by the people who know them.</h2>
+            <p>Histories, photographs and memories from across Epe Division, reviewed before they are published and credited to the people who share them.</p>
+            <div className="home-itan__actions">
+              <Link className="btn-primary" href="/itan-ilu-mi">Read Ìtàn Ilú Mi <ArrowRightIcon size={16} aria-hidden="true" /></Link>
+              <Link className="ui-text-link" href="/itan-ilu-mi#contribute">{t(lang, "home.community.shareHistory")} <ArrowRightIcon size={15} aria-hidden="true" /></Link>
+            </div>
+          </div>
+        </div>
+      </section></HomeSectionReveal>
 
-      <HomeSectionReveal><Suspense fallback={<HomeNewsSkeleton />}><HomeNews storiesPromise={storiesPromise} renderedAt={renderedAt} lang={lang} /></Suspense>
+      <HomeSectionReveal><Suspense fallback={null}><HomeBusinesses businessesPromise={businessesPromise} /></Suspense></HomeSectionReveal>
 
-      <section className="ep-container home-community connection-panel" aria-labelledby="community-title">
-        <div>
+      <div className="home-sponsor"><Suspense fallback={<AdvertiseCallout />}><SponsorSlot /></Suspense></div>
+
+      <HomeSectionReveal><Suspense fallback={null}><HomeOutAndAbout placesPromise={placesPromise} eventsPromise={eventsPromise} /></Suspense></HomeSectionReveal>
+
+      <HomeSectionReveal><section className="ep-container home-community connection-panel" aria-labelledby="community-title">
+        <div className="home-community__copy">
+          <p className="home-kicker">Community</p>
           <h2 id="community-title">{t(lang, "home.community.title1")}</h2>
           <p>{t(lang, "home.community.body")}</p>
+          <ul className="home-community__contribute" aria-label={t(lang, "home.community.contributeLabel")}>
+            <li><Link href="/itan-ilu-mi#contribute">{t(lang, "home.community.shareHistory")} <ArrowRightIcon size={15} aria-hidden="true" /></Link></li>
+            <li><Link href="/business-directory/submit">{t(lang, "home.community.listBusiness")} <ArrowRightIcon size={15} aria-hidden="true" /></Link></li>
+            <li><Link href="/events">Add an event <ArrowRightIcon size={15} aria-hidden="true" /></Link></li>
+          </ul>
         </div>
         <div className="home-community__actions">
+          <span className="connection-panel__icon" aria-hidden="true"><UsersIcon size={40} /></span>
           <Link className="btn-primary" href="/auth">{t(lang, "home.community.cta")} <ArrowUpRightIcon size={16} aria-hidden="true" /></Link>
           <Link className="ui-text-link" href="/guidelines">{t(lang, "home.community.guidelines")}</Link>
         </div>
-        <ul className="home-community__contribute" aria-label={t(lang, "home.community.contributeLabel")}>
-          <li><Link href="/itan-ilu-mi#contribute">{t(lang, "home.community.shareHistory")} <ArrowRightIcon size={15} aria-hidden="true" /></Link></li>
-          <li><Link href="/business-directory/submit">{t(lang, "home.community.listBusiness")} <ArrowRightIcon size={15} aria-hidden="true" /></Link></li>
-        </ul>
-        <span className="connection-panel__icon" aria-hidden="true"><UsersIcon size={96} /></span>
       </section></HomeSectionReveal>
       {/* SitePoll renders its own .home-poll wrapper only when an active poll exists, so no empty band is left above the footer. */}
       <Suspense fallback={null}><SitePoll /></Suspense>
+
+      <section className="home-app" aria-labelledby="home-app-title">
+        <div className="ep-container home-app__inner">
+          <div className="home-app__copy">
+            <p className="home-kicker home-kicker--light">The EPE LAWA app</p>
+            <h2 id="home-app-title">Epe Division in your pocket.</h2>
+            <ul className="home-app__features">
+              {["Chats and community groups, end-to-end encrypted", "Live radio that keeps playing in the background", "Breaking-news alerts you choose", "The map, businesses and events, offline-friendly"].map((item) => <li key={item}><CheckIcon size={16} aria-hidden="true" /> {item}</li>)}
+            </ul>
+            <div className="home-app__actions">
+              <a className="home-app__store" href={PLAY_STORE_URL} rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l9.2-9.7-9.2-9.7Zm10.6 8.3 2.7-2.8L6.6 1.4l8.6 9.2Zm0 2.8-8.6 9.2 11.3-6.4-2.7-2.8Zm5.6-3.2-2.4-1.4-3 3.2 3 3.2 2.4-1.4c.9-.5.9-1.9 0-3.6Z" /></svg><span><small>Get it on</small> Google Play</span></a>
+              <Link className="ui-text-link home-app__more" href="/get-the-app">iPhone and more <ArrowRightIcon size={15} aria-hidden="true" /></Link>
+            </div>
+          </div>
+          <EpePhoto slug="43-epe-water-transportation-in-epe-town" sizes="(min-width: 961px) 480px, 100vw" className="home-app__photo" />
+        </div>
+      </section>
+
+      <section className="ep-container home-trust" aria-labelledby="home-trust-title">
+        <h2 id="home-trust-title" className="home-trust__title">Made in Epe, for Epe.</h2>
+        <p>EPE LAWA brings together local news, community history, the Village Square, maps, businesses, tourism, radio and Who is Who for Epe Division. Listings and stories appear when they are approved; we correct mistakes openly.</p>
+        <ul className="home-trust__links">
+          <li><Link href="/about">About EPE LAWA</Link></li>
+          <li><Link href="/editorial-policy">Editorial policy</Link></li>
+          <li><Link href="/corrections">Corrections</Link></li>
+          <li><Link href="/contact">Contact the newsroom</Link></li>
+          <li><Link href="/advertise">Advertise</Link></li>
+        </ul>
+      </section>
       <CookieBanner />
     </div>
   );
@@ -118,50 +184,93 @@ async function HomeBreaking({ storiesPromise, renderedAt }: { storiesPromise: Pr
 }
 
 function HomeNewsSkeleton() {
-  return <section className="ep-container home-news" aria-label="Latest news" aria-busy="true" role="status">
-    <div className="home-news__heading"><h2>Latest News</h2></div>
+  return <section className="ep-container home-news" aria-label="Top stories" aria-busy="true" role="status">
+    <div className="home-section-head"><h2>Top stories</h2></div>
     <span className="sr-only">Loading latest news</span>
     <div className="home-news-skeleton" aria-hidden="true">
-      {[0, 1, 2].map((item) => <div className="home-news-skeleton__card" key={item}><div className="home-news-skeleton__image" /><div className="home-news-skeleton__copy"><span /><span /><span /></div></div>)}
+      <div className="home-news-skeleton__lead"><div className="home-news-skeleton__image" /><div className="home-news-skeleton__copy"><span /><span /><span /></div></div>
+      <div className="home-news-skeleton__rail">{[0, 1, 2].map((item) => <div className="home-news-skeleton__row" key={item}><div className="home-news-skeleton__thumb" /><div className="home-news-skeleton__copy"><span /><span /></div></div>)}</div>
     </div>
   </section>;
 }
 
+function StoryMeta({ story, renderedAt }: { story: LatestStory; renderedAt: number }) {
+  return <span className="home-story-meta">
+    <span className="home-story-kicker">{story.category ?? "Epe Division"}</span>
+    {story.breakingUntil ? <BreakingBadge until={story.breakingUntil} initialTime={renderedAt} /> : null}
+    {story.publishedAt ? <><span aria-hidden="true">·</span><time dateTime={story.publishedAt}>{formatPublishedDate(story.publishedAt)}</time></> : null}
+  </span>;
+}
+
 async function HomeNews({ storiesPromise, renderedAt, lang }: { storiesPromise: Promise<PublicListResult<LatestStory>>; renderedAt: number; lang: SiteLanguage }) {
   const stories = await storiesPromise;
-  const topStories = stories.items.slice(0, 3);
+  const [lead, ...others] = stories.items;
+  const rail = others.slice(0, 4);
+  const more = others.slice(4, 7);
   return (
       <section className="ep-container home-news" aria-labelledby="latest-title">
-        <div className="home-news__heading">
-          <div><h2 id="latest-title">{t(lang, "home.news.title")}</h2><HomeLivePill since={renderedAt} label="story" /></div>
+        <div className="home-section-head home-news__heading">
+          <div><h2 id="latest-title">Top stories</h2><HomeLivePill since={renderedAt} label="story" /></div>
           <Link className="ui-text-link" href="/news">{t(lang, "home.news.viewAll")} <ArrowRightIcon size={17} aria-hidden="true" /></Link>
         </div>
-        {stories.state === "ok" && topStories.length > 0 ? (
-          <ul className={`home-story-list home-story-list--${topStories.length}`}>
-            {topStories.map((story, index) => {
-              const storyHref = `/news/${story.slug}`;
-              return (
-                <li key={story.slug} className={index === 0 ? "home-story-item home-story-item--lead" : "home-story-item home-story-item--support"}>
-                  <article className="home-story-card">
-                    <figure className="home-story-cover">
-                      <Link className="home-story-cover-link" href={storyHref} aria-label={`Read story: ${story.title}`}>
-                        <NewsImage className="home-story-image" src={story.cover?.src} alt={story.cover?.alt ?? "EPE LAWA logo"} loading="lazy" />
-                      </Link>
-                      {null}
-                    </figure>
-                    <div className="home-story-copy">
-                      <span className="home-story-meta"><span>Epe Division</span>{story.breakingUntil ? <BreakingBadge until={story.breakingUntil} initialTime={renderedAt} /> : null}{story.publishedAt ? <><span aria-hidden="true">·</span><time dateTime={story.publishedAt}>{formatPublishedDate(story.publishedAt)}</time></> : null}</span>
-                      <h3><Link href={storyHref}>{story.title}</Link></h3>
-                      {story.summary ? <p className="home-story-summary">{story.summary}</p> : null}
-                      {story.engagement ? <StoryStats className="home-story-engagement" stats={story.engagement} labels={{ read: t(lang, "home.engagement.read"), views: t(lang, "home.engagement.views"), comments: t(lang, "home.engagement.comments") }} /> : null}
-                      <p className="home-story-byline">{story.authorName ? <ArticleByline name={story.authorName} /> : t(lang, "home.byline.unavailable")}</p>
-                      <Link className="home-story-read" href={storyHref} aria-label={`${t(lang, "home.story.read")}: ${story.title}`}>{t(lang, "home.story.read")} <ArrowUpRightIcon size={16} aria-hidden="true" /></Link>
-                    </div>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
+        {stories.state === "ok" && lead ? (
+          <div className={`home-front${rail.length ? "" : " home-front--solo"}`}>
+            <ul className={`home-story-list home-story-list--${Math.min(1 + rail.length, 3)}`}>
+              {[lead, ...rail].map((story, index) => {
+                const storyHref = `/news/${story.slug}`;
+                return (
+                  <li key={story.slug} className={index === 0 ? "home-story-item home-story-item--lead" : "home-story-item home-story-item--support"}>
+                    <article className="home-story-card">
+                      <figure className="home-story-cover">
+                        <Link className="home-story-cover-link" href={storyHref} aria-label={`Read story: ${story.title}`} tabIndex={-1}>
+                          <NewsImage className="home-story-image" src={story.cover?.src} alt={story.cover?.alt ?? "EPE LAWA logo"} loading={index === 0 ? "eager" : "lazy"} />
+                        </Link>
+                      </figure>
+                      <div className="home-story-copy">
+                        <StoryMeta story={story} renderedAt={renderedAt} />
+                        {index === 0 ? <h3 className="home-story-headline"><Link href={storyHref}>{story.title}</Link></h3> : <h3><Link href={storyHref}>{story.title}</Link></h3>}
+                        {story.summary && index === 0 ? <p className="home-story-summary">{story.summary}</p> : null}
+                        {index === 0 ? <>
+                          <div className="home-story-foot">
+                            <p className="home-story-byline">{story.authorName ? <ArticleByline name={story.authorName} /> : t(lang, "home.byline.unavailable")}</p>
+                            {story.engagement ? <StoryStats className="home-story-engagement" stats={story.engagement} labels={{ read: t(lang, "home.engagement.read"), views: t(lang, "home.engagement.views"), comments: t(lang, "home.engagement.comments") }} /> : null}
+                          </div>
+                          <Link className="home-story-read" href={storyHref} aria-label={`${t(lang, "home.story.read")}: ${story.title}`}>{t(lang, "home.story.read")} <ArrowUpRightIcon size={16} aria-hidden="true" /></Link>
+                        </> : null}
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+            {rail.length === 0 ? (
+              <aside className="home-front__aside" aria-label="While you are here">
+                <Link className="home-front__card home-front__card--radio" href="/radio">
+                  <span className="home-kicker home-kicker--light">Listen now</span>
+                  <strong>EPE LAWA Radio</strong>
+                  <span>Radio Lagos, Guts FM and Eagle FM, live in your browser.</span>
+                  <span className="home-front__go">Open the player <ArrowRightIcon size={15} aria-hidden="true" /></span>
+                </Link>
+                <Link className="home-front__card" href="/itan-ilu-mi">
+                  <span className="home-kicker">Ìtàn Ilú Mi</span>
+                  <strong>Community history</strong>
+                  <span>Memories, records and photographs from the towns of Epe Division.</span>
+                  <span className="home-front__go">Read the histories <ArrowRightIcon size={15} aria-hidden="true" /></span>
+                </Link>
+                <Link className="home-front__card" href="/news">
+                  <span className="home-kicker">Newsroom</span>
+                  <strong>All the latest reporting</strong>
+                  <span>Every published story, newest first, with search and categories.</span>
+                  <span className="home-front__go">{t(lang, "home.news.viewAll")} <ArrowRightIcon size={15} aria-hidden="true" /></span>
+                </Link>
+              </aside>
+            ) : null}
+            {more.length > 0 ? (
+              <ul className="home-more-list" aria-label="More news">
+                {more.map((story) => <li key={story.slug}><StoryMeta story={story} renderedAt={renderedAt} /><Link href={`/news/${story.slug}`}>{story.title}</Link></li>)}
+              </ul>
+            ) : null}
+          </div>
         ) : (
           <div className={`home-story-state${stories.state === "error" ? " home-story-state--error" : ""}`} role={stories.state === "error" ? "status" : undefined}>
             <h3>{stories.state === "ok" ? t(lang, "home.empty.title") : "The newsroom is unavailable right now"}</h3>
@@ -170,5 +279,91 @@ async function HomeNews({ storiesPromise, renderedAt, lang }: { storiesPromise: 
           </div>
         )}
       </section>
+  );
+}
+
+async function HomeBusinesses({ businessesPromise }: { businessesPromise: Promise<HomeBusiness[]> }) {
+  const businesses = await businessesPromise;
+  return (
+    <section className="ep-container home-band" aria-labelledby="home-business-title">
+      <div className="home-section-head">
+        <div><p className="home-kicker">Business directory</p><h2 id="home-business-title">Local businesses</h2></div>
+        <Link className="ui-text-link" href="/business-directory">Browse the directory <ArrowRightIcon size={16} aria-hidden="true" /></Link>
+      </div>
+      <ul className="home-business-list">
+        {businesses.map((business) => (
+          <li key={business.slug}>
+            <Link className="home-business" href={businessHref(business.slug)}>
+              <span className="home-business__mark" aria-hidden="true">{businessInitials(business.name)}</span>
+              <span className="home-business__copy">
+                <strong>{business.name}</strong>
+                <span>{[business.category, business.area].filter(Boolean).join(" · ") || "Local business"}</span>
+              </span>
+              {business.verified ? <span className="home-business__verified"><CheckIcon size={13} aria-hidden="true" /> Verified</span> : null}
+            </Link>
+          </li>
+        ))}
+        <li>
+          <Link className="home-business home-business--add" href="/business-directory/submit">
+            <span className="home-business__mark" aria-hidden="true">+</span>
+            <span className="home-business__copy"><strong>List your business</strong><span>Free for businesses in Epe Division.</span></span>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+const EVENT_DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric" });
+const EVENT_MONTH = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", month: "short" });
+const EVENT_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true });
+
+async function HomeOutAndAbout({ placesPromise, eventsPromise }: { placesPromise: Promise<HomePlace[]>; eventsPromise: Promise<HomeEvent[]> }) {
+  const [places, events] = await Promise.all([placesPromise, eventsPromise]);
+  return (
+    <section className="ep-container home-band home-outabout" aria-label="Places and events">
+      <div className="home-places">
+        <div className="home-section-head">
+          <div><p className="home-kicker">Tourism</p><h2 id="home-places-title">Places to visit</h2></div>
+          <Link className="ui-text-link" href="/tourism">All places <ArrowRightIcon size={16} aria-hidden="true" /></Link>
+        </div>
+        {places.length ? (
+          <ul className="home-place-list" aria-labelledby="home-places-title">
+            {places.map((place) => (
+              <li key={place.slug}>
+                <Link className="home-place" href={`/tourism/${encodeURIComponent(place.slug)}`}>
+                  <span className="home-place__pin" aria-hidden="true"><MapPinIcon size={18} /></span>
+                  <span className="home-place__copy"><strong>{place.name}</strong>{place.summary ? <span>{place.summary}</span> : null}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="home-quiet">Approved places will appear here. <Link href="/tourism#contribute-title">Suggest a place</Link>.</p>}
+      </div>
+      <div className="home-events">
+        <div className="home-section-head">
+          <div><p className="home-kicker">What&rsquo;s on</p><h2 id="home-events-title">Upcoming events</h2></div>
+          <Link className="ui-text-link" href="/events">Calendar <ArrowRightIcon size={16} aria-hidden="true" /></Link>
+        </div>
+        {events.length ? (
+          <ul className="home-event-list" aria-labelledby="home-events-title">
+            {events.map((event) => (
+              <li key={event.slug}>
+                <Link className="home-event" href={`/events#event-${encodeURIComponent(event.slug)}`}>
+                  <time className="home-event__date" dateTime={event.startsAt}><span>{EVENT_MONTH.format(new Date(event.startsAt))}</span><strong>{EVENT_DAY.format(new Date(event.startsAt))}</strong></time>
+                  <span className="home-event__copy"><strong>{event.title}</strong><span>{[EVENT_TIME.format(new Date(event.startsAt)), event.venue].filter(Boolean).join(" · ")}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="home-empty-card">
+            <span className="home-empty-card__icon" aria-hidden="true"><CalendarShortcutIcon size={22} /></span>
+            <p><strong>Nothing on the calendar yet.</strong> Planning a community event, service or celebration in Epe Division?</p>
+            <Link className="ui-text-link" href="/events">Add your event <ArrowRightIcon size={15} aria-hidden="true" /></Link>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ import { DIRECTORY_PAGE_SIZE, SUMMARY_COLUMNS, directoryHref, parseDirectoryQuer
 import { buildOrIlikeContains } from "../../lib/postgrest-search";
 import SponsorSlot, { AdvertiseCallout } from "../../components/sponsor-slot";
 import { DiscoverTabs, MapAiBanner } from "../../components/discover/discover-tabs";
+import OpenNowFilter from "../../components/business/open-now-filter";
 import styles from "./directory.module.css";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -172,7 +173,9 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
             <Link className="btn-secondary" href="/business-directory/submit">List your business</Link>
           </div>
         </div> : <>
-          <ul className={styles.grid}>{data.businesses.map((b) => <li key={b.id}><BusinessCard business={b} featured={data.featuredIds.has(b.id)} /></li>)}</ul>
+          <div className={styles.listTools}><OpenNowFilter targetId="directory-results" /></div>
+          <ul className={styles.grid} id="directory-results">{data.businesses.map((b) => <li key={b.id}><BusinessCard business={b} featured={data.featuredIds.has(b.id)} /></li>)}</ul>
+          <p className="open-now-empty" role="status">No business on this page is open right now. Turn off &ldquo;Open now only&rdquo; to see them all.</p>
           {query.page > 1 || hasNext ? <nav className={styles.pagination} aria-label="Business directory pages">
             {query.page > 1 ? <Link href={directoryHref({ ...query, page: query.page - 1 })} rel="prev">← Previous</Link> : <span />}
             <span>Page {query.page}{totalPages ? ` of ${totalPages}` : ""}</span>

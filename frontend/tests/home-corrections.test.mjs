@@ -20,7 +20,7 @@ test('public placements and the incomplete language switch are not mounted', asy
 
 test('hero rotation has no pause button and retains motion safeguards', async () => {
   const carousel = await read('frontend/apps/main/components/hero-carousel.tsx');
-  const css = await read('frontend/apps/main/app/hero-logo.css');
+  const css = await read('frontend/apps/main/app/home.css');
   assert.doesNotMatch(carousel, /Pause photos|Play photos|home-hero__rotation|setPaused/);
   assert.doesNotMatch(css, /home-hero__rotation/);
   assert.match(carousel, /ROTATION_DELAY_MS/);

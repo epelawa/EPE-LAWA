@@ -46,7 +46,7 @@ export default async function CareersPage() {
 
   return (
     <PageFrame className="ui-stack">
-      <PageIntro
+      <PageIntro kicker="Careers"
         title="Careers at EPE LAWA"
         description="Available job listings"
         meta={<span>Apply directly — no account needed</span>}

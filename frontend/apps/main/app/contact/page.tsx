@@ -12,10 +12,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function ContactPage() {
-  if (process.env.ENQUIRY_INTAKE_ENABLED === "true") return <PageFrame className="ui-stack"><PageIntro title="Contact EPE LAWA" description="Send the team a message or report a correction." /><Panel className="ui-stack"><h2>General enquiry</h2><EnquiryForm kind="contact" /></Panel><Panel className="ui-stack"><h2>Request a correction</h2><EnquiryForm kind="correction" /></Panel><Panel className="ui-stack"><h2>Email the team</h2><p>Prefer email? <a className="ui-text-link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p></Panel></PageFrame>;
+  if (process.env.ENQUIRY_INTAKE_ENABLED === "true") return <PageFrame className="ui-stack"><PageIntro kicker="Contact" title="Contact EPE LAWA" description="Send the team a message or report a correction." /><Panel className="ui-stack"><h2>General enquiry</h2><EnquiryForm kind="contact" /></Panel><Panel className="ui-stack"><h2>Request a correction</h2><EnquiryForm kind="correction" /></Panel><Panel className="ui-stack"><h2>Email the team</h2><p>Prefer email? <a className="ui-text-link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p></Panel></PageFrame>;
   return (
     <PageFrame className="ui-stack">
-      <PageIntro
+      <PageIntro kicker="Contact"
         title="Contact EPE LAWA"
         description="Open a support ticket and follow the whole conversation from one private link, or email the team."
         meta={<StatusBadge tone="success">Support tickets open</StatusBadge>}

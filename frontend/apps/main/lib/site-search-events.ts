@@ -12,6 +12,15 @@ export function openSiteSearch(query?: string) {
  * The navigation drawer keeps role="dialog" while closed, so it is checked by
  * its open flag rather than by role.
  */
+/**
+ * Website redesign (declutter): at most one prompt on screen. The order is cookie notice, then the
+ * open-in-app bar, then the push prompt; each later prompt waits while an earlier one is showing.
+ */
+export function anotherPromptIsShowing(): boolean {
+  if (typeof document === "undefined") return false;
+  return Boolean(document.querySelector(".storage-notice, [data-open-in-app]"));
+}
+
 export function anotherDialogIsOpen(): boolean {
   if (typeof document === "undefined") return false;
   return Boolean(document.querySelector([

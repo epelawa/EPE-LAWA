@@ -58,7 +58,7 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
   }
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="Historical Sites &amp; Tourism" description="A guide to Epe destinations, built from verified sources. Visitor and location details appear only when checked by our editorial team." />
+    <PageIntro kicker="Tourism" title="Historical Sites &amp; Tourism" description="A guide to Epe destinations, built from verified sources. Visitor and location details appear only when checked by our editorial team." />
     <Notice tone="neutral">We do not guess opening hours, prices, access conditions or locations. Confirm current arrangements with the destination before travelling.</Notice>
 
     <section className="ui-stack-sm" aria-labelledby="tourism-photo-references">

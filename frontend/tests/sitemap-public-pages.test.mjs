@@ -15,7 +15,7 @@ test("robots policy is crawler-neutral, excludes private admin paths, and advert
   assert.match(robotsSource, /userAgent:\s*"\*"/);
   assert.match(robotsSource, /allow:\s*"\/"/);
   assert.match(robotsSource, /disallow:\s*\["\/admin", "\/api\/", "\/login", "\/auth", "\/dashboard"\]/);
-  assert.match(robotsSource, /sitemap:\s*absoluteUrl\("\/sitemap\.xml"\)/);
+  assert.match(robotsSource, /sitemap:\s*\[absoluteUrl\("\/sitemap\.xml"\), absoluteUrl\("\/news-sitemap\.xml"\)\]/);
 });
 
 test("public detail sitemap entries encode each slug as one URL segment and retain valid publication dates", () => {
@@ -40,4 +40,13 @@ test("dynamic sitemap sources are publicly published data, not member or staff s
   assert.match(sitemapSource, /\.not\("published_at", "is", null\)/);
   assert.match(sitemapSource, /\.limit\(MAX_PUBLIC_DETAIL_URLS_PER_SECTION\)/);
   assert.doesNotMatch(sitemapSource, /from\("(?:tourism_submissions|people_corrections|business_claims)"\)/);
+});
+
+test("Google News sitemap lists only recent published stories with the news namespace", async () => {
+  const route = await readFile(new URL("../apps/main/app/news-sitemap.xml/route.ts", import.meta.url), "utf8");
+  assert.match(route, /from\("published_articles"\)/);
+  assert.match(route, /48 \* 3_600_000/);
+  assert.match(route, /xmlns:news="http:\/\/www\.google\.com\/schemas\/sitemap-news\/0\.9"/);
+  assert.match(route, /<news:name>EPE LAWA<\/news:name>/);
+  assert.match(route, /if \(!isIndexingAllowed\(\)\) return new Response\("Not found", \{ status: 404 \}\)/);
 });

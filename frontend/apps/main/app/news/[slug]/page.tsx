@@ -235,6 +235,19 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           <ArticleShareActions title={article.title} imageUrl={imageUrl} url={articleUrl} shareText={shareText} coverPath={imageUrl ? `${newsArticlePath(article.slug)}/cover` : null} showCopyButton={false} className={a.shareGroup} shareButtonClassName={a.pill} feedbackClassName={a.shareFeedback} fallbackClassName={a.shareFallback} />
         </div>
 
+        <aside className={`${a.authorBox} ${a.column}`} aria-label="About the author">
+          <span className={a.authorMark} aria-hidden="true">{authorInitials}</span>
+          <div>
+            <p className={a.authorName}>{article.author_name}</p>
+            <p className={a.authorNote}>Reporting for EPE LAWA, the voice of Epe Division. Every story follows our editorial policy and is corrected openly when we get something wrong.</p>
+            <p className={a.authorLinks}>
+              {article.author_slug ? <Link href={`/news/author/${encodeURIComponent(article.author_slug)}`}>More from this author</Link> : null}
+              <Link href="/editorial-policy">Editorial policy</Link>
+              <Link href="/corrections">Corrections</Link>
+            </p>
+          </div>
+        </aside>
+
         <div className={`${a.extras} ${a.column}`}>
           <CorrectionForm articleId={article.id} articleTitle={article.title} />
           <details><summary>Save this story for offline reading</summary><OfflineArticleDownload article={{ slug: article.slug, title: article.title, summary: article.summary, publishedAt: article.published_at, author: article.author_name, category: article.category_label, sourceUrl: articleUrl }} /></details>

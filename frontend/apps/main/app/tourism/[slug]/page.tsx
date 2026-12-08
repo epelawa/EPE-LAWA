@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import StructuredData from "../../../components/structured-data";
+import { breadcrumbSchema, touristAttractionSchema } from "../../../lib/structured-data";
 import Link from "../../../components/site-link";
 import { notFound } from "next/navigation";
 import { failCachedRender } from "../../../lib/cached-render";
@@ -49,9 +51,10 @@ export default async function TourismDetail({ params }: { params: Promise<{ slug
     related = (data ?? []) as RelatedDestination[];
   } catch { related = []; }
   return <PageFrame className="ui-stack">
+    <StructuredData data={[touristAttractionSchema(item), breadcrumbSchema([{ name: "Historical Sites & Tourism", path: "/tourism" }, { name: item.name, path: `/tourism/${encodeURIComponent(item.slug)}` }])]} />
     <nav aria-label="Breadcrumb" className="ui-meta"><Link className="ui-back-link" href="/tourism">Historical Sites &amp; Tourism</Link><span aria-hidden="true">/</span><span aria-current="page">{item.name}</span></nav>
     <article className="ui-stack">
-      <PageIntro title={item.name} description={item.location_label ?? undefined} />
+      <PageIntro kicker="Tourism" title={item.name} description={item.location_label ?? undefined} />
       {item.media_url ? <figure className="ui-cover"><img src={item.media_url} alt={`Approved image of ${item.name}`} loading="lazy" /><figcaption className="ui-meta">Media used under documented rights clearance.</figcaption></figure> : null}
       <div className="ui-split">
         <div className="ui-stack">
