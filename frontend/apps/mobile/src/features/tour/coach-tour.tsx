@@ -7,7 +7,8 @@
  * picture (a hand scrolling, swiping and tapping) in the middle of the screen.
  *
  * CoachTour also starts the app tour once ever: on Home, after the splash,
- * after the first-launch notifications popup and never over the update popup.
+ * after the first-launch notifications popup and never over the update popup
+ * or What's New.
  */
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -21,6 +22,7 @@ import { useReduceMotion } from "../../lib/motion";
 import { useNotificationStore } from "../notifications/store";
 import { useNavChrome } from "../navigation/nav-layout";
 import { useAppUpdate } from "../app-update/store";
+import { useLaunch } from "../../lib/launch";
 import { arrowLeft, bubblePlacement, stepOrder, TOURS, usableRect, type Rect, type TourPreview, type TourTarget } from "./steps";
 import { TourPreviewView } from "./previews";
 import { hasTarget, measureTarget, useTour } from "./store";
@@ -42,20 +44,21 @@ function useAutoStart() {
   const active = useTour((s) => s.active);
   const notifications = useNotificationStore((s) => s.loaded && s.asked && !s.modalVisible);
   const updateShowing = useAppUpdate((s) => s.decision.kind !== "none");
+  const whatsNewOpen = useLaunch((l) => l.whatsNewOpen);
 
   useEffect(() => {
     void useTour.getState().load();
   }, []);
 
   useEffect(() => {
-    if (!loaded || active || !onHome || !notifications || updateShowing) return;
+    if (!loaded || active || !onHome || !notifications || updateShowing || whatsNewOpen) return;
     const timer = setTimeout(() => {
       if (!hasTarget("nav.pill") && !hasTarget("nav.rail")) return;
       useNavChrome.getState().setScrollHidden(false);
       useTour.getState().start("app");
     }, START_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [loaded, active, onHome, notifications, updateShowing]);
+  }, [loaded, active, onHome, notifications, updateShowing, whatsNewOpen]);
 }
 
 export function CoachTour() {
