@@ -87,15 +87,25 @@ test("the auth store applies the inactivity rule before restoring a session", ()
   assert.match(auth, /watchActivity\(\);/);
 });
 
-test("Google sign-in is native on Android first, then falls back to the secure browser tab with a full callback", () => {
+test("Google sign-in on Android is the native sheet only, never a browser (turn 115)", () => {
   const google = mobile("src/features/auth/google.ts");
   assert.match(google, /signInWithIdToken\(\{ provider: "google", token: idToken \}\)/);
-  assert.match(google, /Platform\.OS === "android" \? \(require\("@react-native-google-signin\/google-signin"\)/);
+  assert.match(google, /const wanted = Platform\.OS === "android" \|\| \(Platform\.OS === "ios" && Boolean\(GOOGLE_IOS_CLIENT_ID\)\);/);
   assert.match(google, /if \(native === "signed_in" \|\| native === "cancelled"\) return native;/);
   assert.match(google, /code === "10" \|\| code === "DEVELOPER_ERROR"/);
-  // Setup problems, a refused token or a missing module never strand the person: the browser flow finishes it.
-  assert.ok(google.indexOf('if (native === "signed_in" || native === "cancelled") return native;') < google.indexOf("return signInWithGoogleInBrowser();"));
-  assert.doesNotMatch(google, /if \(Platform\.OS === "android"\) \{\s+throw new AppError/);
+  // Every Android failure becomes a plain message; the browser is reachable only on iOS without a native client.
+  assert.match(google, /if \(Platform\.OS === "android" \|\| native !== "unavailable"\) \{\s*throw new AppError/);
+  assert.ok(google.indexOf('if (Platform.OS === "android" || native !== "unavailable")') < google.indexOf("return signInWithGoogleInBrowser();"));
+  // The token is issued for the web client of the Firebase project that holds the Android client.
+  const services = JSON.parse(mobile("google-services.json"));
+  const firebaseWeb = services.client[0].oauth_client.find((client) => client.client_type === 3).client_id;
+  assert.ok(google.includes(`"${firebaseWeb}"`), "native server client = google-services.json web client");
+  assert.match(google, /webClientId: GOOGLE_NATIVE_SERVER_CLIENT_ID,/);
+  assert.match(google, /lastGoogleFailure = \{ result, code, at: Date\.now\(\) \}/);
+  assert.doesNotMatch(google.match(/GOOGLE_FAILURE_COPY[\s\S]*?\};/)[0], /DEVELOPER_ERROR|SHA|OAuth|client/i, "no technical words for members");
+  // The installed build's signing fingerprint is readable on the phone (Account → long press the version).
+  assert.match(mobile("modules/epe-traffic/android/src/main/java/expo/modules/epetraffic/EpeTrafficModule.kt"), /MessageDigest\.getInstance\("SHA-1"\)/);
+  assert.match(mobile("app/account.tsx"), /onLongPress=\{\(\) => void showSignature\(\)\}/);
   assert.match(google, /redirectTo: GOOGLE_REDIRECT, skipBrowserRedirect: true/);
   assert.match(google, /GOOGLE_REDIRECT = "epelawa:\/\/auth\/callback"/);
   assert.match(mobile("app/auth/callback.tsx"), /completeGoogleRedirect/);

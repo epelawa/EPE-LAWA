@@ -24,7 +24,7 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | Upload key | ❌ **Yours to create** with `eas credentials` (section 2). None is stored in the repo or workspace |
 | Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
 | Live on Home, past-show downloads, Data usage + Data Saver, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
-| Android native Google sign-in | ⚠️ Native flow is implemented; this Firebase config has only the web OAuth client. Add upload-key and Play App Signing SHA-1 Android OAuth clients, refresh `google-services.json`, then install a new preview build (§§2, 16) |
+| Android native Google sign-in | ⚠️ Native sheet only (no browser). Owner: add the Firebase web client to Supabase → Google → Client IDs and make sure every signing SHA-1 is on the Firebase Android app (§16). |
 | Push notifications on Android (FCM V1) | ✅ FCM V1 key uploaded to EAS (you, Nov 2026). Confirm with a test push on the first build (section 10) |
 | Website Firebase web-push vars, Cloudflare Stream, R2 direct uploads | ✅ Set in Vercel by you (Nov 2026): Firebase web config, Stream subdomain/token, R2 CORS + `R2_DIRECT_UPLOADS=1` (section 11) |
 | Secret rotation | ✅ Done by you (Nov 2026). Repository secret scan: clean (section 11.1) |
@@ -369,11 +369,12 @@ Kept for reference, in case a key is ever shared again:
 
 ## 16. Google sign-in and sessions
 
-- Android: **native Google account sheet** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. Android never falls back to a website login.
-- Current blocker: the committed `google-services.json` has only the web client (`client_type: 3`), not an Android OAuth client. Add the upload-key SHA-1 and (after enrolling in Play App Signing) the Play App Signing SHA-1 as in §2, create/confirm the Android OAuth clients for package `com.epelawa.mobile`, and refresh the Firebase config file.
-- The app config now registers the package’s Expo config plugin so Android Google Services Gradle configuration is applied. After credentials are set, a **new preview APK** is needed to verify the Android sheet end to end; no build is started automatically.
-- On Android, Google configuration failures now explain that OAuth setup is incomplete rather than incorrectly saying the native feature is absent from the build. Use email sign-in until the OAuth setup and preview APK are ready.
-- iOS / Expo Go: the secure browser tab (PKCE), as before.
+- Android: **native Google account sheet only** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. **No browser, ever** (owner, turn 115): if the sheet cannot finish, the member sees a plain message and can use email.
+- **Why it kept opening the browser (found 2026-11-26):** Google completes the native sheet only when the Android OAuth client (package + SHA-1) is in the **same Google Cloud project** as the web client the app asks a token for. The app asked for the website's client (`471449644624-e046…`, project 471449644624), but the fingerprints were added in **Firebase project `epelawa2026` (751874381073)**, so Google answered DEVELOPER_ERROR and the app fell back to the browser. A package + SHA-1 pair can be registered in only one project, so the app now asks for the **Firebase project's web client** `751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com` (the `client_type: 3` entry in `google-services.json`).
+- **Owner step (required, 1 minute):** Supabase → **Authentication → Sign In / Providers → Google → Client IDs**: keep `471449644624-e046658u384c0qjmo5qd1uc6rpibu60t.apps.googleusercontent.com` first and add `,751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com` after it, then Save. Without it Supabase refuses the token ("Google confirmed your account but EPE LAWA could not finish signing you in").
+- **Fingerprints:** in Firebase → Project settings → Android app `com.epelawa.mobile`, add the SHA-1 of **every key that signs a copy people install**: the EAS keystore (APKs downloaded from Expo) and, once on Play, the **Play App Signing** key. The installed app shows its own fingerprint: **Account → long-press the version line at the bottom** (needs the next build). If it is not in Firebase, add it; it takes effect within minutes, no new build needed.
+- Needs the next app build (1.0.1) for the new client ID and the fingerprint screen.
+- iOS: the native sheet once an iOS OAuth client is set (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, phase F); until then Apple's in-app sign-in sheet (PKCE). Expo Go cannot use Google sign-in.
 - Sessions: members stay signed in until **7 days without opening the app** (same rule as the website's member session). Each launch renews it.
   Signing out because of inactivity only affects that phone.
 

@@ -24,7 +24,10 @@ import { TEXT_SCALES, textScaleLabel, useLibrary } from "../src/features/library
 import { APP_VERSION, siteLink } from "../src/lib/config";
 import { openInApp } from "../src/lib/browser";
 import { haptic } from "../src/lib/haptics";
-import { confirmDialog, showToast } from "../src/components/ui/dialog";
+import { confirmDialog, showDialog, showToast } from "../src/components/ui/dialog";
+import * as Clipboard from "expo-clipboard";
+import { appSigningSha1 } from "../modules/epe-traffic";
+import { lastGoogleFailure } from "../src/features/auth/google";
 import { openShare } from "../src/components/ui/share-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePrefs } from "../src/features/library/prefs";
@@ -213,6 +216,23 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
   };
 
   const installedVersion = currentAppVersion() ?? APP_VERSION;
+  // Google sign-in works only when this exact fingerprint is registered for com.epelawa.mobile.
+  const showSignature = async () => {
+    const sha1 = appSigningSha1();
+    const failure = lastGoogleFailure ? `\n\nLast Google sign-in problem: ${lastGoogleFailure.result}${lastGoogleFailure.code ? ` (${lastGoogleFailure.code})` : ""}.` : "";
+    const choice = await showDialog({
+      title: "App signature (SHA-1)",
+      message: sha1
+        ? `${sha1}\n\nGoogle sign-in needs this fingerprint on the Android app com.epelawa.mobile in Firebase (project epelawa2026).${failure}`
+        : `This version of the app cannot read its signature.${failure}`,
+      icon: "finger-print-outline",
+      actions: sha1 ? [{ id: "close", label: "Close", style: "cancel" }, { id: "copy", label: "Copy" }] : [{ id: "close", label: "Close", style: "cancel" }],
+    });
+    if (choice === "copy" && sha1) {
+      await Clipboard.setStringAsync(sha1).catch(() => undefined);
+      showToast("Fingerprint copied", { icon: "copy-outline" });
+    }
+  };
   const takeTour = () => {
     haptic.select();
     router.navigate("/(tabs)/home" as Href);
@@ -466,9 +486,12 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           </View>
         ) : null}
 
-        <AppText variant="caption" style={styles.version}>
-          EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
-        </AppText>
+        {/* Long press: this build's signing fingerprint, for setting up Google sign-in. */}
+        <Pressable onLongPress={() => void showSignature()} accessibilityHint="Long press to show this app's signing fingerprint">
+          <AppText variant="caption" style={styles.version}>
+            EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
+          </AppText>
+        </Pressable>
       </ScrollView>
     </View>
   );
