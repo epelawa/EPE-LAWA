@@ -71,7 +71,7 @@ export function EmptyState({
  * Error state that explains *why* (offline, slow, maintenance, permission…)
  * from the typed error, with a retry when one could help.
  */
-export function ErrorState({ error, title, note, onRetry }: { error?: unknown; title?: string; note?: string; onRetry?: () => void }) {
+export function ErrorState({ error, title, note, onRetry, retryLabel = "Try again" }: { error?: unknown; title?: string; note?: string; onRetry?: () => void; retryLabel?: string }) {
   const copy = errorCopy(error ?? new AppError("unknown", "view"));
   return (
     <View style={styles.wrap} accessibilityRole="alert">
@@ -84,7 +84,7 @@ export function ErrorState({ error, title, note, onRetry }: { error?: unknown; t
       <AppText variant="small" tone="muted" style={styles.center}>
         {note ?? copy.note}
       </AppText>
-      {onRetry ? <Button label="Try again" icon="refresh" onPress={onRetry} variant="secondary" size="sm" style={styles.action} /> : null}
+      {onRetry ? <Button label={retryLabel} icon="refresh" onPress={onRetry} variant="secondary" size="sm" style={styles.action} /> : null}
     </View>
   );
 }

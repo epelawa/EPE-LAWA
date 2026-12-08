@@ -68,7 +68,13 @@ export class DeviceStore implements StorageType {
   get identityPublic(): string { return this.identity.pub; }
 
   load(): Promise<void> {
-    if (!this.loaded) this.loaded = readSealed<StoreDoc>(DOC, EMPTY).then((doc) => { this.doc = { ...EMPTY, ...doc }; });
+    if (!this.loaded) {
+      this.loaded = readSealed<StoreDoc>(DOC, EMPTY).then(
+        (doc) => { this.doc = { ...EMPTY, ...doc }; },
+        // Couldn't read the keys right now: try again next time, never continue with an empty store.
+        (error: unknown) => { this.loaded = null; throw error; },
+      );
+    }
     return this.loaded;
   }
 

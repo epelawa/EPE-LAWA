@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Animated, Easing, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
+  type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
+} from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,15 +19,20 @@ import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
 import { publicMediaUrl } from "../../src/lib/media";
 import { haptic } from "../../src/lib/haptics";
-import { AppError, errorMessage, toAppError } from "../../src/lib/errors";
+import { AppError, errorCopy, errorMessage, isRetryable, toAppError } from "../../src/lib/errors";
+import { useReduceMotion } from "../../src/lib/motion";
+import { animateScroll } from "../../src/lib/smooth-scroll";
+import { isAbort, withDeadline } from "../../src/lib/with-timeout";
 import {
-  chatErrorText, deleteMessage, fetchInbox, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, pin, previewOf, privacyGet, react, report,
+  chatErrorText, deleteMessage, fetchInbox, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
 import { editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
 import { ensureDevice, identityChangedAt } from "../../src/features/chat/crypto/e2ee";
 import { uploadChatFile } from "../../src/features/chat/media";
 import { useChatTopic } from "../../src/features/chat/live";
+import { DEVICE_TIMEOUT_MS, LOAD_TIMEOUT_MS, loadWithRetry, logChatError, RETRY_DELAY_MS, SLOW_AFTER_MS, WATCHDOG_MS } from "../../src/features/chat/load";
+import { peekSnapshot, readSnapshot, saveSnapshot } from "../../src/features/chat/snapshot";
 import { usePresence, useNow } from "../../src/features/chat/hooks";
 import { clock, dayLabel, lagosDay, lastSeen } from "../../src/features/chat/format";
 import { ChatAvatar } from "../../src/features/chat/components/chat-avatar";
@@ -45,21 +53,55 @@ function merge(current: UiMessage[], incoming: UiMessage[]): UiMessage[] {
   return [...map.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
 }
 
-export default function ChatScreen() {
+/** One screen per chat: opening another chat never inherits this one's state or requests. */
+export default function ChatRoute() {
   const { id: raw } = useLocalSearchParams<{ id: string }>();
   const id = typeof raw === "string" && UUID.test(raw) ? raw.toLowerCase() : "";
+  return <ChatScreen key={id || "none"} id={id} />;
+}
+
+/** Heavy setup waits until the screen has opened, so the slide-in stays smooth. */
+function afterOpen(work: () => void): () => void {
+  if (typeof requestIdleCallback === "function") {
+    const handle = requestIdleCallback(work, { timeout: 400 });
+    return () => cancelIdleCallback(handle);
+  }
+  const timer = setTimeout(work, 250);
+  return () => clearTimeout(timer);
+}
+
+const subscribeOnline = (notify: () => void) => onlineManager.subscribe(() => notify());
+const isOnline = () => onlineManager.isOnline();
+
+type Queued = { localId: string; content: ChatContent; outgoing: Outgoing; reply: UiMessage | null };
+type DeviceState = { id: number | null; approved: boolean; failed: unknown; busy: boolean };
+
+function ChatScreen({ id }: { id: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
   const gate = useAuthGate();
+  const reduce = useReduceMotion();
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const now = useNow();
-  const [messages, setMessages] = useState<UiMessage[]>([]);
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  // Seen before in this session: its messages are on screen from the first frame.
+  const [initial] = useState(() => (id ? peekSnapshot(id) : null));
+  const [messages, setMessages] = useState<UiMessage[]>(() => initial?.messages ?? []);
   const [pending, setPending] = useState<UiMessage[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  /** Something real is on screen (cached or fresh): the skeleton never comes back. */
+  const [loaded, setLoaded] = useState(() => Boolean(initial?.messages.length));
   const [loadError, setLoadError] = useState<unknown>(null);
+  /** Showing cached messages, and the latest refresh did not get through. */
+  const [stale, setStale] = useState(false);
+  /** An attempt has been running a while: show "Connecting…". */
+  const [slow, setSlow] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [deviceAttempt, setDeviceAttempt] = useState(0);
+  const [snapshotInfo, setSnapshotInfo] = useState<ChatInfo | null>(() => initial?.info ?? null);
   const [hasOlder, setHasOlder] = useState(true);
-  const [device, setDevice] = useState<{ id: number | null; approved: boolean }>({ id: null, approved: true });
+  const [device, setDevice] = useState<DeviceState>({ id: null, approved: true, failed: null, busy: false });
   const [replyTo, setReplyTo] = useState<UiMessage | null>(null);
   const [editing, setEditing] = useState<UiMessage | null>(null);
   const [viewer, setViewer] = useState<{ uri: string; video: boolean } | null>(null);
@@ -68,71 +110,245 @@ export default function ChatScreen() {
   const [searching, setSearching] = useState(false);
   const [needle, setNeedle] = useState("");
   const [pinIndex, setPinIndex] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const list = useRef<FlatList<Row>>(null);
   const loadingOlder = useRef(false);
+  const fade = useRef(new Animated.Value(loaded ? 1 : 0)).current;
 
   useEffect(() => { if (!userId) gate(`/chats/${id}`); }, [gate, id, userId]);
   usePresence(Boolean(userId && id));
 
-  const info = useQuery({ queryKey: ["chat", "info", id], queryFn: () => fetchInfo(id), enabled: Boolean(id && userId), staleTime: 20_000 });
+  const info = useQuery({
+    queryKey: ["chat", "info", id],
+    queryFn: ({ signal }) => withDeadline(fetchInfo(id, signal), LOAD_TIMEOUT_MS, "chat_info", signal),
+    enabled: Boolean(id && userId),
+    staleTime: 20_000,
+    // The phone's own "offline" guess is often wrong on a weak signal; a paused
+    // request here used to leave the chat on its skeleton for good. Always try.
+    networkMode: "always",
+    retry: (count, error) => count < 1 && isRetryable(error),
+    retryDelay: RETRY_DELAY_MS,
+  });
   const privacy = useQuery({ queryKey: ["chat", "privacy"], queryFn: privacyGet, enabled: Boolean(userId), staleTime: 300_000 });
-  const chat = info.data ?? null;
+  // `null` from the server means "not available"; only `undefined` (not here yet) falls back to the cached copy.
+  const chat = info.data !== undefined ? info.data : snapshotInfo;
 
-  // E2EE: this phone needs approved keys before it can read or send.
+  // Refs: callbacks started earlier always see the latest chat, device and user.
+  const alive = useRef(true);
+  const chatRef = useRef(chat);
+  const liveInfoRef = useRef(info.data ?? null);
+  const deviceRef = useRef(device);
+  const userRef = useRef(userId);
+  const loadedRef = useRef(loaded);
+  const fetchedRef = useRef(false);
+  const staleRef = useRef(stale);
+  chatRef.current = chat;
+  liveInfoRef.current = info.data ?? null;
+  deviceRef.current = device;
+  userRef.current = userId;
+  loadedRef.current = loaded;
+  staleRef.current = stale;
+
+  // Aborted when the screen goes away: older pages and single-message refreshes stop too.
+  const screenSignal = useRef<AbortSignal | undefined>(undefined);
+  useEffect(() => {
+    alive.current = true;
+    const leaving = new AbortController();
+    screenSignal.current = leaving.signal;
+    return () => {
+      alive.current = false;
+      leaving.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (info.error) logChatError("info", info.error, { chat: id, cached: loadedRef.current });
+  }, [info.error, id]);
+
+  // A chat opened before (in an earlier launch): show its last messages while the newest load.
+  useEffect(() => {
+    if (!id || initial) return;
+    let live = true;
+    void readSnapshot(id).then((snap) => {
+      if (!live || !snap || fetchedRef.current) return;
+      if (snap.info) setSnapshotInfo((current) => current ?? snap.info);
+      if (snap.messages.length) {
+        setMessages((current) => (current.length ? current : snap.messages));
+        setLoaded(true);
+      }
+    });
+    return () => { live = false; };
+  }, [id, initial]);
+
+  // E2EE: this phone needs approved keys before it can read or send. Started after the
+  // screen opens, with a deadline; a failure shows Retry instead of an endless skeleton.
   useEffect(() => {
     if (!userId || !chat?.e2ee) return;
     let live = true;
-    ensureDevice(userId).then(
-      ({ store, approved }) => { if (live) setDevice({ id: store.deviceId, approved }); },
-      () => { if (live) setDevice({ id: null, approved: false }); },
-    );
-    return () => { live = false; };
-  }, [userId, chat?.e2ee]);
+    setDevice((d) => ({ ...d, failed: null, busy: d.id === null }));
+    const cancel = afterOpen(() => {
+      withDeadline(ensureDevice(userId), DEVICE_TIMEOUT_MS, "e2ee_device").then(
+        ({ store, approved }) => { if (live) setDevice({ id: store.deviceId, approved, failed: null, busy: false }); },
+        (error: unknown) => {
+          if (!live) return;
+          logChatError("device", error, { chat: id, e2ee: true, cached: loadedRef.current });
+          setDevice((d) => ({ ...d, failed: error, busy: false }));
+        },
+      );
+    });
+    return () => { live = false; cancel(); };
+  }, [userId, chat?.e2ee, deviceAttempt, id]);
 
-  const readable = useCallback(async (rows: Awaited<ReturnType<typeof fetchPage>>) => {
-    if (!chat || !userId) return [];
-    return resolveMessages(userId, chat, rows);
-  }, [chat, userId]);
+  const controller = useRef<AbortController | null>(null);
+  const generation = useRef(0);
+  const inFlight = useRef(false);
+  const again = useRef(false);
 
-  const loadLatest = useCallback(async () => {
-    if (!chat || !userId || !chat.member) return;
-    if (chat.e2ee && device.id === null) return;
+  /**
+   * The newest page. "open" and "refresh" retry once quietly; "live" (a new-message
+   * nudge) doesn't, and never replaces what's on screen with an error.
+   */
+  const loadLatest = useCallback(async (mode: "open" | "refresh" | "live" = "live"): Promise<void> => {
+    const c = chatRef.current;
+    const uid = userRef.current;
+    const dev = deviceRef.current;
+    if (!c || !uid || !c.member) return;
+    if (c.e2ee && dev.id === null) return;
+    // A nudge while a load is running: run once more when it's done.
+    if (mode === "live" && inFlight.current) { again.current = true; return; }
+    controller.current?.abort();
+    const mine = new AbortController();
+    controller.current = mine;
+    const my = ++generation.current;
+    inFlight.current = true;
+    const slowTimer = setTimeout(() => { if (generation.current === my && alive.current) setSlow(true); }, SLOW_AFTER_MS);
     try {
-      const rows = await fetchPage(id, chat.e2ee ? device.id : null);
-      const next = await readable(rows);
-      setMessages((current) => merge(current.filter((m) => !rows.length || m.created_at < rows[rows.length - 1]!.created_at || next.some((n) => n.id === m.id)), next));
-      if (!loaded) setHasOlder(rows.length >= 50);
+      const { rows, next } = await loadWithRetry(async (signal) => {
+        const page = await fetchPage(c.id, c.e2ee ? dev.id : null, undefined, signal);
+        return { rows: page, next: await resolveMessages(uid, c, page) };
+      }, {
+        signal: mine.signal,
+        label: "chat_messages_page",
+        retries: mode === "live" ? 0 : 1,
+        onRetry: (error) => logChatError("page", error, { chat: c.id, e2ee: c.e2ee, attempt: 0, cached: loadedRef.current }),
+      });
+      if (generation.current !== my || !alive.current) return;
+      const oldest = rows[rows.length - 1]?.created_at;
+      setMessages((current) => merge(current.filter((m) => !oldest || m.created_at < oldest || next.some((n) => n.id === m.id)), next));
+      if (!fetchedRef.current) setHasOlder(rows.length >= PAGE);
+      fetchedRef.current = true;
       setLoaded(true);
       setLoadError(null);
+      setStale(false);
     } catch (error) {
-      if (!loaded) setLoadError(error);
+      if (isAbort(error) || generation.current !== my || !alive.current) return;
+      logChatError("page", error, { chat: c.id, e2ee: c.e2ee, attempt: mode === "live" ? 0 : 1, cached: loadedRef.current });
+      if (loadedRef.current) {
+        setStale(true);
+        if (mode === "refresh") showToast("Couldn't refresh. Check your connection.");
+      } else if (mode !== "live") {
+        setLoadError(error);
+      }
+    } finally {
+      clearTimeout(slowTimer);
+      if (generation.current === my) {
+        inFlight.current = false;
+        controller.current = null;
+        if (alive.current) setSlow(false);
+        if (again.current && alive.current) {
+          again.current = false;
+          setTimeout(() => void loadLatestRef.current("live"), 0);
+        }
+      }
     }
-  }, [chat, device.id, id, loaded, readable, userId]);
+  }, []);
+  const loadLatestRef = useRef(loadLatest);
+  loadLatestRef.current = loadLatest;
 
-  useEffect(() => { void loadLatest(); }, [chat?.id, chat?.member, device.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadLatest("open"); }, [chat?.id, chat?.member, device.id, attempt, loadLatest]);
+
+  // Leaving the chat cancels whatever is still loading.
+  useEffect(() => () => {
+    generation.current += 1;
+    controller.current?.abort();
+  }, []);
+
+  // Back online (or the app thinks so): catch up if we're behind.
+  useEffect(() => onlineManager.subscribe((isOnline) => {
+    if (isOnline && (staleRef.current || !loadedRef.current)) {
+      setLoadError(null);
+      void loadLatestRef.current("open");
+    }
+  }), []);
+
+  // Whatever went wrong or never answered, a screen with nothing to show stops waiting.
+  const settingUpKeys = Boolean(chat?.e2ee && device.busy);
+  useEffect(() => {
+    if (loaded || loadError) return;
+    const timer = setTimeout(() => {
+      if (loadedRef.current || !alive.current) return;
+      const error = new AppError("timeout", "chat_open");
+      logChatError("watchdog", error, { chat: id, e2ee: chatRef.current?.e2ee, cached: false });
+      setLoadError(error);
+    }, settingUpKeys ? DEVICE_TIMEOUT_MS + 5_000 : WATCHDOG_MS);
+    return () => clearTimeout(timer);
+  }, [loaded, loadError, attempt, settingUpKeys, id]);
+
+  // Fresh messages are kept for the next visit (and the next launch).
+  useEffect(() => {
+    if (fetchedRef.current && id) saveSnapshot(id, liveInfoRef.current ?? chatRef.current, messages);
+  }, [messages, id]);
+
+  // Skeleton → messages: a short fade, never a pop.
+  useEffect(() => {
+    if (!loaded) return;
+    Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [loaded, reduce, fade]);
+
+  const retryLoad = () => {
+    haptic.tap();
+    setLoadError(null);
+    setStale(false);
+    if (info.isError || info.data === undefined) void info.refetch();
+    if (device.failed) setDeviceAttempt((n) => n + 1);
+    setAttempt((n) => n + 1);
+  };
+
+  const pullToRefresh = () => {
+    setRefreshing(true);
+    void Promise.allSettled([loadLatest("refresh"), info.refetch()]).finally(() => { if (alive.current) setRefreshing(false); });
+  };
 
   const loadOlder = async () => {
-    if (!hasOlder || loadingOlder.current || !messages.length || !chat) return;
+    const c = chatRef.current;
+    if (!hasOlder || loadingOlder.current || !messages.length || !c || !userId) return;
     loadingOlder.current = true;
     try {
-      const rows = await fetchPage(id, chat.e2ee ? device.id : null, messages[messages.length - 1]!.created_at);
-      const next = await readable(rows);
+      const signal = screenSignal.current;
+      const rows = await withDeadline(fetchPage(id, c.e2ee ? deviceRef.current.id : null, messages[messages.length - 1]!.created_at, signal), LOAD_TIMEOUT_MS, "chat_messages_older", signal);
+      const next = await resolveMessages(userId, c, rows);
+      if (!alive.current) return;
       setMessages((current) => merge(current, next));
-      setHasOlder(rows.length >= 50);
-    } catch {
+      setHasOlder(rows.length >= PAGE);
+    } catch (error) {
       // Scrolling up again retries.
+      logChatError("older", error, { chat: id, e2ee: c.e2ee, cached: true });
     } finally {
       loadingOlder.current = false;
     }
   };
 
   const refreshOne = useCallback(async (messageId: string) => {
-    if (!chat) return;
-    const row = await fetchMessage(messageId, chat.e2ee ? device.id : null).catch(() => null);
+    const c = chatRef.current;
+    const uid = userRef.current;
+    if (!c || !uid) return;
+    const signal = screenSignal.current;
+    const row = await withDeadline(fetchMessage(messageId, c.e2ee ? deviceRef.current.id : null, signal), LOAD_TIMEOUT_MS, "chat_message_get", signal).catch(() => undefined);
+    if (!alive.current || row === undefined) return;
     if (!row) { setMessages((current) => current.filter((m) => m.id !== messageId)); return; }
-    const [next] = await readable([row]);
-    if (next) setMessages((current) => merge(current, [next]));
-  }, [chat, device.id, readable]);
+    const [next] = await resolveMessages(uid, c, [row]).catch(() => []);
+    if (next && alive.current) setMessages((current) => merge(current, [next]));
+  }, []);
 
   // Mark read while the chat is open and new messages arrive.
   const newestOther = messages.find((m) => m.sender_id !== userId)?.id;
@@ -154,7 +370,7 @@ export default function ChatScreen() {
       if (who && who !== userId) setTyping((t) => ({ ...t, [who]: { name: String(payload.name ?? "Someone"), at: Date.now() } }));
       return;
     }
-    if (event === "message" || event === "resync") void loadLatest();
+    if (event === "message" || event === "resync") void loadLatest("live");
     if (messageId && (event === "edit" || event === "reaction" || event === "poll" || event === "delete")) void refreshOne(messageId);
     if (event === "info" || event === "pins" || event === "read" || event === "requests" || event === "resync") void info.refetch();
   }, 30_000);
@@ -169,16 +385,57 @@ export default function ChatScreen() {
   const me = chat?.members?.find((m) => m.user_id === userId);
   const myName = me?.display_name ?? "Someone";
 
+  // Sending needs the chat's details (and, in encrypted chats, this phone's keys).
+  // Until then a message waits here, shown as "sending", and goes out once ready.
+  const ready = Boolean(info.data?.member && userId && (!info.data.e2ee || device.id !== null));
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+  const queued = useRef<Queued[]>([]);
+
+  const deliver = async ({ localId, content, outgoing, reply }: Queued) => {
+    const c = liveInfoRef.current;
+    const uid = userRef.current;
+    if (!c || !uid) return;
+    try {
+      if (outgoing.upload) content.media = await uploadChatFile(c.id, outgoing.upload, c.e2ee);
+      const result = await sendContent(uid, c, content, { replyTo: reply?.id ?? null, mentions: outgoing.mentions });
+      if (!alive.current) return;
+      setPending((p) => p.filter((m) => m.localId !== localId));
+      await refreshOne(result.id);
+      void client.invalidateQueries({ queryKey: INBOX_KEY });
+    } catch (error) {
+      logChatError("send", error, { chat: c.id, e2ee: c.e2ee });
+      if (!alive.current) return;
+      const app = toAppError(error);
+      setPending((p) => p.map((m) => (m.localId === localId ? { ...m, state: "failed", body: app.code ? chatErrorText(app.code) : errorMessage(error) } : m)));
+      if (app.code === "device_pending") setDevice((d) => ({ ...d, approved: false }));
+    }
+  };
+
+  useEffect(() => {
+    if (!ready || !queued.current.length) return;
+    const jobs = queued.current.splice(0);
+    void (async () => { for (const job of jobs) await deliver(job); })();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leaving before the chat was ready: say so rather than drop messages silently.
+  useEffect(() => () => {
+    if (queued.current.length) showToast("A message wasn't sent because the chat hadn't finished loading.");
+  }, []);
+
   const send = async (outgoing: Outgoing) => {
-    if (!chat || !userId) return;
+    if (!userId) return;
     haptic.tap();
     if (editing) {
       const target = editing;
+      const c = liveInfoRef.current;
+      if (!c) { showToast("Still connecting. Try the edit again in a moment."); return; }
       setEditing(null);
       try {
-        await editContent(userId, chat, target.id, { ...(target.content ?? { t: "text" }), body: outgoing.content.body });
+        await editContent(userId, c, target.id, { ...(target.content ?? { t: "text" }), body: outgoing.content.body });
         void refreshOne(target.id);
       } catch (error) {
+        logChatError("edit", error, { chat: id, e2ee: c.e2ee });
         showToast(errorMessage(error));
       }
       return;
@@ -191,28 +448,63 @@ export default function ChatScreen() {
     };
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const placeholder: UiMessage = {
-      id: localId, localId, conversation_id: id, sender_id: userId, sender_device: device.id, sender: null, as_org: false, kind: content.t, body: null, media: null, payload: null,
+      id: localId, localId, conversation_id: id, sender_id: userId, sender_device: deviceRef.current.id, sender: null, as_org: false, kind: content.t, body: null, media: null, payload: null,
       reply_to: reply?.id ?? null, forwarded: false, mentions: outgoing.mentions, edited_at: null, deleted: false, created_at: new Date().toISOString(), expires_at: null,
       envelope: null, reactions: [], starred: false, poll: null, content, state: "pending",
     };
     setPending((p) => [placeholder, ...p]);
-    try {
-      if (outgoing.upload) content.media = await uploadChatFile(id, outgoing.upload, chat.e2ee);
-      const result = await sendContent(userId, chat, content, { replyTo: reply?.id ?? null, mentions: outgoing.mentions });
-      setPending((p) => p.filter((m) => m.localId !== localId));
-      await refreshOne(result.id);
-      void client.invalidateQueries({ queryKey: INBOX_KEY });
-    } catch (error) {
-      const app = toAppError(error);
-      setPending((p) => p.map((m) => (m.localId === localId ? { ...m, state: "failed", body: app.code ? chatErrorText(app.code) : errorMessage(error) } : m)));
-      if (app.code === "device_pending") setDevice((d) => ({ ...d, approved: false }));
-    }
+    glideTo(0);
+    const job: Queued = { localId, content, outgoing, reply };
+    if (!readyRef.current) { queued.current.push(job); return; }
+    await deliver(job);
   };
 
   const retry = (message: UiMessage) => {
     setPending((p) => p.filter((m) => m.localId !== message.localId));
     if (message.content) void send({ content: message.content, mentions: message.mentions });
   };
+
+  // Eased jumps (pinned / replied-to message, back to the newest after sending).
+  const scrollY = useRef(0);
+  const viewport = useRef(0);
+  const contentHeight = useRef(0);
+  const frames = useRef(new Map<string, { y: number; height: number }>());
+  const stopGlide = useRef<(() => void) | null>(null);
+  const glideTo = (offset: number) => {
+    stopGlide.current?.();
+    const to = Math.max(0, Math.min(offset, Math.max(0, contentHeight.current - viewport.current)));
+    if (reduce) { list.current?.scrollToOffset({ offset: to, animated: false }); return; }
+    stopGlide.current = animateScroll({
+      from: scrollY.current,
+      to,
+      step: (value) => list.current?.scrollToOffset({ offset: value, animated: false }),
+      done: () => { stopGlide.current = null; },
+    });
+  };
+  const jumpToMessage = (messageId: string) => {
+    const index = rows.findIndex((r) => r.kind === "msg" && r.message.id === messageId);
+    if (index < 0) { showToast("Scroll up to load that message."); return; }
+    const frame = frames.current.get(messageId);
+    if (frame) glideTo(frame.y + frame.height / 2 - viewport.current / 2);
+    else list.current?.scrollToIndex({ index, animated: !reduce, viewPosition: 0.5 });
+  };
+  // Each row reports where it sits, so a jump knows its exact target. A new message at
+  // the bottom moves every row (they report again); rows off screen are forgotten.
+  const Cell = useMemo(() => function ChatCell({ cellKey, onLayout, children, style, onFocusCapture }: { cellKey: string; children?: ReactNode; style?: StyleProp<ViewStyle>; onLayout?: (event: LayoutChangeEvent) => void; onFocusCapture?: (event: FocusEvent) => void }) {
+    return (
+      <View
+        style={style}
+        onFocusCapture={onFocusCapture}
+        onLayout={(event) => {
+          const { y, height } = event.nativeEvent.layout;
+          frames.current.set(cellKey, { y, height });
+          onLayout?.(event);
+        }}
+      >
+        {children}
+      </View>
+    );
+  }, []);
 
   const canEdit = (m: UiMessage) => m.sender_id === userId && !m.deleted && m.content?.t === "text" && Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60_000;
   const isAdmin = Boolean(chat?.me?.admin || chat?.me?.staff);
@@ -327,13 +619,16 @@ export default function ChatScreen() {
     : null;
 
   const changed = chat?.kind === "dm" && chat.peer ? identityChangedAt(chat.peer.user_id) : null;
+  // Only shown when there is nothing else on screen; with cached messages the banner says it instead.
+  const blockingError = loaded ? null : loadError ?? (info.isError && !info.isFetching && !chat ? info.error : null) ?? (device.failed && chat?.e2ee ? device.failed : null);
+  const connecting = !blockingError && (slow || stale || (!online && Boolean(chat)));
   const pins = chat?.pins ?? [];
   const pinShown = pins.length ? pins[pinIndex % pins.length] : null;
   const pinText = pinShown ? (pinShown.body ?? previewOf(messages.find((m) => m.id === pinShown.message_id)?.content ?? null, chat?.e2ee ? "e2ee" : undefined)) : "";
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 4 }]} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
         <Pressable onPress={goBack} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={24} color={colors.white} /></Pressable>
         {searching ? (
           <TextInput value={needle} onChangeText={setNeedle} autoFocus placeholder="Search in this chat" placeholderTextColor={colors.silver} style={styles.search} accessibilityLabel="Search in this chat" />
@@ -355,8 +650,7 @@ export default function ChatScreen() {
         <Pressable
           onPress={() => {
             setPinIndex((i) => i + 1);
-            const index = rows.findIndex((r) => r.kind === "msg" && r.message.id === pinShown.message_id);
-            if (index >= 0) list.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
+            jumpToMessage(pinShown.message_id);
           }}
           style={styles.pinBar}
           accessibilityRole="button"
@@ -376,22 +670,43 @@ export default function ChatScreen() {
       ) : null}
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {!loaded && !loadError ? (
-          <View style={styles.pad}>{[0, 1, 2].map((i) => <SkeletonRow key={i} height={56} />)}</View>
-        ) : loadError || info.isError ? (
-          <ErrorState error={loadError ?? info.error} onRetry={() => { setLoadError(null); void info.refetch(); void loadLatest(); }} />
+        {blockingError ? (
+          <ErrorState error={blockingError} title="Couldn't load messages" note={errorCopy(blockingError).note} retryLabel="Retry" onRetry={retryLoad} />
+        ) : !loaded ? (
+          // Plain views only: nothing here can catch a tap meant for the header or the composer.
+          <View style={styles.pad} pointerEvents="none" accessibilityLabel="Loading messages">
+            {[0, 1, 2].map((i) => <SkeletonRow key={i} height={56} />)}
+            {settingUpKeys ? <AppText variant="caption" style={styles.center}>Securing this chat on your phone…</AppText> : null}
+          </View>
         ) : (
+          <Animated.View style={[styles.flex, { opacity: fade }]}>
           <FlatList
             ref={list}
             inverted
             data={rows}
             keyExtractor={(row) => row.key}
+            CellRendererComponent={Cell}
             onEndReached={() => void loadOlder()}
             onEndReachedThreshold={0.3}
             onScrollToIndexFailed={() => showToast("Scroll up to load that message.")}
             contentContainerStyle={styles.listContent}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
+            // Long chats stay at 60 fps: only a few screens of bubbles exist at once.
+            initialNumToRender={16}
+            maxToRenderPerBatch={10}
+            updateCellsBatchingPeriod={40}
+            windowSize={11}
+            removeClippedSubviews={Platform.OS === "android"}
+            // A new message while you're reading older ones doesn't push the page; at the bottom it slides in.
+            maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}
+            scrollEventThrottle={16}
+            onScroll={(event) => { scrollY.current = event.nativeEvent.contentOffset.y; }}
+            onScrollBeginDrag={() => stopGlide.current?.()}
+            onLayout={(event) => { viewport.current = event.nativeEvent.layout.height; }}
+            onContentSizeChange={(_width, height) => { contentHeight.current = height; }}
+            // Inverted list: the refresh pull is at the newest end, just above the composer.
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.royalSteel} colors={[colors.royalSteel]} />}
             ListFooterComponent={chat ? <ChatIntro chat={chat} title={title} /> : undefined}
             renderItem={({ item, index }) => {
               if (item.kind === "day") return <AppText variant="caption" style={styles.day}>{item.label}</AppText>;
@@ -408,15 +723,13 @@ export default function ChatScreen() {
                   onLongPress={() => void actionsFor(m)}
                   onOpenMedia={(uri, video) => setViewer({ uri, video })}
                   onVote={(options) => void vote(m.id, options).then(() => refreshOne(m.id)).catch((e: unknown) => showToast(errorMessage(e)))}
-                  onReplyPress={(replyId) => {
-                    const target = rows.findIndex((r) => r.kind === "msg" && r.message.id === replyId);
-                    if (target >= 0) list.current?.scrollToIndex({ index: target, animated: true, viewPosition: 0.5 });
-                  }}
+                  onReplyPress={jumpToMessage}
                   onReact={(emoji) => void react(m.id, m.reactions.find((r) => r.mine)?.emoji === emoji ? null : emoji).then(() => refreshOne(m.id)).catch(() => undefined)}
                 />
               );
             }}
           />
+          </Animated.View>
         )}
         <Composer
           disabledReason={disabledReason}
@@ -431,6 +744,12 @@ export default function ChatScreen() {
           onTyping={() => { if (privacy.data?.typing !== false) sendSignal("typing", { user_id: userId, name: myName }); }}
         />
       </KeyboardAvoidingView>
+
+      {connecting ? (
+        <View pointerEvents="none" style={[styles.connecting, { top: headerHeight + 6 }]} accessibilityLiveRegion="polite">
+          <AppText variant="caption" style={styles.connectingText}>Connecting…</AppText>
+        </View>
+      ) : null}
 
       <MediaViewer item={viewer} onClose={() => setViewer(null)} />
       <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} userId={userId} />
@@ -605,6 +924,8 @@ const styles = StyleSheet.create({
   reaction: { paddingHorizontal: 8, minHeight: 28, justifyContent: "center", borderRadius: 14, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hairline },
   reactionMine: { borderColor: colors.cobalt, backgroundColor: colors.iceBlue },
   forwardList: { paddingBottom: spacing.md },
+  connecting: { position: "absolute", alignSelf: "center", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(16, 24, 48, 0.78)" },
+  connectingText: { color: colors.white },
   forwardRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },
 });
 

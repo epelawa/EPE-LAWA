@@ -117,10 +117,12 @@ export function chatErrorText(code: string | null | undefined): string {
   return CHAT_ERROR_COPY[(code ?? "").trim()] ?? "That didn't go through. Check your connection and try again.";
 }
 
-async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(name: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
   let result: { data: unknown; error: { code?: string; message?: string } | null; status?: number };
   try {
-    result = await supabase().rpc(name, args);
+    // Leaving a chat aborts its requests (the signal), so nothing lands on a closed screen.
+    const request = supabase().rpc(name, args);
+    result = await (signal ? request.abortSignal(signal) : request);
   } catch (error) {
     throw fromSupabase({ message: error instanceof Error ? error.message : String(error) }, name);
   }
@@ -136,10 +138,10 @@ async function call<T>(name: string, args: Record<string, unknown> = {}): Promis
 
 export const fetchInbox = () => call<InboxRow[]>("chat_inbox").then((rows) => rows ?? []);
 export const fetchUnread = () => call<number>("chat_unread_total").then((n) => Number(n) || 0);
-export const fetchInfo = (id: string) => call<ChatInfo | null>("chat_info", { p_conversation: id });
-export const fetchPage = (id: string, device: number | null, before?: string) =>
-  call<ServerMessage[]>("chat_messages_page", { p_conversation: id, p_device: device, p_before: before ?? null, p_limit: PAGE }).then((rows) => rows ?? []);
-export const fetchMessage = (id: string, device: number | null) => call<ServerMessage | null>("chat_message_get", { p_message: id, p_device: device });
+export const fetchInfo = (id: string, signal?: AbortSignal) => call<ChatInfo | null>("chat_info", { p_conversation: id }, signal);
+export const fetchPage = (id: string, device: number | null, before?: string, signal?: AbortSignal) =>
+  call<ServerMessage[]>("chat_messages_page", { p_conversation: id, p_device: device, p_before: before ?? null, p_limit: PAGE }, signal).then((rows) => rows ?? []);
+export const fetchMessage = (id: string, device: number | null, signal?: AbortSignal) => call<ServerMessage | null>("chat_message_get", { p_message: id, p_device: device }, signal);
 export const openDm = (userId: string) => call<string>("chat_open_dm", { p_user: userId });
 /** "Message" on a business page: the chat with the listing's owner (the owner's id never reaches the app). */
 export const openBusinessChat = (slug: string) => call<string>("business_open_chat", { p_slug: slug });

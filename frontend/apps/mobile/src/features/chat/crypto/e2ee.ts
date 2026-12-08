@@ -20,6 +20,7 @@ import { Platform } from "react-native";
 import { getRandomBytes } from "expo-crypto";
 import { supabase } from "../../../lib/supabase";
 import { AppError, fromSupabase } from "../../../lib/errors";
+import { yieldToUi } from "../../../lib/with-timeout";
 import { binaryToBytes, bytesToBinary, fromBase64, toArrayBuffer, toBase64, utf8Decode, utf8Encode } from "./bytes";
 import { randomFill } from "./polyfill";
 import { DeviceStore, forgetIdentity, readIdentity, writeIdentity, type LocalIdentity } from "./signal-store";
@@ -69,6 +70,8 @@ async function newPreKeys(store: DeviceStore, count: number): Promise<{ id: numb
   for (let i = 0; i < count; i += 1) {
     const id = doc.nextPreKeyId;
     doc.nextPreKeyId = (doc.nextPreKeyId % 16_000_000) + 1;
+    // Each key is pure-JS curve25519 work: let taps, typing and back through between keys.
+    await yieldToUi();
     const pre = await KeyHelper.generatePreKey(id);
     await store.storePreKey(id, pre.keyPair);
     out.push({ id, key: toBase64(pre.keyPair.pubKey) });
@@ -79,6 +82,7 @@ async function newPreKeys(store: DeviceStore, count: number): Promise<{ id: numb
 async function newSignedPreKey(store: DeviceStore): Promise<{ id: number; key: string; signature: string }> {
   const doc = store.state();
   const id = (doc.signedPreKeyId % 16_000_000) + 1;
+  await yieldToUi();
   const signed = await KeyHelper.generateSignedPreKey(await store.getIdentityKeyPair(), id);
   await store.storeSignedPreKey(id, signed.keyPair);
   // Old signed prekeys stay for in-flight first messages; keep the last three.
@@ -99,6 +103,7 @@ async function register(store: DeviceStore, identity: LocalIdentity, prekeys: { 
 
 async function createIdentity(userId: string): Promise<{ store: DeviceStore; approved: boolean }> {
   await forgetIdentity();
+  await yieldToUi();
   const keys = await KeyHelper.generateIdentityKeyPair();
   const random = new Uint32Array(1);
   randomFill(random);
@@ -211,6 +216,7 @@ export function encryptFor(userId: string, memberIds: string[], plaintext: unkno
           signedPreKey: { keyId: bundle.signed_prekey.id, publicKey: toArrayBuffer(fromBase64(bundle.signed_prekey.key)), signature: toArrayBuffer(fromBase64(bundle.signed_prekey.signature)) },
           ...(bundle.prekey ? { preKey: { keyId: bundle.prekey.id, publicKey: toArrayBuffer(fromBase64(bundle.prekey.key)) } } : {}),
         };
+        await yieldToUi();
         try {
           await new SessionBuilder(store, new SignalProtocolAddress(bundle.user_id, bundle.device_id)).processPreKey(device);
         } catch {
@@ -223,6 +229,7 @@ export function encryptFor(userId: string, memberIds: string[], plaintext: unkno
     for (const device of targets) {
       const address = new SignalProtocolAddress(device.user_id, device.device_id);
       if (!store.hasSession(address.toString())) continue;
+      await yieldToUi();
       const sealed = await new SessionCipher(store, address).encrypt(bytes);
       if (!sealed.body) continue;
       envelopes.push({ u: device.user_id, d: device.device_id, t: sealed.type, b: toBase64(binaryToBytes(sealed.body)) });
@@ -236,6 +243,7 @@ export function encryptFor(userId: string, memberIds: string[], plaintext: unkno
 export function decryptEnvelope(userId: string, senderId: string, senderDevice: number, envelope: { type: number; body: string }): Promise<unknown> {
   return serial(async () => {
     const { store } = await ensureDeviceInner(userId);
+    await yieldToUi();
     const cipher = new SessionCipher(store, new SignalProtocolAddress(senderId, senderDevice));
     const binary = bytesToBinary(fromBase64(envelope.body));
     const plain = envelope.type === 3 ? await cipher.decryptPreKeyWhisperMessage(binary, "binary") : await cipher.decryptWhisperMessage(binary, "binary");
