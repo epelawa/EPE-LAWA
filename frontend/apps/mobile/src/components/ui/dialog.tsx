@@ -103,7 +103,11 @@ function DialogCard({ request }: { request: DialogRequest }) {
     Animated.spring(progress, { toValue: 1, damping: 20, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
   }, [progress]);
 
+  // A second tap while closing must not close the next dialog in the queue as well.
+  const closing = useRef(false);
   const finish = (id: string | null) => {
+    if (closing.current) return;
+    closing.current = true;
     Animated.timing(progress, { toValue: 0, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
       queue.shift();
       request.resolve(id);

@@ -1,0 +1,76 @@
+/**
+ * The last screenful of each chat, so opening a chat you've seen before shows its
+ * messages at once while the newest ones load in the background. The skeleton is
+ * only for a chat this phone has never opened.
+ *
+ * Kept in memory for this session and, between launches, as a sealed document in
+ * the same on-device vault as the encrypted-chat keys (AES-256-GCM, key in the
+ * Keychain / Keystore). Signing out wipes the vault, and with it every snapshot.
+ */
+import type { ChatInfo } from "./api";
+import type { UiMessage } from "./engine";
+import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
+import { withTimeout } from "../../lib/with-timeout";
+
+export type ChatSnapshot = { info: ChatInfo | null; messages: UiMessage[]; at: number };
+
+/** Enough to fill a tall phone twice; older pages load from the server on scroll. */
+export const SNAPSHOT_SIZE = 40;
+/** Reading it must never hold the screen up: past this, open as if there were none. */
+const READ_BUDGET_MS = 1_200;
+const SAVE_DELAY_MS = 800;
+
+const memory = new Map<string, ChatSnapshot>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const docName = (conversationId: string) => `snap-${conversationId}`;
+
+/** Only finished, server-confirmed messages are kept (no sending/failed bubbles). */
+export function snapshotOf(info: ChatInfo | null, messages: UiMessage[], at = Date.now()): ChatSnapshot {
+  return { info, messages: messages.filter((m) => !m.localId && m.state !== "pending" && m.state !== "failed").slice(0, SNAPSHOT_SIZE), at };
+}
+
+/** Instant, in-memory only (for the first render). */
+export function peekSnapshot(conversationId: string): ChatSnapshot | null {
+  return memory.get(conversationId) ?? null;
+}
+
+/** In memory, else the sealed copy from an earlier launch; null when there's none or it's slow. */
+export async function readSnapshot(conversationId: string): Promise<ChatSnapshot | null> {
+  const hot = memory.get(conversationId);
+  if (hot) return hot;
+  const saved = await withTimeout(readSealed<ChatSnapshot | null>(docName(conversationId), null), READ_BUDGET_MS, null);
+  if (!saved || !Array.isArray(saved.messages)) return null;
+  // A newer copy may have been saved while this one was being read.
+  const latest = memory.get(conversationId);
+  if (latest) return latest;
+  memory.set(conversationId, saved);
+  return saved;
+}
+
+export function saveSnapshot(conversationId: string, info: ChatInfo | null, messages: UiMessage[]): void {
+  const snapshot = snapshotOf(info, messages);
+  if (!snapshot.messages.length && !info) return;
+  memory.set(conversationId, snapshot);
+  const previous = timers.get(conversationId);
+  if (previous) clearTimeout(previous);
+  timers.set(conversationId, setTimeout(() => {
+    timers.delete(conversationId);
+    const latest = memory.get(conversationId);
+    if (latest) void writeSealed(docName(conversationId), latest).catch(() => undefined);
+  }, SAVE_DELAY_MS));
+}
+
+export function dropSnapshot(conversationId: string): void {
+  memory.delete(conversationId);
+  const timer = timers.get(conversationId);
+  if (timer) clearTimeout(timer);
+  timers.delete(conversationId);
+  removeSealed(docName(conversationId));
+}
+
+/** Sign-out: the sealed files go with the vault; this clears what's in memory. */
+export function clearSnapshots(): void {
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+  memory.clear();
+}

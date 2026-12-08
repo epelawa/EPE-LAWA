@@ -9,20 +9,23 @@
 import * as SecureStore from "expo-secure-store";
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
+import { withDeadline } from "../../../lib/with-timeout";
 import { utf8Decode, utf8Encode } from "./bytes";
 
 const KEY_NAME = "epelawa.e2ee.vault-key.v1";
+/** A Keychain/Keystore call that never answers must not block every later read. */
+const KEY_DEADLINE_MS = 8_000;
 let keyPromise: Promise<AESEncryptionKey> | null = null;
 
 function vaultKey(): Promise<AESEncryptionKey> {
   if (!keyPromise) {
-    keyPromise = (async () => {
+    keyPromise = withDeadline((async () => {
       const stored = await SecureStore.getItemAsync(KEY_NAME);
       if (stored) return AESEncryptionKey.import(stored, "base64");
       const key = await AESEncryptionKey.generate();
       await SecureStore.setItemAsync(KEY_NAME, await key.encoded("base64"), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
       return key;
-    })().catch((error: unknown) => {
+    })(), KEY_DEADLINE_MS, "vault_key").catch((error: unknown) => {
       keyPromise = null;
       throw error;
     });
@@ -49,11 +52,18 @@ export async function openBytes(sealed: Uint8Array): Promise<Uint8Array> {
   return aesDecryptAsync(AESSealedData.fromCombined(sealed), await vaultKey(), { output: "bytes" });
 }
 
+/**
+ * A missing or unreadable (corrupt, wrong key) document gives `fallback`. A key that
+ * can't be fetched right now throws instead: answering with the empty fallback then
+ * would let the next save overwrite the real document with it.
+ */
 export async function readSealed<T>(name: string, fallback: T): Promise<T> {
+  const file = fileFor(name);
+  if (!file.exists) return fallback;
+  const key = await vaultKey();
   try {
-    const file = fileFor(name);
-    if (!file.exists) return fallback;
-    const parsed: unknown = JSON.parse(utf8Decode(await openBytes(await file.bytes())));
+    const sealed = await file.bytes();
+    const parsed: unknown = JSON.parse(utf8Decode(await aesDecryptAsync(AESSealedData.fromCombined(sealed), key, { output: "bytes" })));
     return (parsed ?? fallback) as T;
   } catch {
     return fallback;

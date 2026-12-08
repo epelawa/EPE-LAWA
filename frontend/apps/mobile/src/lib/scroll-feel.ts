@@ -10,8 +10,9 @@ import { FlatList, Platform, SectionList } from "react-native";
  * still override any of these by passing the prop itself.
  */
 export const SCROLL_FEEL = {
-  // More friction than the stock Android fling (≈0.985); iOS keeps "normal".
-  decelerationRate: Platform.OS === "android" ? 0.978 : ("normal" as const),
+  // More friction than the stock fling (Android ≈0.985, iOS "normal" = 0.998):
+  // a flick travels a little less far and settles softly instead of gliding on.
+  decelerationRate: Platform.OS === "android" ? 0.975 : 0.996,
   overScrollMode: "never" as const,
   bounces: Platform.OS === "ios",
   keyboardShouldPersistTaps: "handled" as const,

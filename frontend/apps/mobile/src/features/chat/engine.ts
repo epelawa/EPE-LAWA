@@ -13,6 +13,8 @@ import {
 import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./crypto/e2ee";
 import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
 import { clearMediaCache, serverMedia } from "./media";
+import { clearSnapshots, dropSnapshot } from "./snapshot";
+import { withDeadline, yieldToUi } from "../../lib/with-timeout";
 
 export type MessageState = "sent" | "pending" | "failed" | "locked";
 export type UiMessage = ServerMessage & { content: ChatContent | null; state: MessageState; localId?: string };
@@ -24,18 +26,35 @@ const caches = new Map<string, Cache>();
 const loading = new Map<string, Promise<Cache>>();
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const docName = (conversationId: string) => `msgs-${conversationId}`;
+/** Reading the sealed copy is a file read + native AES: seconds at worst, never forever. */
+const CACHE_DEADLINE_MS = 8_000;
+/** One envelope; a slow one must not hold up the whole page. */
+const DECRYPT_DEADLINE_MS = 6_000;
 
+/**
+ * The readable copy of one encrypted chat. A failed or stuck read is forgotten,
+ * so the next open tries again instead of waiting on the same dead promise
+ * (that stuck promise used to keep a chat on its loading skeleton until the app
+ * was closed).
+ */
 function cacheFor(conversationId: string): Promise<Cache> {
   const ready = caches.get(conversationId);
   if (ready) return Promise.resolve(ready);
   let job = loading.get(conversationId);
   if (!job) {
-    job = readSealed<Cache>(docName(conversationId), {}).then((value) => {
-      const cache = value && typeof value === "object" ? value : {};
-      caches.set(conversationId, cache);
-      loading.delete(conversationId);
-      return cache;
-    });
+    const read = withDeadline(readSealed<Cache>(docName(conversationId), {}), CACHE_DEADLINE_MS, "chat_cache_read");
+    job = read.then(
+      (value) => {
+        const cache = caches.get(conversationId) ?? (value && typeof value === "object" ? value : {});
+        caches.set(conversationId, cache);
+        if (loading.get(conversationId) === job) loading.delete(conversationId);
+        return cache;
+      },
+      (error: unknown) => {
+        if (loading.get(conversationId) === job) loading.delete(conversationId);
+        throw error;
+      },
+    );
     loading.set(conversationId, job);
   }
   return job;
@@ -92,10 +111,20 @@ export async function resolveMessages(userId: string, info: Pick<ChatInfo, "id" 
       continue;
     }
     if (row.envelope && row.sender_id && row.sender_device != null) {
-      try {
-        const plain = await decryptEnvelope(userId, row.sender_id, row.sender_device, row.envelope);
+      await yieldToUi();
+      // An envelope opens only once (the ratchet moves on), so the plaintext is kept even
+      // when it arrives after the deadline: the next refresh then shows it from the cache.
+      const editedAt = row.edited_at ?? null;
+      const job = decryptEnvelope(userId, row.sender_id, row.sender_device, row.envelope).then((plain) => {
         if (isContent(plain)) {
-          cache[row.id] = { c: plain, e: row.edited_at ?? null };
+          cache[row.id] = { c: plain, e: editedAt };
+          scheduleSave(info.id);
+        }
+        return plain;
+      });
+      try {
+        const plain = await withDeadline(job, DECRYPT_DEADLINE_MS, "chat_decrypt");
+        if (isContent(plain)) {
           changed = true;
           out.set(row.id, { ...row, content: plain, state: "sent" });
           continue;
@@ -163,7 +192,8 @@ export async function searchLocal(conversationIds: string[], query: string): Pro
   if (needle.length < 2) return [];
   const hits: { conversationId: string; messageId: string; content: ChatContent }[] = [];
   for (const id of conversationIds) {
-    const cache = await cacheFor(id);
+    const cache = await cacheFor(id).catch(() => null);
+    if (!cache) continue;
     for (const [messageId, entry] of Object.entries(cache)) {
       const text = [entry.c.body, entry.c.media?.name, entry.c.poll?.question, entry.c.share?.title, entry.c.location?.label].filter(Boolean).join(" ").toLowerCase();
       if (text.includes(needle)) hits.push({ conversationId: id, messageId, content: entry.c });
@@ -175,13 +205,14 @@ export async function searchLocal(conversationIds: string[], query: string): Pro
 
 /** Readable preview of a cached encrypted message (inbox rows). */
 export async function cachedPreview(conversationId: string, messageId: string): Promise<ChatContent | null> {
-  const cache = await cacheFor(conversationId);
-  return cache[messageId]?.c ?? null;
+  const cache = await cacheFor(conversationId).catch(() => null);
+  return cache?.[messageId]?.c ?? null;
 }
 
 export function dropConversation(conversationId: string): void {
   caches.delete(conversationId);
   removeSealed(docName(conversationId));
+  dropSnapshot(conversationId);
 }
 
 /** Sign-out and account deletion: remove keys, plaintext and downloaded media from this phone. */
@@ -189,6 +220,8 @@ export async function wipeChatsOnDevice(): Promise<void> {
   for (const timer of saveTimers.values()) clearTimeout(timer);
   saveTimers.clear();
   caches.clear();
+  loading.clear();
+  clearSnapshots();
   await retireDevice().catch(() => undefined);
   clearMediaCache();
 }
