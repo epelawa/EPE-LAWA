@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.cloud, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.mist, marginBottom: spacing.sm },
   section: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.cloud },
   row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   actions: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   topic: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   link: { minHeight: 44, justifyContent: "center" },

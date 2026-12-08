@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   h3: { marginTop: spacing.xs },
   p: {},
   li: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
-  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.royalSteel, marginTop: 9 },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentFill, marginTop: 9 },
   flex: { flex: 1 },
   link: { color: colors.royalSteel, textDecorationLine: "underline" },
   strong: { fontWeight: "700", color: colors.ink },

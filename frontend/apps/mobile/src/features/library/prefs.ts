@@ -27,6 +27,8 @@ type Prefs = {
   backupFrequency: BackupFrequency;
   /** Optional app-update popups (required updates always show). */
   updateNotices: boolean;
+  /** "Update automatically": new versions open in Google Play by themselves (once each, on Wi-Fi). */
+  autoUpdate: boolean;
 };
 type PrefsStore = Prefs & {
   loaded: boolean;
@@ -44,6 +46,7 @@ type PrefsStore = Prefs & {
   setCacheLimitMb: (mb: number) => void;
   setBackupFrequency: (value: BackupFrequency) => void;
   setUpdateNotices: (on: boolean) => void;
+  setAutoUpdate: (on: boolean) => void;
 };
 
 function saved(state: Prefs): Prefs {
@@ -57,6 +60,7 @@ function saved(state: Prefs): Prefs {
     cacheLimitMb: state.cacheLimitMb,
     backupFrequency: state.backupFrequency,
     updateNotices: state.updateNotices,
+    autoUpdate: state.autoUpdate,
   };
 }
 
@@ -84,6 +88,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     cacheLimitMb: 250,
     backupFrequency: "off",
     updateNotices: true,
+    autoUpdate: false,
     loaded: false,
     cellular: false,
     lowBattery: false,
@@ -115,6 +120,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
         cacheLimitMb: typeof file?.cacheLimitMb === "number" && (CACHE_LIMITS_MB as readonly number[]).includes(file.cacheLimitMb) ? file.cacheLimitMb : 250,
         backupFrequency: file?.backupFrequency === "daily" || file?.backupFrequency === "weekly" ? file.backupFrequency : "off",
         updateNotices: file?.updateNotices !== false,
+        autoUpdate: file?.autoUpdate === true,
       });
     },
     setDataSaver: (on) => update({ dataSaver: on }),
@@ -126,6 +132,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setCacheLimitMb: (mb) => update({ cacheLimitMb: mb }),
     setBackupFrequency: (value) => update({ backupFrequency: value }),
     setUpdateNotices: (on) => update({ updateNotices: on }),
+    setAutoUpdate: (on) => update({ autoUpdate: on }),
   };
 });
 

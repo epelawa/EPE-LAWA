@@ -5,7 +5,10 @@
  * - `subTabs`: swipe between tabs and chips inside a section.
  * - `haptics`: a light tick when a swipe snaps to a new page.
  *
- * Saved per device (members and staff alike), all on by default.
+ * Saved per device (members and staff alike). Swiping between sections and
+ * tabs is OFF by default (taps only); members can turn it on in Settings.
+ * The v1 file (when swipes were on by default) is not trusted for the swipe
+ * switches: only the haptics choice carries over to v2.
  *
  * Locks: anything that owns horizontal gestures (map, carousels, full-screen
  * viewers, Live, video, seek bars, row swipe actions, an active journey) takes a
@@ -16,10 +19,11 @@ import { create } from "zustand";
 import { readJson, writeJson } from "../../lib/storage";
 import { haptic } from "../../lib/haptics";
 
-const FILE = "gesture-prefs.v1";
+const FILE = "gesture-prefs.v2";
+const LEGACY_FILE = "gesture-prefs.v1";
 
 export type GesturePrefs = { sections: boolean; subTabs: boolean; haptics: boolean };
-export const GESTURE_DEFAULTS: GesturePrefs = { sections: true, subTabs: true, haptics: true };
+export const GESTURE_DEFAULTS: GesturePrefs = { sections: false, subTabs: false, haptics: true };
 
 type Navigator = (direction: -1 | 1) => boolean;
 
@@ -42,7 +46,11 @@ export const useGestures = create<GestureStore>((set, get) => ({
   navigator: null,
   load: async () => {
     if (get().loaded) return;
-    const saved = await readJson<Partial<GesturePrefs>>(FILE, {});
+    let saved = await readJson<Partial<GesturePrefs> | null>(FILE, null);
+    if (!saved) {
+      const legacy = await readJson<Partial<GesturePrefs>>(LEGACY_FILE, {});
+      saved = typeof legacy.haptics === "boolean" ? { haptics: legacy.haptics } : {};
+    }
     set({
       loaded: true,
       sections: typeof saved.sections === "boolean" ? saved.sections : GESTURE_DEFAULTS.sections,

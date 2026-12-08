@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   timelineRow: { flexDirection: "row", gap: spacing.md },
   timelineRail: { width: 14, alignItems: "center" },
   timelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.silver, backgroundColor: colors.surface, marginTop: 4 },
-  timelineDotOn: { borderColor: colors.cobalt, backgroundColor: colors.cobalt },
+  timelineDotOn: { borderColor: colors.badgeFill, backgroundColor: colors.badgeFill },
   timelineLine: { flex: 1, width: 2, backgroundColor: colors.hairline, marginTop: 2 },
   timelineCopy: { flex: 1, gap: 2, paddingBottom: spacing.md },
   source: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },

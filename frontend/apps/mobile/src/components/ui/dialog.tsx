@@ -172,7 +172,7 @@ function DialogCard({ request }: { request: DialogRequest }) {
                   style={({ pressed }) => [
                     styles.action,
                     !stacked && styles.actionFlex,
-                    primary ? { backgroundColor: destructive ? colors.danger : colors.navy } : styles.actionCancel,
+                    primary ? { backgroundColor: destructive ? colors.dangerFill : colors.navy } : styles.actionCancel,
                     pressed && styles.pressed,
                   ]}
                 >

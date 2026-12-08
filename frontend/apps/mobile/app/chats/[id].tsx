@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, Easing, FlatList, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
+  ActivityIndicator, Animated, Easing, FlatList, Platform, Pressable, Share, StyleSheet, TextInput, View,
   type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -28,10 +28,11 @@ import { useReduceMotion } from "../../src/lib/motion";
 import { animateScroll } from "../../src/lib/smooth-scroll";
 import { isAbort, withDeadline } from "../../src/lib/with-timeout";
 import {
-  chatErrorText, deleteMessage, fetchInbox, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
+  chatErrorText, clientUuid, deleteMessage, fetchInbox, openDm, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
 import { editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
+import { answerRequests, askForMissing } from "../../src/features/chat/resend";
 import { cancelQueued, claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
 import { saveReceivedSticker } from "../../src/features/chat/stickers";
 import { ensureDevice, identityChangedAt } from "../../src/features/chat/crypto/e2ee";
@@ -39,14 +40,14 @@ import { useChatTopic } from "../../src/features/chat/live";
 import { DEVICE_TIMEOUT_MS, LOAD_TIMEOUT_MS, loadWithRetry, logChatError, RETRY_DELAY_MS, SLOW_AFTER_MS, WATCHDOG_MS } from "../../src/features/chat/load";
 import { peekSnapshot, readSnapshot, saveSnapshot } from "../../src/features/chat/snapshot";
 import { usePresence, useNow } from "../../src/features/chat/hooks";
-import { clock, dayLabel, lagosDay, lastSeen } from "../../src/features/chat/format";
+import { clock, dayLabel, emojiOnlyCount, lagosDay, lastSeen } from "../../src/features/chat/format";
 import { connectionSnapshot, onReconnect, useConnection } from "../../src/lib/connection";
 import { ChatAvatar } from "../../src/features/chat/components/chat-avatar";
 import { Composer, type Outgoing } from "../../src/features/chat/components/composer";
 import { MessageMenu, type MenuAction, type MenuTarget } from "../../src/features/chat/components/message-menu";
 import { StickerPart } from "../../src/features/chat/components/sticker-view";
 import {
-  DocumentPart, ImagePart, LinkCard, LocationPart, MediaViewer, PollPart, RichText, VideoPart, VoicePart,
+  BigEmoji, DocumentPart, ImagePart, LinkCard, LocationPart, MediaViewer, PollPart, RichText, VideoPart, VoicePart,
 } from "../../src/features/chat/components/message-parts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +57,28 @@ type Row = { kind: "day"; key: string; label: string } | { kind: "unread"; key: 
 
 /** Scrolled further up than this (px): the "jump to latest" button shows. */
 const JUMP_AFTER = 480;
+
+/** "Message info": when it was sent and edited, and (for yours) who has it and who read it. */
+function messageInfo(m: UiMessage, chat: ChatInfo | null | undefined, userId: string | null): string {
+  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
+  const lines = [`${m.sender_id === userId ? "Sent" : "Received"}: ${when(m.created_at)}`];
+  if (m.edited_at) lines.push(`Edited: ${when(m.edited_at)}`);
+  if (m.expires_at) lines.push(`Disappears: ${when(m.expires_at)}`);
+  if (m.sender_id === userId && chat && chat.kind !== "general" && chat.kind !== "channel" && chat.kind !== "saved") {
+    const others = (chat.members ?? []).filter((x) => x.user_id !== userId);
+    const read = others.filter((x) => x.last_read_at && x.last_read_at >= m.created_at);
+    const delivered = others.filter((x) => x.last_delivered_at && x.last_delivered_at >= m.created_at);
+    if (chat.kind === "dm") lines.push(read.length ? "Read" : delivered.length ? "Delivered" : "Sent, not delivered yet");
+    else {
+      lines.push(`Read by ${read.length} of ${others.length}`);
+      if (read.length && read.length <= 8) lines.push(read.map((x) => x.display_name).join(", "));
+      lines.push(`Delivered to ${delivered.length} of ${others.length}`);
+    }
+  }
+  if (m.forwarded) lines.push("Forwarded");
+  if (chat?.e2ee) lines.push("End-to-end encrypted");
+  return lines.join("\n");
+}
 
 function merge(current: UiMessage[], incoming: UiMessage[]): UiMessage[] {
   const map = new Map(current.map((m) => [m.id, m]));
@@ -102,6 +125,8 @@ function ChatScreen({ id }: { id: string }) {
   const [initial] = useState(() => (id ? peekSnapshot(id) : null));
   const [messages, setMessages] = useState<UiMessage[]>(() => initial?.messages ?? []);
   const [pending, setPending] = useState<UiMessage[]>([]);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
   /** Something real is on screen (cached or fresh): the skeleton never comes back. */
   const [loaded, setLoaded] = useState(() => Boolean(initial?.messages.length));
   /**
@@ -428,6 +453,23 @@ function ChatScreen({ id }: { id: string }) {
     if (next && alive.current) setMessages((current) => merge(current, [next]));
   }, []);
 
+  // Messages that came before this phone was set up: ask the senders' phones to
+  // seal them again (once per message); they show "Waiting for this message" meanwhile.
+  const lockedIds = useMemo(
+    () => messages.filter((m) => m.state === "locked" && !m.deleted && m.sender_id && m.sender_id !== userId).map((m) => m.id).join(","),
+    [messages, userId],
+  );
+  useEffect(() => {
+    if (!chat?.e2ee || !device.id || !device.approved || !lockedIds) return;
+    const timer = setTimeout(() => void askForMissing(lockedIds.split(",")).catch(() => undefined), 1500);
+    return () => clearTimeout(timer);
+  }, [lockedIds, chat?.e2ee, device.id, device.approved]);
+  // And answer anyone waiting for messages this phone sent.
+  useEffect(() => {
+    if (!chat?.e2ee || !device.id || !userId) return;
+    void answerRequests(userId).catch(() => undefined);
+  }, [chat?.e2ee, device.id, userId]);
+
   // Mark read while the chat is open and new messages arrive.
   const newestOther = messages.find((m) => m.sender_id !== userId)?.id;
   useEffect(() => {
@@ -479,6 +521,10 @@ function ChatScreen({ id }: { id: string }) {
       const result = await sendQueued(id, uid, job, c);
       if (!result) return; // Already on its way (sent in the background).
       if (!alive.current) return;
+      // Swap the "sending" bubble for the sent one in the same render (it never
+      // blinks out and back in), then fetch the server's copy to fill in the rest.
+      const bubble = pendingRef.current.find((m) => m.localId === job.localId);
+      if (bubble) setMessages((current) => merge(current, [{ ...bubble, id: result.id, created_at: result.created_at, localId: undefined, state: "sent", client_id: clientUuid(job.localId) }]));
       setPending((p) => p.filter((m) => m.localId !== job.localId));
       await refreshOne(result.id);
       void client.invalidateQueries({ queryKey: INBOX_KEY });
@@ -656,7 +702,9 @@ function ChatScreen({ id }: { id: string }) {
     const own = m.sender_id === userId;
     return [
       { id: "reply", label: "Reply", icon: "arrow-undo-outline" },
-      ...(m.content?.body ? [{ id: "copy", label: "Copy text", icon: "copy-outline" as const }] : []),
+      ...(m.content?.body ? [{ id: "copy", label: "Copy text", icon: "copy-outline" as const }, { id: "share", label: "Share", icon: "share-outline" as const }] : []),
+      ...(!own && m.sender_id && chat?.kind !== "dm" && chat?.kind !== "saved" ? [{ id: "reply-private", label: "Reply privately", icon: "chatbubble-outline" as const }] : []),
+      { id: "info", label: "Message info", icon: "information-circle-outline" },
       ...(m.content?.t === "sticker" && m.content.media ? [{ id: "save-sticker", label: "Add to my stickers", icon: "sparkles-outline" as const }] : []),
       { id: "forward", label: "Forward", icon: "arrow-redo-outline" },
       { id: "star", label: m.starred ? "Unstar" : "Star", icon: m.starred ? "star" : "star-outline" },
@@ -694,6 +742,13 @@ function ChatScreen({ id }: { id: string }) {
       if (choice === "reply") setReplyTo(m);
       else if (choice === "copy") { await Clipboard.setStringAsync(m.content?.body ?? ""); showToast("Copied"); }
       else if (choice === "save-sticker" && m.content?.media) { await saveReceivedSticker(m.content.media, m.content.sticker); showToast("Added to your stickers"); }
+      else if (choice === "share") await Share.share({ message: m.content?.body ?? "" });
+      else if (choice === "reply-private" && m.sender_id) {
+        const dm = await openDm(m.sender_id);
+        router.push(`/chats/${dm}` as Href);
+      } else if (choice === "info") {
+        void showDialog({ title: "Message info", message: messageInfo(m, chat, userId), icon: "information-circle-outline" });
+      }
       else if (choice === "forward") setForwarding(m);
       else if (choice === "star") { await star(m.id, !m.starred); void refreshOne(m.id); showToast(m.starred ? "Removed from starred" : "Starred"); }
       else if (choice === "pin") { const on = !chat?.pins?.some((p) => p.message_id === m.id); await pin(m.id, on); void info.refetch(); showToast(on ? "Pinned" : "Unpinned"); }
@@ -720,7 +775,10 @@ function ChatScreen({ id }: { id: string }) {
   // Deleted for everyone: gone without a trace (and replies stop quoting it).
   const deletedIds = useMemo(() => new Set(messages.filter((m) => m.deleted).map((m) => m.id)), [messages]);
   const shown = useMemo(() => {
-    const all = [...pending, ...messages.filter((m) => !m.deleted)];
+    // A message the server already has (the live update can beat the send reply) shows once.
+    const arrived = new Set(messages.map((m) => m.client_id).filter(Boolean));
+    const waiting = arrived.size ? pending.filter((m) => !m.localId || !arrived.has(clientUuid(m.localId))) : pending;
+    const all = [...waiting, ...messages.filter((m) => !m.deleted)];
     if (!searching || needle.trim().length < 2) return all;
     const q = needle.trim().toLowerCase();
     return all.filter((m) => [m.content?.body, m.content?.media?.name, m.content?.poll?.question].filter(Boolean).join(" ").toLowerCase().includes(q));
@@ -830,6 +888,12 @@ function ChatScreen({ id }: { id: string }) {
             </View>
           </Pressable>
         )}
+        {/* Refresh lives at the top (the old pull-to-refresh sat at the bottom of the inverted list, next to the composer). */}
+        {!searching ? (
+          <Pressable onPress={pullToRefresh} disabled={refreshing} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={refreshing ? "Refreshing messages" : "Refresh messages"} accessibilityState={{ busy: refreshing }}>
+            {refreshing ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="refresh" size={22} color={colors.white} />}
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => { setSearching(!searching); setNeedle(""); }} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={searching ? "Close search" : "Search in this chat"}>
           <Ionicons name={searching ? "close" : "search"} size={22} color={colors.white} />
         </Pressable>
@@ -915,8 +979,6 @@ function ChatScreen({ id }: { id: string }) {
             onScrollBeginDrag={() => stopGlide.current?.()}
             onLayout={(event) => { viewport.current = event.nativeEvent.layout.height; }}
             onContentSizeChange={(_width, height) => { contentHeight.current = height; }}
-            // Inverted list: the refresh pull is at the newest end, just above the composer.
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.royalSteel} colors={[colors.royalSteel]} />}
             // The top of the chat: earlier messages load as you reach it (with a spinner), or tap.
             ListFooterComponent={hasOlder && messages.length ? (
               <OlderMessages busy={olderBusy} failed={olderFailed} offline={offline} onLoad={() => void loadOlder(true)} />
@@ -1068,17 +1130,30 @@ function Bubble({ message: m, own, showSender, avatar, tick, e2ee, replyGone = f
 }) {
   const router = useRouter();
   const bubbleRef = useRef<ComponentRef<typeof Pressable>>(null);
+  const lastTap = useRef(0);
   if (m.kind === "system") return <AppText variant="caption" style={styles.system}>{m.content?.body ?? m.body}</AppText>;
   const c = m.content;
   const deleted = m.deleted;
   const locked = m.state === "locked";
   const failed = m.state === "failed";
-  const sticker = c?.t === "sticker" && !deleted && !locked;
+  const emojiCount = c?.t === "text" && !deleted && !locked && !c.reply && !c.link ? emojiOnlyCount(c.body) : 0;
+  // Stickers and emoji-only messages stand on their own, without a bubble.
+  const sticker = (c?.t === "sticker" || emojiCount > 0) && !deleted && !locked;
   // Where the message sits on screen, so the menu opens around it.
   const press = () => {
     const node = bubbleRef.current as unknown as { measureInWindow?: (cb: (x: number, y: number, width: number, height: number) => void) => void } | null;
     if (failed || !node?.measureInWindow) { onLongPress(); return; }
     node.measureInWindow((x, y, width, height) => onLongPress(height > 0 ? { x, y, width, height } : undefined));
+  };
+  // Double-tap a message to ❤️ it (again to take it back), like Telegram and Instagram.
+  const canQuickReact = !m.localId && !deleted && !locked && m.kind !== "system";
+  const doubleTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      lastTap.current = 0;
+      haptic.tap();
+      onReact("❤️");
+    } else lastTap.current = now;
   };
   const senderName = m.as_org ? "Epe Lawa" : m.sender?.display_name ?? "Member";
   const openSender = () => { if (!m.as_org && m.sender?.handle) router.push(`/member/${m.sender.handle}` as Href); };
@@ -1091,7 +1166,7 @@ function Bubble({ message: m, own, showSender, avatar, tick, e2ee, replyGone = f
           {m.sender?.verified || m.as_org ? <Ionicons name="checkmark-circle" size={12} color={colors.cobalt} /> : null}
         </Pressable>
       ) : null}
-      <Pressable ref={bubbleRef} onLongPress={press} onPress={failed ? press : undefined} delayLongPress={300} accessibilityHint={failed ? "Tap to retry" : "Long-press for options"}
+      <Pressable ref={bubbleRef} onLongPress={press} onPress={failed ? press : canQuickReact ? doubleTap : undefined} delayLongPress={300} accessibilityHint={failed ? "Tap to retry" : canQuickReact ? "Double-tap to like. Long-press for options" : "Long-press for options"}
         style={[styles.bubble, sticker ? styles.stickerBubble : own ? styles.own : styles.other, (deleted || locked) && styles.muted]}>
         {m.forwarded ? <AppText variant="caption" tone={own ? "inverseMuted" : "muted"} style={styles.italic}>Forwarded</AppText> : null}
         {c?.reply && !replyGone ? (
@@ -1102,22 +1177,25 @@ function Bubble({ message: m, own, showSender, avatar, tick, e2ee, replyGone = f
         ) : null}
         {deleted ? null
           : locked ? (
-            <View style={styles.lockedRow}>
-              <Ionicons name="lock-closed" size={14} color={colors.inkMuted} />
-              <AppText variant="small" tone="muted" style={styles.italic}>{e2ee ? "This message was sent before this phone was set up, so it can't be read here." : "Message not available"}</AppText>
+            <View style={styles.lockedRow} accessibilityLiveRegion="polite">
+              <Ionicons name={e2ee ? "hourglass-outline" : "alert-circle-outline"} size={14} color={own ? colors.iceBlue : colors.inkMuted} />
+              <AppText variant="small" tone={own ? "inverseMuted" : "muted"} style={[styles.italic, styles.flexShrink]}>
+                {e2ee ? `Waiting for this message. It appears once ${own ? "your other phone" : m.sender?.display_name?.split(" ")[0] ?? "the sender"} is online.` : "Message not available"}
+              </AppText>
             </View>
           ) : c ? (
             <View style={styles.parts}>
               {c.t === "image" && c.media ? <ImagePart media={c.media} onOpen={(uri) => onOpenMedia(uri, false)} /> : null}
               {c.t === "video" && c.media ? <VideoPart media={c.media} onOpen={(uri) => onOpenMedia(uri, true)} /> : null}
-              {c.t === "voice" && c.media ? <VoicePart media={c.media} own={own} /> : null}
+              {c.t === "voice" && c.media ? <VoicePart media={c.media} own={own} at={m.created_at} /> : null}
               {c.t === "document" && c.media ? <DocumentPart media={c.media} own={own} /> : null}
               {c.t === "location" && c.location ? <LocationPart location={c.location} own={own} /> : null}
               {c.t === "poll" && c.poll ? <PollPart poll={c.poll} results={m.poll} own={own} onVote={onVote} /> : null}
               {c.t === "share" && c.share ? <LinkCard link={c.share} own={own} /> : null}
               {c.t === "sticker" && c.media ? <StickerPart media={c.media} video={Boolean(c.sticker?.video)} /> : null}
               {c.t === "sticker" && !c.media && m.state === "pending" ? <View style={styles.stickerPending}><ActivityIndicator color={colors.silver} /></View> : null}
-              {c.body ? <RichText text={c.body} own={own} /> : null}
+              {c.body && emojiCount ? <BigEmoji text={c.body} count={emojiCount} fresh={Date.now() - Date.parse(m.created_at) < 15_000} /> : null}
+              {c.body && !emojiCount ? <RichText text={c.body} own={own} /> : null}
               {c.link ? <LinkCard link={c.link} own={own} /> : null}
               {!c.media && (c.t === "image" || c.t === "video" || c.t === "voice" || c.t === "document") && m.state === "pending" && m.localId ? <UploadStatus localId={m.localId} own={own} onCancel={onCancelUpload ? () => onCancelUpload(m.localId!) : undefined} /> : null}
             </View>
@@ -1206,11 +1284,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
   italic: { fontStyle: "italic" },
+  flexShrink: { flexShrink: 1 },
   center: { textAlign: "center" },
   pressed: { opacity: 0.75 },
   pad: { padding: spacing.lg, gap: spacing.md },
   unreadLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  unreadRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.royalSteel },
+  unreadRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.accentFill },
   unreadText: { color: colors.royalSteel, fontWeight: "700" },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: colors.navy, paddingHorizontal: spacing.xs, paddingBottom: spacing.sm },
   headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
@@ -1231,7 +1310,7 @@ const styles = StyleSheet.create({
   right: { alignSelf: "flex-end" },
   senderRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm, marginLeft: 2 },
   bubble: { borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 4 },
-  own: { backgroundColor: colors.royalSteel, borderBottomRightRadius: 6 },
+  own: { backgroundColor: colors.accentFill, borderBottomRightRadius: 6 },
   other: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderBottomLeftRadius: 6 },
   muted: { backgroundColor: colors.mist, borderWidth: 0 },
   parts: { gap: 6 },
@@ -1253,7 +1332,7 @@ const styles = StyleSheet.create({
     position: "absolute", right: spacing.md, bottom: spacing.md, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
     backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised,
   },
-  jumpBadge: { position: "absolute", top: -6, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  jumpBadge: { position: "absolute", top: -6, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   subtitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   subtitleSpinner: { transform: [{ scale: 0.6 }], width: 12, height: 12 },
   offlineNote: { alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.xl },

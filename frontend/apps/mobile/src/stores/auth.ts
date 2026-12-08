@@ -41,6 +41,7 @@ async function wipeChats(): Promise<void> {
   try {
     const { clearOutbox } = await import("../features/chat/outbox");
     clearOutbox();
+    await import("../features/chat/resend").then((m) => m.clearResendState()).catch(() => undefined);
     const { wipeChatsOnDevice } = await import("../features/chat/engine");
     await wipeChatsOnDevice();
     // The saved chat-backup key, the app lock PIN and the personal offline cache belong to this sign-in too.

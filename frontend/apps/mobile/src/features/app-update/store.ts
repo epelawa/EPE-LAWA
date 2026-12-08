@@ -58,11 +58,13 @@ export const useAppUpdate = create<AppUpdateStore>((set, get) => ({
     if (checking || (!force && !manual && Date.now() - checkedAt < RECHECK_MS)) return null;
     set({ checking: true });
     try {
-      const [settings, snooze] = await Promise.all([fetchUpdateSettings(), manual ? Promise.resolve(null) : readJson<Snooze>(SNOOZE_FILE, null)]);
+      const auto = usePrefs.getState().autoUpdate;
+      // "Update automatically" ignores "Remind me later": a new version is handled as soon as it's out.
+      const [settings, snooze] = await Promise.all([fetchUpdateSettings(), manual || auto ? Promise.resolve(null) : readJson<Snooze>(SNOOZE_FILE, null)]);
       const decided = decideUpdate({ current: currentAppVersion(), settings, snooze, now: Date.now(), platform: Platform.OS });
       // "Update notices" off (Settings → Notifications): optional updates wait for "Check for updates".
       // Required (critical) updates always show.
-      const quiet = !manual && decided.kind === "optional" && !usePrefs.getState().updateNotices;
+      const quiet = !manual && !auto && decided.kind === "optional" && !usePrefs.getState().updateNotices;
       const decision: UpdateDecision = quiet ? { kind: "none" } : decided;
       set({ settings, decision, checkedAt: Date.now() });
       return decision;

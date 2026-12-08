@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   pressed: { opacity: 0.85 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.dangerFill },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

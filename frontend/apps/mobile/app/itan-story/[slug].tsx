@@ -152,9 +152,9 @@ const styles = StyleSheet.create({
   summary: { fontStyle: "italic" },
   paragraph: { lineHeight: 26 },
   listen: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.cloud, borderRadius: radius.lg, padding: spacing.md },
-  play: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  play: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.hairline, overflow: "hidden", marginVertical: 4 },
-  fill: { height: 4, backgroundColor: colors.royalSteel },
+  fill: { height: 4, backgroundColor: colors.accentFill },
   skips: { flexDirection: "row" },
 });
 

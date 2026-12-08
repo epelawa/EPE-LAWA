@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.lg, gap: spacing.md },
   head: { gap: spacing.xs, alignItems: "flex-start" },
   bubble: { maxWidth: "88%", borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  mine: { alignSelf: "flex-end", backgroundColor: colors.royalSteel, borderBottomRightRadius: 4 },
+  mine: { alignSelf: "flex-end", backgroundColor: colors.accentFill, borderBottomRightRadius: 4 },
   theirs: { alignSelf: "flex-start", backgroundColor: colors.surface, borderBottomLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   system: { textAlign: "center", alignSelf: "center" },
   images: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },

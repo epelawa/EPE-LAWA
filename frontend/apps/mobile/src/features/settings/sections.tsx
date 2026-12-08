@@ -14,7 +14,7 @@ import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
 import { TextField } from "../../components/ui/text-field";
 import { Sheet } from "../../components/ui/sheet";
-import { confirmDialog, showToast } from "../../components/ui/dialog";
+import { confirmDialog, showDialog, showToast } from "../../components/ui/dialog";
 import { Group, Row, toggleColors } from "../../components/ui/settings-rows";
 import { colors, radius, spacing } from "../../theme";
 import { haptic } from "../../lib/haptics";
@@ -320,6 +320,36 @@ export function UpdateNoticesRow() {
       label="App updates"
       note={on ? "Tell me when a new version is out" : "Only important fixes; check for others in About"}
       right={<Switch value={on} onValueChange={(v) => { haptic.select(); set(v); }} {...toggleColors} accessibilityLabel="App updates" />}
+    />
+  );
+}
+
+/**
+ * "Update automatically". This app can't install itself (that needs Google
+ * Play), so: turning it on explains Play's own auto-update for EPE LAWA, and
+ * from then on each new version opens in Google Play by itself on Wi-Fi.
+ */
+export function AutoUpdateRow({ onOpenStore }: { onOpenStore: () => void }) {
+  const on = usePrefs((s) => s.autoUpdate);
+  const set = usePrefs((s) => s.setAutoUpdate);
+  const change = async (value: boolean) => {
+    haptic.select();
+    set(value);
+    if (!value) return;
+    const pick = await showDialog({
+      title: "Updates, automatically",
+      message: "New versions of EPE LAWA will open in Google Play by themselves (on Wi-Fi). To have Google Play install them for you too, open EPE LAWA in Google Play, tap ⋮ (top right) and turn on “Enable auto update”.",
+      icon: "cloud-download-outline",
+      actions: [{ id: "store", label: "Open Google Play" }, { id: "ok", label: "Done", style: "cancel" }],
+    });
+    if (pick === "store") onOpenStore();
+  };
+  return (
+    <Row
+      icon="sync-outline"
+      label="Update automatically"
+      note={on ? "New versions open in Google Play on Wi-Fi" : "Off: you'll be asked when a new version is out"}
+      right={<Switch value={on} onValueChange={(v) => void change(v)} {...toggleColors} accessibilityLabel="Update automatically" />}
     />
   );
 }

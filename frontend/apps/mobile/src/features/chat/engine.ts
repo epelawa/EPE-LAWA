@@ -8,7 +8,7 @@
  * the sending device).
  */
 import {
-  editRaw, plainContent, sendRaw, type ChatContent, type ChatInfo, type MediaRef, type ServerMessage,
+  editRaw, fetchMessage, plainContent, sendRaw, type ChatContent, type ChatInfo, type MediaRef, type ServerMessage,
 } from "./api";
 import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./crypto/e2ee";
 import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
@@ -141,7 +141,7 @@ export async function resolveMessages(userId: string, info: Pick<ChatInfo, "id" 
   return rows.map((row) => out.get(row.id)!).filter(Boolean);
 }
 
-export type SendOptions = { replyTo?: string | null; forwarded?: boolean; mentions?: string[] };
+export type SendOptions = { replyTo?: string | null; forwarded?: boolean; mentions?: string[]; clientId?: string | null };
 
 function memberIds(info: ChatInfo): string[] {
   return (info.members ?? []).map((m) => m.user_id);
@@ -165,7 +165,7 @@ function plainShape(content: ChatContent): { kind: string; body: string | null; 
 export async function sendContent(userId: string, info: ChatInfo, content: ChatContent, options: SendOptions = {}): Promise<{ id: string; created_at: string }> {
   if (!info.e2ee) {
     const shape = plainShape(content);
-    return sendRaw(info.id, { ...shape, replyTo: options.replyTo, forwarded: options.forwarded, mentions: options.mentions });
+    return sendRaw(info.id, { ...shape, replyTo: options.replyTo, forwarded: options.forwarded, mentions: options.mentions, clientId: options.clientId });
   }
   const envelopes = await encryptFor(userId, memberIds(info), content);
   const result = await sendRaw(info.id, {
@@ -173,7 +173,7 @@ export async function sendContent(userId: string, info: ChatInfo, content: ChatC
     media: content.media ? serverMedia(content.media, true) : null,
     payload: content.poll ? { poll: { options: content.poll.options.length, multi: Boolean(content.poll.multi) } } : null,
     replyTo: options.replyTo, forwarded: options.forwarded, mentions: options.mentions,
-    envelopes, device: await cachedDeviceId(),
+    envelopes, device: await cachedDeviceId(), clientId: options.clientId,
   });
   await remember(info.id, result.id, content);
   return result;
@@ -210,6 +210,24 @@ export async function searchLocal(conversationIds: string[], query: string): Pro
 export async function cachedPreview(conversationId: string, messageId: string): Promise<ChatContent | null> {
   const cache = await cacheFor(conversationId).catch(() => null);
   return cache?.[messageId]?.c ?? null;
+}
+
+/**
+ * An inbox preview that isn't on this phone yet (the chat hasn't been opened
+ * since the message came): fetch that one message, open it and keep it, so the
+ * inbox (and the chat later) show the real text instead of "Encrypted message".
+ * Each message is tried once per app run.
+ */
+const previewTried = new Set<string>();
+export async function previewByFetch(userId: string, conversationId: string, messageId: string): Promise<ChatContent | null> {
+  if (previewTried.has(messageId)) return null;
+  previewTried.add(messageId);
+  const device = await cachedDeviceId();
+  if (device == null) return null;
+  const row = await withDeadline(fetchMessage(messageId, device), 8_000, "chat_preview").catch(() => null);
+  if (!row || row.deleted) return null;
+  const [message] = await resolveMessages(userId, { id: conversationId, e2ee: true }, [row]).catch(() => []);
+  return message?.state === "sent" ? message.content : null;
 }
 
 export function dropConversation(conversationId: string): void {

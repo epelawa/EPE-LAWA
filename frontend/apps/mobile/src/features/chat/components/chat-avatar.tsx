@@ -33,7 +33,7 @@ export function ChatAvatar({ kind, title, photoKey, size = 48, online = false }:
 }
 
 const styles = StyleSheet.create({
-  icon: { backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  channel: { position: "absolute", right: -2, bottom: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.white },
+  icon: { backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
+  channel: { position: "absolute", right: -2, bottom: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.white },
   online: { position: "absolute", width: 12, height: 12, borderRadius: 6, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.white },
 });

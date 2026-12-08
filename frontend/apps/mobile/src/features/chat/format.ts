@@ -57,8 +57,11 @@ export function firstUrl(text: string | undefined): string | null {
   return match ? match[0].replace(/[).,!?]+$/, "") : null;
 }
 
-export type Segment = { type: "text" | "link" | "mention" | "everyone"; value: string };
-const TOKEN = /(https?:\/\/[^\s<>"']+|@[a-z0-9_]{3,24})/gi;
+export type Segment = { type: "text" | "link" | "mention" | "everyone" | "email" | "phone"; value: string };
+// Links, e-mail addresses, phone numbers (Nigerian forms like 0803 123 4567 or
+// +234 803 123 4567, and other +country numbers) and @mentions, in that order.
+const TOKEN = /(https?:\/\/[^\s<>"']+|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(?:\+234[\s-]?|\b0)[789][01]\d(?:[\s-]?\d){7}\b|\+[1-9]\d{9,13}\b|@[a-z0-9_]{3,24})/gi;
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 /** "@all" and "@everyone" mention the whole chat; they are never a member's username. */
 export const EVERYONE = /^@(all|everyone)$/i;
 export function mentionsEveryone(text: string): boolean {
@@ -70,9 +73,48 @@ export function segments(text: string): Segment[] {
   for (const match of text.matchAll(TOKEN)) {
     const index = match.index ?? 0;
     if (index > last) out.push({ type: "text", value: text.slice(last, index) });
-    out.push({ type: match[0].startsWith("@") ? (EVERYONE.test(match[0]) ? "everyone" : "mention") : "link", value: match[0] });
+    const value = match[0];
+    const type: Segment["type"] = value.startsWith("@") ? (EVERYONE.test(value) ? "everyone" : "mention")
+      : /^https?:/i.test(value) ? "link"
+      : EMAIL_RE.test(value) ? "email"
+      : "phone";
+    out.push({ type, value });
     last = index + match[0].length;
   }
   if (last < text.length) out.push({ type: "text", value: text.slice(last) });
   return out;
+}
+
+/**
+ * A message that is only emoji (1–3, no other text) is shown big, without a
+ * bubble, like Telegram and WhatsApp. Returns how many emoji (0 = not emoji-only).
+ */
+// Built on first use and guarded: an engine without Unicode property escapes
+// simply never shows big emoji (instead of failing to load the chat).
+let emojiRes: { picto: RegExp; part: RegExp; split: RegExp } | null | undefined;
+function emojiRegexes(): { picto: RegExp; part: RegExp; split: RegExp } | null {
+  if (emojiRes !== undefined) return emojiRes;
+  try {
+    emojiRes = {
+      picto: new RegExp("\\p{Extended_Pictographic}|\\p{Regional_Indicator}", "u"),
+      part: new RegExp("^(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\p{Emoji_Modifier}|\\uFE0F|\\u200D|\\u20E3|[#*0-9]|[\\u{E0020}-\\u{E007F}])+$", "u"),
+      split: new RegExp("(?:\\p{Regional_Indicator}{2}|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?)*|\\S)", "gu"),
+    };
+  } catch {
+    emojiRes = null;
+  }
+  return emojiRes;
+}
+
+export function emojiOnlyCount(text: string | null | undefined): number {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed || trimmed.length > 40) return 0;
+  const re = emojiRegexes();
+  if (!re) return 0;
+  const Segmenter = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
+  const graphemes = Segmenter
+    ? [...new Segmenter(undefined, { granularity: "grapheme" }).segment(trimmed)].map((g) => g.segment).filter((g) => g.trim())
+    : (trimmed.match(re.split) ?? []);
+  if (!graphemes.length || graphemes.length > 3) return 0;
+  return graphemes.every((g) => re.picto.test(g) && re.part.test(g)) ? graphemes.length : 0;
 }

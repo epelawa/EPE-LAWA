@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   logoRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   logo: { width: 76, height: 76, borderRadius: 18, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  logoBadge: { position: "absolute", right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  logoBadge: { position: "absolute", right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   dayRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
   dayName: { width: 40, fontWeight: "700" },

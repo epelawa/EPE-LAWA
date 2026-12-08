@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dots: { flexDirection: "row", gap: 5, alignItems: "center" },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.silver },
-  dotOn: { width: 16, backgroundColor: colors.cobalt },
+  dotOn: { width: 16, backgroundColor: colors.badgeFill },
   card: {
     height: CARD_HEIGHT,
     borderRadius: radius.lg,

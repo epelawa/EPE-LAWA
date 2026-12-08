@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { GoogleButton } from "../../src/components/auth/google-button";
 import { suggestHandle } from "../../src/features/profile/handle";
@@ -18,6 +18,8 @@ import { AuthShell } from "../../src/components/auth/auth-shell";
 import { CodeInput } from "../../src/components/auth/code-input";
 import { PasswordMeter } from "../../src/components/auth/password-meter";
 import { passwordChecks as checksFor } from "../../src/features/auth/account";
+import { normalisePhone } from "../../src/features/chat/contacts";
+import { applyPendingPhone, forgetPendingPhone, rememberSignupPhone } from "../../src/features/chat/phone-link";
 
 type Step = "details" | "verify";
 
@@ -34,6 +36,9 @@ export default function SignUpScreen() {
   const [handleEdited, setHandleEdited] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Optional: lets friends who have this number find you in chats (only a hash is stored).
+  const [phone, setPhone] = useState("");
+  const [findable, setFindable] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,11 +54,13 @@ export default function SignUpScreen() {
 
   // Same rules as the website (lib/member-handle.ts, lib/password-policy.ts); the server re-checks everything.
   const passwordChecks = checksFor(password);
+  const phoneOk = !phone.trim() || normalisePhone(phone) !== null;
   const detailsValid =
-    displayName.trim().length >= 2 && /^[a-z0-9_]{3,24}$/.test(handle) && /\S+@\S+\.\S+/.test(email.trim()) && passwordChecks.every((c) => c.ok);
+    displayName.trim().length >= 2 && /^[a-z0-9_]{3,24}$/.test(handle) && /\S+@\S+\.\S+/.test(email.trim()) && passwordChecks.every((c) => c.ok) && phoneOk;
 
   const finish = () => {
     haptic.success();
+    void applyPendingPhone();
     const intent = consumePendingIntent();
     router.replace(intent ?? "/(tabs)/home");
   };
@@ -62,6 +69,8 @@ export default function SignUpScreen() {
     if (!detailsValid || busy) return;
     setBusy(true);
     setError(null);
+    if (phone.trim() && findable) await rememberSignupPhone(phone);
+    else forgetPendingPhone();
     const result = await register({ email, password, handle, displayName });
     setBusy(false);
     if (!result.ok) {
@@ -157,6 +166,24 @@ export default function SignUpScreen() {
             placeholder="adebayo_epe"
             trailing={<AppText variant="subtitle" tone="muted">@</AppText>}
           />
+          <TextField
+            label="Phone number (optional)"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            maxLength={20}
+            placeholder="0803 123 4567"
+            error={phoneOk ? null : "Enter a valid number, like 0803 123 4567 or +234 803 123 4567."}
+            hint="So friends who have your number can find you in chats. It's never shown to anyone."
+          />
+          {phone.trim() ? (
+            <View style={styles.toggle}>
+              <AppText variant="small" style={styles.flex}>Let people who have my number find me</AppText>
+              <Switch value={findable} onValueChange={setFindable} accessibilityLabel="Let people who have my number find me" />
+            </View>
+          ) : null}
           <TextField label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" textContentType="emailAddress" keyboardType="email-address" error={fieldError("email")} placeholder="you@example.com" />
           <TextField
             label="Password"
@@ -235,10 +262,11 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   steps: { flexDirection: "row", gap: 6 },
   stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
-  stepOn: { backgroundColor: colors.cobalt },
+  stepOn: { backgroundColor: colors.badgeFill },
   notice: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.mist, borderRadius: radius.md, padding: spacing.md },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
   row: { flexDirection: "row", justifyContent: "center", gap: spacing.xs },
+  toggle: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
   legal: { textAlign: "center", paddingHorizontal: spacing.lg },
 });
 

@@ -21,9 +21,12 @@ import { useNotificationStore } from "../notifications/store";
 import { useTour } from "../tour/store";
 import { storeLinks } from "./decide";
 import { appPackageName, currentAppVersion, useAppUpdate } from "./store";
+import { usePrefs } from "../library/prefs";
+import { readJson, writeJson } from "../../lib/storage";
 import { ENTER_EASING, ENTER_MS } from "../../lib/motion";
 
 const SHOW_DELAY_MS = 1200;
+const AUTO_OPENED_FILE = "app-update-auto-opened.v1";
 
 export async function openStore(iosUrl: string): Promise<void> {
   const links = storeLinks(Platform.OS, appPackageName(), iosUrl);
@@ -58,6 +61,24 @@ export function AppUpdatePrompt() {
       clearTimeout(timer);
     };
   }, []);
+
+  // "Update automatically" (Settings → About): on Wi-Fi, a new version opens in
+  // Google Play by itself, once per version. Google Play does the installing —
+  // this app can't replace itself without the store (see the T133 notes).
+  useEffect(() => {
+    if (decision.kind !== "optional" || Platform.OS !== "android") return;
+    const prefs = usePrefs.getState();
+    if (!prefs.autoUpdate || prefs.cellular) return;
+    const latest = decision.latest;
+    let live = true;
+    void readJson<string | null>(AUTO_OPENED_FILE, null).then((opened) => {
+      if (!live || opened === latest) return;
+      void writeJson(AUTO_OPENED_FILE, latest);
+      showToast(`Opening Google Play to update EPE LAWA to ${latest}…`, { icon: "cloud-download-outline" });
+      setTimeout(() => void openStore(iosUrl), 1800);
+    });
+    return () => { live = false; };
+  }, [decision, iosUrl]);
 
   const required = decision.kind === "required";
   // A required update shows over anything; an optional one waits its turn.

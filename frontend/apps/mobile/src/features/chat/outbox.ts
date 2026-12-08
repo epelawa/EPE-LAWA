@@ -8,7 +8,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { readJson, writeJson } from "../../lib/storage";
 import { withDeadline } from "../../lib/with-timeout";
-import { fetchInfo, type ChatContent } from "./api";
+import { clientUuid, fetchInfo, type ChatContent } from "./api";
 import { ensureDevice } from "./crypto/e2ee";
 import { sendContent } from "./engine";
 import { uploadChatFile, type UploadInput } from "./media";
@@ -191,7 +191,7 @@ export async function sendQueued(chatId: string, userId: string, item: OutboxIte
       }
     }
     if (cancelled.has(item.localId)) return null;
-    const result = await sendContent(userId, info, content, { replyTo: item.replyTo, mentions: item.mentions });
+    const result = await sendContent(userId, info, content, { replyTo: item.replyTo, mentions: item.mentions, clientId: clientUuid(item.localId) });
     await dropOutbox(chatId, item.localId);
     return result;
   } finally {

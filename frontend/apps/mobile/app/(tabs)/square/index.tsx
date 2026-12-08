@@ -27,7 +27,7 @@ import { ChatAvatar } from "../../../src/features/chat/components/chat-avatar";
 import { InboxItem } from "../../../src/features/chat/components/inbox-item";
 import { useInbox } from "../../../src/features/chat/hooks";
 import {
-  discover, join, leave, markRead, MUTE_OPTIONS, presenceMany, savedId, setMine, type DiscoverRow, type InboxRow,
+  discover, join, leave, markRead, MUTE_OPTIONS, presenceMany, privacyGet, savedId, setMine, type DiscoverRow, type InboxRow,
 } from "../../../src/features/chat/api";
 import { readAllDrafts } from "../../../src/features/chat/drafts";
 import { clock } from "../../../src/features/chat/format";
@@ -76,6 +76,29 @@ export default function SquareScreen() {
     void readAllDrafts().then((all) => { if (live) setDrafts(all); }).catch(() => undefined);
     return () => { live = false; };
   }, []));
+
+  // Once per account: members without a findable number (e.g. Google sign-ups,
+  // where Google doesn't share it) are invited to add one so friends find them.
+  useEffect(() => {
+    if (!myId || offline) return;
+    let live = true;
+    const timer = setTimeout(() => void (async () => {
+      const link = await import("../../../src/features/chat/phone-link");
+      if (!live || !(await link.shouldPromptForPhone(myId))) return;
+      const privacy = await privacyGet().catch(() => null);
+      if (!live || !privacy) return;
+      await link.markPhonePrompted(myId);
+      if (privacy.phone_discoverable) return;
+      const pick = await showDialog({
+        title: "Let friends find you",
+        message: "Add your phone number so people who have it in their contacts can find you in chats. It's never shown to anyone, and you can remove it any time.",
+        icon: "call-outline",
+        actions: [{ id: "add", label: "Add my number" }, { id: "later", label: "Not now", style: "cancel" }],
+      });
+      if (pick === "add") router.push("/chat-privacy?phone=1" as Href);
+    })().catch(() => undefined), 4_000);
+    return () => { live = false; clearTimeout(timer); };
+  }, [myId, offline]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 300);
@@ -452,7 +475,7 @@ const styles = StyleSheet.create({
   headActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   filters: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   note: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, minHeight: 32 },
-  folderUnread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center" },
+  folderUnread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center" },
   toTop: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.md, minHeight: 36, borderRadius: 18, backgroundColor: colors.navy, elevation: 3 },
   toTopPressed: { opacity: 0.85 },
 });

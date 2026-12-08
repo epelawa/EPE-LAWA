@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.5 },
   likeButton: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
-  likeOn: { backgroundColor: colors.danger, borderColor: colors.danger },
+  likeOn: { backgroundColor: colors.dangerFill, borderColor: colors.dangerFill },
   cta: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.cloud, borderRadius: radius.lg, padding: spacing.md },
   composer: { gap: spacing.sm },
   row: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },

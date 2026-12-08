@@ -39,7 +39,8 @@ test("Square in the bottom bar shows unread messages like the inbox rows", () =>
   // Square moved into More: More carries the badge.
   assert.match(bar, /includes\("square"\)\) badges\.more = chatUnread/);
   assert.match(bar, /<ChatBadge count=\{badges\[item\.key\]\} \/>/);
-  assert.match(bar, /backgroundColor: colors\.cobalt/);
+  // A fill made for white text (cobalt is a text colour in dark mode).
+  assert.match(bar, /backgroundColor: colors\.badgeFill/);
   assert.match(bar, /badgeText\(count\)/);
   // Screen readers hear the count with the tab name.
   assert.match(bar, /unread \$\{count === 1 \? "message" : "messages"\}/);

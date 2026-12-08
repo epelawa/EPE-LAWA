@@ -15,13 +15,18 @@ import {
 
 type Tab = "emoji" | "stickers";
 
-/** The composer's smiley button: every emoji, plus your own stickers (make, import, send). */
-export function ExpressionSheet({ visible, onClose, onEmoji, onSticker }: {
-  visible: boolean; onClose: () => void; onEmoji: (emoji: string) => void; onSticker: (sticker: Sticker) => void;
+/**
+ * The composer's smiley button: every emoji, plus your own stickers (make,
+ * import, send). Shown inline under the message box (like WhatsApp and
+ * Telegram), in place of the keyboard, so the box stays visible above it and
+ * keeps growing as you type. Sending a sticker closes it.
+ */
+export function ExpressionPanel({ height, onEmoji, onBackspace, onSticker }: {
+  height: number; onEmoji: (emoji: string) => void; onBackspace?: () => void; onSticker: (sticker: Sticker) => void;
 }) {
   const [tab, setTab] = useState<Tab>("emoji");
   return (
-    <Sheet visible={visible} onClose={onClose} title={tab === "emoji" ? "Emoji" : "Stickers"}>
+    <View style={[styles.panel, { height }]}>
       <View style={styles.switcher} accessibilityRole="tablist">
         {(["emoji", "stickers"] as const).map((key) => (
           <Pressable key={key} onPress={() => { haptic.select(); setTab(key); }} style={[styles.switch, tab === key && styles.switchOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}>
@@ -29,13 +34,30 @@ export function ExpressionSheet({ visible, onClose, onEmoji, onSticker }: {
             <AppText variant="small" style={[styles.bold, { color: tab === key ? colors.white : colors.heading }]}>{key === "emoji" ? "Emoji" : "Stickers"}</AppText>
           </Pressable>
         ))}
+        <View style={styles.flex} />
+        {tab === "emoji" && onBackspace ? (
+          <Pressable onPress={() => { haptic.tap(); onBackspace(); }} onLongPress={onBackspace} style={styles.backspace} accessibilityRole="button" accessibilityLabel="Delete">
+            <Ionicons name="backspace-outline" size={22} color={colors.inkMuted} />
+          </Pressable>
+        ) : null}
       </View>
-      {tab === "emoji" ? <EmojiGrid onPick={onEmoji} height={320} /> : <StickerTray onSend={onSticker} />}
+      {tab === "emoji" ? <EmojiGrid onPick={onEmoji} height={height - 52} /> : <StickerTray onSend={onSticker} height={height - 52} />}
+    </View>
+  );
+}
+
+/** The same picker in a sheet (kept for places without an inline area). */
+export function ExpressionSheet({ visible, onClose, onEmoji, onSticker }: {
+  visible: boolean; onClose: () => void; onEmoji: (emoji: string) => void; onSticker: (sticker: Sticker) => void;
+}) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Emoji and stickers">
+      <ExpressionPanel height={380} onEmoji={onEmoji} onSticker={(sticker) => { onClose(); onSticker(sticker); }} />
     </Sheet>
   );
 }
 
-function StickerTray({ onSend }: { onSend: (sticker: Sticker) => void }) {
+function StickerTray({ onSend, height = 360 }: { onSend: (sticker: Sticker) => void; height?: number }) {
   const { stickers, loaded, load, remove } = useStickers();
   const [busy, setBusy] = useState(false);
   const { width } = useWindowDimensions();
@@ -91,7 +113,7 @@ function StickerTray({ onSend }: { onSend: (sticker: Sticker) => void }) {
 
   const data: (Sticker | "create")[] = ["create", ...stickers];
   return (
-    <View style={styles.tray}>
+    <View style={{ height }}>
       {loaded && !stickers.length ? (
         <AppText variant="small" tone="soft" style={styles.hint}>
           Make stickers from your photos and short videos, or import the WhatsApp stickers saved on your phone. Long-press a sticker for more.
@@ -133,8 +155,10 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7, transform: [{ scale: 0.95 }] },
   switcher: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   switch: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.mist },
-  switchOn: { backgroundColor: colors.royalSteel },
-  tray: { height: 360 },
+  switchOn: { backgroundColor: colors.accentFill },
+  flex: { flex: 1 },
+  panel: { paddingTop: spacing.sm },
+  backspace: { width: 44, height: 36, alignItems: "center", justifyContent: "center" },
   hint: { marginBottom: spacing.sm },
   grid: { paddingBottom: spacing.lg, gap: spacing.sm },
   row: { gap: spacing.sm },

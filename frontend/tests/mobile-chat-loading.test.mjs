@@ -98,7 +98,8 @@ test("the chat screen can't get stuck: timeouts, Retry, cache-first, no paused q
   assert.match(screen, /saveSnapshot\(/);
   assert.match(screen, /controller\.current\?\.abort\(\)/);
   assert.match(screen, /<ChatScreen key=\{id \|\| "none"\} id=\{id\} \/>/, "one screen instance per chat");
-  assert.match(screen, /RefreshControl/);
+  assert.match(screen, /accessibilityLabel=\{refreshing \? "Refreshing messages" : "Refresh messages"\}/, "refresh sits in the header (top), not at the composer");
+  assert.doesNotMatch(screen, /<RefreshControl/);
   assert.match(screen, /Connecting…/);
   assert.match(screen, /queued\.current\.push\(job\)/, "messages typed while loading are queued");
   assert.match(screen, /haptic\.tap\(\)/);

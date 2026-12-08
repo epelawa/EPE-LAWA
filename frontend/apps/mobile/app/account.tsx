@@ -36,10 +36,11 @@ import { useFavourites } from "../src/features/library/favourites";
 import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
 import { clearOfflineData } from "../src/lib/offline-cache";
 import { clearCachedFiles } from "../src/lib/cache-manager";
-import { AppLockRows, ChatBackupGroup, DownloadDataRow, StorageRows, UpdateNoticesRow } from "../src/features/settings/sections";
+import { AppLockRows, AutoUpdateRow, ChatBackupGroup, DownloadDataRow, StorageRows, UpdateNoticesRow } from "../src/features/settings/sections";
 import { t, type TextKey } from "../src/lib/i18n";
 import { useAdminMode } from "../src/features/admin/mode";
 import { currentAppBuild, currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
+import { openStore } from "../src/features/app-update/update-prompt";
 import { useTour } from "../src/features/tour/store";
 import { useDataSaverEnabled } from "../src/features/data/saver";
 import { reloadAppAsync } from "expo";
@@ -396,7 +397,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
                     accessibilityLabel={mode.label}
                     style={[styles.segmentItem, styles.segmentWide, selected && styles.segmentOn]}
                   >
-                    <Ionicons name={mode.icon} size={16} color={selected ? colors.white : colors.navy} />
+                    <Ionicons name={mode.icon} size={16} color={selected ? colors.white : colors.heading} />
                     <AppText fixedSize style={{ fontSize: 14, fontWeight: "700", color: selected ? colors.white : colors.navy }}>{mode.label}</AppText>
                   </Pressable>
                 );
@@ -569,6 +570,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
           <Row icon="cloud-download-outline" label="Check for updates" note={updateReady ? `A new version is ready · you have ${installedVersion}` : `You have version ${installedVersion}`} right={updateReady ? <CountBadge count={1} /> : undefined} onPress={() => void checkUpdates()} />
+          <AutoUpdateRow onOpenStore={() => void openStore(useAppUpdate.getState().settings?.iosUrl ?? "")} />
           <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />

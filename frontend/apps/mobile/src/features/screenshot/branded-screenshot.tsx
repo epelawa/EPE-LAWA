@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised,
   },
   thumb: { width: 40, height: 64, borderRadius: 8, backgroundColor: colors.mist },
-  offerButton: { paddingHorizontal: spacing.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  offerButton: { paddingHorizontal: spacing.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   editor: { flex: 1, backgroundColor: "#060A16", paddingHorizontal: spacing.lg },
   editorHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   editorTitle: { color: "#FFFFFF" },

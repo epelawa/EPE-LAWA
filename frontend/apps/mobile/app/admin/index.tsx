@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   onAir: { flexDirection: "row", gap: spacing.lg, alignItems: "center", padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.navy },
   onAirLive: { backgroundColor: "#5A1620" },
-  onAirIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.royalSteel },
+  onAirIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.accentFill },
   onAirIconLive: { backgroundColor: colors.live },
   pressed: { opacity: 0.88 },
   webRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, paddingVertical: spacing.xs },

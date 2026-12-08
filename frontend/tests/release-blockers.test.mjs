@@ -69,8 +69,8 @@ test("swipe navigation: sections in bar order, sub-tabs hand over at the ends, c
   assert.match(layout, /name="home" options=\{\{ title: "Home", lazy: false \}\}/);
 
   const store = mobile("src/features/gestures/store.ts");
-  assert.match(store, /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true, subTabs: true, haptics: true \}/);
-  assert.match(store, /gesture-prefs\.v1/);
+  assert.match(store, /GESTURE_DEFAULTS: GesturePrefs = \{ sections: false, subTabs: false, haptics: true \}/);
+  assert.match(store, /gesture-prefs\.v2/);
   assert.match(store, /export function useSectionSwipeLock/);
   assert.match(store, /if \(useGestures\.getState\(\)\.haptics\) haptic\.select\(\)/);
 

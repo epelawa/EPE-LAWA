@@ -16,6 +16,19 @@ export const colors = {
   mist: "#E7EDF8",
   silver: "#A6B2C5",
   white: "#FFFFFF",
+  /**
+   * Solid fills that carry white text or icons (send button, own bubbles, chips,
+   * badges). Kept apart from royalSteel/cobalt, which are also used as text
+   * colours: in dark mode text needs a lighter blue and a white label needs a
+   * darker one, and one colour can't do both.
+   */
+  accentFill: "#294B91",
+  badgeFill: "#477FE0",
+  dangerFill: "#A73545",
+  successFill: "#26614A",
+  warningFill: "#805D18",
+  /** The filled part of a poll bar, under normal text. */
+  pollFill: "#A7C5F5",
   /** Cards, sheets and stack headers (white in light mode). */
   surface: "#FFFFFF",
   /** Headings and strong text that is navy in light mode. */
@@ -44,11 +57,21 @@ export const lightColors = Object.freeze({ ...colors });
  * gradients stay the same, so headers and heroes look identical in both modes.
  */
 export const darkColors: Partial<Record<keyof typeof colors, string>> = {
-  royalSteel: "#5A86E0",
+  // Text and icon blues: at least 5:1 on every dark surface (cloud, surface, mist).
+  royalSteel: "#7099EA",
   cobalt: "#6F9BEA",
+  // Fills under white text: at least 5:1 against white.
+  accentFill: "#2C56A8",
+  badgeFill: "#2C56A8",
+  dangerFill: "#B83F52",
+  successFill: "#2A7A58",
+  warningFill: "#9A6F1C",
+  pollFill: "#2A3D66",
+  // Muted text on blue (own-bubble times, header subtitles): 5:1 on accentFill and navy.
+  iceBlue: "#D5E2FA",
   cloud: "#0E1526",
   mist: "#1B2640",
-  silver: "#7D8AA3",
+  silver: "#8B97AE",
   surface: "#152038",
   heading: "#E3EAF7",
   ink: "#EEF2FA",

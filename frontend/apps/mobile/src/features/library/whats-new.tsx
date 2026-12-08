@@ -27,9 +27,21 @@ import { useTour } from "../tour/store";
 type Icon = keyof typeof Ionicons.glyphMap;
 
 export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
+  { icon: "checkmark-done", title: "Messages that never go missing", note: "A message you send shows straight away and is sent once, even if you were offline. Chat lists and alerts show the real text, and a message that came before your phone was ready arrives as soon as the sender is online." },
+  { icon: "cloud-download", title: "Chats without signal", note: "Your recent chats are saved on your phone in the background (not with Data Saver or a low battery), so you can open and read them with no network, like on Telegram." },
+  { icon: "happy", title: "Big, lively emoji", note: "Send one to three emoji on their own and they show large and animated. Tap to play again." },
+  { icon: "apps", title: "A better emoji panel", note: "Emoji and stickers open right under your message instead of the keyboard, with your recent emoji first and a delete key. Type “:fire” or “:laugh” for quick picks. Choosing a sticker sends it and closes the panel." },
+  { icon: "heart", title: "More ways to use a message", note: "Double-tap a message to ❤️ it. Long-press to reply privately, share, or see when it was delivered and read. Phone numbers and email addresses in messages can be tapped." },
+  { icon: "download", title: "Export a chat", note: "Chat info → Export chat saves the conversation as a text file you can keep or share." },
+  { icon: "mic", title: "Smoother voice notes", note: "Voice notes stop at the end, and the 1×, 1.5× and 2× speed button is easy to see." },
+  { icon: "call", title: "Find friends from your contacts", note: "Add your phone number when you sign up (or once, later). Square → new chat shows contacts already on EPE LAWA and lets you invite the rest. Only a scrambled code of each number is ever sent." },
+  { icon: "people-circle", title: "Who's in the group", note: "Every member can see and search a group's members, including the General chat. New members get a friendly welcome with their name tagged." },
+  { icon: "contrast", title: "Easier to read in dark mode", note: "Clearer text, buttons and badges across the whole app at night." },
+  { icon: "sync", title: "Update automatically", note: "Me → Update automatically opens Google Play for each new version when you're on Wi-Fi." },
+  { icon: "refresh", title: "Refresh at the top", note: "In a chat, the refresh button now sits at the top, away from where you type. Swiping between sections is off unless you turn it on in Me → Navigation and gestures." },
   { icon: "cloud-offline", title: "Calmer when the signal drops", note: "A small pill at the bottom says you're offline or reconnecting, instead of a banner over the screen. Chats stay steady and show “Waiting for network…” at the top." },
   { icon: "chatbubbles", title: "Unread count on Square", note: "The Square button shows how many messages you haven't read yet. Muted chats don't count." },
-  { icon: "swap-horizontal", title: "Instant swipes", note: "Swipe between sections and the next one is already there, with no blank screen first." },
+  { icon: "swap-horizontal", title: "Instant swipes", note: "Turn on swiping between sections in Settings and the next one is already there, with no blank screen first." },
   { icon: "image", title: "Full story photos", note: "The photo at the top of a story now shows whole, never stretched or cut off." },
   { icon: "people", title: "Faces in group chats", note: "See each member's photo beside their messages in groups, including people who joined with Google." },
   { icon: "location", title: "More Epe Division towns", note: "Weather and Map AI now know Iraye, Odomola, Poka, Noforija, Eredo, Lakowe, Awoyaya and many more." },

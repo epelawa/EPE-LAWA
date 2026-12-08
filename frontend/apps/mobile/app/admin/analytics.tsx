@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   flex: { flex: 1 },
   bars: { flexDirection: "row", alignItems: "flex-end", height: 64, gap: 2 },
-  bar: { flex: 1, backgroundColor: colors.royalSteel, borderTopLeftRadius: radius.sm / 3, borderTopRightRadius: radius.sm / 3, minWidth: 2 },
+  bar: { flex: 1, backgroundColor: colors.accentFill, borderTopLeftRadius: radius.sm / 3, borderTopRightRadius: radius.sm / 3, minWidth: 2 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

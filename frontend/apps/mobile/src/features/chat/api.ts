@@ -43,6 +43,8 @@ export type ServerMessage = {
   as_org: boolean; kind: string; body: string | null; media: MediaRef | null; payload: Record<string, unknown> | null;
   reply_to: string | null; forwarded: boolean; mentions: string[]; edited_at: string | null; deleted: boolean;
   created_at: string; expires_at: string | null; envelope: { type: number; body: string } | null;
+  /** Only on your own messages: the id this phone gave it before sending (see clientUuid). */
+  client_id?: string | null;
   reactions: { emoji: string; count: number; mine: boolean }[]; starred: boolean;
   poll: { counts: number[]; voters: number; mine: number[] } | null;
   conversation_title?: string;
@@ -145,6 +147,9 @@ export const fetchUnread = () => call<number>("chat_unread_total").then((n) => N
 export const fetchInfo = (id: string, signal?: AbortSignal) => call<ChatInfo | null>("chat_info", { p_conversation: id }, signal);
 export const fetchPage = (id: string, device: number | null, before?: string, signal?: AbortSignal) =>
   call<ServerMessage[]>("chat_messages_page", { p_conversation: id, p_device: device, p_before: before ?? null, p_limit: PAGE }, signal).then((rows) => rows ?? []);
+/** Just the newest message (a foreground alert being made readable). */
+export const fetchLatest = (id: string, device: number | null) =>
+  call<ServerMessage[]>("chat_messages_page", { p_conversation: id, p_device: device, p_before: null, p_limit: 1 }).then((rows) => rows?.[0] ?? null);
 export const fetchMessage = (id: string, device: number | null, signal?: AbortSignal) => call<ServerMessage | null>("chat_message_get", { p_message: id, p_device: device }, signal);
 export const openDm = (userId: string) => call<string>("chat_open_dm", { p_user: userId });
 /** "Message" on a business page: the chat with the listing's owner (the owner's id never reaches the app). */
@@ -161,11 +166,16 @@ export const generalId = () => call<string | null>("chat_general_id");
 export type SendArgs = {
   kind: string; body?: string | null; media?: MediaRef | null; payload?: Record<string, unknown> | null;
   replyTo?: string | null; forwarded?: boolean; mentions?: string[]; envelopes?: unknown[] | null; device?: number | null;
+  /** The same id on every retry: the server keeps one copy (a send that timed out but arrived isn't posted twice). */
+  clientId?: string | null;
 };
-export const sendRaw = (id: string, a: SendArgs) => call<{ id: string; created_at: string }>("chat_send", {
+export const sendRaw = (id: string, a: SendArgs) => call<{ id: string; created_at: string; duplicate?: boolean }>("chat_send", {
   p_conversation: id, p_kind: a.kind, p_body: a.body ?? null, p_media: a.media ?? null, p_payload: a.payload ?? null,
   p_reply_to: a.replyTo ?? null, p_forwarded: a.forwarded ?? false, p_mentions: a.mentions ?? [], p_envelopes: a.envelopes ?? null, p_device: a.device ?? null,
+  p_client_id: a.clientId ?? null,
 });
+
+export { clientUuid } from "./rules";
 export const editRaw = (messageId: string, body: string | null, envelopes: unknown[] | null) =>
   call<void>("chat_message_edit", { p_message: messageId, p_body: body, p_envelopes: envelopes });
 export const deleteMessage = (messageId: string, forEveryone: boolean) => call<void>("chat_message_delete", { p_message: messageId, p_for_everyone: forEveryone });
@@ -200,6 +210,17 @@ export const phoneLookup = (hashes: string[]) => call<PersonHit[]>("chat_phone_l
 export const phoneSet = (hash: string | null) => call<void>("chat_phone_set", { p_hash: hash });
 export const report = (kind: "message" | "user" | "group", args: { conversation?: string | null; message?: string | null; user?: string | null; reason: string; details?: string; evidence?: unknown[] | null }) =>
   call<string>("chat_report", { p_target_kind: kind, p_conversation: args.conversation ?? null, p_message: args.message ?? null, p_user: args.user ?? null, p_reason: args.reason, p_details: args.details ?? null, p_evidence: args.evidence ?? null });
+/** Messages this phone can't read (sent before it was set up): ask the sender's phone to seal them again. */
+export const envelopeRequest = (messageIds: string[], device: number) =>
+  call<number>("chat_envelope_request", { p_messages: messageIds.slice(0, 100), p_device: device });
+export type EnvelopeAsk = { message_id: string; conversation_id: string; user_id: string; device_id: number };
+/** Requests waiting for messages this phone sent. */
+export const envelopeRequestsPending = (device: number) => call<EnvelopeAsk[]>("chat_envelope_requests_pending", { p_device: device }).then((r) => r ?? []);
+export const envelopeFulfil = (messageId: string, envelopes: unknown[]) => call<number>("chat_envelope_fulfil", { p_message: messageId, p_envelopes: envelopes });
+/** Everyone in a group or the General chat (any member can see it), owners and admins first, 50 at a time. */
+export type MemberRow = { user_id: string; role: Role; handle: string | null; display_name: string; avatar_key: string | null; verified: boolean };
+export const membersList = (id: string, query = "", offset = 0) =>
+  call<MemberRow[]>("chat_members_list", { p_conversation: id, p_query: query.trim() || null, p_offset: offset }).then((r) => r ?? []);
 export const privacyGet = () => call<Privacy>("member_privacy_get");
 export const privacySet = (patch: Partial<Privacy>) => call<void>("member_privacy_set", { p_patch: patch });
 export const presencePing = () => call<void>("chat_presence_ping").catch(() => undefined);

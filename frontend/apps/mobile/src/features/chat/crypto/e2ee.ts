@@ -192,13 +192,19 @@ export async function cachedDeviceId(): Promise<number | null> {
 }
 
 /** Encrypt one plaintext for every approved device of these members (and my other devices). */
-export function encryptFor(userId: string, memberIds: string[], plaintext: unknown): Promise<Envelope[]> {
+/**
+ * Seal `plaintext` for every device of these members (and my other devices).
+ * `only`: just these devices (re-sending a message to a phone that was set up
+ * after it was sent — see resend.ts).
+ */
+export function encryptFor(userId: string, memberIds: string[], plaintext: unknown, only?: { u: string; d: number }[]): Promise<Envelope[]> {
   return serial(async () => {
     const { store, approved } = await ensureDeviceInner(userId);
     if (!approved) throw new AppError("forbidden", "e2ee", { code: "device_pending", serverMessage: "Approve this phone from one of your other devices first (Me → Privacy → Devices)." });
-    const users = [...new Set([...memberIds, userId])];
+    const wanted = only ? new Set(only.map((t) => `${t.u}.${t.d}`)) : null;
+    const users = [...new Set(only ? only.map((t) => t.u) : [...memberIds, userId])];
     const devices = (await rpc<DeviceInfo[]>("e2ee_devices_of", { p_users: users })) ?? [];
-    const targets = devices.filter((d) => !(d.user_id === userId && d.device_id === store.deviceId));
+    const targets = devices.filter((d) => !(d.user_id === userId && d.device_id === store.deviceId) && (!wanted || wanted.has(`${d.user_id}.${d.device_id}`)));
     const missing: { u: string; d: number }[] = [];
     for (const device of targets) {
       const address = `${device.user_id}.${device.device_id}`;

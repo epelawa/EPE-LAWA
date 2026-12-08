@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     ...shadow.raised,
   },
-  art: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  art: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   eq: { flexDirection: "row", alignItems: "center", gap: 3, height: 18 },
   eqBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: colors.surface },
   info: { flex: 1, minWidth: 0 },
