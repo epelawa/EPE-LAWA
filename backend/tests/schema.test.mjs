@@ -21,6 +21,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -1602,4 +1603,59 @@ test('20270118090000: app.update is public, admin-only to change, and strictly c
   assert.match(await asFails(null, set(good)) ?? '', /permission denied/, 'signed-out people cannot call it');
   assert.equal((await rows("select has_function_privilege('authenticated', 'public.app_version_parts(text)', 'execute') ok"))[0].ok, false);
   assert.equal(await asFails(U.admin, "select public.staff_setting_set('listing.payment_note', '\"Pay within 24 hours\"'::jsonb)"), null, 'listing settings still work');
+});
+
+// --------------------------------------------------------------------------- 20270119090000
+// Item 16: durable audit evidence.
+
+test('20270119090000: the audit trail is append-only even for the database owner, except the FK detach and 24-month retention', async () => {
+  await db.query("insert into public.audit_events (actor_kind, action, resource_type, outcome) values ('system', 'fixture.recent', 'site', 'success')");
+  assert.match(await fails("update public.audit_events set action = 'tampered' where action = 'fixture.recent'") ?? '', /audit_events_append_only/);
+  assert.match(await fails("update public.audit_events set metadata = '{\"x\":1}'::jsonb where action = 'fixture.recent'") ?? '', /audit_events_append_only/);
+  assert.match(await fails("delete from public.audit_events where action = 'fixture.recent'") ?? '', /audit_events_append_only/);
+  assert.match(await fails('truncate public.audit_events') ?? '', /audit_events_append_only/);
+  await db.query("insert into public.audit_events (actor_kind, action, resource_type, outcome, created_at) values ('system', 'fixture.old', 'site', 'success', now() - interval '25 months')");
+  assert.equal(await fails("delete from public.audit_events where action = 'fixture.old'"), null, 'rows past the 24-month retention may go');
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'fixture.recent'"))[0].n, 1);
+});
+
+test('20270119090000: "delete all data" keeps the audit trail and records what it removed', async () => {
+  await db.query("insert into public.audit_events (actor_kind, action, resource_type, outcome) values ('system', 'fixture.before_wipe', 'site', 'success')");
+  const before = (await rows('select count(*)::int n from public.audit_events'))[0].n;
+  assert.equal(await asFails(U.admin, "select public.admin_danger_wipe_content('DELETE ALL DATA')"), null);
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'fixture.before_wipe'"))[0].n, 1, 'earlier evidence survives');
+  assert.equal((await rows('select count(*)::int n from public.audit_events'))[0].n, before + 1, 'plus one line for the wipe');
+  const line = (await rows("select actor_id, metadata from public.audit_events where action = 'danger.wipe_content' order by id desc limit 1"))[0];
+  assert.equal(line.actor_id, U.admin);
+  for (const key of ['articles', 'chat_messages', 'businesses', 'forum_threads_archived']) assert.equal(typeof line.metadata[key], 'number', key);
+});
+
+test('20270119090000: deleting a member leaves evidence (hashed email, counts) and their own audit lines, detached', async () => {
+  const gone = '88888888-8888-4888-8888-888888888883';
+  await db.query("insert into auth.users (id, email, email_confirmed_at) values ($1, 'gone@example.invalid', now())", [gone]);
+  await db.query("insert into public.member_bans (user_id, issued_by, reason, expires_at) values ($1, $2, 'evidence fixture', now() + interval '1 minute')", [U.m2, gone]);
+  await db.query("insert into public.audit_events (actor_id, actor_kind, action, resource_type, outcome) values ($1, 'member', 'fixture.by_gone', 'member', 'success')", [gone]);
+  assert.equal(await asFails(U.admin, `select public.admin_member_delete('${gone}', 'gone@example.invalid')`), null);
+  const line = (await rows("select actor_id, metadata from public.audit_events where action = 'member.delete' and resource_id = $1", [gone]))[0];
+  assert.equal(line.actor_id, U.admin);
+  const expected = createHash('sha256').update('gone@example.invalid').digest('hex');
+  assert.equal(line.metadata.email_sha256, expected, 'the email is kept only as a hash');
+  assert.ok(!JSON.stringify(line.metadata).includes('gone@example.invalid'), 'never the email itself');
+  assert.ok('account_created' in line.metadata, 'when the account was made (null in this auth stub)');
+  assert.equal(line.metadata.reassigned_to_actor['member_bans.issued_by'], 1, 'what was handed to the owner');
+  const own = await rows("select actor_id from public.audit_events where action = 'fixture.by_gone'");
+  assert.deepEqual(own, [{ actor_id: null }], 'their own audit lines stay, detached from the deleted account');
+});
+
+// Item 17: archived forum media and counts.
+
+test('20270119091000: profiles no longer report archived forum counts and forum categories cannot be followed', async () => {
+  const card = (await as(U.m2, () => rows("select public.member_profile_card('member_one') c")))[0].c;
+  assert.equal(card.handle, 'member_one');
+  for (const key of ['threads', 'posts', 'answers']) assert.ok(!(key in card), `${key} is gone`);
+  for (const key of ['followers', 'following', 'viewer_follows', 'message_block']) assert.ok(key in card, `${key} stays`);
+  assert.match(await asFails(U.m1, "select public.topic_follow_toggle('forum_category', gen_random_uuid())") ?? '', /follow_type_invalid/);
+  const fn = (await rows("select pg_get_functiondef('public.topic_follow_toggle(text,uuid)'::regprocedure) d, pg_get_functiondef('public.member_profile_card(text)'::regprocedure) p"))[0];
+  assert.doesNotMatch(fn.d + fn.p, /archive\.|forum_/, 'neither reaches into the forum archive');
+  assert.equal((await rows("select count(*)::int n from public.topic_follows where topic_type = 'forum_category'"))[0].n, 0);
 });

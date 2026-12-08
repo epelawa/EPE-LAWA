@@ -42,8 +42,8 @@ const ITEMS: Array<{ key: Danger; title: string; what: string; keeps: string; ph
   {
     key: "data",
     title: "Delete everything",
-    what: "All content and activity: news, chats, comments, businesses, events, tickets and logs.",
-    keeps: "Every account, profile, staff role and setting stays exactly as it is. Use “Delete all files” as well to remove pictures.",
+    what: "All content and activity: news, chats, comments, businesses, events, tickets and activity logs.",
+    keeps: "Every account, profile, staff role and setting stays exactly as it is, and so does the audit trail of staff actions. Use “Delete all files” as well to remove pictures.",
     phrase: "DELETE ALL DATA",
   },
 ];
