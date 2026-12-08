@@ -127,3 +127,35 @@ export function passwordChangedEmail(input: { name?: string | null; when: Date; 
   "Security notice for your EPE LAWA account.");
   return { subject, text, html };
 }
+
+/** The code that approves a new phone for encrypted chats (requested from that phone). */
+export function deviceCodeEmail(input: { name?: string | null; code: string; device: string; ttlSeconds: number }): RenderedEmail {
+  const subject = `${input.code} is your EPE LAWA new phone code`;
+  const hello = greeting(input.name, `device:${input.device}`);
+  const spaced = input.code.split("").join(" ");
+  const device = input.device.replace(/[\u0000-\u001f<>]/g, "").slice(0, 80) || "A new phone";
+  const text = `${hello}\n\n${device} asked to read your encrypted EPE LAWA chats. If that is you, enter this code on that phone: ${input.code}\n\nIt expires in ${minutesLabel(input.ttlSeconds)} and works only for that phone.\n\nNot you? Don't share the code. Change your password and remove the phone in Me → Settings → Privacy & Security.\n\n${SIGN_OFF_TEXT}`;
+  const html = emailShell("Approve your new phone", `
+    <p style="${P}">${escape(hello)}</p>
+    <p style="${P}"><strong>${escape(device)}</strong> asked to read your encrypted EPE LAWA chats. If that is you, enter this code on that phone:</p>
+    <p style="margin:0 0 8px;font-size:32px;font-weight:bold;letter-spacing:8px;color:#17264a;font-family:'Courier New',monospace" aria-label="${escape(spaced)}">${escape(input.code)}</p>
+    <p style="${MUTED};margin-bottom:20px">Expires in ${minutesLabel(input.ttlSeconds)} and works only for that phone. Never share this code — EPE LAWA will never ask you for it.</p>
+    <p style="${MUTED}">Not you? Don’t share the code. Change your password and remove the phone in Me → Settings → Privacy &amp; Security.</p>`,
+  "Security notice for your EPE LAWA account.");
+  return { subject, text, html };
+}
+
+/** Sent after a phone was approved with an emailed code. */
+export function deviceApprovedEmail(input: { name?: string | null; device: string; when: Date }): RenderedEmail {
+  const subject = "A new phone can now read your EPE LAWA chats";
+  const hello = greeting(input.name, "device-approved");
+  const device = input.device.replace(/[\u0000-\u001f<>]/g, "").slice(0, 80) || "A new phone";
+  const when = input.when.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Lagos" });
+  const text = `${hello}\n\n${device} was approved for your encrypted chats on ${when} (Lagos time), using the code we emailed you.\n\nNot you? Remove it in Me → Settings → Privacy & Security → Chat devices, change your password and write to hello@epelawa.com.\n\n${SIGN_OFF_TEXT}`;
+  const html = emailShell("New phone approved", `
+    <p style="${P}">${escape(hello)}</p>
+    <p style="${P}"><strong>${escape(device)}</strong> was approved for your encrypted chats on <strong>${escape(when)}</strong> (Lagos time), using the code we emailed you.</p>
+    <p style="${P}">Not you? Remove it in Me → Settings → Privacy &amp; Security → Chat devices, change your password and write to hello@epelawa.com.</p>`,
+  "Security notice for your EPE LAWA account.");
+  return { subject, text, html };
+}

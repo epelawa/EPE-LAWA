@@ -21,6 +21,13 @@ import { BrandedScreenshot } from "../src/features/screenshot/branded-screenshot
 import { CoachTour } from "../src/features/tour/coach-tour";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
+import { usePrivateCache } from "../src/hooks/use-private-cache";
+import { watchBattery } from "../src/lib/battery";
+import { enforceCacheLimit } from "../src/lib/cache-manager";
+import { useLocale } from "../src/lib/i18n";
+import { AppLockGate } from "../src/features/security/app-lock-gate";
+import { useAppLock } from "../src/features/security/app-lock";
+import { useBackupSchedule } from "../src/features/chat/backup-schedule";
 import { useUnreadSync } from "../src/features/notifications/unread";
 import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
@@ -132,13 +139,26 @@ function AppShell({ children }: { children: ReactNode }) {
   }, [navigatorMounted]);
   const [reduceMotion, setReduceMotion] = useState(false);
   usePushRegistration();
+  // Your chats, notifications and profile from the sealed on-phone cache (signed in only).
+  usePrivateCache();
+  // Automatic encrypted chat backups (daily / weekly, Settings → Storage & Data).
+  useBackupSchedule();
   // Live unread counts (bell, Me, Admin) and the app-icon badge.
   useUnreadSync();
 
   useEffect(() => {
     // On-phone library (saved stories, history, text size) and the last radio station.
     void useLibrary.getState().load();
-    void usePrefs.getState().load().then(wireDataSaver);
+    // App lock settings are read during the splash, so the lock is up before anything personal shows.
+    void useAppLock.getState().load();
+    void usePrefs.getState().load().then(() => {
+      wireDataSaver();
+      // Low battery joins Data Saver (unless "Save battery" is off).
+      watchBattery();
+      // Keep the cache under the Storage & Data limit (oldest unused first), well after launch.
+      setTimeout(() => void enforceCacheLimit().catch(() => undefined), 30_000);
+    });
+    void useLocale.getState().load();
     void startDataMeter();
     void useDownloads.getState().hydrate();
     void useRadioStore.getState().restore();
@@ -161,6 +181,8 @@ function AppShell({ children }: { children: ReactNode }) {
       {splashDone && sessionReady ? <CoachTour /> : null}
       <DialogHost />
       <ShareSheetHost />
+      {/* Optional app lock (PIN or fingerprint/face): covers everything once the splash is gone. */}
+      {splashDone && sessionReady ? <AppLockGate /> : null}
       {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {
             markAppStarted();
             setSplashDone(true);

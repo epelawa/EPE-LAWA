@@ -85,5 +85,6 @@ test("Google OAuth rejects incomplete callbacks and keeps failed exchanges retry
   assert.match(google, /waitForSession\(/);
   const callback = mobile("app/auth/callback.tsx");
   assert.match(callback, /if \(!success\) throw/);
-  assert.match(callback, /router\.replace\(\(intent \?\? "\/\(tabs\)\/home"\)/);
+  // Turn 120 §1: a finished Google sign-in closes every auth card and lands on Home.
+  assert.match(callback, /finishSocialSignIn\(\);/);
 });

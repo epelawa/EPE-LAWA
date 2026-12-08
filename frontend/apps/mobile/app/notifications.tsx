@@ -6,7 +6,7 @@
 import { SubTabSwipe } from "../src/components/ui/sub-tab-swipe";
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +34,9 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const session = useAuth((state) => state.session);
   const gate = useAuthGate();
-  const [tab, setTab] = useState<"inbox" | "settings">("inbox");
+  // Settings → Notifications opens straight on "What you get".
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<"inbox" | "settings">(params.tab === "settings" ? "settings" : "inbox");
   const top = insets.top + DETAIL_BAR_HEIGHT + spacing.sm;
 
   if (!session) {

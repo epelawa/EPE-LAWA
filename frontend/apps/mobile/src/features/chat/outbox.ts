@@ -12,6 +12,7 @@ import { fetchInfo, type ChatContent } from "./api";
 import { ensureDevice } from "./crypto/e2ee";
 import { sendContent } from "./engine";
 import { uploadChatFile, type UploadInput } from "./media";
+import { supabase } from "../../lib/supabase";
 
 export type OutboxItem = {
   localId: string;
@@ -139,21 +140,63 @@ export function isSending(localId: string): boolean {
   return sending.has(localId);
 }
 
+// Upload progress of waiting attachments (0–1), for the bar on the bubble.
+const progress = new Map<string, number>();
+const progressListeners = new Set<() => void>();
+const cancelled = new Set<string>();
+
+function setProgress(localId: string, fraction: number | null): void {
+  if (fraction === null) progress.delete(localId);
+  else progress.set(localId, Math.max(0, Math.min(1, fraction)));
+  for (const listener of progressListeners) listener();
+}
+
+export function uploadProgress(localId: string): number | null {
+  return progress.get(localId) ?? null;
+}
+
+export function subscribeUploadProgress(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => progressListeners.delete(listener);
+}
+
+/**
+ * Cancel a waiting message (an upload in progress included). It leaves the outbox
+ * at once; an upload already running finishes in the background and is then
+ * thrown away instead of being sent.
+ */
+export async function cancelQueued(chatId: string, localId: string): Promise<void> {
+  cancelled.add(localId);
+  setProgress(localId, null);
+  await dropOutbox(chatId, localId);
+}
+
 /**
  * Sends one waiting message. The chat screen and the background sender both use
  * this, so a message is never sent twice.
  */
 export async function sendQueued(chatId: string, userId: string, item: OutboxItem, info: Parameters<typeof sendContent>[1]): Promise<{ id: string; created_at: string } | null> {
-  if (sending.has(item.localId)) return null;
+  if (sending.has(item.localId) || cancelled.has(item.localId)) return null;
   sending.add(item.localId);
   try {
     const content = { ...item.content };
-    if (item.upload && !content.media) content.media = await uploadChatFile(info.id, item.upload, info.e2ee);
+    if (item.upload && !content.media) {
+      setProgress(item.localId, 0);
+      content.media = await uploadChatFile(info.id, item.upload, info.e2ee, (fraction) => { if (!cancelled.has(item.localId)) setProgress(item.localId, fraction); });
+      // Cancelled while it was uploading: remove the file again and send nothing.
+      if (cancelled.has(item.localId)) {
+        const object = content.media.key.replace(/^chat\//, "");
+        void supabase().storage.from("chat-media").remove([object]).then(() => undefined, () => undefined);
+        return null;
+      }
+    }
+    if (cancelled.has(item.localId)) return null;
     const result = await sendContent(userId, info, content, { replyTo: item.replyTo, mentions: item.mentions });
     await dropOutbox(chatId, item.localId);
     return result;
   } finally {
     sending.delete(item.localId);
+    setProgress(item.localId, null);
   }
 }
 

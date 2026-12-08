@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
+  ActivityIndicator, Animated, Easing, FlatList, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
   type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from "react-native";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
@@ -14,6 +14,10 @@ import { Avatar } from "../../src/components/ui/avatar";
 import { Sheet } from "../../src/components/ui/sheet";
 import { goBack } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, SkeletonRow } from "../../src/components/ui/state-views";
+import { HEADER_NUDGE } from "../../src/components/ui/detail-header";
+import { useKeyboardInset } from "../../src/lib/keyboard";
+import { UploadStatus } from "../../src/features/chat/components/upload-status";
+import { setActiveChat } from "../../src/features/chat/active-chat";
 import { confirmDialog, showDialog, showToast } from "../../src/components/ui/dialog";
 import { useAuth } from "../../src/stores/auth";
 import { useAuthGate } from "../../src/lib/auth-intent";
@@ -28,7 +32,7 @@ import {
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
 import { editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
-import { claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
+import { cancelQueued, claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
 import { saveReceivedSticker } from "../../src/features/chat/stickers";
 import { ensureDevice, identityChangedAt } from "../../src/features/chat/crypto/e2ee";
 import { useChatTopic } from "../../src/features/chat/live";
@@ -47,7 +51,7 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDIT_MINUTES = 15;
 
-type Row = { kind: "day"; key: string; label: string } | { kind: "msg"; key: string; message: UiMessage };
+type Row = { kind: "day"; key: string; label: string } | { kind: "unread"; key: string; label: string } | { kind: "msg"; key: string; message: UiMessage };
 
 /** Scrolled further up than this (px): the "jump to latest" button shows. */
 const JUMP_AFTER = 480;
@@ -97,6 +101,23 @@ function ChatScreen({ id }: { id: string }) {
   const [pending, setPending] = useState<UiMessage[]>([]);
   /** Something real is on screen (cached or fresh): the skeleton never comes back. */
   const [loaded, setLoaded] = useState(() => Boolean(initial?.messages.length));
+  /**
+   * The saved copy from an earlier launch has been looked for. Until then the
+   * message area stays plain (no skeleton, no "Securing…"): for a chat opened
+   * before, its messages appear in a moment instead of a loading screen.
+   */
+  const [snapshotChecked, setSnapshotChecked] = useState(() => Boolean(initial));
+  /** Unread when the chat was opened: the "New messages" line sits above them. */
+  const [unreadAtOpen] = useState(() => {
+    const lists = client.getQueriesData<InboxRow[]>({ queryKey: INBOX_KEY });
+    for (const [, rows] of lists) {
+      const row = rows?.find((r) => r.id === id);
+      if (row) return row.unread;
+    }
+    return 0;
+  });
+  const screenRef = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(screenRef);
   const [loadError, setLoadError] = useState<unknown>(null);
   /** Showing cached messages, and the latest refresh did not get through. */
   const [stale, setStale] = useState(false);
@@ -129,6 +150,17 @@ function ChatScreen({ id }: { id: string }) {
   const fade = useRef(new Animated.Value(loaded ? 1 : 0)).current;
 
   useEffect(() => { if (!userId) gate(`/chats/${id}`); }, [gate, id, userId]);
+  // While this chat is on screen its own pushes stay quiet (the messages appear here anyway).
+  useFocusEffect(useCallback(() => {
+    if (!id) return undefined;
+    setActiveChat(id);
+    return () => setActiveChat(null);
+  }, [id]));
+  // Back from approving this phone (Chat devices, email code): check again straight away.
+  const devicePendingRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (devicePendingRef.current) setDeviceAttempt((n) => n + 1);
+  }, []));
   usePresence(Boolean(userId && id));
 
   const info = useQuery({
@@ -145,6 +177,7 @@ function ChatScreen({ id }: { id: string }) {
   const privacy = useQuery({ queryKey: ["chat", "privacy"], queryFn: privacyGet, enabled: Boolean(userId), staleTime: 300_000 });
   // `null` from the server means "not available"; only `undefined` (not here yet) falls back to the cached copy.
   const chat = info.data !== undefined ? info.data : snapshotInfo;
+  devicePendingRef.current = Boolean(chat?.e2ee && !device.approved);
 
   // Refs: callbacks started earlier always see the latest chat, device and user.
   const alive = useRef(true);
@@ -183,13 +216,14 @@ function ChatScreen({ id }: { id: string }) {
     if (!id || initial) return;
     let live = true;
     void readSnapshot(id).then((snap) => {
+      if (live) setSnapshotChecked(true);
       if (!live || !snap || fetchedRef.current) return;
       if (snap.info) setSnapshotInfo((current) => current ?? snap.info);
       if (snap.messages.length) {
         setMessages((current) => (current.length ? current : snap.messages));
         setLoaded(true);
       }
-    });
+    }, () => { if (live) setSnapshotChecked(true); });
     return () => { live = false; };
   }, [id, initial]);
 
@@ -328,6 +362,7 @@ function ChatScreen({ id }: { id: string }) {
   };
 
   const pullToRefresh = () => {
+    haptic.select();
     setRefreshing(true);
     void Promise.allSettled([loadLatest("refresh"), info.refetch()]).finally(() => { if (alive.current) setRefreshing(false); });
   };
@@ -462,6 +497,14 @@ function ChatScreen({ id }: { id: string }) {
       releaseChat(id, userRef.current);
     };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cancel a photo, video or file that is still uploading: it disappears and is never sent.
+  const cancelUpload = (localId: string) => {
+    haptic.tap();
+    queued.current = queued.current.filter((job) => job.localId !== localId);
+    setPending((p) => p.filter((m) => m.localId !== localId));
+    void cancelQueued(id, localId);
+  };
 
   const placeholderFor = (item: OutboxItem, state: "pending" | "failed"): UiMessage => ({
     id: item.localId, localId: item.localId, conversation_id: id, sender_id: userRef.current, sender_device: deviceRef.current.id, sender: null, as_org: false,
@@ -648,13 +691,20 @@ function ChatScreen({ id }: { id: string }) {
 
   const rows = useMemo(() => {
     const out: Row[] = [];
+    // "New messages": above the ones from others that were unread when the chat opened.
+    let othersSeen = 0;
+    const divide = unreadAtOpen > 0 && !(searching && needle.trim().length >= 2);
     shown.forEach((message, index) => {
       out.push({ kind: "msg", key: message.id, message });
+      if (divide && !message.localId && message.sender_id !== userId) {
+        othersSeen += 1;
+        if (othersSeen === unreadAtOpen) out.push({ kind: "unread", key: "unread-divider", label: unreadAtOpen === 1 ? "1 new message" : `${unreadAtOpen} new messages` });
+      }
       const next = shown[index + 1];
       if (!next || lagosDay(next.created_at) !== lagosDay(message.created_at)) out.push({ kind: "day", key: `day-${lagosDay(message.created_at)}`, label: dayLabel(message.created_at) });
     });
     return out;
-  }, [shown]);
+  }, [shown, unreadAtOpen, searching, needle, userId]);
 
   // New messages from others while you're reading older ones: counted on the jump button.
   const newestId = messages.find((m) => !m.deleted)?.id;
@@ -721,8 +771,8 @@ function ChatScreen({ id }: { id: string }) {
   const pinText = pinShown ? (pinShown.body ?? previewOf(messages.find((m) => m.id === pinShown.message_id)?.content ?? null, chat?.e2ee ? "e2ee" : undefined)) : "";
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 4 }]} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+    <View ref={screenRef} style={styles.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + 4 + HEADER_NUDGE }]} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
         <Pressable onPress={goBack} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={24} color={colors.white} /></Pressable>
         {searching ? (
           <TextInput value={needle} onChangeText={setNeedle} autoFocus placeholder="Search in this chat" placeholderTextColor={colors.silver} style={styles.search} accessibilityLabel="Search in this chat" />
@@ -763,12 +813,16 @@ function ChatScreen({ id }: { id: string }) {
         </Pressable>
       ) : null}
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {/* Messages fill everything between the header and the bar; the bar sits on the bottom edge and rises only with the keyboard. */}
+      <View style={styles.flex}>
         {blockingError ? (
           <ErrorState error={blockingError} title="Couldn't load messages" note={errorCopy(blockingError).note} retryLabel="Retry" onRetry={retryLoad} />
+        ) : !loaded && !snapshotChecked ? (
+          // Looking for this chat's saved copy (a moment at most): a plain area, never a loading screen.
+          <View style={styles.flex} pointerEvents="none" />
         ) : !loaded ? (
-          // Plain views only: nothing here can catch a tap meant for the header or the composer.
-          <View style={styles.pad} pointerEvents="none" accessibilityLabel="Loading messages">
+          // A chat never opened on this phone. Plain views only: nothing here can catch a tap meant for the header or the composer.
+          <View style={[styles.flex, styles.pad]} pointerEvents="none" accessibilityLabel="Loading messages">
             {[0, 1, 2].map((i) => <SkeletonRow key={i} height={56} />)}
             {settingUpKeys ? <AppText variant="caption" style={styles.center}>Securing this chat on your phone…</AppText> : null}
           </View>
@@ -818,6 +872,15 @@ function ChatScreen({ id }: { id: string }) {
             ) : chat ? <ChatIntro chat={chat} title={title} /> : undefined}
             renderItem={({ item, index }) => {
               if (item.kind === "day") return <AppText variant="caption" style={styles.day}>{item.label}</AppText>;
+              if (item.kind === "unread") {
+                return (
+                  <View style={styles.unreadLine} accessibilityRole="text" accessibilityLabel={item.label}>
+                    <View style={styles.unreadRule} />
+                    <AppText variant="caption" style={styles.unreadText}>{item.label}</AppText>
+                    <View style={styles.unreadRule} />
+                  </View>
+                );
+              }
               const m = item.message;
               const below = rows[index - 1];
               const grouped = below?.kind === "msg" && below.message.sender_id === m.sender_id;
@@ -834,6 +897,7 @@ function ChatScreen({ id }: { id: string }) {
                   onVote={(options) => void vote(m.id, options).then(() => refreshOne(m.id)).catch((e: unknown) => showToast(errorMessage(e)))}
                   onReplyPress={jumpToMessage}
                   onReact={(emoji) => void react(m.id, m.reactions.find((r) => r.mine)?.emoji === emoji ? null : emoji).then(() => refreshOne(m.id)).catch(() => undefined)}
+                  onCancelUpload={cancelUpload}
                 />
               );
             }}
@@ -860,8 +924,11 @@ function ChatScreen({ id }: { id: string }) {
           onCancelContext={() => { setReplyTo(null); setEditing(null); }}
           onSend={(outgoing) => void send(outgoing)}
           onTyping={() => { if (privacy.data?.typing !== false) sendSignal("typing", { user_id: userId, name: myName }); }}
+          draftKey={id}
+          keyboardOpen={keyboard.open}
         />
-      </KeyboardAvoidingView>
+        <Animated.View style={{ height: keyboard.inset }} />
+      </View>
 
       {connecting ? (
         <View pointerEvents="none" style={[styles.connecting, { top: headerHeight + 6 }]} accessibilityLiveRegion="polite">
@@ -934,8 +1001,9 @@ function OlderMessages({ busy, failed, onLoad }: { busy: boolean; failed: boolea
   );
 }
 
-function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, onLongPress, onOpenMedia, onVote, onReplyPress, onReact }: {
+function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, onLongPress, onOpenMedia, onVote, onReplyPress, onReact, onCancelUpload }: {
   message: UiMessage; own: boolean; showSender: boolean; tick: ReturnType<() => "pending" | "failed" | "sent" | "delivered" | "read" | null>; e2ee: boolean; replyGone?: boolean;
+  onCancelUpload?: (localId: string) => void;
   onLongPress: (frame?: MenuTarget["frame"]) => void; onOpenMedia: (uri: string, video: boolean) => void; onVote: (options: number[]) => void; onReplyPress: (id: string) => void; onReact: (emoji: string) => void;
 }) {
   const router = useRouter();
@@ -989,7 +1057,7 @@ function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, on
               {c.t === "sticker" && !c.media && m.state === "pending" ? <View style={styles.stickerPending}><ActivityIndicator color={colors.silver} /></View> : null}
               {c.body ? <RichText text={c.body} own={own} /> : null}
               {c.link ? <LinkCard link={c.link} own={own} /> : null}
-              {!c.media && (c.t === "image" || c.t === "video" || c.t === "voice" || c.t === "document") && m.state === "pending" ? <AppText variant="small" tone={own ? "inverseMuted" : "muted"}>Uploading…</AppText> : null}
+              {!c.media && (c.t === "image" || c.t === "video" || c.t === "voice" || c.t === "document") && m.state === "pending" && m.localId ? <UploadStatus localId={m.localId} own={own} onCancel={onCancelUpload ? () => onCancelUpload(m.localId!) : undefined} /> : null}
             </View>
           ) : null}
         {failed ? <AppText variant="caption" tone={own ? "inverse" : "danger"}>{m.body ?? "Not sent."} Tap to retry.</AppText> : null}
@@ -1063,6 +1131,9 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   pressed: { opacity: 0.75 },
   pad: { padding: spacing.lg, gap: spacing.md },
+  unreadLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  unreadRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.royalSteel },
+  unreadText: { color: colors.royalSteel, fontWeight: "700" },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: colors.navy, paddingHorizontal: spacing.xs, paddingBottom: spacing.sm },
   headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },

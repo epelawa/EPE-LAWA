@@ -9,19 +9,19 @@ import { colors, radius, spacing } from "../../theme";
 import { Sheet } from "../../components/ui/sheet";
 import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
-import { APP_VERSION } from "../../lib/config";
+import { APP_BUILD_ID, APP_VERSION } from "../../lib/config";
 import { useLibrary } from "./store";
 import { usePrefs } from "./prefs";
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
 export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
-  { icon: "videocam", title: "EPE LAWA Live", note: "Watch the newsroom live from Epe, with a breaking-news ticker on your home screen." },
-  { icon: "volume-high", title: "Listen to stories", note: "Tap the speaker on any story and your phone reads it aloud." },
-  { icon: "bookmark", title: "Continue where you left off", note: "Stories remember how far you read." },
-  { icon: "chatbox-ellipses", title: "Share a quote", note: "Press and hold a paragraph to share just that part." },
-  { icon: "medkit", title: "Emergency help", note: "One-tap 112 and 767, send your location, find the nearest hospital." },
-  { icon: "cellular", title: "Data saver", note: "Load story pictures only on Wi-Fi. Turn it on in your profile." },
+  { icon: "cloud-offline", title: "Works offline", note: "News, businesses, chats and pictures you've seen open with no signal. Messages you send offline go out when you're back." },
+  { icon: "happy", title: "Reactions and stickers", note: "Long-press a message to react, and make stickers from your photos and videos." },
+  { icon: "qr-code", title: "Your QR code", note: "Friends scan it to add you. Groups have their own QR code too." },
+  { icon: "moon", title: "Dark mode", note: "Settings → Appearance: Automatic, Light or Dark." },
+  { icon: "lock-closed", title: "App lock", note: "Lock EPE LAWA with your fingerprint, face or phone PIN in Privacy & Security." },
+  { icon: "cloud-upload", title: "Chat backup", note: "Back up your chats, encrypted, and restore them on a new phone." },
 ];
 
 export function WhatsNew() {
@@ -33,10 +33,11 @@ export function WhatsNew() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!loaded || !libraryLoaded || seen === APP_VERSION) return;
+    // Keyed on the build (version + build number), so every update shows it once, even when the version name stays the same.
+    if (!loaded || !libraryLoaded || seen === APP_BUILD_ID) return;
     // Fresh installs skip the sheet: everything is new to them anyway.
     if (seen === null && !hasHistory) {
-      markSeen(APP_VERSION);
+      markSeen(APP_BUILD_ID);
       return;
     }
     const timer = setTimeout(() => setOpen(true), 1200);
@@ -45,7 +46,7 @@ export function WhatsNew() {
 
   const close = () => {
     setOpen(false);
-    markSeen(APP_VERSION);
+    markSeen(APP_BUILD_ID);
   };
 
   return (

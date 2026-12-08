@@ -177,7 +177,7 @@ export default function SquareScreen() {
                 <EmptyState icon="chatbubbles-outline" title={search ? `No chats match “${search}”` : showArchived ? "No archived chats" : "No chats yet"} note="Start a chat with someone you know, or create a group." actionLabel="New chat" onAction={() => router.push("/chat-new" as Href)} />
               )
             }
-            refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => void inbox.refetch()} colors={[colors.royalSteel]} tintColor={colors.royalSteel} />}
+            refreshControl={<RefreshControl refreshing={inbox.isRefetching} onRefresh={() => { haptic.select(); void inbox.refetch(); }} colors={[colors.royalSteel]} tintColor={colors.royalSteel} />}
             contentContainerStyle={{ paddingBottom: bottom + 72 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"

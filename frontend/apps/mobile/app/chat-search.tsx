@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing } from "../src/theme";
 import { AppText } from "../src/components/ui/text";
 import { SearchBar } from "../src/components/ui/search-bar";
+import { Highlight } from "../src/components/ui/highlight";
 import { Chip } from "../src/components/ui/chip";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
 import { EmptyState, ErrorState, SkeletonRow } from "../src/components/ui/state-views";
 import { useAuth } from "../src/stores/auth";
 import { previewOf, searchServer, starred, type ChatContent } from "../src/features/chat/api";
 import { resolveMessages, searchLocal } from "../src/features/chat/engine";
+import { searchSnapshots } from "../src/features/chat/snapshot";
 import { useInbox } from "../src/features/chat/hooks";
 import { inboxTime } from "../src/features/chat/format";
 import { ChatAvatar } from "../src/features/chat/components/chat-avatar";
@@ -55,10 +57,18 @@ export default function ChatSearchScreen() {
         }
         return hits.filter((h) => !query || h.text.toLowerCase().includes(query.toLowerCase()));
       }
+      let offline = false;
       const [server, local] = await Promise.all([
-        searchServer(query).catch(() => []),
+        searchServer(query).catch(() => { offline = true; return []; }),
         searchLocal(rows.filter((r) => r.e2ee).map((r) => r.id), query),
       ]);
+      // No connection: plain chats are searched in what this phone already has.
+      if (offline) {
+        const cached = await searchSnapshots(rows.filter((r) => !r.e2ee).map((r) => r.id), query);
+        const extra: Hit[] = cached.map(({ conversationId, message: m }) => ({ key: `s-${m.id}`, conversationId, messageId: m.id, ...meta(conversationId), sender: m.sender?.display_name ?? null, text: previewOf(m.content, m.kind), at: m.created_at }));
+        for (const h of local) extra.push({ key: `l-${h.messageId}`, conversationId: h.conversationId, messageId: h.messageId, ...meta(h.conversationId), sender: null, text: previewOf(h.content as ChatContent), at: null });
+        return extra;
+      }
       const hits: Hit[] = server.map((m) => ({ key: m.id, conversationId: m.conversation_id, messageId: m.id, ...meta(m.conversation_id, m.conversation_title), sender: m.sender?.display_name ?? null, text: m.body ?? previewOf(null, m.kind), at: m.created_at }));
       for (const h of local) hits.push({ key: `l-${h.messageId}`, conversationId: h.conversationId, messageId: h.messageId, ...meta(h.conversationId), sender: null, text: previewOf(h.content as ChatContent), at: null });
       return hits;
@@ -102,7 +112,7 @@ export default function ChatSearchScreen() {
                 <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>{item.title}</AppText>
                 {item.at ? <AppText variant="caption">{inboxTime(item.at)}</AppText> : null}
               </View>
-              <AppText variant="small" tone="soft" numberOfLines={2}>{item.sender ? `${item.sender}: ` : ""}{item.text}</AppText>
+              <AppText variant="small" tone="soft" numberOfLines={2}>{item.sender ? `${item.sender}: ` : ""}<Highlight text={item.text} query={query} /></AppText>
             </View>
           </Pressable>
         )}

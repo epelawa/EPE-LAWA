@@ -19,8 +19,10 @@ export const RESET_LINK_TTL_SECONDS = 30 * 60;
 export const RESET_CODE_TTL_SECONDS = 10 * 60;
 export const INVITE_LINK_TTL_SECONDS = 48 * 60 * 60;
 export const RESEND_COOLDOWN_SECONDS = 60;
+/** The 6-digit code that approves a new phone for encrypted chats. */
+export const DEVICE_CODE_TTL_SECONDS = 10 * 60;
 
-export type TokenPurpose = "signup" | "reset" | "invite" | "notice";
+export type TokenPurpose = "signup" | "reset" | "invite" | "notice" | "device";
 
 function pepper(env: NodeJS.ProcessEnv = process.env): Buffer {
   const explicit = env.AUTH_TOKEN_SECRET?.trim();

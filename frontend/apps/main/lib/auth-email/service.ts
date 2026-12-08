@@ -5,10 +5,10 @@ import { deliverResendMessage, MailDeliveryError, mailIdempotencyKey, outgoingMa
 import { createClient } from "../supabase";
 import { siteUrl } from "../site";
 import {
-  CODE_TTL_SECONDS, INVITE_LINK_TTL_SECONDS, RESET_CODE_TTL_SECONDS, RESET_LINK_TTL_SECONDS, SIGNUP_LINK_TTL_SECONDS,
+  CODE_TTL_SECONDS, DEVICE_CODE_TTL_SECONDS, INVITE_LINK_TTL_SECONDS, RESET_CODE_TTL_SECONDS, RESET_LINK_TTL_SECONDS, SIGNUP_LINK_TTL_SECONDS,
   codeDigest, linkDigest, newCode, newLinkToken, validCodeShape, validLinkShape, type TokenPurpose,
 } from "./crypto";
-import { existingAccountEmail, passwordChangedEmail, resetEmail, verificationEmail, welcomeEmail, type RenderedEmail } from "./templates";
+import { deviceApprovedEmail, deviceCodeEmail, existingAccountEmail, passwordChangedEmail, resetEmail, verificationEmail, welcomeEmail, type RenderedEmail } from "./templates";
 
 /**
  * EPE LAWA's own auth email flows. Supabase Auth keeps the identities; this
@@ -283,4 +283,42 @@ export async function sendWelcome(email: string, name: string | null, options: D
 
 export async function sendPasswordChanged(email: string, name: string | null, options: DeliverOptions = {}): Promise<boolean> {
   return deliver(authAdmin(), email, passwordChangedEmail({ name, when: new Date(), resetUrl: new URL("/forgot-password", siteUrl).toString() }), ["changed", email, String(Date.now())], "notice", options);
+}
+
+/** Binds a new-phone code to the phone it was sent for: the device id is part of the hashed value. */
+function deviceCodeDigest(email: string, deviceId: number, code: string): string {
+  return codeDigest("device", email, `${deviceId}:${code}`);
+}
+
+/**
+ * A 6-digit code that approves one waiting phone for encrypted chats. Same rules
+ * as every other auth code: one live code, 60 s between sends, 6 an hour, 10
+ * minutes to use it, 5 wrong tries. Never queued for later — a late code is useless.
+ */
+export async function sendDeviceCode(db: SupabaseClient, account: { id: string; email: string; name: string | null }, deviceId: number, deviceName: string): Promise<SendOutcome> {
+  const email = account.email.trim().toLowerCase();
+  const code = newCode();
+  const issued = await issue(db, { userId: account.id, email, purpose: "device", codeHash: deviceCodeDigest(email, deviceId, code), linkHash: null, codeTtl: DEVICE_CODE_TTL_SECONDS, linkTtl: null });
+  if (!issued.ok) return { status: issued.status === "sent" ? "failed" : issued.status, retryAfter: issued.retryAfter };
+  const sent = await deliver(db, email, deviceCodeEmail({ name: account.name, code, device: deviceName, ttlSeconds: DEVICE_CODE_TTL_SECONDS }), ["verify", "device", email, String(deviceId), code], "device", { fromQueue: true });
+  if (!sent) {
+    await discard(db, issued.id);
+    return { status: "failed" };
+  }
+  return { status: "sent" };
+}
+
+export async function consumeDeviceCode(db: SupabaseClient, email: string, deviceId: number, code: string): Promise<CodeOutcome> {
+  const clean = email.trim().toLowerCase();
+  if (!validCodeShape(code)) return { status: "invalid" };
+  const { data, error } = await db.rpc("auth_email_code_consume", { p_email: clean, p_purpose: "device", p_code_hash: deviceCodeDigest(clean, deviceId, code), p_ip_hash: await requestIpHash() });
+  if (error) return { status: "unavailable" };
+  const result = record(data);
+  if (result.status === "ok" && typeof result.user_id === "string") return { status: "ok", userId: result.user_id, email: clean };
+  if (result.status === "expired" || result.status === "locked") return { status: result.status };
+  return { status: "invalid", remaining: typeof result.remaining === "number" ? result.remaining : undefined };
+}
+
+export async function sendDeviceApproved(email: string, name: string | null, deviceName: string): Promise<boolean> {
+  return deliver(authAdmin(), email, deviceApprovedEmail({ name, device: deviceName, when: new Date() }), ["changed", "device", email, String(Date.now())], "notice", { fromQueue: true });
 }

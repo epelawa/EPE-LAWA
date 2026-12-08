@@ -94,6 +94,31 @@ export function removeSealed(name: string): void {
   }
 }
 
+/** Names of the sealed documents starting with `prefix` (e.g. every chat snapshot, for the backup). */
+export function listSealed(prefix: string): string[] {
+  try {
+    const dir = new Directory(Paths.document, "e2ee");
+    if (!dir.exists) return [];
+    return dir.list()
+      .filter((entry): entry is File => entry instanceof File)
+      .map((file) => file.name.replace(/\.bin$/, ""))
+      .filter((name) => name.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
+/** Bytes used by the sealed documents (Settings → Storage & Data). */
+export function sealedBytes(): number {
+  try {
+    const dir = new Directory(Paths.document, "e2ee");
+    if (!dir.exists) return 0;
+    return dir.list().reduce((sum, entry) => sum + (entry instanceof File ? entry.size ?? 0 : 0), 0);
+  } catch {
+    return 0;
+  }
+}
+
 /** Sign-out / account deletion: forget the key and every sealed document. */
 export async function wipeVault(): Promise<void> {
   keyPromise = null;

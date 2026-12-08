@@ -8,7 +8,7 @@
  * from one public RPC so a profile costs at most three small requests.
  * A route-level ErrorBoundary means a bad record can never blank the screen.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Linking, Pressable, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../src/components/ui/scroll";
 import { SCROLL_FEEL } from "../../src/lib/scroll-feel";
@@ -27,6 +27,7 @@ import { Avatar } from "../../src/components/ui/avatar";
 import { Badge } from "../../src/components/ui/badge";
 import { Button } from "../../src/components/ui/button";
 import { IconButton } from "../../src/components/ui/icon-button";
+import { useFavourites, useIsFavourite } from "../../src/features/library/favourites";
 import { Fab } from "../../src/components/ui/fab";
 import { Sheet } from "../../src/components/ui/sheet";
 import { TextField } from "../../src/components/ui/text-field";
@@ -124,6 +125,8 @@ export default function BusinessScreen() {
     staleTime: 30 * 60_000,
   });
   const topPad = insets.top + DETAIL_BAR_HEIGHT;
+  const favourite = useIsFavourite(slug);
+  useEffect(() => { void useFavourites.getState().load(); }, []);
 
   if (business.data === null) {
     return (
@@ -185,12 +188,28 @@ export default function BusinessScreen() {
     const point = extras.data?.point;
     router.push({ pathname: "/map-ai", params: { to: [b.name, b.area].filter(Boolean).join(", ").slice(0, 80), ...(point ? { lat: String(point.lat), lng: String(point.lng) } : {}) } } as unknown as Href);
   };
+  // Favourites stay on this phone (Settings → Account → Favourite businesses).
+  const toggleFavourite = () => {
+    const added = useFavourites.getState().toggle({ slug: b.slug, name: b.name, category: b.category_label ?? null, area: b.area ?? null, logoKey: b.logo_key ?? null });
+    haptic.select();
+    showToast(added ? "Added to your favourites" : "Removed from your favourites", { icon: added ? "heart" : "heart-outline" });
+  };
   const shareUrl = siteLink(`/business-directory/${encodeURIComponent(b.slug)}`);
   const share = () => openShare({ title: b.name, url: shareUrl, text: [b.category_label, b.area].filter(Boolean).join(" · "), imageUrl: publicMediaUrl(b.logo_key) });
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title={b.name} scrollY={scrollY} fadeAt={200} right={<IconButton icon="share-social-outline" label="Share this business" tone="scrim" onPress={share} />} />
+      <DetailHeader
+        title={b.name}
+        scrollY={scrollY}
+        fadeAt={200}
+        right={
+          <View style={styles.headerActions}>
+            <IconButton icon={favourite ? "heart" : "heart-outline"} label={favourite ? "Remove from favourites" : "Add to favourites"} tone="scrim" onPress={toggleFavourite} />
+            <IconButton icon="share-social-outline" label="Share this business" tone="scrim" onPress={share} />
+          </View>
+        }
+      />
       <Animated.ScrollView
         {...SCROLL_FEEL}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
@@ -396,6 +415,7 @@ function ClaimCard({ businessId, slug, claimed, verified }: { businessId: string
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: "row", gap: spacing.xs },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   loading: { padding: spacing.lg, gap: spacing.md, alignItems: "center" },

@@ -5,6 +5,7 @@
  * (at most every 30 minutes). "Remind me later" is remembered on this phone
  * for a day. A failed check shows nothing.
  */
+import { usePrefs } from "../library/prefs";
 import { Platform } from "react-native";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -58,7 +59,11 @@ export const useAppUpdate = create<AppUpdateStore>((set, get) => ({
     set({ checking: true });
     try {
       const [settings, snooze] = await Promise.all([fetchUpdateSettings(), manual ? Promise.resolve(null) : readJson<Snooze>(SNOOZE_FILE, null)]);
-      const decision = decideUpdate({ current: currentAppVersion(), settings, snooze, now: Date.now(), platform: Platform.OS });
+      const decided = decideUpdate({ current: currentAppVersion(), settings, snooze, now: Date.now(), platform: Platform.OS });
+      // "Update notices" off (Settings → Notifications): optional updates wait for "Check for updates".
+      // Required (critical) updates always show.
+      const quiet = !manual && decided.kind === "optional" && !usePrefs.getState().updateNotices;
+      const decision: UpdateDecision = quiet ? { kind: "none" } : decided;
       set({ settings, decision, checkedAt: Date.now() });
       return decision;
     } catch {

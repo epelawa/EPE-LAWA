@@ -13,6 +13,7 @@ import {
 import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./crypto/e2ee";
 import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
 import { clearMediaCache, serverMedia } from "./media";
+import { clearDrafts } from "./drafts";
 import { clearSnapshots, dropSnapshot } from "./snapshot";
 import { withDeadline, yieldToUi } from "../../lib/with-timeout";
 
@@ -223,6 +224,7 @@ export async function wipeChatsOnDevice(): Promise<void> {
   caches.clear();
   loading.clear();
   clearSnapshots();
+  clearDrafts();
   await retireDevice().catch(() => undefined);
   clearMediaCache();
 }

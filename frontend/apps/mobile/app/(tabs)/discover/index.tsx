@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { haptic } from "../../../src/lib/haptics";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isOfflineFailure, searchCached } from "../../../src/lib/offline-search";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,6 +38,7 @@ export default function DiscoverScreen() {
   const bottomPadding = useTabContentPadding();
   const [segment, setSegment] = useState<Segment>(params.tab === "people" ? "people" : "businesses");
   const [query, setQuery] = useState("");
+  const queryClient = useQueryClient();
   const [category, setCategory] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Debounced and lower-cased so typing sends one request and equal searches share a cache entry.
@@ -50,7 +53,13 @@ export default function DiscoverScreen() {
   const businesses = useInfiniteQuery({
     queryKey: ["discover", "businesses", q, category],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => searchBusinesses(q, category, pageParam),
+    queryFn: ({ pageParam }) => searchBusinesses(q, category, pageParam).catch((error: unknown) => {
+      // Offline: search the businesses already on this phone instead of failing.
+      if (pageParam === 0 && q.length >= 2 && isOfflineFailure(error)) {
+        return searchCached<Awaited<ReturnType<typeof searchBusinesses>>[number]>(queryClient, ["discover", "business", "home"], q, ["name", "category", "category_name", "area", "address", "description", "summary"], (v) => typeof v.name === "string" && typeof v.slug === "string");
+      }
+      throw error;
+    }),
     getNextPageParam: (last, pages) => (last.length < DISCOVER_PAGE_SIZE ? undefined : pages.length),
     enabled: segment === "businesses",
     staleTime: 5 * 60 * 1000,
@@ -70,6 +79,7 @@ export default function DiscoverScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
+    haptic.select();
     setRefreshing(true);
     try {
       await active.refetch();
@@ -155,7 +165,7 @@ export default function DiscoverScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (segment === "businesses" ? <BusinessRow business={item as never} /> : <PersonRow person={item as never} />)}
+        renderItem={({ item }) => (segment === "businesses" ? <BusinessRow business={item as never} highlight={q.length >= 2 ? q : undefined} /> : <PersonRow person={item as never} />)}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}

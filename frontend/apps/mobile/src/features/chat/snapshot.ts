@@ -74,3 +74,23 @@ export function clearSnapshots(): void {
   timers.clear();
   memory.clear();
 }
+
+/**
+ * Offline search: the last screenful of each chat kept on this phone (used when
+ * the server can't be reached, so plain chats are still searchable offline).
+ */
+export async function searchSnapshots(conversationIds: string[], query: string): Promise<{ conversationId: string; message: UiMessage }[]> {
+  const needle = query.trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const hits: { conversationId: string; message: UiMessage }[] = [];
+  for (const id of conversationIds) {
+    const snapshot = await readSnapshot(id).catch(() => null);
+    for (const message of snapshot?.messages ?? []) {
+      const c = message.content;
+      const text = [c?.body, c?.media?.name, c?.poll?.question, c?.share?.title, c?.location?.label].filter(Boolean).join(" ").toLowerCase();
+      if (text.includes(needle)) hits.push({ conversationId: id, message });
+      if (hits.length >= 100) return hits;
+    }
+  }
+  return hits;
+}

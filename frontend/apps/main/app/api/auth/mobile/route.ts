@@ -7,8 +7,8 @@ import { nameProblem } from "../../../../lib/live-validation";
 import { createClient, publicConfig } from "../../../../lib/supabase";
 import { recordSigninOutcome } from "../../../../../admin/lib/signin-throttle";
 import {
-  authAdmin, consumeResetCode, consumeSignupCode, lookupAccount, markConfirmed, revokeSessions,
-  sendPasswordChanged, sendPasswordReset, sendSignupVerification,
+  authAdmin, consumeDeviceCode, consumeResetCode, consumeSignupCode, lookupAccount, markConfirmed, revokeSessions,
+  sendDeviceApproved, sendDeviceCode, sendPasswordChanged, sendPasswordReset, sendSignupVerification,
 } from "../../../../lib/auth-email/service";
 import { timedGlobal } from "../../../../lib/timed-fetch";
 
@@ -78,7 +78,7 @@ async function handleAvailability(handle: string): Promise<"available" | "taken"
   }
 }
 
-const INTENTS = new Set(["signup", "verify", "reset_request", "reset_complete", "change_password", "delete_account"]);
+const INTENTS = new Set(["signup", "verify", "reset_request", "reset_complete", "change_password", "delete_account", "device_code_send", "device_code_verify"]);
 
 function bearer(request: Request): string | null {
   const match = /^Bearer\s+(.+)$/i.exec((request.headers.get("authorization") ?? "").trim());
@@ -130,6 +130,8 @@ export async function POST(request: Request) {
   if (intent === "reset_complete") return resetComplete(parsed ?? {});
   if (intent === "change_password") return changePassword(request, parsed ?? {});
   if (intent === "delete_account") return deleteAccount(request, parsed ?? {});
+  if (intent === "device_code_send") return deviceCodeSend(request, parsed ?? {});
+  if (intent === "device_code_verify") return deviceCodeVerify(request, parsed ?? {});
 
   if (!(await formRateAllowance("auth_signup"))) return reply(429, { error: await formRateMessage() });
   let db;
@@ -321,4 +323,71 @@ async function deleteAccount(request: Request, parsed: Record<string, unknown>) 
   } catch {
     return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
   }
+}
+
+/** Device ids are the app's own random 31-bit numbers (see the e2ee device store). */
+function deviceIdFrom(value: unknown): number | null {
+  const id = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isInteger(id) && id > 0 && id < 2 ** 31 ? id : null;
+}
+
+function memberDisplayName(user: User): string | null {
+  return typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name : typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null;
+}
+
+/**
+ * New phone, encrypted chats: email a 6-digit code to the account so the member
+ * can approve this phone without another phone. Only for a phone of this account
+ * that is still waiting; the code works for that phone only (see sendDeviceCode).
+ */
+async function deviceCodeSend(request: Request, parsed: Record<string, unknown>) {
+  const user = await memberFromJwt(request);
+  if (!user?.email) return reply(401, { error: "Your session has ended. Sign in again, then ask for a new code." });
+  const deviceId = deviceIdFrom(parsed.deviceId);
+  if (!deviceId) return reply(400, { error: "Open chats on this phone first, then ask for a code." });
+  if (!(await formRateAllowance("auth_otp", 6))) return reply(429, { error: await formRateMessage() });
+  let db;
+  try { db = authAdmin(); } catch { return reply(503, { error: "Codes can't be sent right now. Please try again later." }); }
+  const { data, error } = await db.rpc("e2ee_device_pending", { p_user_id: user.id, p_device_id: deviceId });
+  if (error) return reply(503, { error: "Codes can't be sent right now. Please try again later." });
+  const state = (data ?? {}) as { pending?: boolean; missing?: boolean; name?: string | null };
+  if (state.missing) return reply(404, { error: "Open chats on this phone first, then ask for a code." });
+  if (!state.pending) return reply(200, { status: "approved", message: "This phone is already approved." });
+  const outcome = await sendDeviceCode(db, { id: user.id, email: user.email, name: memberDisplayName(user) }, deviceId, state.name ?? "A new phone");
+  if (outcome.status === "sent") return reply(200, { status: "sent", message: "We sent a 6-digit code to your email. It works for 10 minutes." });
+  if (outcome.status === "cooldown") return reply(429, { error: `Wait ${outcome.retryAfter ?? 60} seconds before asking for another code.`, retryAfter: outcome.retryAfter ?? 60 });
+  if (outcome.status === "limited") return reply(429, { error: "Too many codes were asked for. Try again in an hour." });
+  return reply(503, { error: "The code email couldn't be sent. Please try again in a minute." });
+}
+
+async function deviceCodeVerify(request: Request, parsed: Record<string, unknown>) {
+  const user = await memberFromJwt(request);
+  if (!user?.email) return reply(401, { error: "Your session has ended. Sign in again, then ask for a new code." });
+  const deviceId = deviceIdFrom(parsed.deviceId);
+  const code = clean(parsed.code, 12).replace(/\s/g, "");
+  if (!deviceId) return reply(400, { error: "Open chats on this phone first, then ask for a code." });
+  if (!/^\d{6}$/.test(code)) return reply(400, { error: "Enter the 6-digit code from the email.", field: "code" });
+  let db;
+  try { db = authAdmin(); } catch { return reply(503, { error: "Codes can't be checked right now. Please try again later." }); }
+  const outcome = await consumeDeviceCode(db, user.email, deviceId, code);
+  if (outcome.status === "expired") return reply(400, { error: "That code has expired. Ask for a new one.", field: "code" });
+  if (outcome.status === "locked") return reply(400, { error: "Too many wrong tries. Ask for a new code.", field: "code" });
+  if (outcome.status === "unavailable") return reply(503, { error: "Codes can't be checked right now. Please try again later." });
+  if (outcome.status !== "ok" || outcome.userId !== user.id) {
+    const left = outcome.status === "invalid" && typeof outcome.remaining === "number" ? ` ${outcome.remaining} ${outcome.remaining === 1 ? "try" : "tries"} left.` : "";
+    return reply(400, { error: `That code isn't right.${left}`, field: "code" });
+  }
+  const approved = await db.rpc("e2ee_device_approve_verified", { p_user_id: user.id, p_device_id: deviceId });
+  const result = (approved.data ?? {}) as { status?: string; already?: boolean; name?: string | null };
+  if (approved.error || result.status !== "ok") return reply(503, { error: "This phone couldn't be approved just now. Ask for a new code and try again." });
+  if (!result.already) {
+    const device = result.name ?? "A new phone";
+    const title = "New phone approved";
+    const body = `${device} can now read your encrypted chats. Not you? Remove it in Chat devices.`;
+    // Every phone of the account hears about it (the inbox row and a push), plus a security email.
+    await db.from("notifications").insert({ user_id: user.id, kind: "chat_moderation", title, body, url: "/chat-devices" }).then(() => undefined, () => undefined);
+    await db.from("member_push_queue").insert({ user_id: user.id, kind: "chat_moderation", title, body, url: "/chat-devices" }).then(() => undefined, () => undefined);
+    await sendDeviceApproved(user.email, memberDisplayName(user), device).catch(() => undefined);
+  }
+  return reply(200, { status: "approved", message: "This phone is approved. Your encrypted chats will open here now." });
 }

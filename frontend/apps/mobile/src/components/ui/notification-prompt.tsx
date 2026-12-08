@@ -12,6 +12,7 @@ import { useAppUpdate } from "../../features/app-update/store";
 import { useTour } from "../../features/tour/store";
 import { AppText } from "./text";
 import { Button } from "./button";
+import { ENTER_EASING, ENTER_MS } from "../../lib/motion";
 
 /** A moment after the splash, over Home. */
 const FIRST_DELAY_MS = 2500;
@@ -81,7 +82,7 @@ export function NotificationPrompt() {
     setMessage(null);
     setBlocked(false);
     scale.setValue(0.9);
-    Animated.spring(scale, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true }).start();
+    Animated.timing(scale, { toValue: 1, duration: ENTER_MS, easing: ENTER_EASING, useNativeDriver: true }).start();
     const loop = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }));
     loop.start();
     return () => loop.stop();

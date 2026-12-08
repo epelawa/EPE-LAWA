@@ -5,12 +5,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { colors, gradients, shadow, spacing } from "../../theme";
 import { haptic } from "../../lib/haptics";
 import { AppText } from "./text";
+import { ENTER_EASING, ENTER_MS } from "../../lib/motion";
 
 /** Floating action button (bottom-right), springs in on mount. Optional label makes it an extended FAB. */
 export function Fab({ icon = "add", label, accessibilityLabel, onPress, bottom }: { icon?: keyof typeof Ionicons.glyphMap; label?: string; accessibilityLabel: string; onPress: () => void; bottom: number }) {
   const scale = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(scale, { toValue: 1, damping: 14, stiffness: 180, useNativeDriver: true }).start();
+    Animated.timing(scale, { toValue: 1, duration: ENTER_MS, easing: ENTER_EASING, useNativeDriver: true }).start();
   }, [scale]);
   return (
     <Animated.View style={[styles.wrap, { bottom, transform: [{ scale }] }]} pointerEvents="box-none">

@@ -1,12 +1,19 @@
 import type { ReactNode } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Dimensions, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { IconButton } from "./icon-button";
 
-export const DETAIL_BAR_HEIGHT = 56;
+/**
+ * Every page header except Home sits about 1.5% of the screen height lower than
+ * the status bar, for breathing room. Measured once from the long side of the
+ * screen, so it stays the same when the phone rotates.
+ */
+export const HEADER_NUDGE = Math.round(Math.max(Dimensions.get("screen").height, Dimensions.get("screen").width) * 0.015);
+/** Height of the bar below the status bar, including the nudge (pages pad their content by this). */
+export const DETAIL_BAR_HEIGHT = 56 + HEADER_NUDGE;
 
 /** Back to the previous screen, or Home when the screen was opened from a link. */
 export function goBack() {
@@ -25,7 +32,7 @@ export function DetailHeader({ title, scrollY, fadeAt = 180, right, back = true 
   return (
     <View style={[styles.wrap, { paddingTop: insets.top, height: insets.top + DETAIL_BAR_HEIGHT }]} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, styles.solid, { opacity: solid }]} />
-      <View style={styles.row} pointerEvents="box-none">
+      <View style={[styles.row, { paddingTop: HEADER_NUDGE }]} pointerEvents="box-none">
         {back ? <IconButton icon="arrow-back" label="Back" tone={scrollY ? "scrim" : "light"} onPress={goBack} /> : <View style={{ width: spacing.sm }} />}
         <Animated.View style={[styles.title, { opacity: solid }]}>
           {title ? (

@@ -35,6 +35,9 @@ export const colors = {
   scrim: "rgba(10, 16, 35, 0.55)",
 } as const;
 
+/** The light palette, kept as it was at launch: the splash screen always uses it, even in dark mode. */
+export const lightColors = Object.freeze({ ...colors });
+
 /**
  * Dark mode (Settings → Appearance). Applied once at launch, before any screen
  * builds its styles (see theme/boot.ts); the brand navy, midnight and the tile

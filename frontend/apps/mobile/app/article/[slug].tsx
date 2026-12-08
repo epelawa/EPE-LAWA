@@ -39,8 +39,6 @@ export default function ArticleScreen() {
   const heroHeight = Math.round(width * 0.78);
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollView>(null);
-  const [contentHeight, setContentHeight] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const library = useLibrary();
   const reader = useReadAloud();
@@ -160,8 +158,6 @@ export default function ArticleScreen() {
     lastY.current = y;
     if (resumeY !== null && y > 200) setResumeY(null);
   };
-  const scrollable = Math.max(1, contentHeight - viewportHeight);
-  const progress = scrollY.interpolate({ inputRange: [0, scrollable], outputRange: [0, 1], extrapolate: "clamp" });
   const topButton = scrollY.interpolate({ inputRange: [heroHeight * 1.5, heroHeight * 2], outputRange: [0, 1], extrapolate: "clamp" });
   const views = engagement.data?.views ?? 0;
   const minutes = engagement.data?.readMinutes;
@@ -183,15 +179,9 @@ export default function ArticleScreen() {
           </>
         }
       />
-      {/* Reading progress, just under the header bar. */}
-      <View pointerEvents="none" style={[styles.progressTrack, { top: insets.top + DETAIL_BAR_HEIGHT }]}>
-        <Animated.View style={[styles.progressFill, { transform: [{ translateX: -width / 2 }, { scaleX: progress }, { translateX: width / 2 }] }]} />
-      </View>
       <Animated.ScrollView
         {...SCROLL_FEEL}
         ref={scrollRef}
-        onContentSizeChange={(_w, h) => setContentHeight(h)}
-        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
         onScrollEndDrag={(event) => trackScroll(event.nativeEvent.contentOffset.y)}
@@ -372,8 +362,6 @@ const styles = StyleSheet.create({
   quoteHint: { marginTop: spacing.md },
   resumeWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 30 },
   resume: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.midnight, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.pill, minHeight: 44 },
-  progressTrack: { position: "absolute", left: 0, right: 0, height: 3, zIndex: 21, backgroundColor: "transparent" },
-  progressFill: { height: 3, width: "100%", backgroundColor: colors.cobalt },
   webLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
   webRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 44 },
   topButton: { position: "absolute", right: spacing.lg, zIndex: 22 },

@@ -45,6 +45,21 @@ type QueuedPush = {
 };
 type Db = NonNullable<ReturnType<typeof serviceClient>>;
 
+const CHAT_KINDS = new Set(["chat_message", "chat_mention"]);
+
+/**
+ * Members whose "Chats" switch is off (notification_preferences.push_messages,
+ * the switch chat alerts already share). Chat pushes are queued straight by
+ * chat_notify, so the check happens here. A failed lookup sends as before.
+ */
+async function chatPushOff(db: Db, rows: QueuedPush[]): Promise<Set<string>> {
+  const users = [...new Set(rows.filter((row) => CHAT_KINDS.has(row.kind)).map((row) => row.user_id))];
+  if (!users.length) return new Set();
+  const { data, error } = await db.from("notification_preferences").select("user_id").in("user_id", users).eq("push_messages", false);
+  if (error || !data) return new Set();
+  return new Set((data as { user_id: string }[]).map((row) => row.user_id));
+}
+
 /** Writes the final state; retried so a delivered push is not sent again after the lease. */
 async function finish(db: Db, id: string, outcome: PushOutcome): Promise<boolean> {
   if (outcome === "retry") return true;
@@ -78,10 +93,16 @@ export async function POST() {
     }
     const rows = (claimed.data ?? []) as QueuedPush[];
     if (!rows.length) break;
+    const chatsOff = await chatPushOff(db, rows);
     let retrying = 0;
     for (const row of rows) {
       if (Date.now() >= deadline) {
         await finish(db, row.id, "release");
+        continue;
+      }
+      // The member turned chat alerts off in Settings → Notifications ("Chats").
+      if (CHAT_KINDS.has(row.kind) && chatsOff.has(row.user_id)) {
+        await finish(db, row.id, "skipped");
         continue;
       }
       const payload: WebPushPayload = { title: row.title, body: row.body, kind: row.kind, url: row.url ?? undefined, tag: row.url ?? row.kind };
