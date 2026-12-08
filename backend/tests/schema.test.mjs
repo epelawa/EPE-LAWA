@@ -1753,3 +1753,24 @@ test('20270122090000: scanning a personal QR code makes two members friends; cod
   assert.match(await asFails(f2, `select public.friend_add_by_code('${fresh}')`) ?? '', /blocked/);
   assert.deepEqual((await as(f2, () => rows('select public.friends_list() j')))[0].j, [], 'blocked people drop out of friends');
 });
+
+test('20270126090000: Google members show their sign-in photo to others; nobody can borrow a photo URL', async () => {
+  const g = 'bbbbbbbb-0001-4bbb-8bbb-bbbbbbbbbbbb';
+  const other = 'bbbbbbbb-0002-4bbb-8bbb-bbbbbbbbbbbb';
+  const photo = 'https://lh3.googleusercontent.com/a/ACg8ocJexamplePhotoKey123=s96-c';
+  const sharp = 'https://lh3.googleusercontent.com/a/ACg8ocJexamplePhotoKey123=s256-c';
+  await db.query('insert into auth.users (id, email_confirmed_at, raw_user_meta_data) values ($1, now(), $2)', [g, JSON.stringify({ avatar_url: photo })]);
+  await db.query("insert into auth.users (id, email_confirmed_at, raw_user_meta_data) values ($1, now(), '{\"avatar_url\":\"https://evil.example/x.png\"}')", [other]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'google_member', 'Google Member'), ($2, 'plain_member', 'Plain Member') on conflict (user_id) do nothing", [g, other]);
+  const keyOf = async (id) => (await rows('select avatar_key from public.profiles where user_id = $1', [id]))[0].avatar_key;
+  assert.equal(await keyOf(g), sharp, 'a new Google profile starts with the (sharper) Google photo');
+  assert.equal(await keyOf(other), null, 'only Google profile-photo URLs are used');
+
+  // Someone else's photo URL, or any other link, is refused like any unowned avatar.
+  assert.match(await asFails(other, `update public.profiles set avatar_key = '${sharp}' where user_id = '${other}'`) ?? '', /avatar_not_owned/);
+  assert.match(await asFails(other, `update public.profiles set avatar_key = 'https://evil.example/x.png' where user_id = '${other}'`) ?? '', /avatar_not_owned/);
+  // Removing the photo keeps it removed.
+  await as(g, () => db.query('update public.profiles set avatar_key = null where user_id = $1', [g]));
+  assert.equal(await keyOf(g), null);
+  assert.match(await asFails(null, `select public.member_sign_in_photo('${g}')`) ?? '', /permission denied/);
+});

@@ -933,13 +933,20 @@ function ChatScreen({ id }: { id: string }) {
                 );
               }
               const m = item.message;
+              // The list is inverted: index - 1 is the message drawn below this one, index + 1 the one above.
               const below = rows[index - 1];
+              const above = rows[index + 1];
               const grouped = below?.kind === "msg" && below.message.sender_id === m.sender_id;
+              const continues = above?.kind === "msg" && above.message.sender_id === m.sender_id;
+              // Groups and rooms: other people's photo beside their messages (on the last of a run,
+              // like Telegram) and their name on the first one.
+              const fromOthers = chat?.kind !== "dm" && chat?.kind !== "saved" && m.sender_id !== userId && m.kind !== "system";
               return (
                 <Bubble
                   message={m}
                   own={m.sender_id === userId}
-                  showSender={chat?.kind !== "dm" && chat?.kind !== "saved" && m.sender_id !== userId && !grouped}
+                  showSender={fromOthers && !continues}
+                  avatar={fromOthers ? (grouped ? "space" : "show") : undefined}
                   tick={tick(m)}
                   e2ee={Boolean(chat?.e2ee)}
                   replyGone={Boolean(m.content?.reply && deletedIds.has(m.content.reply.id))}
@@ -1054,8 +1061,8 @@ function OlderMessages({ busy, failed, offline, onLoad }: { busy: boolean; faile
   );
 }
 
-function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, onLongPress, onOpenMedia, onVote, onReplyPress, onReact, onCancelUpload }: {
-  message: UiMessage; own: boolean; showSender: boolean; tick: ReturnType<() => "pending" | "failed" | "sent" | "delivered" | "read" | null>; e2ee: boolean; replyGone?: boolean;
+function Bubble({ message: m, own, showSender, avatar, tick, e2ee, replyGone = false, onLongPress, onOpenMedia, onVote, onReplyPress, onReact, onCancelUpload }: {
+  message: UiMessage; own: boolean; showSender: boolean; avatar?: "show" | "space"; tick: ReturnType<() => "pending" | "failed" | "sent" | "delivered" | "read" | null>; e2ee: boolean; replyGone?: boolean;
   onCancelUpload?: (localId: string) => void;
   onLongPress: (frame?: MenuTarget["frame"]) => void; onOpenMedia: (uri: string, video: boolean) => void; onVote: (options: number[]) => void; onReplyPress: (id: string) => void; onReact: (emoji: string) => void;
 }) {
@@ -1073,12 +1080,14 @@ function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, on
     if (failed || !node?.measureInWindow) { onLongPress(); return; }
     node.measureInWindow((x, y, width, height) => onLongPress(height > 0 ? { x, y, width, height } : undefined));
   };
-  return (
-    <View style={[styles.bubbleWrap, own ? styles.right : styles.left]}>
+  const senderName = m.as_org ? "Epe Lawa" : m.sender?.display_name ?? "Member";
+  const openSender = () => { if (!m.as_org && m.sender?.handle) router.push(`/member/${m.sender.handle}` as Href); };
+  const column = (
+    <View style={[styles.bubbleWrap, own ? styles.right : styles.left, avatar && styles.besideAvatar]}>
       {showSender ? (
-        <Pressable onPress={() => m.sender?.handle && router.push(`/member/${m.sender.handle}` as Href)} style={styles.senderRow} accessibilityRole="link">
-          <Avatar name={m.as_org ? "Epe Lawa" : m.sender?.display_name ?? "Member"} uri={publicMediaUrl(m.sender?.avatar_key)} size={20} />
-          <AppText variant="caption" tone="accent" style={styles.bold}>{m.as_org ? "Epe Lawa" : m.sender?.display_name ?? "Member"}</AppText>
+        <Pressable onPress={openSender} style={styles.senderRow} accessibilityRole="link">
+          {avatar ? null : <Avatar name={senderName} uri={m.as_org ? null : publicMediaUrl(m.sender?.avatar_key)} size={20} />}
+          <AppText variant="caption" tone="accent" style={styles.bold}>{senderName}</AppText>
           {m.sender?.verified || m.as_org ? <Ionicons name="checkmark-circle" size={12} color={colors.cobalt} /> : null}
         </Pressable>
       ) : null}
@@ -1132,7 +1141,23 @@ function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, on
       ) : null}
     </View>
   );
+  if (!avatar) return column;
+  return (
+    <View style={styles.withAvatar}>
+      {avatar === "show" ? (
+        <Pressable onPress={openSender} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${senderName}, open profile`}>
+          {m.as_org
+            ? <ChatAvatar kind="general" title="Epe Lawa" photoKey={null} size={AVATAR_SIZE} />
+            : <Avatar name={senderName} uri={publicMediaUrl(m.sender?.avatar_key)} size={AVATAR_SIZE} />}
+        </Pressable>
+      ) : <View style={styles.avatarSpace} />}
+      {column}
+    </View>
+  );
 }
+
+/** Other people's photo beside their messages in groups. */
+const AVATAR_SIZE = 30;
 
 function TickIcon({ tick }: { tick: "pending" | "failed" | "sent" | "delivered" | "read" }) {
   const map = { pending: "time-outline", failed: "alert-circle", sent: "checkmark", delivered: "checkmark-done", read: "checkmark-done" } as const;
@@ -1199,6 +1224,9 @@ const styles = StyleSheet.create({
   intro: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xl, paddingHorizontal: spacing.lg },
   introNote: { flexDirection: "row", gap: 6, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.mist, alignItems: "flex-start", marginTop: spacing.sm },
   bubbleWrap: { maxWidth: "84%", gap: 2 },
+  withAvatar: { flexDirection: "row", alignItems: "flex-end", gap: 6, alignSelf: "flex-start", maxWidth: "90%" },
+  besideAvatar: { maxWidth: "100%", flexShrink: 1 },
+  avatarSpace: { width: 30 },
   left: { alignSelf: "flex-start" },
   right: { alignSelf: "flex-end" },
   senderRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm, marginLeft: 2 },

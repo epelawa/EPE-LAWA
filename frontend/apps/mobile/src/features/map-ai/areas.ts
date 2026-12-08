@@ -12,11 +12,20 @@ export type Area = { name: string; kind: AreaKind; context: string };
 const EPE_DIVISION = "Epe Division, Lagos";
 const LAGOS = "Lagos State";
 
-/** Towns and communities in Epe Division (the assistant's own area). */
+/**
+ * Towns and communities in Epe Division (the assistant's own area): Epe LGA with the
+ * Eredo and Ikosi-Ejinrin LCDAs, and Ibeju-Lekki LGA with the Lekki LCDA. Names from
+ * the Epe LGA ward list, Eredo LCDA's own towns page and OpenStreetMap.
+ */
 const EPE_TOWNS = [
-  "Epe", "Eredo", "Ejinrin", "Ikosi", "Itoikin", "Agbowa", "Noforija", "Odomola", "Poka", "Ibonwon", "Ilara",
-  "Orugbo", "Odoragunsin", "Ise", "Mojoda", "Lakowe", "Awoyaya", "Eleko", "Akodo", "Bogije", "Ibeju", "Lekki Free Trade Zone",
-  "Orimedu", "Magbon-Alade", "Igando-Oloja", "Abijo",
+  // Epe town and the Eredo side (north, towards Ijebu-Ode)
+  "Epe", "Iraye", "Odomola", "Poka", "Noforija", "Eredo", "Odoragunsin", "Ibonwon", "Ilara", "Igbooye", "Imokun",
+  "Odo-Egiri", "Odogbonle", "Igbodu", "Abalaye", "Mojoda", "Ise", "Abomiti",
+  // Ikosi-Ejinrin and the west, towards Ikorodu
+  "Ejinrin", "Ikosi", "Agbowa", "Agbowa-Ikosi", "Itoikin", "Orugbo", "Oriba", "Ladaba", "Ago-Owu", "Idotun", "Ita-Oko", "Temu", "Debojo",
+  // Ibeju-Lekki and the Lekki LCDA (south, along the expressway and the coast)
+  "Lakowe", "Awoyaya", "Abijo", "Eleko", "Akodo", "Bogije", "Ibeju", "Orimedu", "Idaso", "Magbon-Alade", "Igando-Oloja",
+  "Arapagi", "Okunraye", "Iwerekun", "Siriwon", "Igbekodo", "Lekki Free Trade Zone",
 ];
 
 /** Lagos State's 20 local government areas. */

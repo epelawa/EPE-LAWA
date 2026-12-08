@@ -110,6 +110,22 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
   const notifications = useNotificationStore();
   const unread = useUnreadCount();
   const adminUnread = useUnreadAdminCount(adminAccess === "yes");
+  const updateReady = useAppUpdate((s) => s.decision.kind !== "none");
+  const pushBlocked = notifications.enabled && !pushActive(notifications);
+  // The compact hub shows what is waiting inside each page: the same red count badge
+  // and status icons the rows inside use.
+  const hubStatus = (id: SectionId): ReactNode => {
+    if (id === "account" && session && unread > 0) return <CountBadge count={unread} />;
+    if (id === "notifications" && pushBlocked) return <Ionicons name="alert-circle" size={20} color={colors.warning} accessibilityLabel="Blocked in your phone settings" />;
+    if (id === "about" && updateReady) return <CountBadge count={1} />;
+    return undefined;
+  };
+  const hubNote = (id: SectionId): string => {
+    if (id === "account" && session && unread > 0) return `${unread === 1 ? "1 new notification" : `${unread} new notifications`} · ${t("settings.account.note")}`;
+    if (id === "notifications" && pushBlocked) return "Alerts are blocked in your phone settings";
+    if (id === "about" && updateReady) return "A new version of EPE LAWA is ready";
+    return t(SETTINGS_SECTIONS.find((s) => s.id === id)!.note);
+  };
   const library = useLibrary();
   const favourites = useFavourites((s) => s.items.length);
   useEffect(() => { void useFavourites.getState().load(); }, []);
@@ -340,7 +356,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
         {hub ? (
           <Group label={t("settings.title")}>
             {SETTINGS_SECTIONS.map((item) => (
-              <Row key={item.id} icon={item.icon} label={t(item.title)} note={t(item.note)} onPress={() => router.push({ pathname: "/account", params: { section: item.id } } as Href)} />
+              <Row key={item.id} icon={item.icon} label={t(item.title)} note={hubNote(item.id)} right={hubStatus(item.id)} onPress={() => router.push({ pathname: "/account", params: { section: item.id } } as Href)} />
             ))}
           </Group>
         ) : null}
@@ -546,7 +562,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           <Row icon="medkit-outline" label="Emergency help" note="Call 112 or 767, send your location, find the nearest hospital" onPress={() => router.push("/emergency")} />
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
-          <Row icon="cloud-download-outline" label="Check for updates" note={`You have version ${installedVersion}`} onPress={() => void checkUpdates()} />
+          <Row icon="cloud-download-outline" label="Check for updates" note={updateReady ? `A new version is ready · you have ${installedVersion}` : `You have version ${installedVersion}`} right={updateReady ? <CountBadge count={1} /> : undefined} onPress={() => void checkUpdates()} />
           <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />

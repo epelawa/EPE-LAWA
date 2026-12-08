@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { useSegments } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
 import { Sheet } from "../../components/ui/sheet";
@@ -31,6 +31,8 @@ export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
   { icon: "chatbubbles", title: "Unread count on Square", note: "The Square button shows how many messages you haven't read yet. Muted chats don't count." },
   { icon: "swap-horizontal", title: "Instant swipes", note: "Swipe between sections and the next one is already there, with no blank screen first." },
   { icon: "image", title: "Full story photos", note: "The photo at the top of a story now shows whole, never stretched or cut off." },
+  { icon: "people", title: "Faces in group chats", note: "See each member's photo beside their messages in groups, including people who joined with Google." },
+  { icon: "location", title: "More Epe Division towns", note: "Weather and Map AI now know Iraye, Odomola, Poka, Noforija, Eredo, Lakowe, Awoyaya and many more." },
 ];
 
 /** Longest wait for the after-splash update check before What's New may open. */
@@ -91,15 +93,18 @@ export function WhatsNew() {
   return (
     <Sheet visible={visible} onClose={close} title="What’s new" subtitle={`EPE LAWA ${APP_VERSION}`}>
       <View style={styles.list}>
-        {WHATS_NEW.map((item) => (
-          <View key={item.title} style={styles.item}>
-            <View style={styles.icon}><Ionicons name={item.icon} size={18} color={colors.royalSteel} /></View>
-            <View style={styles.flex}>
-              <AppText variant="subtitle">{item.title}</AppText>
-              <AppText variant="caption">{item.note}</AppText>
+        {/* Scrolls on small phones or large text, so "Got it" always stays on screen. */}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.items} showsVerticalScrollIndicator={false}>
+          {WHATS_NEW.map((item) => (
+            <View key={item.title} style={styles.item}>
+              <View style={styles.icon}><Ionicons name={item.icon} size={18} color={colors.royalSteel} /></View>
+              <View style={styles.flex}>
+                <AppText variant="subtitle">{item.title}</AppText>
+                <AppText variant="caption">{item.note}</AppText>
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </ScrollView>
         <Button label="Got it" onPress={close} fullWidth />
       </View>
     </Sheet>
@@ -107,7 +112,9 @@ export function WhatsNew() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.md, paddingBottom: spacing.md },
+  list: { gap: spacing.md, paddingBottom: spacing.md, flexShrink: 1 },
+  scroll: { flexShrink: 1 },
+  items: { gap: spacing.md },
   item: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" },
   icon: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1, gap: 2 },
