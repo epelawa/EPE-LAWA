@@ -1,0 +1,14 @@
+.person { border-top: 3px solid #477fe0; }
+.personRow { display: flex; align-items: flex-start; gap: 16px; }
+.avatarWrap { flex: none; }
+.avatar { display: block; width: 64px; height: 64px; border-radius: 50%; border: 1px solid #dce3ee; object-fit: cover; }
+.avatarInitials { display: grid; place-items: center; border: 0; background: linear-gradient(145deg, #294b91, #477fe0); color: #fff; font-size: 1.25rem; font-weight: 800; letter-spacing: .02em; }
+.personName { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+.personName a { color: #0a1023; text-decoration: none; }
+.personName a:hover { color: #294b91; text-decoration: underline; text-underline-offset: 4px; }
+.fullName { margin: 2px 0 0; color: #4a5872; font-size: .85rem; }
+.personMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 0; color: #4a5872; font-size: .875rem; }
+.offices { display: grid; gap: 6px; margin-top: 12px; }
+.offices li { display: grid; gap: 1px; padding: 8px 12px; border-left: 3px solid #a7c5f5; border-radius: 0 10px 10px 0; background: #f1f4fa; }
+.offices strong { color: #17264a; font-size: .875rem; font-weight: 700; }
+.offices span { color: #4a5872; font-size: .8rem; }

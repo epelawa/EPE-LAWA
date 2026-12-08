@@ -28,7 +28,9 @@ it("keeps Yorùbá letters in search terms and drops PostgREST grammar and LIKE 
 
 it("parses and rebuilds directory URLs without inventing values", () => {
   const q = parseDirectoryQuery({ q: " tech ", category: "Bad Slug!", verified: "1", sort: "popular", page: "3" });
-  expect(q).toEqual({ q: "tech", area: "", category: "", verified: true, sort: "verified", page: 3 });
+  expect(q).toEqual({ q: "tech", area: "", category: "", verified: true, sort: "verified", page: 3, open: false });
+  expect(parseDirectoryQuery({ open: "1" }).open).toBe(true);
+  expect(directoryHref({ open: true })).toBe("/business-directory?open=1");
   expect(directoryHref({ ...q, page: 1 })).toBe("/business-directory?q=tech&verified=1");
   expect(directoryHref({})).toBe("/business-directory");
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { publicDb } from "../../lib/supabase-public";
+import { BuildingIcon } from "../../components/icons";
 import { PageFrame, PageIntro, SectionHeading, Notice, EmptyPanel, Panel } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";
 import ApplicationForm from "./application-form";
@@ -48,13 +49,14 @@ export default async function CareersPage() {
     <PageFrame className="ui-stack">
       <PageIntro kicker="Careers"
         title="Careers at EPE LAWA"
-        description="Available job listings"
+        description="Open roles at EPE LAWA, published by our team. Read the details and apply on this page."
         meta={<span>Apply directly — no account needed</span>}
       />
       {failed ? (
         <Notice tone="danger" role="alert">Job listings could not be loaded. Please try again shortly.</Notice>
       ) : jobs.length === 0 ? (
         <EmptyPanel
+          icon={<BuildingIcon size={26} />}
           title="No open roles right now"
           description="New roles are posted here as soon as they open. Check back soon, or follow EPE LAWA for announcements."
         />

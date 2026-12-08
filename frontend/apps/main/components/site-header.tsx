@@ -29,7 +29,9 @@ const DESKTOP_GROUPS = [
 function TodayInLagos() {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => { setToday(clockFace(Date.now()).date); }, []);
-  return <span className="site-topbar__date" suppressHydrationWarning>{today ?? "\u00a0"}</span>;
+  // The separator only appears once the date is known, so the bar never starts with a stray dot.
+  if (!today) return null;
+  return <><span className="site-topbar__date">{today}</span><span aria-hidden="true">·</span></>;
 }
 
 function isCurrent(path: string, href: string) {
@@ -193,7 +195,7 @@ export default function SiteHeader({ items }: { items: NavItem[] }) {
     <header className="site-head site-head--home" data-compact={compact ? "true" : undefined}>
       <div className="site-topbar">
         <div className="site-topbar__inner">
-          <p className="site-topbar__meta"><TodayInLagos /><span aria-hidden="true">·</span><span>Epe, Lagos State</span></p>
+          <p className="site-topbar__meta"><TodayInLagos /><span>Epe, Lagos State</span></p>
           <div className="site-topbar__links">
             <Link className="site-topbar__link" href="/radio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4" /><circle cx="12" cy="12" r="2" /></svg>Listen live</Link>
             <Link className="site-topbar__link" href="/get-the-app"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>Get the app</Link>

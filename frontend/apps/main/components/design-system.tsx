@@ -26,9 +26,10 @@ export function SectionHeading({ title, description, action, id }: {
 
 /** `as="h1"` when the panel is the whole page (error/unavailable states), so the page still has one h1. */
 export function EmptyPanel({ title, description, actions, icon, as: Heading = "h2" }: {
-  title: ReactNode; description: ReactNode; actions?: ReactNode; icon?: ReactNode; as?: "h1" | "h2";
+  title: ReactNode; description: ReactNode; actions?: ReactNode; /** Leave out for the default mark; pass `false` when the page already has its own artwork. */
+  icon?: ReactNode; as?: "h1" | "h2";
 }) {
-  return <div className="ui-empty">{icon ? <div className="ui-empty__icon" aria-hidden="true">{icon}</div> : <span className="ui-empty__mark" aria-hidden="true" />}<Heading>{title}</Heading><div className="ui-muted">{description}</div>{actions ? <div className="ui-actions">{actions}</div> : null}</div>;
+  return <div className="ui-empty">{icon === false ? null : icon ? <div className="ui-empty__icon" aria-hidden="true">{icon}</div> : <div className="ui-empty__icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13.5 6.6 6.4A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.4L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4.5Z" /><path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20" /></svg></div>}<Heading>{title}</Heading><div className="ui-muted">{description}</div>{actions ? <div className="ui-actions">{actions}</div> : null}</div>;
 }
 
 export function StatusBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" }) {

@@ -402,3 +402,11 @@
 .prefSwitch:checked { background: var(--palette-cobalt); border-color: var(--palette-cobalt); }
 .prefSwitch:checked::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .prefSwitch, .prefSwitch::after { transition: none; } }
+
+/* Text-first story cards (no photo) and inline engagement chips. */
+.storyCardText { padding: 16px 18px; border: 1px solid #dce3ee; border-top: 3px solid #477fe0; border-radius: 14px; background: #fff; }
+.shell .storyCardText .storyCardLink { grid-template-columns: minmax(0, 1fr); }
+.storyCardText .storyTitle { font-size: 1.05rem; }
+.storyStatsInline { position: static; inset: auto; margin-top: 6px; }
+.storyStatsInline .storyStat { border-color: #dce3ee; background: #f1f4fa; color: #294b91; }
+.storyCardText .storyCardCopy { align-content: start; }

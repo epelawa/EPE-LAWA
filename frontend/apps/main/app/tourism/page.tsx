@@ -1,7 +1,7 @@
 import { SubmitButton } from "@epelawa/ui";
 import type { Metadata } from "next";
 import Link from "../../components/site-link";
-import { FilterIcon, SearchIcon } from "../../components/icons";
+import { ArrowUpRightIcon, FilterIcon, MapPinIcon, SearchIcon } from "../../components/icons";
 import { publicDb } from "../../lib/supabase-public";
 import { PageFrame, PageIntro, Panel, SectionHeading, Notice, EmptyPanel } from "../../components/design-system";
 import { submitTourismContribution } from "./actions";
@@ -88,13 +88,16 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
     {failed ? <EmptyPanel title="Destinations could not be loaded" description="Please try again later. We are not showing unverified destination information." actions={<Link href={pageHref(page, query)} className="btn-secondary">Reload destinations</Link>} /> : records.length === 0 ? <EmptyPanel title={query ? "No approved destinations match" : page > 1 ? "No destinations on this page" : "No approved destinations yet"} description={query ? "There are no published, source-backed destinations matching this search. Try another term or clear the search." : page > 1 ? "There are no older approved destinations on this page." : "There are currently no published, source-backed tourism records. We will add information only after source, visitor detail and publication-rights review."} actions={query ? <Link href="/tourism" className="btn-secondary">Clear search</Link> : undefined} /> : <section className="ui-stack-sm" aria-labelledby="destinations-heading">
       <SectionHeading title="Explore destinations" id="destinations-heading" description={<>{records.length} record{records.length === 1 ? "" : "s"} on page {page}</>} />
       <ul className="ui-grid ui-grid--2 ui-list">
-        {records.map((item) => <li key={item.id} className="ui-card ui-stack-sm">
-          <p className="ui-meta">{item.location_label ?? "Location details not verified"}</p>
-          <h3 className="ui-item-title"><Link href={`/tourism/${encodeURIComponent(item.slug)}`}>{item.name}</Link></h3>
-          <p className="ui-muted">{item.description}</p>
-          {item.visitor_context ? <p>{item.visitor_context}</p> : null}
-          <p className="ui-meta">Source: {item.source_url ? <a href={item.source_url} rel="noreferrer">{item.source_citation}</a> : item.source_citation}</p>
-          <Link className="ui-text-link" href={`/tourism/${encodeURIComponent(item.slug)}`}>Destination details<span className="sr-only">: {item.name}</span></Link>
+        {records.map((item) => <li key={item.id} className={`ui-card ${styles.destination}`}>
+          <p className={styles.place}><MapPinIcon size={15} />{item.location_label ?? "Location details not verified"}</p>
+          <h3 className={styles.destinationTitle}><Link href={`/tourism/${encodeURIComponent(item.slug)}`}>{item.name}</Link></h3>
+          <p className={styles.destinationText}>{item.description}</p>
+          {item.visitor_context ? <p className={styles.tip}><strong>Visitor tip</strong>{item.visitor_context}</p> : null}
+          {item.source_citation ? <p className="ui-meta">Source: {item.source_url ? <a href={item.source_url} rel="noreferrer">{item.source_citation}</a> : item.source_citation}</p> : null}
+          <div className={styles.destinationActions}>
+            <Link className="ui-text-link" href={`/tourism/${encodeURIComponent(item.slug)}`}>Destination details<span className="sr-only">: {item.name}</span></Link>
+            {item.location_label ? <a className={styles.directions} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name}, ${item.location_label}, Lagos`)}`} target="_blank" rel="noreferrer">Directions<ArrowUpRightIcon size={14} /><span className="sr-only"> to {item.name} (opens Google Maps)</span></a> : null}
+          </div>
         </li>)}
       </ul>
     </section>}

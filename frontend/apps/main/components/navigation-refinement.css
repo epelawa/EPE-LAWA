@@ -74,6 +74,7 @@ body:has(.mobile-bottom-nav) { --site-head-offset: 0px; }
 .nav-disclosure summary::-webkit-details-marker { display:none; }
 /* The summaries draw their own chevron; suppress the generic native <details> chevron. */
 .nav-disclosure > summary::after { content: none; }
+.site-head__nav .nav-disclosure > summary[data-active="true"]::after { position: absolute; right: 12px; bottom: 4px; left: 12px; width: auto; height: 2px; border: 0; border-radius: 2px; background: var(--palette-ice-blue); transform: none; content: ""; }
 .nav-disclosure[open] > summary svg { transform:rotate(180deg); }
 .nav-disclosure summary svg { transition:transform var(--dur-fast) var(--ease-out); }
 

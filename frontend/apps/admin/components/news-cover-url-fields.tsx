@@ -74,7 +74,7 @@ export default function NewsCoverUrlFields({ idPrefix, initial = {}, uploadAvail
               <span className="ui-meta" role="status">{uploadName ? `Selected: ${uploadName}` : "No file selected"}</span>
             </span>
           </div>
-          <BrandedDialog open={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload cover image" description="Choose an image from this device. You can still fill in alt text,  after closing this dialog.">
+          <BrandedDialog open={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload cover image" description="Choose an image from this device. You can still fill in the alt text after closing this dialog.">
             <div className="ui-stack-sm">
               <label className="label" htmlFor={labelId("upload")}>Cover image file</label>
               <input

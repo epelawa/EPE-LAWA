@@ -28,6 +28,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         />
         <EmptyPanel
           title="Try once more, or take another route."
+          icon={false}
           description="No private error details are shown here. If the problem continues, see whether contact intake is currently available."
           actions={
             <>

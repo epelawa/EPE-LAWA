@@ -220,7 +220,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         <figure className={a.cover}>
           <NewsImage className={a.coverImage} src={imageUrl} alt={publishedCover?.alt ?? ""} loading="eager" fetchPriority="high" />
           <ArticleCoverStats body={body} engagement={engagement} commentCount={commentCount} />
-          {article.cover_credit && imageUrl ? <figcaption className={a.coverCaption}>{article.cover_caption ? `${article.cover_caption} · ` : ""}Photo: {article.cover_credit}</figcaption> : null}
+          {imageUrl && (article.cover_caption || article.cover_credit) ? <figcaption className={a.coverCaption}>{[article.cover_caption, article.cover_credit ? `Photo: ${article.cover_credit}` : null].filter(Boolean).join(" · ")}</figcaption> : null}
         </figure>
 
         <div className={`ui-prose ${a.body} ${a.column}`} data-offline-article-body data-no-translate><ArticleBody body={body} /></div>
