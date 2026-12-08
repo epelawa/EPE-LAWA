@@ -11,7 +11,7 @@ const CARDS: Array<{ action: DangerAction; title: string; body: string; button: 
   { action: "files", title: "Delete all files", body: "Removes every uploaded photo and file: article pictures, business photos, profile pictures, recordings kept as files. Database backups are left alone.", button: "Delete all files" },
   { action: "backups", title: "Delete all backups", body: "Removes every saved copy of the database. After this you cannot go back to an earlier day.", button: "Delete all backups" },
   { action: "news", title: "Delete all news", body: "Removes every news article at once, with its comments, likes, views and saved copies. Categories and authors stay.", button: "Delete all news" },
-  { action: "data", title: "Delete all data, keep accounts and settings", body: "Removes all content and activity: news, Village Square, businesses, events, history, Who is Who, live shows, help requests, messages and logs. Every account, staff member, role and setting stays exactly as it is.", button: "Delete all data" },
+  { action: "data", title: "Delete all data, keep accounts and settings", body: "Removes all content and activity: news, Village Square, businesses, events, history, Who is Who, live shows, help requests, messages and activity logs. Every account, staff member, role and setting stays exactly as it is, and so does the audit trail of staff actions (this wipe is added to it).", button: "Delete all data" },
 ];
 
 export default async function DangerZonePage({ searchParams }: { searchParams: Promise<{ done?: string; ok?: string; note?: string }> }) {

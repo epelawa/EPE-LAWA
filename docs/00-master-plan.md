@@ -50,7 +50,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - **Staff app** `frontend/apps/admin` — canonical place for new staff pages; `adminHref()` resolves base paths.
 - **Android app** `frontend/apps/mobile` — Expo ~58.1, expo-router ~58.0, React Native 0.88, Reanimated 4.7. Seven sections: Home, News, Square, Itan Ilu Mi, Discover, Radio (in a floating bar that adapts to screen size and text size, with a More sheet and a Customize screen) and Me (round button outside the bar). Admin mode lives in the same app (`app/admin/*`, 39 screens).
 - **Shared UI** `frontend/packages/ui`.
-- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270118090000_app_update_settings.sql`.
+- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270119090000_durable_audit_evidence.sql`.
 - **Tests** `frontend/tests` (node `--test` via tsx), `frontend/vitest`, `backend/tests` (PGlite with the full migration chain), Playwright browser smoke in CI only.
 - Route manifest `frontend/apps/main/public/manus-routes.json` — update it whenever website routes change.
 
@@ -69,7 +69,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - Rate limiting: `form_rate_allowance(scope, limit)`; a new scope needs the `form_rate_buckets_scope_check` constraint widened.
 - Admin Settings values live in `public.app_settings` (public rows readable by everyone) and change only through `staff_setting_set`, which validates each key: `listing.admin_whatsapp`, `listing.bank`, `listing.payment_note`, `app.update` (migrations `20270114090000`, `20270118090000`).
 - Apply migrations to project `igqmybuiovaxqmrteebd` one statement at a time, then **insert and verify the ledger row** in `supabase_migrations.schema_migrations`. Never bulk-replay historical migrations; use new unique versions.
-- Every migration through `20270118090000` is applied live and recorded (ledger checked 2026-11-26).
+- Every migration through `20270119090000` is applied live and recorded (ledger checked 2026-11-26).
 
 ---
 
@@ -78,6 +78,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - Authorization is enforced on the server and in RLS — hiding a button is not authorization. Staff actions re-check capabilities per action. Admin mode on the phone needs a fresh step-up ("Confirm it's you"); builds older than the step-up change get a plain "update the app" message (HTTP 426 `update_app`).
 - **System and admin alerts reach only the Owner, Super admin and Developer accounts** (`ops_alert_recipients`, migration `20270116090000`), never regular members, and never contain technical error text (`plain_alert_text`).
 - **End-to-end encryption** (Square): Signal protocol via `@privacyresearch/libsignal-protocol-typescript` for private chats and groups (pairwise fan-out), safety numbers with QR, new devices approved from an old device. The General Group and channels are labelled "encrypted in transit and at rest" (not end-to-end). **An independent E2EE audit has not been done** and is required before any marketing claim beyond the in-app labels.
+- **Audit trail** (`public.audit_events`) is append-only in the database itself (triggers, migration `20270119090000`): no update, delete or truncate, even by the database owner. The only exceptions are detaching a deleted account (`actor_id` becomes empty) and the 24-month retention. The Danger-zone wipe keeps it and records what it removed. Deleting a member first records a SHA-256 of the email (never the email), the account date and what was handed over or cleared.
 - App privacy: app lock (mandatory for admins), chat lock, hidden in the app switcher, Android screenshot blocking.
 - Legal: 14 pages under the NDPA 2023, operator Toyin Kawojue Communications; editable in Admin Settings with version history; the details still marked as placeholders must be completed by the owner (§8).
 - Fixed light theme only.
@@ -123,12 +124,12 @@ Phone admin mode mirrors these (`frontend/apps/mobile/app/admin/*`), including A
 
 Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed with evidence; the rest are open.
 
-**Done on PR #407 (open, not merged):** 4 admin browser-smoke fixture (`5760fa6`, CI result pending); 7 website live map (`8cc4496`); 8 website directory (`0786086`); 9 gapless ad line-up (`1455790`, migration applied live); 10 auto-approved edits check and 12 backend tests for `20270116090000` (`0940068`); 13 contact/About and More-sheet wording (`3104453`); 14 app update popup + one-time pointing tour (`b4e87d0`, migration `20270118090000` applied live); automatic versions (`3d65270`).
+**Done on PR #407 (merged as `460efdf`; browser smoke green on `c8fd1cd`):** 4 admin browser-smoke fixture (`5760fa6`, completed by `6ee4227`); 7 website live map (`8cc4496`); 8 website directory (`0786086`); 9 gapless ad line-up (`1455790`, migration applied live); 10 auto-approved edits check and 12 backend tests for `20270116090000` (`0940068`); 13 contact/About and More-sheet wording (`3104453`); 14 app update popup + one-time pointing tour (`b4e87d0`, migration `20270118090000` applied live); automatic versions (`3d65270`).
 
 **Open:**
 
 1. **11 — Device checks of the adaptive bar and notifications** on a real phone. Needs the next production build installed.
-2. **15–17 (D)** — this truthful plan (15); durable audit evidence (16); archived forum media and counts (17).
+2. **D** — 15 truthful plan: done (`4fc3e14`). 16 durable audit evidence: done (migration `20270119090000`, applied live; tests in `backend/tests/schema.test.mjs`). 17 archived forum media and counts.
 3. **E, G, H** — Phase E, Phase G, then Phase H (full review, tests, PR).
 4. **F — iOS, last:** HIG pass, Face ID, APNs, background audio, payments store-policy flag, store compliance, TestFlight.
 5. **Not now:** calls in the Square.
@@ -151,7 +152,6 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 - Map AI times have no traffic data; routing uses free public servers that can be slow or unavailable (the app falls back to a straight line and says so).
 - Email digest sending and website push depend on owner-side provider setup (§6).
 - Appeals cover bans only; content-hide actions are staff-internal.
-- Admin member-delete is disabled pending the audit-before-effect fix and data-deletion sign-off.
 - Deployment status of any branch is confirmed from Vercel evidence after merge, never inferred.
 
 ---
@@ -168,7 +168,8 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 
 ## 11. Changelog (recent)
 
-- **PR #407 (open):** see §8 "Done on PR #407".
+- **Item 16** (migration `20270119090000`): append-only audit trail, Danger-zone wipe keeps it, member delete records its evidence first.
+- **PR #407** (`460efdf`): see §8 "Done on PR #407"; also fixed the website map on small phones and the admin smoke fixture.
 - **PR #406** (`932d939`): Map AI rebuilt (streamed answers, destinations, auto-pins, shared 30-day answer cache).
 - **PR #405** (`69d4950`): rotating AI status text, "Confirm it's you" fix (426 `update_app`), Home header without glass pills.
 - **PR #404** (`104b6d7`): forum removed and replaced by the Square chat hub; E2EE; legal pages; adaptive navigation and notifications; ops alerts for super admins only; listings into ads and Featured.
