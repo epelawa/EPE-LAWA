@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     maxWidth: 380,
     alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: "rgba(255,255,255,0.98)",
+    backgroundColor: colors.surface,
     borderRadius: radius.sheet,
     padding: spacing.xl,
     ...shadow.raised,

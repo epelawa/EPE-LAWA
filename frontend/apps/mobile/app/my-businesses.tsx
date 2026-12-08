@@ -273,12 +273,12 @@ function Field({ field, value, error, onChange }: { field: (typeof FIELDS)[numbe
 
 const styles = StyleSheet.create({
   tabs: { paddingHorizontal: spacing.lg },
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: spacing.lg },
   pad: { paddingHorizontal: spacing.lg, gap: spacing.md },
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-  card: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.white },
+  card: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
   cardDeclined: { borderLeftWidth: 4, borderLeftColor: colors.danger },
   note: { gap: 2, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },

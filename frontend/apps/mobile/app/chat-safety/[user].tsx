@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pad: { padding: spacing.lg, gap: spacing.md },
   content: { padding: spacing.lg, gap: spacing.lg, alignItems: "stretch" },
-  notice: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.white, alignItems: "flex-start" },
+  notice: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: "flex-start" },
   qr: { alignSelf: "center", borderRadius: radius.lg, overflow: "hidden" },
   digits: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: spacing.lg, rowGap: spacing.sm, paddingHorizontal: spacing.lg },
   group: { fontVariant: ["tabular-nums"], letterSpacing: 1, width: 72, textAlign: "center" },

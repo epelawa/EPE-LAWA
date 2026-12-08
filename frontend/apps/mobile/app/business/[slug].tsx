@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", justifyContent: "center" },
   body: { padding: spacing.lg, gap: spacing.md, marginTop: -spacing.xl },
   actions: { flexDirection: "row", gap: spacing.sm },
-  card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   hourRow: { flexDirection: "row", justifyContent: "space-between" },
   gallery: { gap: spacing.sm },

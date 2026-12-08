@@ -209,12 +209,12 @@ const styles = StyleSheet.create({
   stat: { alignItems: "center", minWidth: 72, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radius.md },
   body: { padding: spacing.lg, gap: spacing.md },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  card: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, borderWidth: 1, borderColor: colors.hairline },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm, borderWidth: 1, borderColor: colors.hairline },
   option: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
   flex: { flex: 1, gap: 2 },
   note: { marginTop: -spacing.xs },
   section: { marginTop: spacing.md },
-  thread: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
+  thread: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
   pressed: { opacity: 0.75 },
 });
 

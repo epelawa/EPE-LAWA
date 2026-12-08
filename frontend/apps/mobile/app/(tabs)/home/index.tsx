@@ -261,7 +261,7 @@ export default function HomeScreen() {
               accessibilityLabel={radioPlaying ? "Pause radio" : "Play radio"}
               style={styles.playButton}
             >
-              <Ionicons name={radioPlaying ? "pause" : "play"} size={24} color={colors.navy} style={radioPlaying ? undefined : { marginLeft: 3 }} />
+              <Ionicons name={radioPlaying ? "pause" : "play"} size={24} color={colors.heading} style={radioPlaying ? undefined : { marginLeft: 3 }} />
             </Pressable>
           </LinearGradient>
         </Pressable>
@@ -277,7 +277,7 @@ export default function HomeScreen() {
             <SkeletonRow height={72} />
           ) : chats.length ? (
             <View style={styles.chats}>
-              {chats.map((row) => <InboxItem key={row.id} row={row} background={colors.white} onPress={() => router.push(`/chats/${row.id}`)} />)}
+              {chats.map((row) => <InboxItem key={row.id} row={row} background={colors.surface} onPress={() => router.push(`/chats/${row.id}`)} />)}
             </View>
           ) : (
             <EmptyState icon="chatbubbles-outline" title="No chats yet" note="Say hello in the General Group or start a chat." actionLabel="Open the Square" onAction={() => router.navigate("/(tabs)/square")} />
@@ -337,7 +337,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  chats: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  chats: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   mastRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  logoChip: { backgroundColor: colors.white, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
+  logoChip: { backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   logo: { width: 78, height: 44 },
   // No glass rings or frosted circles in the masthead: plain icons on the navy gradient.
   avatarButton: { borderRadius: 22, minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
@@ -373,9 +373,9 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -spacing.lg },
   rail: { paddingHorizontal: spacing.lg, gap: spacing.md },
   list: { gap: spacing.sm },
-  panel: { backgroundColor: colors.white, borderRadius: radius.lg, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  panel: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   radioCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
-  playButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  playButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   mapCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
   mapIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
 });

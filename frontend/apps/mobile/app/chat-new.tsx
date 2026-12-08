@@ -118,6 +118,7 @@ export default function NewChatScreen() {
             ) : null}
             <Action icon="call" label={contacts ? `Contacts on Epe Lawa (${contacts.length})` : "Find people from my contacts"} onPress={() => void findContacts()} />
             <Action icon="qr-code" label="Scan a QR code" onPress={() => setScanning(true)} />
+            <Action icon="person-add" label="My QR code and friends" onPress={() => router.push("/my-qr" as Href)} />
             {term.length >= 2 ? <AppText variant="label" style={styles.section}>People</AppText> : null}
           </View>
         }
@@ -244,11 +245,11 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.lg, gap: spacing.md },
   top: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 32, borderRadius: radius.pill, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hairline, maxWidth: 160 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 32, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, maxWidth: 160 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 60 },
   actionIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   section: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, color: colors.inkMuted },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.lg, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.hairline },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.lg, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline },
   details: { padding: spacing.lg, gap: spacing.md },
   photo: { alignSelf: "center", width: 96, height: 96, borderRadius: 48, backgroundColor: colors.iceBlue, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56 },

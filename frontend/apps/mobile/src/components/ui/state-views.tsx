@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   skeletonCard: {
     flexDirection: "row",
     gap: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: radius.card,
     padding: spacing.lg,
     marginBottom: spacing.md,

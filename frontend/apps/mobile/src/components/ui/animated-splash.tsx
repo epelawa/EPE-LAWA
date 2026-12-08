@@ -125,9 +125,9 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
 const styles = StyleSheet.create({
   layer: { zIndex: 1000, elevation: 1000 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  halo: { position: "absolute", backgroundColor: colors.white },
+  halo: { position: "absolute", backgroundColor: colors.surface },
   footer: { position: "absolute", bottom: spacing.xxxl + spacing.lg, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: spacing.sm },
   footerLandscape: { bottom: spacing.lg },
   // The company credit: capitals, in the bundled extra-bold display face, clearly larger than the tagline.
-  credit: { fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29, letterSpacing: 1, color: colors.navy, textAlign: "center" },
+  credit: { fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29, letterSpacing: 1, color: colors.heading, textAlign: "center" },
 });

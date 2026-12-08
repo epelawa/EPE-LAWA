@@ -109,11 +109,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
-  card: { backgroundColor: colors.white, borderRadius: radius.lg, paddingVertical: spacing.xs },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.xs },
   subhead: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, color: colors.inkMuted },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  notice: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.white },
+  notice: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
   note: { paddingHorizontal: spacing.xs },
 });
 

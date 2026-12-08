@@ -71,7 +71,7 @@ export default function ConnectionsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   tabs: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
   flex: { flex: 1, gap: 2 },
   pressed: { opacity: 0.75 },
 });

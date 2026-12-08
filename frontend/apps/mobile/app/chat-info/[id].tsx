@@ -121,7 +121,13 @@ export default function ChatInfoScreen() {
           {chat.kind === "dm" && chat.peer?.handle ? <AppText variant="small" tone="muted">@{chat.peer.handle}</AppText> : null}
           {isGroup ? <AppText variant="small" tone="muted">{chat.kind === "channel" ? "Channel" : "Group"} · {chat.members_count} members</AppText> : null}
           {(chat.kind === "dm" ? chat.peer?.about : chat.about) ? <AppText variant="body" tone="soft" style={styles.center}>{chat.kind === "dm" ? chat.peer?.about : chat.about}</AppText> : null}
-          {admin && chat.kind === "group" ? <Button size="sm" variant="secondary" icon="create-outline" label="Edit group" onPress={() => setEditOpen(true)} /> : null}
+          {chat.kind === "group" && (admin || chat.visibility === "public") ? (
+            <View style={styles.heroActions}>
+              {/* The group QR code: front and centre, so people can scan to join in person. */}
+              <Button size="sm" icon="qr-code-outline" label="Group QR code" onPress={() => void showInvite()} />
+              {admin ? <Button size="sm" variant="secondary" icon="create-outline" label="Edit group" onPress={() => setEditOpen(true)} /> : null}
+            </View>
+          ) : null}
         </View>
 
         <Card>
@@ -158,7 +164,7 @@ export default function ChatInfoScreen() {
         {chat.kind === "group" ? (
           <Card title={`${chat.members_count} members`}>
             {admin ? <Row icon="person-add" label="Add members" onPress={() => setAddOpen(true)} /> : null}
-            {admin || chat.visibility === "public" ? <Row icon="link" label="Invite with link or QR" onPress={() => void showInvite()} /> : null}
+            {admin || chat.visibility === "public" ? <Row icon="qr-code-outline" label="Invite with QR code or link" onPress={() => void showInvite()} /> : null}
             {(chat.members ?? []).map((m) => (
               <Pressable key={m.user_id} onPress={() => void memberMenu(m)} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${m.display_name}${m.role !== "member" ? `, ${m.role}` : ""}`}>
                 <Avatar name={m.display_name} uri={publicMediaUrl(m.avatar_key)} size={40} />
@@ -204,10 +210,15 @@ export default function ChatInfoScreen() {
           refresh();
         } catch (error) { showToast(errorMessage(error)); }
       }} />
-      <Sheet visible={Boolean(invite && invite !== "requests")} onClose={() => setInvite(null)} title="Invite to group" subtitle="Anyone with this link or QR can join (with approval if it's on).">
+      <Sheet visible={Boolean(invite && invite !== "requests")} onClose={() => setInvite(null)} title="Group QR code" subtitle="Scan with any phone camera to join (with approval if it's on).">
         {invite && invite !== "requests" ? (
           <View style={styles.inviteBox}>
-            <QrCode value={invite} label={`QR code for ${invite}`} />
+            <View style={styles.qrCard}>
+              <ChatAvatar kind={chat.kind} title={title} photoKey={photo} size={56} />
+              <AppText variant="subtitle" style={[styles.center, styles.onWhite]} numberOfLines={2}>{title}</AppText>
+              <QrCode value={invite} size={232} label={`QR code to join ${title}`} />
+              <AppText variant="caption" style={[styles.center, styles.onWhiteSoft]}>EPE LAWA group · {chat.members_count} members</AppText>
+            </View>
             <AppText variant="small" selectable style={styles.center}>{invite}</AppText>
             <Button label="Share link" icon="share-outline" onPress={() => void Share.share({ message: `Join ${title} on Epe Lawa: ${invite}` })} fullWidth />
             {admin ? <Button label="Reset link" variant="ghost" onPress={async () => { if (await confirmDialog({ title: "Reset the link?", message: "The old link stops working.", confirmLabel: "Reset" })) await showInvite(true); }} /> : null}
@@ -352,11 +363,16 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.mist },
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
   hero: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.lg },
-  card: { backgroundColor: colors.white, borderRadius: radius.lg, paddingVertical: spacing.xs, overflow: "hidden" },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.xs, overflow: "hidden" },
   subhead: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, color: colors.inkMuted },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, minHeight: 52 },
   note: { padding: spacing.md },
   inviteBox: { alignItems: "center", gap: spacing.md, paddingBottom: spacing.md },
+  // The QR card stays white in dark mode too (scanners need the contrast).
+  onWhite: { color: colors.midnight },
+  onWhiteSoft: { color: "#5A6478" },
+  heroActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.sm, marginTop: spacing.sm },
+  qrCard: { alignItems: "center", gap: spacing.sm, padding: spacing.lg, borderRadius: radius.xl, backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   form: { gap: spacing.sm, paddingBottom: spacing.md },
   photo: { alignSelf: "center" },
 });

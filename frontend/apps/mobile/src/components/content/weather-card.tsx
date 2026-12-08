@@ -50,7 +50,7 @@ export function WeatherCard() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  card: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   rain: { alignItems: "center", gap: 2, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.md, backgroundColor: colors.mist },
   rainHigh: { backgroundColor: colors.royalSteel },

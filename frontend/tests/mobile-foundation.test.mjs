@@ -9,7 +9,9 @@ const pkg = JSON.parse(mobile("package.json"));
 const appJson = JSON.parse(mobile("app.json"));
 
 test("the mobile entry is expo-router, not the screen-free scaffold", () => {
-  assert.equal(pkg.main, "expo-router/entry");
+  assert.equal(pkg.main, "index.ts");
+  // The custom entry only settles the colour mode, then hands over to expo-router.
+  assert.match(mobile("index.ts"), /import "\.\/src\/theme\/boot";\nimport "expo-router\/entry";/);
   assert.equal(existsSync(new URL("../apps/mobile/App.tsx", import.meta.url)), false);
   assert.ok(mobile("app/_layout.tsx").includes("QueryClientProvider"));
 });

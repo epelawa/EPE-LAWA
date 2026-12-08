@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react";
 import {
-  Animated, Easing, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
+  ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
   type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -8,7 +8,7 @@ import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, spacing } from "../../src/theme";
+import { colors, radius, shadow, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Avatar } from "../../src/components/ui/avatar";
 import { Sheet } from "../../src/components/ui/sheet";
@@ -28,8 +28,9 @@ import {
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
 import { editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
+import { claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
+import { saveReceivedSticker } from "../../src/features/chat/stickers";
 import { ensureDevice, identityChangedAt } from "../../src/features/chat/crypto/e2ee";
-import { uploadChatFile } from "../../src/features/chat/media";
 import { useChatTopic } from "../../src/features/chat/live";
 import { DEVICE_TIMEOUT_MS, LOAD_TIMEOUT_MS, loadWithRetry, logChatError, RETRY_DELAY_MS, SLOW_AFTER_MS, WATCHDOG_MS } from "../../src/features/chat/load";
 import { peekSnapshot, readSnapshot, saveSnapshot } from "../../src/features/chat/snapshot";
@@ -37,15 +38,19 @@ import { usePresence, useNow } from "../../src/features/chat/hooks";
 import { clock, dayLabel, lagosDay, lastSeen } from "../../src/features/chat/format";
 import { ChatAvatar } from "../../src/features/chat/components/chat-avatar";
 import { Composer, type Outgoing } from "../../src/features/chat/components/composer";
+import { MessageMenu, type MenuAction, type MenuTarget } from "../../src/features/chat/components/message-menu";
+import { StickerPart } from "../../src/features/chat/components/sticker-view";
 import {
   DocumentPart, ImagePart, LinkCard, LocationPart, MediaViewer, PollPart, RichText, VideoPart, VoicePart,
 } from "../../src/features/chat/components/message-parts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const EDIT_MINUTES = 15;
 
 type Row = { kind: "day"; key: string; label: string } | { kind: "msg"; key: string; message: UiMessage };
+
+/** Scrolled further up than this (px): the "jump to latest" button shows. */
+const JUMP_AFTER = 480;
 
 function merge(current: UiMessage[], incoming: UiMessage[]): UiMessage[] {
   const map = new Map(current.map((m) => [m.id, m]));
@@ -73,7 +78,8 @@ function afterOpen(work: () => void): () => void {
 const subscribeOnline = (notify: () => void) => onlineManager.subscribe(() => notify());
 const isOnline = () => onlineManager.isOnline();
 
-type Queued = { localId: string; content: ChatContent; outgoing: Outgoing; reply: UiMessage | null };
+/** A message waiting to go out (also written to the outbox, so leaving the chat keeps it). */
+type Queued = OutboxItem;
 type DeviceState = { id: number | null; approved: boolean; failed: unknown; busy: boolean };
 
 function ChatScreen({ id }: { id: string }) {
@@ -111,6 +117,13 @@ function ChatScreen({ id }: { id: string }) {
   const [needle, setNeedle] = useState("");
   const [pinIndex, setPinIndex] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const [menu, setMenu] = useState<{ message: UiMessage; target: MenuTarget } | null>(null);
+  /** Scrolled up away from the newest message, and how many arrived since. */
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const [unseen, setUnseen] = useState(0);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const awayRef = useRef(false);
   const list = useRef<FlatList<Row>>(null);
   const loadingOlder = useRef(false);
   const fade = useRef(new Animated.Value(loaded ? 1 : 0)).current;
@@ -323,6 +336,8 @@ function ChatScreen({ id }: { id: string }) {
     const c = chatRef.current;
     if (!hasOlder || loadingOlder.current || !messages.length || !c || !userId) return;
     loadingOlder.current = true;
+    setOlderBusy(true);
+    setOlderFailed(false);
     try {
       const signal = screenSignal.current;
       const rows = await withDeadline(fetchPage(id, c.e2ee ? deviceRef.current.id : null, messages[messages.length - 1]!.created_at, signal), LOAD_TIMEOUT_MS, "chat_messages_older", signal);
@@ -331,10 +346,12 @@ function ChatScreen({ id }: { id: string }) {
       setMessages((current) => merge(current, next));
       setHasOlder(rows.length >= PAGE);
     } catch (error) {
-      // Scrolling up again retries.
+      // Scrolling up again (or "Load earlier messages") retries.
       logChatError("older", error, { chat: id, e2ee: c.e2ee, cached: true });
+      if (alive.current) setOlderFailed(true);
     } finally {
       loadingOlder.current = false;
+      if (alive.current) setOlderBusy(false);
     }
   };
 
@@ -391,23 +408,27 @@ function ChatScreen({ id }: { id: string }) {
   const readyRef = useRef(ready);
   readyRef.current = ready;
   const queued = useRef<Queued[]>([]);
+  const disabledReasonRef = useRef<string | null>(null);
 
-  const deliver = async ({ localId, content, outgoing, reply }: Queued) => {
+  const deliver = async (job: Queued) => {
     const c = liveInfoRef.current;
     const uid = userRef.current;
     if (!c || !uid) return;
     try {
-      if (outgoing.upload) content.media = await uploadChatFile(c.id, outgoing.upload, c.e2ee);
-      const result = await sendContent(uid, c, content, { replyTo: reply?.id ?? null, mentions: outgoing.mentions });
+      const result = await sendQueued(id, uid, job, c);
+      if (!result) return; // Already on its way (sent in the background).
       if (!alive.current) return;
-      setPending((p) => p.filter((m) => m.localId !== localId));
+      setPending((p) => p.filter((m) => m.localId !== job.localId));
       await refreshOne(result.id);
       void client.invalidateQueries({ queryKey: INBOX_KEY });
     } catch (error) {
       logChatError("send", error, { chat: c.id, e2ee: c.e2ee });
-      if (!alive.current) return;
       const app = toAppError(error);
-      setPending((p) => p.map((m) => (m.localId === localId ? { ...m, state: "failed", body: app.code ? chatErrorText(app.code) : errorMessage(error) } : m)));
+      const why = app.code ? chatErrorText(app.code) : errorMessage(error);
+      // Kept in the outbox as "not sent": it shows again (with Retry) next time.
+      void markOutbox(id, job.localId, why);
+      if (!alive.current) return;
+      setPending((p) => p.map((m) => (m.localId === job.localId ? { ...m, state: "failed", body: why } : m)));
       if (app.code === "device_pending") setDevice((d) => ({ ...d, approved: false }));
     }
   };
@@ -418,10 +439,35 @@ function ChatScreen({ id }: { id: string }) {
     void (async () => { for (const job of jobs) await deliver(job); })();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Leaving before the chat was ready: say so rather than drop messages silently.
-  useEffect(() => () => {
-    if (queued.current.length) showToast("A message wasn't sent because the chat hadn't finished loading.");
-  }, []);
+  // Messages still waiting are never dropped: while the chat is open it sends them;
+  // after leaving, they go out in the background (or show here again next time).
+  useEffect(() => {
+    if (!id) return;
+    claimChat(id);
+    let live = true;
+    void outboxIdle(id).then(() => readOutbox(id)).then((items) => {
+      if (!live || !items.length || !userRef.current) return;
+      const shownIds = new Set<string>();
+      setPending((p) => {
+        p.forEach((m) => m.localId && shownIds.add(m.localId));
+        const restored = items.filter((item) => !shownIds.has(item.localId)).map((item) => placeholderFor(item, item.failed ? "failed" : "pending"));
+        return [...p, ...restored].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+      });
+      const waiting = items.filter((item) => !item.failed && !shownIds.has(item.localId));
+      if (readyRef.current) void (async () => { for (const job of waiting) await deliver(job); })();
+      else queued.current.push(...waiting);
+    });
+    return () => {
+      live = false;
+      releaseChat(id, userRef.current);
+    };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const placeholderFor = (item: OutboxItem, state: "pending" | "failed"): UiMessage => ({
+    id: item.localId, localId: item.localId, conversation_id: id, sender_id: userRef.current, sender_device: deviceRef.current.id, sender: null, as_org: false,
+    kind: item.content.t, body: item.failed ?? null, media: null, payload: null, reply_to: item.replyTo, forwarded: false, mentions: item.mentions, edited_at: null,
+    deleted: false, created_at: new Date(item.at).toISOString(), expires_at: null, envelope: null, reactions: [], starred: false, poll: null, content: item.content, state,
+  });
 
   const send = async (outgoing: Outgoing) => {
     if (!userId) return;
@@ -447,21 +493,38 @@ function ChatScreen({ id }: { id: string }) {
       ...(reply ? { reply: { id: reply.id, preview: previewOf(reply.content).slice(0, 140), sender: reply.sender?.display_name ?? undefined } } : {}),
     };
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const placeholder: UiMessage = {
-      id: localId, localId, conversation_id: id, sender_id: userId, sender_device: deviceRef.current.id, sender: null, as_org: false, kind: content.t, body: null, media: null, payload: null,
-      reply_to: reply?.id ?? null, forwarded: false, mentions: outgoing.mentions, edited_at: null, deleted: false, created_at: new Date().toISOString(), expires_at: null,
-      envelope: null, reactions: [], starred: false, poll: null, content, state: "pending",
-    };
-    setPending((p) => [placeholder, ...p]);
+    const job: Queued = { localId, content, upload: outgoing.upload, mentions: outgoing.mentions, replyTo: reply?.id ?? null, at: Date.now(), failed: null };
+    // Written down first: leaving the chat (or the app closing) never loses it.
+    await putOutbox(id, job);
+    setPending((p) => [placeholderFor(job, "pending"), ...p]);
     glideTo(0);
-    const job: Queued = { localId, content, outgoing, reply };
     if (!readyRef.current) { queued.current.push(job); return; }
     await deliver(job);
   };
 
-  const retry = (message: UiMessage) => {
-    setPending((p) => p.filter((m) => m.localId !== message.localId));
-    if (message.content) void send({ content: message.content, mentions: message.mentions });
+  /** "Not sent": try again, or let it go. */
+  const retry = async (message: UiMessage) => {
+    const localId = message.localId;
+    if (!localId) return;
+    const choice = await showDialog({
+      title: "Message not sent",
+      message: message.body ?? undefined,
+      icon: "alert-circle-outline",
+      actions: [{ id: "retry", label: "Try again" }, { id: "delete", label: "Delete", style: "destructive" }, { id: "cancel", label: "Cancel", style: "cancel" }],
+    });
+    if (choice === "delete") {
+      setPending((p) => p.filter((m) => m.localId !== localId));
+      await dropOutbox(id, localId);
+      return;
+    }
+    if (choice !== "retry") return;
+    const job = (await readOutbox(id)).find((item) => item.localId === localId);
+    if (!job) { setPending((p) => p.filter((m) => m.localId !== localId)); return; }
+    await markOutbox(id, localId, null);
+    setPending((p) => p.map((m) => (m.localId === localId ? { ...m, state: "pending", body: null } : m)));
+    const fresh = { ...job, failed: null };
+    if (!readyRef.current) { queued.current.push(fresh); return; }
+    await deliver(fresh);
   };
 
   // Eased jumps (pinned / replied-to message, back to the newest after sending).
@@ -509,46 +572,60 @@ function ChatScreen({ id }: { id: string }) {
   const canEdit = (m: UiMessage) => m.sender_id === userId && !m.deleted && m.content?.t === "text" && Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60_000;
   const isAdmin = Boolean(chat?.me?.admin || chat?.me?.staff);
 
-  const actionsFor = async (m: UiMessage) => {
-    if (m.localId) { if (m.state === "failed") retry(m); return; }
+  const menuActions = (m: UiMessage): MenuAction[] => {
+    const own = m.sender_id === userId;
+    return [
+      { id: "reply", label: "Reply", icon: "arrow-undo-outline" },
+      ...(m.content?.body ? [{ id: "copy", label: "Copy text", icon: "copy-outline" as const }] : []),
+      ...(m.content?.t === "sticker" && m.content.media ? [{ id: "save-sticker", label: "Add to my stickers", icon: "sparkles-outline" as const }] : []),
+      { id: "forward", label: "Forward", icon: "arrow-redo-outline" },
+      { id: "star", label: m.starred ? "Unstar" : "Star", icon: m.starred ? "star" : "star-outline" },
+      ...(isAdmin || chat?.kind === "dm" || chat?.kind === "saved" ? [{ id: "pin", label: chat?.pins?.some((p) => p.message_id === m.id) ? "Unpin" : "Pin", icon: "pin-outline" as const }] : []),
+      ...(canEdit(m) ? [{ id: "edit", label: "Edit", icon: "create-outline" as const }] : []),
+      ...(!own ? [{ id: "report", label: "Report", icon: "flag-outline" as const, destructive: true }] : []),
+      { id: "delete-me", label: "Delete for me", icon: "trash-outline", destructive: true },
+      ...(own || isAdmin ? [{ id: "delete-all", label: "Delete for everyone", icon: "trash-bin-outline" as const, destructive: true }] : []),
+    ];
+  };
+
+  /** Long-press: the Telegram-style menu (reactions above the message, actions below). */
+  const actionsFor = (m: UiMessage, frame?: MenuTarget["frame"]) => {
+    if (m.localId) { if (m.state === "failed") void retry(m); return; }
     if (m.deleted || m.kind === "system") return;
     haptic.tap();
-    const own = m.sender_id === userId;
-    const choice = await showDialog({
-      title: "Message",
-      actions: [
-        ...QUICK.map((emoji) => ({ id: `react:${emoji}`, label: `React ${emoji}` })),
-        { id: "reply", label: "Reply" },
-        ...(m.content?.body ? [{ id: "copy", label: "Copy text" }] : []),
-        { id: "forward", label: "Forward" },
-        { id: "star", label: m.starred ? "Unstar" : "Star" },
-        ...(isAdmin || chat?.kind === "dm" || chat?.kind === "saved" ? [{ id: "pin", label: chat?.pins?.some((p) => p.message_id === m.id) ? "Unpin" : "Pin" }] : []),
-        ...(canEdit(m) ? [{ id: "edit", label: "Edit" }] : []),
-        { id: "delete-me", label: "Delete for me", style: "destructive" as const },
-        ...(own || isAdmin ? [{ id: "delete-all", label: "Delete for everyone", style: "destructive" as const }] : []),
-        ...(!own ? [{ id: "report", label: "Report", style: "destructive" as const }] : []),
-        { id: "cancel", label: "Cancel", style: "cancel" as const },
-      ],
-    });
+    const fallback = { x: 0, y: (viewport.current || 400) / 2, width: 0, height: 60 };
+    setMenu({ message: m, target: { frame: frame ?? fallback, own: m.sender_id === userId, mine: m.reactions.find((r) => r.mine)?.emoji ?? null, canReact: !disabledReasonRef.current } });
+  };
+
+  const reactTo = async (m: UiMessage, emoji: string) => {
+    setMenu(null);
     try {
-      if (!choice || choice === "cancel") return;
-      if (choice.startsWith("react:")) {
-        const emoji = choice.slice(6);
-        const mine = m.reactions.find((r) => r.mine)?.emoji;
-        await react(m.id, mine === emoji ? null : emoji);
-        void refreshOne(m.id);
-      } else if (choice === "reply") setReplyTo(m);
+      const mine = m.reactions.find((r) => r.mine)?.emoji;
+      await react(m.id, mine === emoji ? null : emoji);
+      void refreshOne(m.id);
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
+
+  const runAction = async (m: UiMessage, choice: string) => {
+    setMenu(null);
+    try {
+      if (choice === "reply") setReplyTo(m);
       else if (choice === "copy") { await Clipboard.setStringAsync(m.content?.body ?? ""); showToast("Copied"); }
+      else if (choice === "save-sticker" && m.content?.media) { await saveReceivedSticker(m.content.media, m.content.sticker); showToast("Added to your stickers"); }
       else if (choice === "forward") setForwarding(m);
       else if (choice === "star") { await star(m.id, !m.starred); void refreshOne(m.id); showToast(m.starred ? "Removed from starred" : "Starred"); }
       else if (choice === "pin") { const on = !chat?.pins?.some((p) => p.message_id === m.id); await pin(m.id, on); void info.refetch(); showToast(on ? "Pinned" : "Unpinned"); }
       else if (choice === "edit") setEditing(m);
       else if (choice === "delete-me" || choice === "delete-all") {
         const all = choice === "delete-all";
-        if (!(await confirmDialog({ title: all ? "Delete for everyone?" : "Delete for you?", message: all ? "It will be removed for everyone in this chat." : "Others can still see it.", confirmLabel: "Delete", destructive: true }))) return;
+        if (!(await confirmDialog({ title: all ? "Delete for everyone?" : "Delete for you?", message: all ? "It disappears for everyone in this chat, with no trace left." : "Others can still see it.", confirmLabel: "Delete", destructive: true }))) return;
         await deleteMessage(m.id, all);
-        setMessages((current) => (all ? current.map((x) => (x.id === m.id ? { ...x, deleted: true, content: null } : x)) : current.filter((x) => x.id !== m.id)));
+        // Gone without a trace: no "message deleted" line is left behind.
+        setMessages((current) => current.filter((x) => x.id !== m.id));
         await forget(id, [m.id]);
+        void client.invalidateQueries({ queryKey: INBOX_KEY });
       } else if (choice === "report") {
         const reason = await showDialog({ title: "Report message", message: "Epe Lawa will review it. In encrypted chats, reporting shares this message's text with the team.", actions: [...REPORT_REASONS.map((r) => ({ id: r.value, label: r.label })), { id: "cancel", label: "Cancel", style: "cancel" }] });
         if (!reason || reason === "cancel") return;
@@ -560,8 +637,10 @@ function ChatScreen({ id }: { id: string }) {
     }
   };
 
+  // Deleted for everyone: gone without a trace (and replies stop quoting it).
+  const deletedIds = useMemo(() => new Set(messages.filter((m) => m.deleted).map((m) => m.id)), [messages]);
   const shown = useMemo(() => {
-    const all = [...pending, ...messages];
+    const all = [...pending, ...messages.filter((m) => !m.deleted)];
     if (!searching || needle.trim().length < 2) return all;
     const q = needle.trim().toLowerCase();
     return all.filter((m) => [m.content?.body, m.content?.media?.name, m.content?.poll?.question].filter(Boolean).join(" ").toLowerCase().includes(q));
@@ -576,6 +655,20 @@ function ChatScreen({ id }: { id: string }) {
     });
     return out;
   }, [shown]);
+
+  // New messages from others while you're reading older ones: counted on the jump button.
+  const newestId = messages.find((m) => !m.deleted)?.id;
+  const lastNewest = useRef(newestId);
+  useEffect(() => {
+    if (newestId && lastNewest.current && newestId !== lastNewest.current && awayFromLatest && messages[0]?.sender_id !== userId) setUnseen((n) => n + 1);
+    lastNewest.current = newestId;
+  }, [newestId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const jumpToLatest = () => {
+    haptic.tap();
+    setUnseen(0);
+    glideTo(0);
+  };
 
   const others = (chat?.members ?? []).filter((m) => m.user_id !== userId);
   const tick = (m: UiMessage): "pending" | "failed" | "sent" | "delivered" | "read" | null => {
@@ -617,6 +710,7 @@ function ChatScreen({ id }: { id: string }) {
     : (chat.kind === "channel" || chat.post_policy === "admins") && !isAdmin ? "Only admins can send messages here."
     : chat.me?.post_muted_until && new Date(chat.me.post_muted_until).getTime() > now ? chatErrorText("chat_muted")
     : null;
+  disabledReasonRef.current = disabledReason;
 
   const changed = chat?.kind === "dm" && chat.peer ? identityChangedAt(chat.peer.user_id) : null;
   // Only shown when there is nothing else on screen; with cached messages the banner says it instead.
@@ -701,13 +795,27 @@ function ChatScreen({ id }: { id: string }) {
             // A new message while you're reading older ones doesn't push the page; at the bottom it slides in.
             maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}
             scrollEventThrottle={16}
-            onScroll={(event) => { scrollY.current = event.nativeEvent.contentOffset.y; }}
+            onScroll={(event) => {
+              const y = event.nativeEvent.contentOffset.y;
+              scrollY.current = y;
+              const away = y > JUMP_AFTER;
+              if (away !== awayRef.current) {
+                awayRef.current = away;
+                setAwayFromLatest(away);
+                if (!away) setUnseen(0);
+              }
+              // Pulling past the oldest message (the top of the chat) loads earlier ones.
+              if (y > contentHeight.current - viewport.current + 48) void loadOlder();
+            }}
             onScrollBeginDrag={() => stopGlide.current?.()}
             onLayout={(event) => { viewport.current = event.nativeEvent.layout.height; }}
             onContentSizeChange={(_width, height) => { contentHeight.current = height; }}
             // Inverted list: the refresh pull is at the newest end, just above the composer.
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.royalSteel} colors={[colors.royalSteel]} />}
-            ListFooterComponent={chat ? <ChatIntro chat={chat} title={title} /> : undefined}
+            // The top of the chat: earlier messages load as you reach it (with a spinner), or tap.
+            ListFooterComponent={hasOlder && messages.length ? (
+              <OlderMessages busy={olderBusy} failed={olderFailed} onLoad={() => void loadOlder()} />
+            ) : chat ? <ChatIntro chat={chat} title={title} /> : undefined}
             renderItem={({ item, index }) => {
               if (item.kind === "day") return <AppText variant="caption" style={styles.day}>{item.label}</AppText>;
               const m = item.message;
@@ -720,7 +828,8 @@ function ChatScreen({ id }: { id: string }) {
                   showSender={chat?.kind !== "dm" && chat?.kind !== "saved" && m.sender_id !== userId && !grouped}
                   tick={tick(m)}
                   e2ee={Boolean(chat?.e2ee)}
-                  onLongPress={() => void actionsFor(m)}
+                  replyGone={Boolean(m.content?.reply && deletedIds.has(m.content.reply.id))}
+                  onLongPress={(frame) => actionsFor(m, frame)}
                   onOpenMedia={(uri, video) => setViewer({ uri, video })}
                   onVote={(options) => void vote(m.id, options).then(() => refreshOne(m.id)).catch((e: unknown) => showToast(errorMessage(e)))}
                   onReplyPress={jumpToMessage}
@@ -729,6 +838,12 @@ function ChatScreen({ id }: { id: string }) {
               );
             }}
           />
+          {awayFromLatest ? (
+            <Pressable onPress={jumpToLatest} style={({ pressed }) => [styles.jump, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={unseen ? `${unseen} new ${unseen === 1 ? "message" : "messages"}. Jump to latest` : "Jump to latest"}>
+              <Ionicons name="chevron-down" size={24} color={colors.royalSteel} />
+              {unseen ? <View style={styles.jumpBadge}><AppText variant="caption" tone="inverse" fixedSize style={styles.bold}>{unseen > 99 ? "99+" : unseen}</AppText></View> : null}
+            </Pressable>
+          ) : null}
           </Animated.View>
         )}
         <Composer
@@ -738,6 +853,9 @@ function ChatScreen({ id }: { id: string }) {
           initialText={editing?.content?.body}
           members={chat?.members ?? []}
           myId={userId ?? ""}
+          // @all: everyone in a group; in open rooms only admins can call everyone.
+          allowEveryone={chat?.kind === "group" || ((chat?.kind === "general" || chat?.kind === "channel") && isAdmin)}
+          expandEveryone={Boolean(chat?.e2ee)}
           allowPolls={chat?.kind !== "dm"}
           onCancelContext={() => { setReplyTo(null); setEditing(null); }}
           onSend={(outgoing) => void send(outgoing)}
@@ -751,6 +869,28 @@ function ChatScreen({ id }: { id: string }) {
         </View>
       ) : null}
 
+      <MessageMenu
+        target={menu?.target ?? null}
+        actions={menu ? menuActions(menu.message) : []}
+        preview={menu ? (
+          <Bubble
+            message={menu.message}
+            own={menu.message.sender_id === userId}
+            showSender={false}
+            tick={tick(menu.message)}
+            e2ee={Boolean(chat?.e2ee)}
+            replyGone={Boolean(menu.message.content?.reply && deletedIds.has(menu.message.content.reply.id))}
+            onLongPress={() => undefined}
+            onOpenMedia={() => undefined}
+            onVote={() => undefined}
+            onReplyPress={() => undefined}
+            onReact={() => undefined}
+          />
+        ) : null}
+        onReact={(emoji) => { if (menu) void reactTo(menu.message, emoji); }}
+        onAction={(action) => { if (menu) void runAction(menu.message, action); }}
+        onClose={() => setMenu(null)}
+      />
       <MediaViewer item={viewer} onClose={() => setViewer(null)} />
       <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} userId={userId} />
     </View>
@@ -776,16 +916,42 @@ function ChatIntro({ chat, title }: { chat: ChatInfo; title: string }) {
   );
 }
 
-function Bubble({ message: m, own, showSender, tick, e2ee, onLongPress, onOpenMedia, onVote, onReplyPress, onReact }: {
-  message: UiMessage; own: boolean; showSender: boolean; tick: ReturnType<() => "pending" | "failed" | "sent" | "delivered" | "read" | null>; e2ee: boolean;
-  onLongPress: () => void; onOpenMedia: (uri: string, video: boolean) => void; onVote: (options: number[]) => void; onReplyPress: (id: string) => void; onReact: (emoji: string) => void;
+/** The top of a long chat: earlier messages load here. */
+function OlderMessages({ busy, failed, onLoad }: { busy: boolean; failed: boolean; onLoad: () => void }) {
+  if (busy) {
+    return (
+      <View style={styles.older} accessibilityLiveRegion="polite" accessibilityLabel="Loading earlier messages">
+        <ActivityIndicator color={colors.royalSteel} />
+        <AppText variant="caption">Loading earlier messages…</AppText>
+      </View>
+    );
+  }
+  return (
+    <Pressable onPress={onLoad} style={({ pressed }) => [styles.older, styles.olderButton, pressed && styles.pressed]} accessibilityRole="button">
+      <Ionicons name={failed ? "refresh" : "arrow-up"} size={14} color={colors.royalSteel} />
+      <AppText variant="caption" tone="accent" style={styles.bold}>{failed ? "Couldn't load earlier messages. Tap to try again" : "Load earlier messages"}</AppText>
+    </Pressable>
+  );
+}
+
+function Bubble({ message: m, own, showSender, tick, e2ee, replyGone = false, onLongPress, onOpenMedia, onVote, onReplyPress, onReact }: {
+  message: UiMessage; own: boolean; showSender: boolean; tick: ReturnType<() => "pending" | "failed" | "sent" | "delivered" | "read" | null>; e2ee: boolean; replyGone?: boolean;
+  onLongPress: (frame?: MenuTarget["frame"]) => void; onOpenMedia: (uri: string, video: boolean) => void; onVote: (options: number[]) => void; onReplyPress: (id: string) => void; onReact: (emoji: string) => void;
 }) {
   const router = useRouter();
+  const bubbleRef = useRef<ComponentRef<typeof Pressable>>(null);
   if (m.kind === "system") return <AppText variant="caption" style={styles.system}>{m.content?.body ?? m.body}</AppText>;
   const c = m.content;
   const deleted = m.deleted;
   const locked = m.state === "locked";
   const failed = m.state === "failed";
+  const sticker = c?.t === "sticker" && !deleted && !locked;
+  // Where the message sits on screen, so the menu opens around it.
+  const press = () => {
+    const node = bubbleRef.current as unknown as { measureInWindow?: (cb: (x: number, y: number, width: number, height: number) => void) => void } | null;
+    if (failed || !node?.measureInWindow) { onLongPress(); return; }
+    node.measureInWindow((x, y, width, height) => onLongPress(height > 0 ? { x, y, width, height } : undefined));
+  };
   return (
     <View style={[styles.bubbleWrap, own ? styles.right : styles.left]}>
       {showSender ? (
@@ -795,16 +961,16 @@ function Bubble({ message: m, own, showSender, tick, e2ee, onLongPress, onOpenMe
           {m.sender?.verified || m.as_org ? <Ionicons name="checkmark-circle" size={12} color={colors.cobalt} /> : null}
         </Pressable>
       ) : null}
-      <Pressable onLongPress={onLongPress} onPress={failed ? onLongPress : undefined} delayLongPress={300} accessibilityHint={failed ? "Tap to retry" : "Long-press for options"}
-        style={[styles.bubble, own ? styles.own : styles.other, (deleted || locked) && styles.muted]}>
+      <Pressable ref={bubbleRef} onLongPress={press} onPress={failed ? press : undefined} delayLongPress={300} accessibilityHint={failed ? "Tap to retry" : "Long-press for options"}
+        style={[styles.bubble, sticker ? styles.stickerBubble : own ? styles.own : styles.other, (deleted || locked) && styles.muted]}>
         {m.forwarded ? <AppText variant="caption" tone={own ? "inverseMuted" : "muted"} style={styles.italic}>Forwarded</AppText> : null}
-        {c?.reply ? (
+        {c?.reply && !replyGone ? (
           <Pressable onPress={() => onReplyPress(c.reply!.id)} style={[styles.quote, own && styles.quoteOwn]} accessibilityRole="button" accessibilityLabel={`Reply to ${c.reply.preview}`}>
             {c.reply.sender ? <AppText variant="caption" tone={own ? "inverse" : "accent"} style={styles.bold}>{c.reply.sender}</AppText> : null}
             <AppText variant="caption" tone={own ? "inverseMuted" : "muted"} numberOfLines={2}>{c.reply.preview}</AppText>
           </Pressable>
         ) : null}
-        {deleted ? <AppText variant="body" tone="muted" style={styles.italic}>Message deleted</AppText>
+        {deleted ? null
           : locked ? (
             <View style={styles.lockedRow}>
               <Ionicons name="lock-closed" size={14} color={colors.inkMuted} />
@@ -819,14 +985,16 @@ function Bubble({ message: m, own, showSender, tick, e2ee, onLongPress, onOpenMe
               {c.t === "location" && c.location ? <LocationPart location={c.location} own={own} /> : null}
               {c.t === "poll" && c.poll ? <PollPart poll={c.poll} results={m.poll} own={own} onVote={onVote} /> : null}
               {c.t === "share" && c.share ? <LinkCard link={c.share} own={own} /> : null}
+              {c.t === "sticker" && c.media ? <StickerPart media={c.media} video={Boolean(c.sticker?.video)} /> : null}
+              {c.t === "sticker" && !c.media && m.state === "pending" ? <View style={styles.stickerPending}><ActivityIndicator color={colors.silver} /></View> : null}
               {c.body ? <RichText text={c.body} own={own} /> : null}
               {c.link ? <LinkCard link={c.link} own={own} /> : null}
               {!c.media && (c.t === "image" || c.t === "video" || c.t === "voice" || c.t === "document") && m.state === "pending" ? <AppText variant="small" tone={own ? "inverseMuted" : "muted"}>Uploading…</AppText> : null}
             </View>
           ) : null}
         {failed ? <AppText variant="caption" tone={own ? "inverse" : "danger"}>{m.body ?? "Not sent."} Tap to retry.</AppText> : null}
-        <View style={styles.meta}>
-          {m.starred ? <Ionicons name="star" size={11} color={own ? colors.white : colors.warning} /> : null}
+        <View style={[styles.meta, sticker && styles.stickerMeta]}>
+          {m.starred ? <Ionicons name="star" size={11} color={own && !sticker ? colors.white : colors.warning} /> : null}
           {m.edited_at && !deleted ? <AppText variant="caption" tone={own ? "inverseMuted" : "muted"} style={styles.time}>edited</AppText> : null}
           <AppText variant="caption" tone={own ? "inverseMuted" : "muted"} style={styles.time}>{clock(m.created_at)}</AppText>
           {tick ? <TickIcon tick={tick} /> : null}
@@ -899,20 +1067,20 @@ const styles = StyleSheet.create({
   headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headerMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
   search: { flex: 1, height: 40, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)", color: colors.white, paddingHorizontal: spacing.md, fontSize: 15 },
-  pinBar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, minHeight: 44, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  pinBar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, minHeight: 44, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   notice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, backgroundColor: colors.mist },
   listContent: { paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: 4 },
   day: { alignSelf: "center", marginVertical: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.mist, overflow: "hidden" },
   system: { alignSelf: "center", textAlign: "center", marginVertical: 4, maxWidth: "85%" },
   intro: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.xl, paddingHorizontal: spacing.lg },
-  introNote: { flexDirection: "row", gap: 6, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.iceBlue, alignItems: "flex-start", marginTop: spacing.sm },
+  introNote: { flexDirection: "row", gap: 6, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.mist, alignItems: "flex-start", marginTop: spacing.sm },
   bubbleWrap: { maxWidth: "84%", gap: 2 },
   left: { alignSelf: "flex-start" },
   right: { alignSelf: "flex-end" },
   senderRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm, marginLeft: 2 },
   bubble: { borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 4 },
   own: { backgroundColor: colors.royalSteel, borderBottomRightRadius: 6 },
-  other: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hairline, borderBottomLeftRadius: 6 },
+  other: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderBottomLeftRadius: 6 },
   muted: { backgroundColor: colors.mist, borderWidth: 0 },
   parts: { gap: 6 },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.cobalt, paddingLeft: spacing.sm, paddingVertical: 2, backgroundColor: colors.cloud, borderRadius: 6 },
@@ -921,9 +1089,19 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-end" },
   time: { fontSize: 11 },
   reactions: { flexDirection: "row", gap: 4, marginTop: -2 },
-  reaction: { paddingHorizontal: 8, minHeight: 28, justifyContent: "center", borderRadius: 14, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.hairline },
-  reactionMine: { borderColor: colors.cobalt, backgroundColor: colors.iceBlue },
+  reaction: { paddingHorizontal: 8, minHeight: 28, justifyContent: "center", borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  reactionMine: { borderColor: colors.cobalt, backgroundColor: colors.mist },
   forwardList: { paddingBottom: spacing.md },
+  stickerBubble: { backgroundColor: "transparent", paddingHorizontal: 0, paddingVertical: 0 },
+  stickerMeta: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: "rgba(10,16,35,0.45)" },
+  stickerPending: { width: 150, height: 150, alignItems: "center", justifyContent: "center" },
+  older: { flexDirection: "row", alignSelf: "center", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
+  olderButton: { paddingHorizontal: spacing.md, paddingVertical: 6, marginVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.mist },
+  jump: {
+    position: "absolute", right: spacing.md, bottom: spacing.md, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised,
+  },
+  jumpBadge: { position: "absolute", top: -6, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
   connecting: { position: "absolute", alignSelf: "center", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(16, 24, 48, 0.78)" },
   connectingText: { color: colors.white },
   forwardRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },

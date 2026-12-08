@@ -113,7 +113,7 @@ export function PhotoPicker({ photos, coverKey, error, onChange }: {
             <View style={styles.order}><AppText variant="caption" style={styles.orderText}>{index + 1}</AppText></View>
             {photo.key === cover ? (
               <View style={styles.coverBadge}>
-                <Ionicons name="star" size={11} color={colors.navy} />
+                <Ionicons name="star" size={11} color={colors.heading} />
                 <AppText variant="caption" style={styles.coverText}>Cover</AppText>
               </View>
             ) : null}
@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
   order: { position: "absolute", left: 4, top: 4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.scrim, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   orderText: { color: colors.white, fontWeight: "700" },
   coverBadge: { position: "absolute", left: 4, bottom: 4, flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.focus, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
-  coverText: { color: colors.navy, fontWeight: "800" },
-  tools: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.sm, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  coverText: { color: colors.heading, fontWeight: "800" },
+  tools: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.sm, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   toolRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   tool: { minHeight: 44, minWidth: 64, flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: radius.md, backgroundColor: colors.cloud, paddingHorizontal: spacing.xs },
   toolDisabled: { opacity: 0.4 },

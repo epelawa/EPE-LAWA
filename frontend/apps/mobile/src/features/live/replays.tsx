@@ -80,7 +80,7 @@ export function LiveReplays({ active }: { active: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.sm, backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg },
+  box: { gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg },
   item: { gap: 4, paddingTop: spacing.sm },
   media: { aspectRatio: 16 / 9, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.midnight },
   fill: { width: "100%", height: "100%" },

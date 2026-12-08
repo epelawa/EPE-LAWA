@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     maxHeight: "86%",
-    backgroundColor: "rgba(255,255,255,0.97)",
+    backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     paddingHorizontal: spacing.lg,

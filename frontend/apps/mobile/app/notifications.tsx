@@ -179,7 +179,7 @@ function SwitchRow({ label, value, onChange, disabled }: { label: string; value:
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, justifyContent: "center", paddingHorizontal: spacing.lg },
   tabs: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   pad: { padding: spacing.lg, gap: spacing.sm },
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   pressed: { opacity: 0.8 },
   headRow: { flexDirection: "row", alignItems: "center", paddingBottom: spacing.xs },
-  item: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.white },
+  item: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
   unread: { backgroundColor: colors.cloud, borderColor: colors.mist },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
   iconUnread: { backgroundColor: colors.royalSteel },

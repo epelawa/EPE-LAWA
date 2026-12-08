@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   hero: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: colors.navy, ...shadow.raised },
   heroCopy: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.lg, gap: spacing.sm, alignItems: "flex-start" },
-  tile: { backgroundColor: colors.white, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  tile: { backgroundColor: colors.surface, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   tileImage: { width: "100%" },
   tileCopy: { padding: spacing.md, gap: spacing.xs },
   row: {

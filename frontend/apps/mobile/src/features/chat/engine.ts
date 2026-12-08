@@ -151,6 +151,7 @@ function plainShape(content: ChatContent): { kind: string; body: string | null; 
   if (content.link) payload.link = content.link;
   if (content.location) payload.location = content.location;
   if (content.share) payload.share = content.share;
+  if (content.sticker) payload.sticker = content.sticker;
   if (content.poll) Object.assign(payload, { question: content.poll.question, options: content.poll.options, multi: Boolean(content.poll.multi) });
   return {
     kind: content.t, body: content.body?.trim() ? content.body.trim() : null,

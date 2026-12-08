@@ -68,7 +68,7 @@ const SponsorCard = memo(function SponsorCard({ item, width, index, total }: { i
           {item.description ? <AppText variant="caption" numberOfLines={1} style={styles.description}>{item.description}</AppText> : null}
         </View>
         <View style={styles.go}>
-          <Ionicons name="arrow-forward" size={16} color={colors.navy} />
+          <Ionicons name="arrow-forward" size={16} color={colors.heading} />
         </View>
       </LinearGradient>
     </Pressable>
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   glow: { position: "absolute", right: -40, top: -50, width: 160, height: 160, borderRadius: 80, backgroundColor: "rgba(167, 197, 245, 0.18)" },
-  logoWrap: { padding: 3, borderRadius: 18, backgroundColor: colors.white },
+  logoWrap: { padding: 3, borderRadius: 18, backgroundColor: colors.surface },
   copy: { flex: 1, gap: 2 },
   labelRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   label: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.focus, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
@@ -170,6 +170,6 @@ const styles = StyleSheet.create({
   meta: { color: colors.iceBlue, flexShrink: 1 },
   name: { color: colors.white },
   description: { color: "rgba(255, 255, 255, 0.78)" },
-  go: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  go: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

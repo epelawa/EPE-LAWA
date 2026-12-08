@@ -42,7 +42,7 @@ export function DetailHeader({ title, scrollY, fadeAt = 180, right, back = true 
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20 },
-  solid: { backgroundColor: colors.white, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+  solid: { backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   row: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md },
   title: { flex: 1 },
   right: { flexDirection: "row", gap: spacing.sm },

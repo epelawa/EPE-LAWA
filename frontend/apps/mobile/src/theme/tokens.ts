@@ -16,6 +16,10 @@ export const colors = {
   mist: "#E7EDF8",
   silver: "#A6B2C5",
   white: "#FFFFFF",
+  /** Cards, sheets and stack headers (white in light mode). */
+  surface: "#FFFFFF",
+  /** Headings and strong text that is navy in light mode. */
+  heading: "#17264A",
   ink: "#0A1023",
   inkSoft: "#22314F",
   inkMuted: "#5A6A86",
@@ -30,6 +34,32 @@ export const colors = {
   focus: "#FFDB29",
   scrim: "rgba(10, 16, 35, 0.55)",
 } as const;
+
+/**
+ * Dark mode (Settings → Appearance). Applied once at launch, before any screen
+ * builds its styles (see theme/boot.ts); the brand navy, midnight and the tile
+ * gradients stay the same, so headers and heroes look identical in both modes.
+ */
+export const darkColors: Partial<Record<keyof typeof colors, string>> = {
+  royalSteel: "#5A86E0",
+  cobalt: "#6F9BEA",
+  cloud: "#0E1526",
+  mist: "#1B2640",
+  silver: "#7D8AA3",
+  surface: "#152038",
+  heading: "#E3EAF7",
+  ink: "#EEF2FA",
+  inkSoft: "#CDD6E8",
+  inkMuted: "#94A3BF",
+  hairline: "#26334F",
+  danger: "#E26D7C",
+  dangerSoft: "#3A1D25",
+  success: "#52B88C",
+  successSoft: "#163327",
+  warning: "#E1B357",
+  warningSoft: "#382C14",
+  scrim: "rgba(0, 0, 0, 0.62)",
+};
 
 /** Website homepage shortcut-tile gradients (home-client-refresh.css). */
 export const tileGradients = {

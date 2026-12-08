@@ -21,6 +21,8 @@ export const DEEP_LINK_ROUTES = {
   member: "/member",
   chats: "/chats",
   "chat-join": "/chat-join",
+  "friend-add": "/friend-add",
+  "my-qr": "/my-qr",
   "chat-devices": "/chat-devices",
   notifications: "/notifications",
   "my-businesses": "/my-businesses",
@@ -72,6 +74,10 @@ function socialRoute(first: string, rest: string[]): string | null | undefined {
   if (first === "forum") return DEEP_LINK_ROUTES.square;
   if (first === "join") {
     return rest.length === 1 && /^[A-Za-z0-9_-]{10,32}$/.test(rest[0]) ? `${DEEP_LINK_ROUTES["chat-join"]}/${rest[0]}` : null;
+  }
+  // /friend/<code>: someone's personal QR code (scanning it makes you friends).
+  if (first === "friend") {
+    return rest.length === 1 && /^[A-Za-z0-9]{16}$/.test(rest[0]) ? `${DEEP_LINK_ROUTES["friend-add"]}/${rest[0].toLowerCase()}` : null;
   }
   if (first === "me" && rest.length === 1 && rest[0] === "devices") return DEEP_LINK_ROUTES["chat-devices"];
   return undefined;

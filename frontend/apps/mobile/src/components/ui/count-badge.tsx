@@ -9,7 +9,7 @@ export function badgeLabel(count: number): string | null {
 }
 
 /** Small red unread badge (notification bell, Me, Admin). */
-export function CountBadge({ count, border = colors.white, style }: { count: number; border?: string; style?: StyleProp<ViewStyle> }) {
+export function CountBadge({ count, border = colors.surface, style }: { count: number; border?: string; style?: StyleProp<ViewStyle> }) {
   const label = badgeLabel(count);
   if (!label) return null;
   return (

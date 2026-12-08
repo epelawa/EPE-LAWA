@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: "center" },
   warning: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", backgroundColor: colors.dangerSoft, borderRadius: radius.lg, padding: spacing.md },
-  card: { backgroundColor: colors.white, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   bullet: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   error: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: spacing.md },
   doneIcon: { alignSelf: "center", width: 68, height: 68, borderRadius: 34, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },

@@ -57,6 +57,6 @@ export default function EventsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.cloud }, content: { paddingHorizontal: spacing.lg, gap: spacing.lg }, list: { gap: spacing.md }, card: { backgroundColor: colors.white, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, padding: spacing.lg, gap: spacing.sm } });
+const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.cloud }, content: { paddingHorizontal: spacing.lg, gap: spacing.lg }, list: { gap: spacing.md }, card: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, padding: spacing.lg, gap: spacing.sm } });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

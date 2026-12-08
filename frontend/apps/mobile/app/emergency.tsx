@@ -144,8 +144,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.live, minHeight: 88 },
   lineIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.2)", alignItems: "center", justifyContent: "center" },
-  card: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.white },
-  group: { backgroundColor: colors.white, borderRadius: radius.card, padding: spacing.lg, gap: spacing.xs },
+  card: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.surface },
+  group: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.xs },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
   tips: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.warningSoft },
 });

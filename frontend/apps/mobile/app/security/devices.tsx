@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   shrink: { flexShrink: 1 },
   title: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
 });
 

@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   rowBetween: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  stat: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  stat: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   chart: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 110 },
   bar: { flex: 1, backgroundColor: colors.royalSteel, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
 });

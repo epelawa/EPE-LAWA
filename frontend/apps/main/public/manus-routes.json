@@ -296,6 +296,9 @@
     },
     {
       "path": "/join/:code"
+    },
+    {
+      "path": "/friend/:code"
     }
   ]
 }

@@ -44,6 +44,8 @@ export function RichText({ text, own, onMention }: { text: string; own: boolean;
       {segments(text).map((part, index) => {
         if (part.type === "text") return part.value;
         const linkStyle = [styles.link, own && styles.linkOwn];
+        // @all / @everyone: highlighted like a mention, but it's the whole chat, not a profile.
+        if (part.type === "everyone") return <AppText key={index} variant="body" style={[styles.everyone, own && styles.linkOwn]} accessibilityLabel="Mention of everyone in this chat">{part.value}</AppText>;
         if (part.type === "mention") {
           return <AppText key={index} variant="body" style={linkStyle} onPress={() => (onMention ? onMention(part.value.slice(1)) : router.push(`/member/${part.value.slice(1).toLowerCase()}` as Href))}>{part.value}</AppText>;
         }
@@ -301,6 +303,7 @@ function ViewerVideo({ uri }: { uri: string }) {
 }
 
 const styles = StyleSheet.create({
+  everyone: { fontWeight: "700", color: colors.cobalt },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
   link: { textDecorationLine: "underline", color: colors.cobalt },
@@ -311,14 +314,14 @@ const styles = StyleSheet.create({
   failed: { alignItems: "center", gap: 4 },
   voice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 196 },
   voiceButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  voiceButtonOwn: { backgroundColor: colors.white },
+  voiceButtonOwn: { backgroundColor: colors.surface },
   wave: { flex: 1, flexDirection: "row", alignItems: "center", gap: 2, height: 28 },
   bar: { width: 3, borderRadius: 2 },
   speed: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, backgroundColor: colors.mist, minWidth: 36, alignItems: "center" },
   speedOwn: { backgroundColor: "rgba(255,255,255,0.2)" },
   doc: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.cloud, minWidth: 220 },
   docOwn: { backgroundColor: "rgba(255,255,255,0.14)" },
-  docIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  docIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   poll: { gap: spacing.xs, minWidth: 196 },
   option: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline, overflow: "hidden" },
   optionOwn: { borderColor: "rgba(255,255,255,0.35)" },

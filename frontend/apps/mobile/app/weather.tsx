@@ -261,11 +261,11 @@ const styles = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
   heroTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   bigTemp: { fontSize: 72, lineHeight: 80, fontWeight: "800", letterSpacing: -2 },
-  card: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   tip: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
   section: { marginTop: spacing.sm },
   hours: { gap: spacing.sm, paddingRight: spacing.lg },
-  hour: { width: 64, alignItems: "center", gap: 6, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.white, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  hour: { width: 64, alignItems: "center", gap: 6, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   hourNow: { backgroundColor: colors.royalSteel, borderColor: colors.royalSteel },
   hourNowText: { color: colors.white },
   rainSmall: { color: colors.royalSteel, fontWeight: "700" },
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.mist, overflow: "hidden" },
   bar: { position: "absolute", top: 0, bottom: 0, borderRadius: 3 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  tile: { width: "48.5%", flexGrow: 1, backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.md, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  tile: { width: "48.5%", flexGrow: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   tileHead: { flexDirection: "row", alignItems: "center", gap: 6 },
 });
 
