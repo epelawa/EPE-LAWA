@@ -1572,3 +1572,34 @@ test('20270117090000: the desk line-up stays gapless with the real capability ch
   assert.match(await asFails(U.m1, `select public.business_ad_assign('${a}', 0, true)`), /permission|forbidden|capability|42501|not allowed/i);
   assert.equal((await rows("select count(*)::int n from public.business_ad_slots where source = 'listing' and position <> 500"))[0].n, 0, 'listing slots are never renumbered');
 });
+
+// --------------------------------------------------------------------------- 20270118090000
+// Item 14: the app update popup settings live in Admin Settings ('app.update').
+
+test('20270118090000: app.update is public, admin-only to change, and strictly checked', async () => {
+  const read = async (uid) => (await as(uid, () => rows("select value from public.app_settings where key = 'app.update'")))[0]?.value;
+  assert.deepEqual(await read(null), { latest_version: '', min_version: '', notes: '', ios_url: '' }, 'everyone (even signed out) can read it');
+  const set = (value) => `select public.staff_setting_set('app.update', '${JSON.stringify(value).replace(/'/g, "''")}'::jsonb)`;
+  const good = { latest_version: '1.1.0', min_version: '1.0.5', notes: '  Faster Map AI and a new app tour.  ', ios_url: '' };
+
+  assert.equal(await asFails(U.admin, set(good)), null);
+  assert.deepEqual(await read(U.m1), { ...good, notes: 'Faster Map AI and a new app tour.' }, 'saved and trimmed');
+
+  for (const [value, code] of [
+    [{ ...good, min_version: '1.2' }, /minimum_above_latest/],
+    [{ ...good, latest_version: '', min_version: '1.0' }, /minimum_above_latest/],
+    [{ ...good, latest_version: 'v1.1' }, /invalid_version/],
+    [{ ...good, min_version: '1..0' }, /invalid_version/],
+    [{ ...good, extra: 'x' }, /invalid_app_update/],
+    [{ ...good, notes: 5 }, /invalid_app_update/],
+    [{ ...good, notes: 'x'.repeat(501) }, /notes_too_long/],
+    [{ ...good, ios_url: 'http://apps.apple.com/app/id1' }, /invalid_ios_url/],
+  ]) {
+    assert.match(await asFails(U.admin, set(value)) ?? '', code, JSON.stringify(value));
+  }
+  assert.equal(await asFails(U.admin, set({ ...good, latest_version: '1.10.0', min_version: '1.9.9', ios_url: 'https://apps.apple.com/ng/app/epe-lawa/id123' })), null, 'numeric, not text, comparison');
+  assert.match(await asFails(U.m1, set(good)) ?? '', /not_allowed/, 'members cannot change it');
+  assert.match(await asFails(null, set(good)) ?? '', /permission denied/, 'signed-out people cannot call it');
+  assert.equal((await rows("select has_function_privilege('authenticated', 'public.app_version_parts(text)', 'execute') ok"))[0].ok, false);
+  assert.equal(await asFails(U.admin, "select public.staff_setting_set('listing.payment_note', '\"Pay within 24 hours\"'::jsonb)"), null, 'listing settings still work');
+});

@@ -30,6 +30,7 @@ import { greeting, todayLabel } from "../../../src/lib/dates";
 import { memberName, useAuth, memberAvatarUrl } from "../../../src/stores/auth";
 import { pushActive, useNotificationStore } from "../../../src/features/notifications/store";
 import { useUnreadCount } from "../../../src/features/notifications/unread";
+import { TourSpot } from "../../../src/features/tour/spot";
 import { isActive, useRadioStore } from "../../../src/features/radio/store";
 import { stationLabel, stationById } from "../../../src/features/radio/stations";
 import { WEATHER_QUERY_KEY, WeatherCard } from "../../../src/components/content/weather-card";
@@ -133,6 +134,7 @@ export default function HomeScreen() {
             <Image source={LOGO} style={styles.logo} contentFit="contain" accessibilityLabel="EPE LAWA" />
           </View>
           <View style={styles.flex} />
+          <TourSpot id="home.bell">
           <IconButton
             icon={pushOn ? "notifications" : "notifications-outline"}
             label={!pushOn ? "Notifications (alerts are off)" : unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
@@ -141,6 +143,7 @@ export default function HomeScreen() {
             badge={pushOn ? unread : 0}
             onPress={() => router.push("/notifications")}
           />
+          </TourSpot>
           <Pressable
             onPress={() => router.push(session ? "/(tabs)/me" : "/auth/sign-in")}
             accessibilityRole="button"
@@ -283,6 +286,7 @@ export default function HomeScreen() {
 
         {/* Map AI */}
         <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Map AI" style={({ pressed }) => [styles.section, pressed && styles.pressed]}>
+          <TourSpot id="home.mapai">
           <LinearGradient colors={[...tileGradients.blue]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mapCard}>
             <View style={styles.mapIcon}>
               <Ionicons name="sparkles" size={22} color={colors.white} />
@@ -297,6 +301,7 @@ export default function HomeScreen() {
             </View>
             <Ionicons name="arrow-forward" size={20} color={colors.white} />
           </LinearGradient>
+          </TourSpot>
         </Pressable>
 
         {/* Featured businesses */}

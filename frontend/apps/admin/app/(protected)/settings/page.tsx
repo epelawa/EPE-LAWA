@@ -5,6 +5,7 @@ import { createStaffClient } from "../../../lib/supabase";
 import { systemReadiness } from "../../../lib/system-status";
 import { setMaintenance } from "./maintenance-actions";
 import { restoreOwnerAuthority } from "./owner-authority-actions";
+import { saveAppUpdate } from "./app-update-actions";
 import BusySubmit from "../../../components/busy-submit";
 import styles from "./settings.module.css";
 
@@ -50,7 +51,7 @@ const shortcutIcon: Record<string, ReactNode> = {
   Enquiries: <InboxIcon size={22} />,
 };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string}> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string; appupdate?: string}> }) {
   const params = await searchParams;
   const db = await createStaffClient();
   let authorized = false;
@@ -66,6 +67,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   } else {
     { const {data,error} = await db.rpc("maintenance_admin_status"); if (!error && Array.isArray(data) && typeof data[0]?.enabled === "boolean" && Number.isSafeInteger(data[0]?.revision)) maintenance = data[0]; }
   }
+  // App update popup (item 14): public setting read by the app after the splash.
+  let appUpdate = { latest_version: "", min_version: "", notes: "", ios_url: "" };
+  try {
+    const { data } = await db.from("app_settings").select("value").eq("key", "app.update").maybeSingle();
+    const value = data?.value as Record<string, unknown> | null | undefined;
+    if (value && typeof value === "object") {
+      const read = (key: string) => (typeof value[key] === "string" ? (value[key] as string) : "");
+      appUpdate = { latest_version: read("latest_version"), min_version: read("min_version"), notes: read("notes"), ios_url: read("ios_url") };
+    }
+  } catch { /* unreadable: the form starts empty; saving still goes through the checked RPC */ }
   const tiles = systemReadiness(process.env);
   const readyCount = tiles.filter(tile => tile.state === "ready").length;
 
@@ -110,6 +121,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         ) : (
           <p className={styles.unavailableNote}>Complete the database and deployment setup before using this setting.</p>
         )}
+      </div>
+    </Panel>
+
+    <Panel className={styles.pause} data-on={appUpdate.min_version ? "true" : "false"} id="app-updates">
+      <div className={styles.pauseArt} aria-hidden="true"><BoltIcon size={30} /></div>
+      <div className={styles.pauseBody}>
+        <h2>App updates</h2>
+        <p>When a newer version is in the Play Store, phones on an older version see a popup with <strong>Update now</strong> and <strong>Remind me later</strong> (it comes back after a day). Builds older than the minimum must update: no “Remind me later”. Raise the version in the app’s app.json before each production build.</p>
+        <p className="ui-muted" aria-live="polite">
+          Latest: <strong>{appUpdate.latest_version || "not set (no popup)"}</strong> · Minimum: <strong>{appUpdate.min_version || "none (never forced)"}</strong>
+        </p>
+        {params.appupdate === "saved" && <p role="status" className={styles.note}>App update settings saved.</p>}
+        {params.appupdate === "invalid" && <p role="alert" className={styles.note}>Check the versions (like 1.1.0), that the minimum is not newer than the latest, a note under 500 characters and an App Store link starting with https://apps.apple.com/.</p>}
+        {params.appupdate === "failed" && <p role="alert" className={styles.note}>The settings could not be saved. Refresh the page and try again.</p>}
+      </div>
+      <div className={styles.pauseAction}>
+        <form action={saveAppUpdate} className={styles.updateForm}>
+          <label className={styles.note}>
+            Latest version
+            <input name="latest_version" defaultValue={appUpdate.latest_version} placeholder="1.1.0" inputMode="decimal" pattern="\d{1,4}(\.\d{1,5}){0,3}" maxLength={24} autoComplete="off" />
+          </label>
+          <label className={styles.note}>
+            Minimum version (must update)
+            <input name="min_version" defaultValue={appUpdate.min_version} placeholder="Empty: never forced" inputMode="decimal" pattern="\d{1,4}(\.\d{1,5}){0,3}" maxLength={24} autoComplete="off" />
+          </label>
+          <label className={styles.note}>
+            What’s new (optional)
+            <textarea name="notes" defaultValue={appUpdate.notes} maxLength={500} rows={3} placeholder="For example: Faster Map AI, a new tour of the app and bug fixes." />
+          </label>
+          <label className={styles.note}>
+            App Store link (iPhone, later)
+            <input name="ios_url" type="url" defaultValue={appUpdate.ios_url} placeholder="https://apps.apple.com/…" maxLength={240} autoComplete="off" />
+          </label>
+          <p className="ui-muted">Set a minimum only after the new version is live in the store.</p>
+          <BusySubmit className="btn-primary" pendingLabel="Saving…">Save app update settings</BusySubmit>
+        </form>
       </div>
     </Panel>
 

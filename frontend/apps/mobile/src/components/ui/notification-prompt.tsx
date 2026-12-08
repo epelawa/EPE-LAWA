@@ -8,6 +8,8 @@ import { colors, gradients, radius, shadow, spacing } from "../../theme";
 import { useAuth } from "../../stores/auth";
 import { pushFailureMessage, requestPushRegistration } from "../../features/notifications/service";
 import { useNotificationStore } from "../../features/notifications/store";
+import { useAppUpdate } from "../../features/app-update/store";
+import { useTour } from "../../features/tour/store";
 import { AppText } from "./text";
 import { Button } from "./button";
 
@@ -46,14 +48,19 @@ export function NotificationPrompt() {
   const [blocked, setBlocked] = useState(false);
   const scale = useRef(new Animated.Value(0.9)).current;
   const ring = useRef(new Animated.Value(0)).current;
+  // Never stacked: a required update or a running tour comes first (asked again once it is gone).
+  const updateRequired = useAppUpdate((s) => s.decision.kind === "required");
+  const tourActive = useTour((s) => s.active !== null);
+  const otherOverlay = updateRequired || tourActive;
 
   // First launch only: once asked, never again on this install.
   useEffect(() => {
-    if (!loaded || asked || enabled || modalVisible) return;
+    if (!loaded || asked || enabled || modalVisible || otherOverlay) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const permission = await Notifications.getPermissionsAsync().catch(() => null);
       if (cancelled || !permission) return;
+      if (useAppUpdate.getState().decision.kind === "required" || useTour.getState().active) return;
       // Already allowed (for example restored from a backup): nothing to ask.
       if (permission.granted) {
         void save({ asked: true });
@@ -66,7 +73,7 @@ export function NotificationPrompt() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [loaded, asked, enabled, modalVisible, openModal, save]);
+  }, [loaded, asked, enabled, modalVisible, otherOverlay, openModal, save]);
 
   useEffect(() => {
     if (!modalVisible) return;
