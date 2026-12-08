@@ -169,7 +169,9 @@ export default function SquareScreen() {
               </View>
             }
             ListEmptyComponent={
-              inbox.isPending ? (
+              inbox.isPending && inbox.fetchStatus === "paused" ? (
+                <EmptyState icon="cloud-offline-outline" title="You're offline" note="Your chats will appear when you're back online." />
+              ) : inbox.isPending ? (
                 <View style={styles.pad}>{[0, 1, 2, 3].map((i) => <SkeletonRow key={i} height={64} />)}</View>
               ) : inbox.isError ? (
                 <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />

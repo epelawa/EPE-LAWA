@@ -1,60 +1,112 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { ActivityIndicator, Animated, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, spacing, zIndex } from "../../theme";
-import { useOffline } from "../../hooks/use-offline";
+import { colors, radius, spacing, zIndex } from "../../theme";
+import { useConnection } from "../../lib/connection";
+import { useNavLayout } from "../../features/navigation/nav-layout";
+import { useRadioStore } from "../../features/radio/store";
 import { ENTER_EASING, ENTER_MS, ENTER_SLIDE, EXIT_MS, prefersReducedMotion } from "../../lib/motion";
+import { TAB_BAR_HEIGHT } from "./tab-bar";
 import { AppText } from "./text";
 
+/** How long "Back online" stays before the capsule fades away. */
+const BACK_ONLINE_MS = 1_600;
+/** The radio mini-player's height (40 px art + padding), so the capsule sits above it. */
+const MINI_PLAYER_HEIGHT = 56;
+
+type Shown = "offline" | "connecting" | "back";
+
 /**
- * Slim banner while the device is offline; cached screens stay readable underneath.
- * Fades and slides in (and back out when the connection returns), never pops.
+ * A small capsule near the bottom of the screen, like iOS: "No connection" while
+ * offline, "Connecting…" with a spinner on the way back, then "Back online" for a
+ * moment. It never covers the header or the page, ignores a weak signal's
+ * flicker (useConnection), and stays out of open chats, whose header says it.
  */
 export function OfflineBanner() {
-  const offline = useOffline();
+  const status = useConnection();
   const insets = useSafeAreaInsets();
-  const [mounted, setMounted] = useState(offline);
-  const progress = useRef(new Animated.Value(offline ? 1 : 0)).current;
+  const segments = useSegments() as string[];
+  const navMode = useNavLayout().mode;
+  const radio = useRadioStore();
+  const [shown, setShown] = useState<Shown | null>(status === "online" ? null : status);
+  const progress = useRef(new Animated.Value(status === "online" ? 0 : 1)).current;
+  const wasDown = useRef(status !== "online");
 
   useEffect(() => {
-    if (offline) setMounted(true);
-    const reduce = prefersReducedMotion();
-    Animated.timing(progress, { toValue: offline ? 1 : 0, duration: reduce ? 0 : offline ? ENTER_MS : EXIT_MS, easing: ENTER_EASING, useNativeDriver: true }).start(({ finished }) => {
-      if (finished && !offline) setMounted(false);
-    });
-  }, [offline, progress]);
+    if (status !== "online") {
+      wasDown.current = true;
+      setShown(status);
+      return undefined;
+    }
+    if (!wasDown.current) return undefined;
+    wasDown.current = false;
+    setShown("back");
+    const timer = setTimeout(() => setShown(null), BACK_ONLINE_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
 
-  if (!mounted) return null;
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-ENTER_SLIDE, 0] });
+  const visible = shown !== null;
+  const [mounted, setMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) setMounted(true);
+    const reduce = prefersReducedMotion();
+    Animated.timing(progress, { toValue: visible ? 1 : 0, duration: reduce ? 0 : visible ? ENTER_MS : EXIT_MS, easing: ENTER_EASING, useNativeDriver: true }).start(({ finished }) => {
+      if (finished && !visible) setMounted(false);
+    });
+  }, [visible, progress]);
+
+  // An open chat shows "Waiting for network…" / "Connecting…" in its header instead.
+  const inChat = segments[0] === "chats";
+  if (!mounted || inChat) return null;
+
+  const onTabs = segments[0] === "(tabs)";
+  const miniPlayer = radio.started && !radio.miniHidden && !(onTabs && segments[1] === "radio");
+  const bottom = (onTabs && navMode === "bar" ? Math.max(insets.bottom, spacing.sm) + TAB_BAR_HEIGHT + spacing.sm : insets.bottom + spacing.md)
+    + (miniPlayer ? MINI_PLAYER_HEIGHT + spacing.sm : 0);
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [ENTER_SLIDE, 0] });
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+  const label = shown === "offline" ? "No connection" : shown === "connecting" ? "Connecting…" : "Back online";
+
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.banner, { paddingTop: insets.top + spacing.xs, opacity: progress, transform: [{ translateY }] }]}
-      accessibilityLiveRegion="polite"
-      accessibilityRole="alert"
-    >
-      <Ionicons name="cloud-offline-outline" size={14} color={colors.white} />
-      <AppText variant="caption" tone="inverse" style={styles.label}>
-        You're offline — showing what was already loaded.
-      </AppText>
-    </Animated.View>
+    <View pointerEvents="none" style={[styles.wrap, { bottom }]}>
+      <Animated.View
+        style={[styles.capsule, { opacity: progress, transform: [{ translateY }, { scale }] }]}
+        accessibilityLiveRegion="polite"
+        accessibilityRole="alert"
+        accessibilityLabel={shown === "offline" ? "No connection. Showing what was already loaded." : label}
+      >
+        {shown === "connecting" ? (
+          <ActivityIndicator size="small" color={colors.white} style={styles.spinner} />
+        ) : (
+          <Ionicons name={shown === "back" ? "checkmark-circle" : "cloud-offline"} size={15} color={shown === "back" ? "#7EE2A8" : colors.white} />
+        )}
+        <AppText variant="caption" fixedSize style={styles.label}>{label}</AppText>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
+  wrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: zIndex.banner },
+  capsule: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.navy,
-    paddingBottom: spacing.xs,
-    zIndex: zIndex.banner,
+    gap: 7,
+    minHeight: 34,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(10, 16, 35, 0.9)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.14)",
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  label: { fontWeight: "700" },
+  spinner: { transform: [{ scale: 0.75 }], width: 15, height: 15 },
+  label: { color: colors.white, fontWeight: "600", letterSpacing: 0.1 },
 });
