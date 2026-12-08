@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
-import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { AppText } from "../ui/text";
 import { showToast } from "../ui/dialog";
 import { signInWithGoogle } from "../../features/auth/google";
 import { appleSignInAvailable, signInWithApple } from "../../features/auth/apple";
-import { useAuth } from "../../stores/auth";
 import { errorMessage } from "../../lib/errors";
 import { haptic } from "../../lib/haptics";
+import { finishSocialSignIn } from "../../features/auth/finish";
 
 /**
  * iPhone: Apple's official "Sign in with Apple" button, shown first (App Store
@@ -58,13 +57,8 @@ function AppleButton({ mode, onDone }: { mode: "sign-in" | "sign-up"; onDone: ()
 /** Sign in with Apple (iPhone) + "Continue with Google" + an "or use email" divider. New members get an automatic username. */
 export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
   const [busy, setBusy] = useState(false);
-  const consumePendingIntent = useAuth((s) => s.consumePendingIntent);
-  const leave = () => {
-    const intent = consumePendingIntent();
-    if (intent) router.replace(intent as never);
-    else if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/home");
-  };
+  // Signed in: close every auth card and land on Home (back can't return here).
+  const leave = finishSocialSignIn;
 
   const onPress = async () => {
     if (busy) return;

@@ -14,6 +14,7 @@ import { currentStation, isActive, statusMessage, useRadioStore } from "../../..
 import { DAY_NAMES, formatTime, slotOnAir, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
 import { lagosDay } from "../../../src/lib/dates";
 import { haptic } from "../../../src/lib/haptics";
+import { HEADER_NUDGE } from "../../../src/components/ui/detail-header";
 
 function lagosMinute(now = new Date()): number {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
@@ -109,7 +110,7 @@ export default function RadioScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.royalSteel]} tintColor={colors.white} progressViewOffset={insets.top} />}
       showsVerticalScrollIndicator={false}
     >
-      <LinearGradient colors={[colors.midnight, colors.navy, colors.royalSteel]} style={[styles.player, { paddingTop: insets.top + spacing.lg }]}>
+      <LinearGradient colors={[colors.midnight, colors.navy, colors.royalSteel]} style={[styles.player, { paddingTop: HEADER_NUDGE + insets.top + spacing.lg }]}>
         <View style={styles.liveRow}>
           <View style={[styles.liveBadge, snapshot.status === "playing" && styles.liveBadgeOn]}>
             <View style={styles.liveDot} />

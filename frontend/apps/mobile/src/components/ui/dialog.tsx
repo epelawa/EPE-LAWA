@@ -11,11 +11,13 @@
  */
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, shadow, spacing } from "../../theme";
+import { animateIn, animateOut, slideFrom } from "../../lib/motion";
+import { onCloseAllOverlays } from "../../lib/overlays";
 import { haptic } from "../../lib/haptics";
 import { NARROW_PHONE } from "./button";
 import { AppText } from "./text";
@@ -43,6 +45,13 @@ let toast: Toast | null = null;
 let counter = 0;
 const listeners = new Set<Listener>();
 const notify = () => listeners.forEach((listener) => listener());
+
+// Sign-in finished (or anything else that closes every popup): open and queued dialogs answer "cancel".
+onCloseAllOverlays(() => {
+  if (!queue.length) return;
+  for (const request of queue.splice(0)) request.resolve(null);
+  notify();
+});
 
 export function showDialog(options: { title: string; message?: string; icon?: IconName; tone?: Tone; actions?: DialogAction[] }): Promise<string | null> {
   return new Promise((resolve) => {
@@ -100,7 +109,7 @@ function DialogCard({ request }: { request: DialogRequest }) {
   const { width } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(progress, { toValue: 1, damping: 20, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
+    animateIn(progress).start();
   }, [progress]);
 
   // A second tap while closing must not close the next dialog in the queue as well.
@@ -108,7 +117,7 @@ function DialogCard({ request }: { request: DialogRequest }) {
   const finish = (id: string | null) => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(progress, { toValue: 0, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+    animateOut(progress).start(() => {
       queue.shift();
       request.resolve(id);
       notify();
@@ -132,7 +141,7 @@ function DialogCard({ request }: { request: DialogRequest }) {
         <Animated.View
           accessibilityViewIsModal
           accessibilityRole="alert"
-          style={[styles.card, narrow && styles.cardNarrow, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
+          style={[styles.card, narrow && styles.cardNarrow, { opacity: progress, transform: [{ translateY: slideFrom(progress) }] }]}
         >
           {request.icon ? (
             <View style={[styles.iconWrap, { backgroundColor: palette.bg }]}>
@@ -184,9 +193,9 @@ function ToastPill({ item }: { item: Toast }) {
   const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(progress, { toValue: 1, damping: 18, stiffness: 240, useNativeDriver: true }).start();
+    animateIn(progress).start();
     const timer = setTimeout(() => {
-      Animated.timing(progress, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
+      animateOut(progress).start(() => {
         if (toast?.key === item.key) {
           toast = null;
           notify();

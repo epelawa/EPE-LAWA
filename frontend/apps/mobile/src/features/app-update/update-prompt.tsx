@@ -21,6 +21,7 @@ import { useNotificationStore } from "../notifications/store";
 import { useTour } from "../tour/store";
 import { storeLinks } from "./decide";
 import { appPackageName, currentAppVersion, useAppUpdate } from "./store";
+import { ENTER_EASING, ENTER_MS } from "../../lib/motion";
 
 const SHOW_DELAY_MS = 1200;
 
@@ -69,7 +70,7 @@ export function AppUpdatePrompt() {
   useEffect(() => {
     if (!visible) return;
     scale.setValue(0.92);
-    Animated.spring(scale, { toValue: 1, friction: 7, tension: 80, useNativeDriver: true }).start();
+    Animated.timing(scale, { toValue: 1, duration: ENTER_MS, easing: ENTER_EASING, useNativeDriver: true }).start();
   }, [visible, scale]);
 
   if (decision.kind === "none") return null;

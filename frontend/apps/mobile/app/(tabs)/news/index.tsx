@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isOfflineFailure, searchCached } from "../../../src/lib/offline-search";
 import { colors, radius, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
@@ -36,6 +37,7 @@ export default function NewsScreen() {
   const [period, setPeriod] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const queryClient = useQueryClient();
   // Debounced and lower-cased: one request after typing stops, and "Epe" / "epe" share a cache entry.
   const search = useDebounced(query.trim().toLowerCase(), 400);
   const searching = search.length >= 2;
@@ -47,7 +49,15 @@ export default function NewsScreen() {
   const feed = useInfiniteQuery({
     queryKey: ["news", "feed", category, period, searching ? search : ""],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => (searching ? searchNews(search, pageParam, category, period) : fetchNewsFeed(pageParam, category, period)),
+    queryFn: ({ pageParam }) => (searching
+      ? searchNews(search, pageParam, category, period).catch((error: unknown) => {
+          // Offline: search the stories already on this phone instead of failing.
+          if (pageParam === 0 && isOfflineFailure(error)) {
+            return searchCached<NewsListItem>(queryClient, ["news", "home", "article"], search, ["title", "excerpt", "summary", "category", "category_name"], (v) => typeof v.title === "string" && typeof v.slug === "string");
+          }
+          throw error;
+        })
+      : fetchNewsFeed(pageParam, category, period)),
     staleTime: 5 * 60 * 1000,
     getNextPageParam: (last, pages) => (last.length < NEWS_PAGE_SIZE ? undefined : pages.length * NEWS_PAGE_SIZE),
   });
@@ -69,6 +79,7 @@ export default function NewsScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
+    haptic.select();
     setRefreshing(true);
     try {
       await Promise.all([feed.refetch(), breaking.refetch()]);
@@ -153,7 +164,7 @@ export default function NewsScreen() {
         scrollEventThrottle={64}
         data={rest}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <StoryRow story={item} />}
+        renderItem={({ item }) => <StoryRow story={item} highlight={searching ? search : undefined} />}
         ListHeaderComponent={header}
         ListEmptyComponent={lead ? undefined : renderEmpty()}
         ListFooterComponent={

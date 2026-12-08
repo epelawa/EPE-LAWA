@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -22,6 +23,7 @@ import { stickerFile, type Sticker } from "../stickers";
 import { ExpressionSheet } from "./expression-sheet";
 import { fetchLinkPreview } from "../link-preview";
 import { formatDuration } from "./message-parts";
+import { readDraft, saveDraft } from "../drafts";
 
 export type Outgoing = { content: ChatContent; upload?: UploadInput; mentions: string[] };
 
@@ -40,10 +42,17 @@ type Props = {
   onCancelContext: () => void;
   onSend: (outgoing: Outgoing) => void;
   onTyping: () => void;
+  /** Keeps unsent text per chat (restored when you come back). */
+  draftKey?: string;
+  /** The keyboard is up: the bar sits right on top of it (no room left for the system bar). */
+  keyboardOpen?: boolean;
 };
 
+/** A picked photo or video, shown before it goes: caption, original quality, Send or Cancel. */
+type Staged = { uri: string; video: boolean; width: number; height: number; mime?: string | null; name?: string | null; size?: number | null; duration?: number | null };
+
 /** Text, emoji (keyboard), attachments, voice notes, polls, mentions and link previews. */
-export function Composer({ disabledReason, replyLabel, editing, initialText, members, myId, allowEveryone = false, expandEveryone = false, allowPolls, onCancelContext, onSend, onTyping }: Props) {
+export function Composer({ disabledReason, replyLabel, editing, initialText, members, myId, allowEveryone = false, expandEveryone = false, allowPolls, onCancelContext, onSend, onTyping, draftKey, keyboardOpen = false }: Props) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(initialText ?? "");
   const [attachOpen, setAttachOpen] = useState(false);
@@ -58,6 +67,26 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
   const recState = useAudioRecorderState(recorder, 120);
   const levels = useRef<number[]>([]);
   const [recording, setRecording] = useState(false);
+  const [staged, setStaged] = useState<Staged | null>(null);
+  const [original, setOriginal] = useState(false);
+  const draftLoaded = useRef(false);
+
+  // The unsent text of this chat comes back when you return to it.
+  useEffect(() => {
+    draftLoaded.current = false;
+    if (!draftKey) return;
+    let live = true;
+    void readDraft(draftKey).then((draft) => {
+      if (!live) return;
+      draftLoaded.current = true;
+      if (draft) setText((current) => (current ? current : draft));
+    }, () => { draftLoaded.current = true; });
+    return () => { live = false; };
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey || editing || !draftLoaded.current) return;
+    saveDraft(draftKey, text);
+  }, [text, draftKey, editing]);
 
   useEffect(() => { setText(initialText ?? ""); if (initialText !== undefined) input.current?.focus(); }, [initialText]);
   useEffect(() => {
@@ -116,13 +145,29 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
     const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     const asset = result.canceled ? null : result.assets[0];
     if (!asset) return;
-    const caption = text.trim() || undefined;
     if (asset.type === "video") {
       const problem = fileCheck(asset.fileName ?? undefined, asset.fileSize);
       if (problem) { showToast(problem); return; }
-      onSend({ content: { t: "video", body: caption }, upload: { uri: asset.uri, mime: asset.mimeType ?? "video/mp4", width: asset.width, height: asset.height, duration: asset.duration ? asset.duration / 1000 : undefined }, mentions: [] });
+    }
+    // Shown first: nothing is sent until you tap Send.
+    setOriginal(false);
+    setStaged({ uri: asset.uri, video: asset.type === "video", width: asset.width, height: asset.height, mime: asset.mimeType, name: asset.fileName, size: asset.fileSize, duration: asset.duration });
+  };
+
+  const sendStaged = async () => {
+    const item = staged;
+    if (!item) return;
+    setStaged(null);
+    const caption = text.trim() || undefined;
+    if (item.video) {
+      onSend({ content: { t: "video", body: caption }, upload: { uri: item.uri, mime: item.mime ?? "video/mp4", width: item.width, height: item.height, duration: item.duration ? item.duration / 1000 : undefined }, mentions: [] });
+    } else if (original) {
+      // Original quality: the photo as taken (bigger, slower to send). Still checked against the size limit.
+      const problem = fileCheck(item.name ?? undefined, item.size);
+      if (problem) { showToast(problem); return; }
+      onSend({ content: { t: "image", body: caption }, upload: { uri: item.uri, mime: item.mime ?? "image/jpeg", width: item.width, height: item.height, name: item.name ?? undefined }, mentions: [] });
     } else {
-      const photo = await preparePhoto(asset.uri, asset.width, asset.height);
+      const photo = await preparePhoto(item.uri, item.width, item.height);
       onSend({ content: { t: "image", body: caption }, upload: { uri: photo.uri, mime: "image/jpeg", width: photo.width, height: photo.height }, mentions: [] });
     }
     setText("");
@@ -190,7 +235,7 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
   };
 
   return (
-    <View style={[styles.wrap, { paddingBottom: insets.bottom + spacing.sm }]}>
+    <View style={[styles.wrap, { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + spacing.sm }]}>
       {suggestions.length || offerEveryone ? (
         <View style={styles.suggestions} accessibilityRole="list">
           {offerEveryone ? (
@@ -296,6 +341,28 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
         onEmoji={(emoji) => setText((current) => (current + emoji).slice(0, MESSAGE_MAX))}
         onSticker={sendSticker}
       />
+      <Sheet visible={Boolean(staged)} onClose={() => setStaged(null)} title={staged?.video ? "Send video" : "Send photo"}>
+        {staged ? (
+          <View style={styles.stage}>
+            <Image source={{ uri: staged.uri }} style={[styles.stageImage, { aspectRatio: staged.width && staged.height ? Math.max(0.6, Math.min(1.8, staged.width / staged.height)) : 1 }]} contentFit="contain" accessibilityLabel={staged.video ? "Video to send" : "Photo to send"} />
+            {staged.video && staged.duration ? <AppText variant="caption" style={styles.center}>Video · {formatDuration(staged.duration / 1000)}</AppText> : null}
+            <TextField label="Caption (optional)" value={text} onChangeText={change} maxLength={MESSAGE_MAX} />
+            {!staged.video ? (
+              <View style={styles.toggle}>
+                <View style={styles.flex}>
+                  <AppText variant="body">Original quality</AppText>
+                  <AppText variant="caption">{original ? "Sent as taken — bigger and slower on mobile data" : "Made smaller to send faster and save data"}</AppText>
+                </View>
+                <Switch value={original} onValueChange={(v) => { haptic.select(); setOriginal(v); }} accessibilityLabel="Original quality" trackColor={{ true: colors.cobalt, false: colors.hairline }} thumbColor={colors.white} />
+              </View>
+            ) : null}
+            <View style={styles.stageButtons}>
+              <Button label="Cancel" variant="secondary" onPress={() => setStaged(null)} style={styles.flex} />
+              <Button label="Send" icon="send" onPress={() => void sendStaged()} style={styles.flex} />
+            </View>
+          </View>
+        ) : null}
+      </Sheet>
       <PollSheet visible={pollOpen} onClose={() => setPollOpen(false)} onCreate={(poll) => { setPollOpen(false); onSend({ content: { t: "poll", poll }, mentions: [] }); }} />
     </View>
   );
@@ -337,6 +404,9 @@ function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  stage: { gap: spacing.md, paddingBottom: spacing.md },
+  stageImage: { width: "100%", maxHeight: 360, borderRadius: radius.md, backgroundColor: colors.cloud },
+  stageButtons: { flexDirection: "row", gap: spacing.sm },
   center: { textAlign: "center" },
   pressed: { opacity: 0.75 },
   wrap: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs },

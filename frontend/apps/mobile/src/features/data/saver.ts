@@ -47,11 +47,16 @@ export function wireDataSaver(): void {
   });
 }
 
-type SaverInputs = { dataSaver: boolean; saverOnMobileData: boolean; cellular: boolean };
+type SaverInputs = { dataSaver: boolean; saverOnMobileData: boolean; cellular: boolean; batterySaver?: boolean; lowBattery?: boolean };
 
-/** On when switched on, or by itself on mobile data (unless that is turned off). */
+/**
+ * On when switched on, or by itself on mobile data (unless that is turned off),
+ * or while the battery is low (Settings → Storage & Data → "Save battery"):
+ * then nothing heavy syncs in the background, pictures are smaller and nothing
+ * autoplays.
+ */
 export function effective(state: SaverInputs): boolean {
-  return state.dataSaver || (state.saverOnMobileData && state.cellular);
+  return state.dataSaver || (state.saverOnMobileData && state.cellular) || Boolean(state.batterySaver && state.lowBattery);
 }
 
 export function useDataSaverEnabled(): boolean {

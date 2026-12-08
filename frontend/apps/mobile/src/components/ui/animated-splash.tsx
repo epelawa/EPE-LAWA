@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { colors, spacing } from "../../theme";
+import { spacing } from "../../theme";
+import { lightColors as colors } from "../../theme/tokens";
+// The splash stays white with its light colours in dark mode too (it never follows the theme).
 import { AppText } from "./text";
 
 /** Bold display face bundled with the app (assets/fonts, embedded by the expo-font plugin). */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,7 +12,8 @@ import { showToast } from "../../../components/ui/dialog";
 import { colors, radius, spacing } from "../../../theme";
 import { resolveDeepLink } from "../../../lib/deep-links";
 import { errorMessage } from "../../../lib/errors";
-import { localMediaUri, signedMediaUrl } from "../media";
+import { cachedMediaUri, cancelDownload, downloadProgress, localMediaUri, signedMediaUrl, subscribeDownloads } from "../media";
+import { useAutoDownloadMedia } from "../../library/prefs";
 import { segments } from "../format";
 import type { ChatContent, MediaRef } from "../api";
 
@@ -26,8 +27,9 @@ function useMediaUri(media: MediaRef | undefined, eager: boolean): { uri: string
       const next = await signedMediaUrl(media);
       setUri(next);
       return next;
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      // Cancelled by the member: back to "tap to download", not "Not available".
+      if ((error as { code?: string })?.code !== "cancelled") setFailed(true);
       return null;
     }
   };
@@ -62,20 +64,54 @@ export function openLink(router: ReturnType<typeof useRouter>, url: string): voi
 }
 
 export function ImagePart({ media, onOpen }: { media: MediaRef; onOpen: (uri: string) => void }) {
-  const { uri, failed } = useMediaUri(media, true);
+  // "Download media on mobile data: Wi-Fi only" — on mobile data a photo waits for a tap (unless it's already on the phone).
+  const auto = useAutoDownloadMedia() || Boolean(cachedMediaUri(media));
+  const [asked, setAsked] = useState(false);
+  const { uri, failed, load } = useMediaUri(media, auto || asked);
   const ratio = media.w && media.h ? Math.max(0.5, Math.min(1.8, media.w / media.h)) : 1;
+  const waiting = !uri && !failed && !auto && !asked;
   return (
-    <Pressable onPress={() => uri && onOpen(uri)} accessibilityRole="imagebutton" accessibilityLabel="Photo. Tap to view" style={[styles.media, { aspectRatio: ratio }]}>
+    <Pressable
+      onPress={() => { if (uri) onOpen(uri); else if (waiting) { setAsked(true); void load(); } }}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={waiting ? `Photo${media.size ? `, ${formatSize(media.size)}` : ""}. Tap to download` : "Photo. Tap to view"}
+      style={[styles.media, { aspectRatio: ratio }]}
+    >
       {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
-      {!uri && !failed ? <ActivityIndicator color={colors.white} /> : null}
+      {waiting ? (
+        <View style={styles.downloadHint}>
+          <Ionicons name="download-outline" size={26} color={colors.white} />
+          {media.size ? <AppText variant="caption" tone="inverse">{formatSize(media.size)}</AppText> : null}
+        </View>
+      ) : null}
+      {!uri && !failed && !waiting ? <ActivityIndicator color={colors.white} /> : null}
       {failed ? <MediaFailed /> : null}
     </Pressable>
+  );
+}
+
+
+/** Live download progress (0–1) for an attachment, or null when it isn't downloading. */
+function useDownload(key: string): number | null {
+  return useSyncExternalStore(subscribeDownloads, () => downloadProgress(key));
+}
+
+/** "Downloading 42%" with a cancel button, over a photo/video or inside a document row. */
+function DownloadBadge({ mediaKey, progress, dark = true }: { mediaKey: string; progress: number; dark?: boolean }) {
+  return (
+    <View style={[styles.downloadBadge, !dark && styles.downloadBadgeLight]}>
+      <AppText variant="caption" tone={dark ? "inverse" : "default"} style={styles.bold}>{Math.round(progress * 100)}%</AppText>
+      <Pressable onPress={() => cancelDownload(mediaKey)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel download" style={styles.downloadCancel}>
+        <Ionicons name="close" size={16} color={dark ? colors.white : colors.navy} />
+      </Pressable>
+    </View>
   );
 }
 
 export function VideoPart({ media, onOpen }: { media: MediaRef; onOpen: (uri: string) => void }) {
   const { failed, load } = useMediaUri(media, false);
   const [busy, setBusy] = useState(false);
+  const progress = useDownload(media.key);
   const ratio = media.w && media.h ? Math.max(0.5, Math.min(1.8, media.w / media.h)) : 16 / 9;
   return (
     <Pressable
@@ -83,7 +119,7 @@ export function VideoPart({ media, onOpen }: { media: MediaRef; onOpen: (uri: st
       accessibilityRole="button" accessibilityLabel={`Video${media.duration ? `, ${Math.round(media.duration)} seconds` : ""}. Tap to play`}
       style={[styles.media, styles.video, { aspectRatio: ratio }]}
     >
-      {busy ? <ActivityIndicator color={colors.white} /> : failed ? <MediaFailed /> : <Ionicons name="play-circle" size={52} color={colors.white} />}
+      {busy && progress !== null ? <DownloadBadge mediaKey={media.key} progress={progress} /> : busy ? <ActivityIndicator color={colors.white} /> : failed ? <MediaFailed /> : <Ionicons name="play-circle" size={52} color={colors.white} />}
       {media.duration ? <AppText variant="caption" tone="inverse" style={styles.duration}>{formatDuration(media.duration)}</AppText> : null}
     </Pressable>
   );
@@ -168,6 +204,7 @@ export function VoicePart({ media, own }: { media: MediaRef; own: boolean }) {
 
 export function DocumentPart({ media, own }: { media: MediaRef; own: boolean }) {
   const [busy, setBusy] = useState(false);
+  const progress = useDownload(media.key);
   const open = async () => {
     setBusy(true);
     try {
@@ -175,7 +212,7 @@ export function DocumentPart({ media, own }: { media: MediaRef; own: boolean }) 
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: media.mime, dialogTitle: media.name ?? "Open document" });
       else await Linking.openURL(uri);
     } catch (error) {
-      showToast(errorMessage(error));
+      if ((error as { code?: string })?.code !== "cancelled") showToast(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -185,6 +222,7 @@ export function DocumentPart({ media, own }: { media: MediaRef; own: boolean }) 
       <View style={styles.docIcon}>{busy ? <ActivityIndicator color={colors.royalSteel} /> : <Ionicons name="document-text" size={24} color={colors.royalSteel} />}</View>
       <View style={styles.flex}>
         <AppText variant="small" tone={own ? "inverse" : "default"} numberOfLines={2} style={styles.bold}>{media.name ?? "Document"}</AppText>
+        {busy && progress !== null ? <DownloadBadge mediaKey={media.key} progress={progress} dark={own} /> : null}
         <AppText variant="caption" tone={own ? "inverseMuted" : "muted"}>{formatSize(media.size)}{media.mime ? ` · ${(media.name?.split(".").pop() ?? "").toUpperCase()}` : ""}</AppText>
       </View>
     </Pressable>
@@ -303,6 +341,10 @@ function ViewerVideo({ uri }: { uri: string }) {
 }
 
 const styles = StyleSheet.create({
+  downloadHint: { alignItems: "center", gap: 4 },
+  downloadBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 12, paddingRight: 4, minHeight: 36, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.55)", alignSelf: "center" },
+  downloadBadgeLight: { backgroundColor: "rgba(255,255,255,0.7)", alignSelf: "flex-start", marginTop: 4 },
+  downloadCancel: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   everyone: { fontWeight: "700", color: colors.cobalt },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },

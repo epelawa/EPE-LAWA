@@ -110,6 +110,7 @@ export default function HomeScreen() {
   const people = useQuery({ queryKey: ["home", "people"], queryFn: () => fetchHomePeople() });
 
   const onRefresh = useCallback(async () => {
+    haptic.select();
     setRefreshing(true);
     try {
       await Promise.all([...HOME_SECTIONS.map((section) => client.refetchQueries({ queryKey: ["home", section] })), client.refetchQueries({ queryKey: WEATHER_QUERY_KEY }), inbox.refetch()]);

@@ -3,11 +3,12 @@ import { useGestures } from "../src/features/gestures/store";
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useRouter, type Href } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, gradients, radius, spacing } from "../src/theme";
 import { AppText } from "../src/components/ui/text";
+import { Group, Row, toggleColors } from "../src/components/ui/settings-rows";
 import { Avatar } from "../src/components/ui/avatar";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
@@ -31,8 +32,12 @@ import { lastGoogleFailure } from "../src/features/auth/google";
 import { openShare } from "../src/components/ui/share-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePrefs } from "../src/features/library/prefs";
+import { useFavourites } from "../src/features/library/favourites";
 import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
-import { clearOfflineData, offlineCacheBytes } from "../src/lib/offline-cache";
+import { clearOfflineData } from "../src/lib/offline-cache";
+import { clearCachedFiles } from "../src/lib/cache-manager";
+import { AppLockRows, ChatBackupGroup, DownloadDataRow, StorageRows, UpdateNoticesRow } from "../src/features/settings/sections";
+import { t, type TextKey } from "../src/lib/i18n";
 import { useAdminMode } from "../src/features/admin/mode";
 import { currentAppBuild, currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
 import { useTour } from "../src/features/tour/store";
@@ -42,50 +47,6 @@ import { saveThemeMode, theme, THEME_MODES, themeWouldChange, type ThemeMode } f
 
 const PACKAGE = "com.epelawa.mobile";
 const PLAY_STORE = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
-
-type IconName = keyof typeof Ionicons.glyphMap;
-
-function Row({ icon, label, note, onPress, right, tone = "default" }: { icon: IconName; label: string; note?: string; onPress?: () => void; right?: ReactNode; tone?: "default" | "danger" }) {
-  const danger = tone === "danger";
-  return (
-    <Pressable
-      onPress={
-        onPress
-          ? () => {
-              haptic.select();
-              onPress();
-            }
-          : undefined
-      }
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={note ? `${label}. ${note}` : label}
-      style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
-    >
-      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
-        <Ionicons name={icon} size={18} color={danger ? colors.danger : colors.royalSteel} />
-      </View>
-      <View style={styles.flex}>
-        <AppText variant="body" tone={danger ? "danger" : undefined}>
-          {label}
-        </AppText>
-        {note ? <AppText variant="caption">{note}</AppText> : null}
-      </View>
-      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={colors.silver} /> : null)}
-    </Pressable>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <AppText variant="label" tone="accent" style={styles.groupLabel}>
-        {label}
-      </AppText>
-      <View style={styles.group}>{children}</View>
-    </>
-  );
-}
 
 function Stat({ value, label, onPress }: { value: number | string; label: string; onPress?: () => void }) {
   return (
@@ -100,7 +61,6 @@ function Stat({ value, label, onPress }: { value: number | string; label: string
   );
 }
 
-const toggleColors = { trackColor: { true: colors.cobalt, false: colors.hairline }, thumbColor: colors.white } as const;
 
 /**
  * Profile hub: who you are, your saved stories and reading history, reader
@@ -109,11 +69,28 @@ const toggleColors = { trackColor: { true: colors.cobalt, false: colors.hairline
  * card instead of a profile and still keep their on-phone library.
  */
 export default function AccountScreen() {
-  return <AccountView />;
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  return <AccountView section={SETTINGS_SECTIONS.find((s) => s.id === section)?.id ?? null} />;
 }
 
-/** Profile and settings; also the "Me" section of the bottom bar (`asTab`: no back arrow, clears the dock). */
-export function AccountView({ asTab = false }: { asTab?: boolean }) {
+/** Compact Settings: the hub lists these sub-pages (`/account?section=…`). */
+type SectionId = "account" | "privacy" | "notifications" | "appearance" | "storage" | "about";
+const SETTINGS_SECTIONS: { id: SectionId; icon: keyof typeof Ionicons.glyphMap; title: TextKey; note: TextKey; member?: boolean }[] = [
+  { id: "account", icon: "person-outline", title: "settings.account", note: "settings.account.note" },
+  { id: "privacy", icon: "shield-checkmark-outline", title: "settings.privacy", note: "settings.privacy.note" },
+  { id: "notifications", icon: "notifications-outline", title: "settings.notifications", note: "settings.notifications.note" },
+  { id: "appearance", icon: "color-palette-outline", title: "settings.appearance", note: "settings.appearance.note" },
+  { id: "storage", icon: "server-outline", title: "settings.storage", note: "settings.storage.note" },
+  { id: "about", icon: "information-circle-outline", title: "settings.about", note: "settings.about.note" },
+];
+
+/**
+ * Profile and settings; also the "Me" section of the bottom bar (`asTab`: no back arrow, clears the dock).
+ * Without `section` it is the hub (profile card, admin, the six settings pages, sign out); with one it is that sub-page.
+ */
+export function AccountView({ asTab = false, section = null }: { asTab?: boolean; section?: SectionId | null }) {
+  const hub = section === null;
+  const show = (id: SectionId) => section === id;
   const tabPadding = useTabContentPadding();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -134,6 +111,8 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
   const unread = useUnreadCount();
   const adminUnread = useUnreadAdminCount(adminAccess === "yes");
   const library = useLibrary();
+  const favourites = useFavourites((s) => s.items.length);
+  useEffect(() => { void useFavourites.getState().load(); }, []);
   const [testNote, setTestNote] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const dataSaver = usePrefs((s) => s.dataSaver);
@@ -146,19 +125,21 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
   const swipeHaptics = useGestures((g) => g.haptics);
   const setGesture = useGestures((g) => g.set);
   const [readingDays, setReadingDays] = useState<string[]>([]);
-  const [cacheBytes, setCacheBytes] = useState(0);
   useEffect(() => {
     void loadReadingDays().then(setReadingDays);
-    setCacheBytes(offlineCacheBytes());
   }, []);
   const readStreak = streak(readingDays);
   const weekDays = daysThisWeek(readingDays);
-  const freeSpace = async () => {
-    const ok = await confirmDialog({ title: "Clear offline copies?", message: "Stories and pictures kept for offline reading are removed and download again when needed. Saved stories, history and settings stay.", confirmLabel: "Clear", icon: "trash-outline" });
-    if (!ok) return;
+  // Clear cache: offline copies, pictures and downloaded chat files. The sign-in, unsent messages
+  // (outbox), the sealed chats and saved stories are never touched.
+  const freeSpace = async (): Promise<boolean> => {
+    const ok = await confirmDialog({ title: "Clear cache?", message: "Offline copies of news and businesses, pictures and downloaded chat files are removed and download again when needed. You stay signed in, unsent messages stay, and your chats, saved stories and settings are kept.", confirmLabel: "Clear cache", icon: "trash-outline" });
+    if (!ok) return false;
     await clearOfflineData(queryClient);
-    setCacheBytes(0);
-    showToast("Offline copies cleared", { icon: "checkmark-circle-outline" });
+    await clearCachedFiles();
+    haptic.success();
+    showToast("Cache cleared", { icon: "checkmark-circle-outline" });
+    return true;
   };
 
   useEffect(() => {
@@ -287,8 +268,9 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title={asTab ? "Me" : "Account"} back={!asTab} />
+      <DetailHeader title={section ? t(SETTINGS_SECTIONS.find((s) => s.id === section)?.title ?? "settings.title") : asTab ? "Me" : "Account"} back={!hub || !asTab} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT, paddingBottom: asTab ? tabPadding : insets.bottom + spacing.xxl }}>
+        {hub ? (
         <View style={styles.pad}>
           {session ? (
             <LinearGradient colors={[...gradients.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
@@ -341,8 +323,9 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
             </View>
           )}
         </View>
+        ) : null}
 
-        {session && adminAccess === "yes" ? (
+        {hub && session && adminAccess === "yes" ? (
           <Group label="Admin">
             <Row icon="shield-checkmark-outline" label="Switch to admin" note="Live studio, moderation, support and more" right={adminUnread > 0 ? <CountBadge count={adminUnread} /> : undefined} onPress={() => router.push("/admin")} />
             <Row
@@ -354,7 +337,15 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           </Group>
         ) : null}
 
-        {session ? (
+        {hub ? (
+          <Group label={t("settings.title")}>
+            {SETTINGS_SECTIONS.map((item) => (
+              <Row key={item.id} icon={item.icon} label={t(item.title)} note={t(item.note)} onPress={() => router.push({ pathname: "/account", params: { section: item.id } } as Href)} />
+            ))}
+          </Group>
+        ) : null}
+
+        {show("account") && session ? (
           <Group label="Village Square">
             {profile?.handle ? <Row icon="person-circle-outline" label="Your public profile" note="What other members see, followers and who can message you" onPress={() => router.push(`/member/${profile.handle}` as Href)} /> : null}
             <Row icon="chatbubbles-outline" label="Chats" note="Your chats and groups in the Village Square" onPress={() => router.navigate("/(tabs)/square" as Href)} />
@@ -365,6 +356,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           </Group>
         ) : null}
 
+        {show("appearance") ? (
         <Group label="Appearance">
           <View style={styles.textSize}>
             <View style={styles.textSizeHead}>
@@ -439,17 +431,29 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
             right={<Switch value={brandedScreenshots} onValueChange={(v) => { haptic.select(); setBrandedScreenshots(v); }} {...toggleColors} accessibilityLabel="Branded screenshots" />}
           />
         </Group>
+        ) : null}
 
+        {show("account") ? (
         <Group label="Your library">
           <Row icon="bookmark-outline" label="Saved stories" note={library.saved.length ? `${library.saved.length} saved on this phone` : "Tap the bookmark on any story"} onPress={() => router.push("/saved")} />
           <Row icon="time-outline" label="Reading history" note={library.recent.length ? `${library.recent.length} recent stories` : "Stories you open appear here"} onPress={() => router.push({ pathname: "/saved", params: { tab: "recent" } })} />
+          <Row icon="heart-outline" label="Favourite businesses" note={favourites ? `${favourites} saved on this phone · open offline` : "Tap the heart on any business"} onPress={() => router.push("/favourites" as Href)} />
           <Row
             icon="flame-outline"
             label={readStreak > 1 ? `${readStreak}-day reading streak` : readStreak === 1 ? "You read today" : "Start a reading streak"}
             note={weekDays ? `Read on ${weekDays} of the last 7 days · kept only on this phone` : "Open a story a day to build your streak"}
           />
         </Group>
+        ) : null}
 
+        {show("account") && session ? (
+          <Group label="Your data">
+            <DownloadDataRow />
+            <Row icon="trash-outline" label="Delete account" note="Permanently remove your account — see exactly what goes first" tone="danger" onPress={() => router.push("/security/delete-account")} />
+          </Group>
+        ) : null}
+
+        {show("appearance") ? (
         <Group label="Navigation and gestures">
           <Row icon="apps-outline" label="Customize the bottom bar" note="Choose which sections sit in the bar and which go in More" onPress={() => router.push("/settings-navigation" as Href)} />
           <Row
@@ -472,7 +476,9 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           />
           <Row icon="hand-left-outline" label="Take the app tour" note="Short tips that point out each part of the app" onPress={takeTour} />
         </Group>
+        ) : null}
 
+        {show("storage") ? (
         <Group label="Data and storage">
           <Row
             icon="cellular-outline"
@@ -482,14 +488,13 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           />
           <Row icon="stats-chart-outline" label="Data usage" note="News, live video, radio and downloads — by day and month" onPress={() => router.push("/data-usage")} />
           <Row icon="download-outline" label="Past shows" note="Downloaded recordings play offline" onPress={() => router.push("/past-shows")} />
-          <Row
-            icon="folder-open-outline"
-            label="Offline copies"
-            note={cacheBytes ? `${(cacheBytes / 1_048_576).toFixed(1)} MB of stories for offline reading · tap to clear` : "Stories you open are kept for offline reading"}
-            onPress={() => void freeSpace()}
-          />
+          <StorageRows onClear={freeSpace} />
         </Group>
+        ) : null}
 
+        {show("storage") ? <ChatBackupGroup /> : null}
+
+        {show("notifications") ? (
         <Group label="Notifications">
           <Row
             icon="notifications-outline"
@@ -512,21 +517,31 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
               right={<Switch value={notifications.enabled && notifications.topics.radio} disabled={!notifications.enabled} onValueChange={(v) => void setTopic("radio", v)} {...toggleColors} accessibilityLabel="Radio reminders" />}
             />
           </View>
+          {session ? <Row icon="chatbubbles-outline" label="Chats, replies and reviews" note="Messages, @mentions, followers and review decisions — in the app and as alerts" onPress={() => router.push({ pathname: "/notifications", params: { tab: "settings" } } as Href)} /> : null}
+          <UpdateNoticesRow />
           <Row icon="flask-outline" label="Send a test alert" note={testNote ?? "Check that this phone shows EPE LAWA alerts"} onPress={() => void testAlert()} />
           <Row icon="settings-outline" label="Phone notification settings" onPress={() => void Linking.openSettings()} />
         </Group>
+        ) : null}
 
-        {session ? (
+        {show("privacy") ? (
+          <Group label="App lock">
+            <AppLockRows />
+          </Group>
+        ) : null}
+
+        {show("privacy") && session ? (
           <Group label="Security">
             <Row icon="key-outline" label="Change password" note="Signs out your other devices" onPress={() => router.push("/security/change-password")} />
             <Row icon="finger-print-outline" label="Forget saved sign-in" note="Stop filling in your email and password on this phone" onPress={() => void confirmForgetLogin()} />
             <Row icon="ban-outline" label="Blocked members" note="People you blocked in the Village Square" onPress={() => router.push("/security/blocked-members")} />
             <Row icon="phone-portrait-outline" label="Active devices" note="Phones signed in to your account — sign one out remotely" onPress={() => router.push("/security/devices" as Href)} />
+            <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats — by another phone or an email code" onPress={() => router.push("/chat-devices" as Href)} />
             <Row icon="log-out-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
-            <Row icon="trash-outline" label="Delete account" note="Permanently remove your account" tone="danger" onPress={() => router.push("/security/delete-account")} />
           </Group>
         ) : null}
 
+        {show("about") ? (
         <Group label="EPE LAWA">
           <Row icon="medkit-outline" label="Emergency help" note="Call 112 or 767, send your location, find the nearest hospital" onPress={() => router.push("/emergency")} />
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
@@ -542,19 +557,22 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           <Row icon="document-text-outline" label="Terms of use" onPress={() => router.push("/legal/terms")} />
           <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push("/legal/privacy")} />
         </Group>
+        ) : null}
 
-        {session ? (
+        {hub && session ? (
           <View style={styles.pad}>
             <Button label="Sign out" icon="log-out-outline" variant="secondary" onPress={confirmSignOut} fullWidth />
           </View>
         ) : null}
 
         {/* Long press: this build's signing fingerprint, for setting up Google sign-in. */}
+        {hub || show("about") ? (
         <Pressable onLongPress={() => void showSignature()} accessibilityHint="Long press to show this app's signing fingerprint">
           <AppText variant="caption" style={styles.version}>
             EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
           </AppText>
         </Pressable>
+        ) : null}
       </ScrollView>
     </View>
   );

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Highlight } from "../ui/highlight";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -94,7 +95,7 @@ export function StoryTile({ story, width }: { story: StoryLike; width?: number }
 }
 
 /** Compact list row: text left, square thumbnail right. */
-export function StoryRow({ story, rank }: { story: StoryLike; rank?: number }) {
+export function StoryRow({ story, rank, highlight }: { story: StoryLike; rank?: number; highlight?: string }) {
   return (
     <Pressable
       onPress={() => openStory(story.slug)}
@@ -120,7 +121,7 @@ export function StoryRow({ story, rank }: { story: StoryLike; rank?: number }) {
           </View>
         ) : null}
         <AppText variant="subtitle" numberOfLines={3}>
-          {story.title}
+          {highlight ? <Highlight text={story.title} query={highlight} /> : story.title}
         </AppText>
         <View style={styles.rowMeta}>
           <Meta story={story} />

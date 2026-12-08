@@ -34,6 +34,7 @@ import { relativeTime } from "../../src/lib/dates";
 import { haptic } from "../../src/lib/haptics";
 import { siteLink } from "../../src/lib/config";
 import * as Clipboard from "expo-clipboard";
+import { ENTER_EASING, ENTER_MS } from "../../src/lib/motion";
 
 /**
  * Map AI — a conversational guide to Epe. Location is permission-first: the
@@ -443,7 +444,7 @@ export default function MapAiScreen() {
 
   const snapTo = useCallback((target: number) => {
     setRestingHeight(target);
-    Animated.spring(sheetHeight, { toValue: target, useNativeDriver: false, damping: 22, stiffness: 220, mass: 0.8 }).start();
+    Animated.timing(sheetHeight, { toValue: target, useNativeDriver: false, duration: ENTER_MS, easing: ENTER_EASING }).start();
   }, [sheetHeight]);
   // First question: give the answer room. Keyboard / rotation: stay inside the screen.
   useEffect(() => { if (restingHeight > snaps.max) snapTo(snaps.max); }, [snaps.max, restingHeight, snapTo]);

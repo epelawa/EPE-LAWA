@@ -29,6 +29,7 @@ import { colors } from "../../theme";
 import { siteRequest } from "../../lib/http";
 import { run, supabase } from "../../lib/supabase";
 import { toAppError } from "../../lib/errors";
+import { chatOfPush, dismissChatAlerts, isForOpenChat } from "../chat/active-chat";
 
 export type PushTopics = { news: boolean; radio: boolean };
 /**
@@ -54,12 +55,20 @@ const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
 
 /** Foreground presentation: pushes stay visible while the app is open. */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  // A chat's own alerts stay quiet while that chat is open on screen; everything else shows.
+  handleNotification: async (notification) => {
+    const data = notification.request.content.data as Record<string, unknown> | undefined;
+    const quiet = isForOpenChat(data);
+    // Grouped by chat: this alert replaces the chat's earlier ones in the shade.
+    const chat = chatOfPush(data);
+    if (chat && !quiet) void dismissChatAlerts(chat, notification.request.identifier);
+    return {
+      shouldShowBanner: !quiet,
+      shouldShowList: !quiet,
+      shouldPlaySound: !quiet,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 /** Channel id used by expo-audio's media controls service (AudioControlsService.CHANNEL_ID). */

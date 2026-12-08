@@ -4,7 +4,8 @@
  * sealed on the phone with a fresh AES-256-GCM key before upload; the key
  * travels only inside the Signal envelope, so storage holds ciphertext.
  */
-import { Directory, File, Paths } from "expo-file-system";
+import { touchCachedFile } from "../../lib/cache-manager";
+import { Directory, DownloadTask, File, Paths } from "expo-file-system";
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync, getRandomBytes } from "expo-crypto";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { supabase } from "../../lib/supabase";
@@ -117,13 +118,79 @@ export function serverMedia(media: MediaRef, e2ee: boolean): MediaRef {
 
 const pending = new Map<string, Promise<string>>();
 
+/** Download progress (0–1) per attachment key while it downloads, and a way to cancel it. */
+const downloads = new Map<string, { progress: number; task: DownloadTask }>();
+const downloadListeners = new Set<() => void>();
+function notifyDownloads(): void {
+  for (const listener of downloadListeners) listener();
+}
+export function subscribeDownloads(listener: () => void): () => void {
+  downloadListeners.add(listener);
+  return () => { downloadListeners.delete(listener); };
+}
+export function downloadProgress(key: string): number | null {
+  return downloads.get(key)?.progress ?? null;
+}
+/** Stops a download in progress (the half-downloaded file is removed). */
+export function cancelDownload(key: string): void {
+  downloads.get(key)?.task.cancel();
+}
+
+async function downloadWithProgress(key: string, url: string, target: File): Promise<File> {
+  const task = new DownloadTask(url, target, {
+    onProgress: ({ bytesWritten, totalBytes }) => {
+      const entry = downloads.get(key);
+      if (!entry || totalBytes <= 0) return;
+      entry.progress = Math.min(1, bytesWritten / totalBytes);
+      notifyDownloads();
+    },
+  });
+  downloads.set(key, { progress: 0, task });
+  notifyDownloads();
+  try {
+    const file = await task.downloadAsync();
+    if (!file) throw new AppError("unknown", "chat_media", { serverMessage: "Download cancelled." });
+    return file;
+  } catch (error) {
+    try { if (target.exists) target.delete(); } catch { /* already gone */ }
+    if (error instanceof AppError) throw error;
+    if (task.state === "cancelled") throw new AppError("unknown", "chat_media", { code: "cancelled", serverMessage: "Download cancelled." });
+    throw error;
+  } finally {
+    downloads.delete(key);
+    notifyDownloads();
+  }
+}
+
+function localTarget(media: MediaRef): File {
+  const object = media.key.replace(/^chat\//, "");
+  const base = object.split("/").pop() ?? "file";
+  const plainName = `${base.replace(/\.[a-z0-9]+$/i, "")}.${extensionFor(media.mime, media.name)}`;
+  return new File(dir("chat-media"), plainName);
+}
+
+/** The attachment's file on this phone if it was downloaded before (no network), else null. */
+export function cachedMediaUri(media: MediaRef): string | null {
+  try {
+    const target = localTarget(media);
+    if (!target.exists || (target.size ?? 0) <= 0) return null;
+    touchCachedFile(target.name);
+    return target.uri;
+  } catch {
+    return null;
+  }
+}
+
 /** A local file:// URI for an attachment, downloaded (and decrypted) once and cached. */
 export function localMediaUri(media: MediaRef): Promise<string> {
   const object = media.key.replace(/^chat\//, "");
   const base = object.split("/").pop() ?? "file";
   const plainName = `${base.replace(/\.[a-z0-9]+$/i, "")}.${extensionFor(media.mime, media.name)}`;
   const target = new File(dir("chat-media"), plainName);
-  if (target.exists && (target.size ?? 0) > 0) return Promise.resolve(target.uri);
+  if (target.exists && (target.size ?? 0) > 0) {
+    touchCachedFile(target.name);
+    return Promise.resolve(target.uri);
+  }
   const running = pending.get(media.key);
   if (running) return running;
   const job = (async () => {
@@ -131,13 +198,13 @@ export function localMediaUri(media: MediaRef): Promise<string> {
     if (error || !data?.signedUrl) throw new AppError("not_found", "chat_media", { serverMessage: "This file is no longer available." });
     if (!media.k) {
       if (target.exists) target.delete();
-      const file = await File.downloadFileAsync(data.signedUrl, target);
+      const file = await downloadWithProgress(media.key, data.signedUrl, target);
       return file.uri;
     }
     const sealedFile = new File(dir("chat-down"), base);
     if (sealedFile.exists) sealedFile.delete();
     try {
-      await File.downloadFileAsync(data.signedUrl, sealedFile);
+      await downloadWithProgress(media.key, data.signedUrl, sealedFile);
       const key = await AESEncryptionKey.import(media.k, "base64");
       const plain = await aesDecryptAsync(AESSealedData.fromCombined(await sealedFile.bytes()), key, { output: "bytes" });
       if (target.exists) target.delete();

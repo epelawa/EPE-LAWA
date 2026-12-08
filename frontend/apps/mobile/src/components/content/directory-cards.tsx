@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { Highlight } from "../ui/highlight";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
@@ -13,7 +14,7 @@ function Verified() {
   return <Ionicons name="checkmark-circle" size={15} color={colors.cobalt} accessibilityLabel="Verified" />;
 }
 
-export function BusinessRow({ business }: { business: BusinessLike }) {
+export function BusinessRow({ business, highlight }: { business: BusinessLike; highlight?: string }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/business/[slug]", params: { slug: business.slug } })}
@@ -25,7 +26,7 @@ export function BusinessRow({ business }: { business: BusinessLike }) {
       <View style={styles.copy}>
         <View style={styles.titleLine}>
           <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>
-            {business.name}
+            {highlight ? <Highlight text={business.name} query={highlight} /> : business.name}
           </AppText>
           {business.is_verified ? <Verified /> : null}
         </View>

@@ -1,6 +1,6 @@
 /**
  * Branded bottom sheet: a frosted-glass backdrop (expo-blur) with a soft navy
- * tint, a sheet that springs up from the bottom with One UI / iOS style
+ * tint, a sheet that fades and slides up from the bottom with One UI / iOS style
  * 28 dp corners, a grab handle, and a swipe-down / tap-outside to dismiss.
  * Every picker in the app (search filters, share targets, map areas, reports)
  * uses it, so they all look and move the same way. The status bar stays
@@ -8,11 +8,13 @@
  */
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Keyboard, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../../theme";
 import { AppText } from "./text";
+import { animateIn, animateOut, EXIT_MS } from "../../lib/motion";
+import { useCloseWithOverlays } from "../../lib/overlays";
 
 export function Sheet({
   visible,
@@ -34,14 +36,17 @@ export function Sheet({
   const [keyboard, setKeyboard] = useState(0);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // Closed together with every other popup (for example when sign-in finishes).
+  useCloseWithOverlays(visible, onClose);
 
   useEffect(() => {
     if (visible) {
       setMounted(true);
       drag.setValue(0);
-      Animated.spring(progress, { toValue: 1, damping: 22, stiffness: 220, mass: 0.9, useNativeDriver: true }).start();
+      // Smooth, eased slide with a fade: no bounce or overshoot.
+      animateIn(progress).start();
     } else if (mounted) {
-      Animated.timing(progress, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setMounted(false));
+      animateOut(progress).start(() => setMounted(false));
     }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -65,7 +70,7 @@ export function Sheet({
       onPanResponderMove: (_, gesture) => drag.setValue(Math.max(0, gesture.dy)),
       onPanResponderRelease: (_, gesture) => {
         if (gesture.dy > 90 || gesture.vy > 1.1) closeRef.current();
-        else Animated.spring(drag, { toValue: 0, damping: 18, stiffness: 240, useNativeDriver: true }).start();
+        else Animated.timing(drag, { toValue: 0, duration: EXIT_MS, useNativeDriver: true }).start();
       },
     }),
   ).current;

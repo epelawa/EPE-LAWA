@@ -21,6 +21,9 @@ import { errorMessage } from "../src/lib/errors";
 import { relativeTime } from "../src/lib/dates";
 import { useAuth } from "../src/stores/auth";
 import { decideDevice, deviceStatus, myDevices, type MyDevice } from "../src/features/chat/crypto/e2ee";
+import { requestDeviceCode, verifyDeviceCode } from "../src/features/chat/device-code";
+import { CodeInput } from "../src/components/auth/code-input";
+import { haptic } from "../src/lib/haptics";
 
 export default function ChatDevicesScreen() {
   const insets = useSafeAreaInsets();
@@ -31,6 +34,47 @@ export default function ChatDevicesScreen() {
   const [busy, setBusy] = useState<number | null>(null);
   const refresh = () => { void status.refetch(); void devices.refetch(); };
   const me = status.data;
+  // Approve this phone with a code emailed to the account (no other phone needed).
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeBusy, setCodeBusy] = useState<"send" | "verify" | null>(null);
+  const [waitUntil, setWaitUntil] = useState(0);
+  const sendCode = async () => {
+    if (!me || codeBusy) return;
+    setCodeBusy("send");
+    setCodeError(null);
+    const result = await requestDeviceCode(me.deviceId);
+    setCodeBusy(null);
+    if (!result.ok) {
+      if (result.retryAfter) setWaitUntil(Date.now() + result.retryAfter * 1000);
+      setCodeError(result.message);
+      return;
+    }
+    if (result.approved) { refresh(); return; }
+    haptic.success();
+    setCodeSent(true);
+    setWaitUntil(Date.now() + 60_000);
+    showToast(result.message, { icon: "mail-outline" });
+  };
+  const checkCode = async (value: string) => {
+    if (!me || codeBusy || value.replace(/\D/g, "").length !== 6) return;
+    setCodeBusy("verify");
+    setCodeError(null);
+    const result = await verifyDeviceCode(me.deviceId, value);
+    setCodeBusy(null);
+    if (!result.ok) {
+      haptic.warning();
+      setCodeError(result.message);
+      setCode("");
+      return;
+    }
+    haptic.success();
+    showToast(result.message, { icon: "checkmark-circle" });
+    setCodeSent(false);
+    setCode("");
+    refresh();
+  };
 
   const decide = async (device: { device_id: number; name: string | null }, approve: boolean) => {
     const name = device.name ?? "New phone";
@@ -76,6 +120,31 @@ export default function ChatDevicesScreen() {
                 <AppText variant="small" style={styles.flex}>This phone is waiting for approval. Open Epe Lawa on a phone you already use, go to Me → Privacy → Chat devices, and approve it. Until then, encrypted chats can't be read here.</AppText>
               </View>
             ) : null}
+            {!me.approved ? (
+              <View style={styles.codeCard}>
+                <AppText variant="subtitle">No other phone with you?</AppText>
+                <AppText variant="small" tone="muted">
+                  {codeSent ? "Enter the 6-digit code we emailed you. It works for 10 minutes and only on this phone." : "Get a 6-digit code by email instead. Your other phones and your email are told when this phone is approved."}
+                </AppText>
+                {codeSent ? (
+                  <CodeInput value={code} onChange={(v) => { setCode(v); setCodeError(null); }} onComplete={(v) => void checkCode(v)} error={codeError} />
+                ) : codeError ? (
+                  <AppText variant="caption" tone="danger">{codeError}</AppText>
+                ) : null}
+                {codeSent ? (
+                  <Button label="Approve this phone" loading={codeBusy === "verify"} disabled={code.length !== 6} onPress={() => void checkCode(code)} fullWidth />
+                ) : null}
+                <Button
+                  label={codeSent ? "Send a new code" : "Email me a code"}
+                  variant={codeSent ? "ghost" : "secondary"}
+                  icon="mail-outline"
+                  loading={codeBusy === "send"}
+                  disabled={Date.now() < waitUntil && codeSent}
+                  onPress={() => void sendCode()}
+                  fullWidth
+                />
+              </View>
+            ) : null}
             {me.approved && me.pending.length ? (
               <View style={styles.card}>
                 <AppText variant="label" style={styles.subhead}>Waiting for your approval</AppText>
@@ -115,6 +184,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   notice: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
   note: { paddingHorizontal: spacing.xs },
+  codeCard: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../src/components/ui/route-error";

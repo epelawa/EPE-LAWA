@@ -83,14 +83,34 @@ async function flush(): Promise<void> {
   }
 }
 
+/**
+ * Strips anything personal before a report is kept or sent (the website scrubs
+ * again): email addresses, phone numbers, ids (uuids, long hex/base64 tokens,
+ * JWTs), link query strings and quoted text, which may be a message someone typed.
+ */
+export function scrubReportText(text: string | null, max = 2000): string | null {
+  if (text == null) return null;
+  return text
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[token]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[id]")
+    .replace(/(?:\+?234|\b0)[789][01]\d{8}\b/g, "[phone]")
+    .replace(/\+?\d[\d\s-]{9,}\d/g, "[number]")
+    .replace(/\b[A-Za-z0-9+/_-]{32,}={0,2}/g, "[key]")
+    .replace(/(https?:\/\/[^\s?#"']+)\?[^\s#"']*/g, "$1?[query]")
+    .replace(/"[^"\n]{24,}"/g, "\"[text]\"")
+    .slice(0, max);
+}
+
 /** Called once at startup: sends anything left from last time and starts listening. */
 export function startErrorReporting(): void {
   if (__DEV__) return;
   onErrorReported(({ where, message, stack }) => {
-    const key = `${where}|${message}`;
+    const clean = scrubReportText(message, 500) ?? "";
+    const key = `${where}|${clean}`;
     if (seen.has(key)) return;
     seen.add(key);
-    queue.push({ platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message, stack, screen, at: Date.now() });
+    queue.push({ platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message: clean, stack: scrubReportText(stack, 4000), screen: scrubReportText(screen, 120), at: Date.now() });
     queue = queue.slice(-MAX_KEPT);
     save();
     schedule();
