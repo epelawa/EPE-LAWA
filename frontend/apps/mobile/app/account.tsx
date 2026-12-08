@@ -31,6 +31,8 @@ import { usePrefs } from "../src/features/library/prefs";
 import { daysThisWeek, loadReadingDays, streak } from "../src/features/library/habits";
 import { clearOfflineData, offlineCacheBytes } from "../src/lib/offline-cache";
 import { useAdminMode } from "../src/features/admin/mode";
+import { currentAppBuild, currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
+import { useTour } from "../src/features/tour/store";
 import { useDataSaverEnabled } from "../src/features/data/saver";
 
 const PACKAGE = "com.epelawa.mobile";
@@ -210,6 +212,19 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
     void Linking.openURL(Platform.OS === "android" ? market : PLAY_STORE).catch(() => void openInApp(PLAY_STORE));
   };
 
+  const installedVersion = currentAppVersion() ?? APP_VERSION;
+  const takeTour = () => {
+    haptic.select();
+    router.navigate("/(tabs)/home" as Href);
+    // Give Home a moment to settle so the tips point at the right places.
+    setTimeout(() => useTour.getState().start("app", { force: true }), 500);
+  };
+  const checkUpdates = async () => {
+    const decision = await useAppUpdate.getState().check({ manual: true });
+    if (!decision) showToast("Could not check right now. Try again when you’re online.", { icon: "cloud-offline-outline" });
+    else if (decision.kind === "none") showToast(`You have the newest version (${installedVersion}).`, { icon: "checkmark-circle-outline" });
+  };
+
   const reportProblem = () => {
     const subject = encodeURIComponent(`EPE LAWA app feedback (v${APP_VERSION})`);
     const body = encodeURIComponent(`\n\n—\nApp version ${APP_VERSION} · ${Platform.OS} ${String(Platform.Version)}`);
@@ -351,6 +366,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
 
         <Group label="Navigation">
           <Row icon="apps-outline" label="Customize the bottom bar" note="Choose which sections sit in the bar and which go in More" onPress={() => router.push("/settings-navigation" as Href)} />
+          <Row icon="hand-left-outline" label="Take the app tour" note="Short tips that point out each part of the app" onPress={takeTour} />
         </Group>
 
         <Group label="Gestures">
@@ -432,6 +448,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
           <Row icon="medkit-outline" label="Emergency help" note="Call 112 or 767, send your location, find the nearest hospital" onPress={() => router.push("/emergency")} />
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
+          <Row icon="cloud-download-outline" label="Check for updates" note={`You have version ${installedVersion}`} onPress={() => void checkUpdates()} />
           <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
@@ -450,7 +467,7 @@ export function AccountView({ asTab = false }: { asTab?: boolean }) {
         ) : null}
 
         <AppText variant="caption" style={styles.version}>
-          EPE LAWA for Android · version {APP_VERSION}
+          EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
         </AppText>
       </ScrollView>
     </View>

@@ -115,7 +115,8 @@ test("Me > Settings > Navigation exists and resets to automatic", () => {
 
 test("the notification popup shows once per install, and only the member's own alerts count", () => {
   const prompt = read("src/components/ui/notification-prompt.tsx");
-  assert.match(prompt, /if \(!loaded \|\| asked \|\| enabled \|\| modalVisible\) return;/);
+  // Item 14: it also waits while a required update or the tour is showing (never stacked).
+  assert.match(prompt, /if \(!loaded \|\| asked \|\| enabled \|\| modalVisible \|\| otherOverlay\) return;/);
   assert.match(prompt, /Never miss what matters in Epe/);
   assert.match(prompt, /Not now/);
   assert.doesNotMatch(prompt, /snooze|SNOOZE|retry/i);

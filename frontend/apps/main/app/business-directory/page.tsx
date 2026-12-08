@@ -10,6 +10,8 @@ import { CloseIcon } from "../../components/business/business-icons";
 import { DirectoryFilterSheet, DirectorySortSelect } from "../../components/business/directory-controls";
 import { DIRECTORY_PAGE_SIZE, SUMMARY_COLUMNS, directoryHref, parseDirectoryQuery, searchTerm, type BusinessSummary, type DirectoryQuery } from "../../lib/business-directory";
 import { buildOrIlikeContains } from "../../lib/postgrest-search";
+import SponsorSlot, { AdvertiseCallout } from "../../components/sponsor-slot";
+import { DiscoverTabs, MapAiBanner } from "../../components/discover/discover-tabs";
 import styles from "./directory.module.css";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -104,6 +106,7 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
   return <div className={`${styles.page} page-full-bleed`}>
     <section className={styles.hero} aria-labelledby="directory-title">
       <div className={styles.container}>
+        <DiscoverTabs current="businesses" tone="dark" />
         <h1 id="directory-title">Discover Local Businesses</h1>
         <p className={styles.lede}>Find trusted services, businesses and organisations around Epe.</p>
         <form action="/business-directory" method="get" role="search" aria-label="Search published business listings" className={styles.search}>
@@ -131,6 +134,11 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
     </nav> : null}
 
     <div className={styles.container}>
+      {/* As in the app's Discover: Map AI first, then the sponsored carousel while nothing is filtered. */}
+      <div className={styles.discoverTop}>
+        <MapAiBanner />
+        {!filtered && query.page === 1 ? <Suspense fallback={<AdvertiseCallout />}><SponsorSlot /></Suspense> : null}
+      </div>
       {showFeatured && !data.failed ? <section className={styles.section} aria-labelledby="directory-featured">
         <div className={styles.sectionHead}>
           <h2 id="directory-featured">Featured businesses</h2>

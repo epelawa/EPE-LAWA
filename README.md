@@ -4,7 +4,7 @@
 
 ## Current release scope
 
-The current web release includes all eight client-approved web areas (sections 3.1–3.8): Trending News; Itan Ilu Mi / My Community History; Chat Forum / Digital Village Square; Map & Navigation; Epe Business Directory & Marketplace; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Cross-cutting requirements include member signup/verification/login/recovery, secure staff sessions/capabilities, admin analytics, news publishing, branded transactional email templates, audit, privacy, accessibility and full Playwright testing. Commerce/payments are out of scope by owner decision — advert placements are paid manually. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
+EPE LAWA has a website (`frontend/apps/main`, with the staff area under `/admin`) and an Android app (`frontend/apps/mobile`). Areas: News; Itan Ilu Mi / My Community History (staff-published); the Square — chats and groups that replaced the old forum, with end-to-end encrypted private chats; Map with Map AI; Epe Business Directory with paid listing plans; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Listing payments are manual (bank transfer, cash or POS recorded by staff) — there is no card checkout. The app is not yet on Google Play, and iOS comes last. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
 
 A route or database object existing does not prove a feature is complete or in current scope. Historical schema inventory is not a release claim.
 

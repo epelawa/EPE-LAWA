@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
 import { closestQuestion } from "../../lib/map-aliases";
 import { RotatingStatus } from "../../components/rotating-status";
 import { coarse, findArea, LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "../../lib/map-location";
+import { distanceText, durationText, googleDirectionsUrl, MAP_LAYER_NAMES, MAP_LAYERS, pinsFor, routeFor, withGoal, type MapLayer, type MapPoint, type RouteResult } from "../../lib/map-pins";
 import { DestinationCard } from "./destination-card";
+import type { LiveMapHandle, LivePosition } from "./live-map";
 import { LocationCard, type GpsState } from "./location-card";
 import styles from "./map-assistant.module.css";
+
+// Leaflet (~40 KB) loads only in the browser, after the chat is on screen.
+const LiveMap = dynamic(() => import("./live-map"), { ssr: false, loading: () => null });
 
 type CoordinateSource = "verified" | "openstreetmap";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
@@ -84,6 +90,10 @@ const HISTORY_KEY = "epelawa_map_history";
 const LOW_DATA_KEY = "epelawa_map_lowdata";
 const POPULAR_KEY = "epelawa_map_popular";
 const LOCATION_KEY = "epelawa_map_location";
+/** "1" when the visitor hid the live map; it stays hidden on their next visit. */
+const MAP_HIDDEN_KEY = "epelawa_map_hidden";
+/** Following ends by itself this close to the destination. */
+const ARRIVED_METERS = 60;
 /** Typed areas are kept until changed; a GPS fix is forgotten after a day. */
 const GPS_LOCATION_TTL = 24 * 60 * 60 * 1000;
 
@@ -332,8 +342,10 @@ function MicIcon() {
 }
 
 /** One place: name, pin status, optional map preview, and the three actions people use most. */
-function PlaceCard({ place, nearest, km, lowData, activeOrigin }: { place: Place; nearest?: boolean; km?: number | null; lowData: boolean; activeOrigin: DeviceOrigin | null }) {
+function PlaceCard({ place, nearest, km, lowData, activeOrigin, onShowOnMap }: { place: Place; nearest?: boolean; km?: number | null; lowData: boolean; activeOrigin: DeviceOrigin | null; onShowOnMap?: (place: Place) => void }) {
   const point = coordinate(place);
+  // With the live map open, a pinned place is shown there instead of a second (Google) map.
+  const onLiveMap = Boolean(onShowOnMap && point);
   // Google's embed weighs ~1 MB and sets cookies, so it loads only when asked for.
   const [showMap, setShowMap] = useState(false);
   return <div className={styles.place}>
@@ -348,7 +360,10 @@ function PlaceCard({ place, nearest, km, lowData, activeOrigin }: { place: Place
         </span> : null}
       </div>
     </div>
-    {lowData ? null : showMap ? <div className={styles.mapFrameWrap}>
+    {onLiveMap ? <button type="button" className={styles.mapLoad} onClick={() => onShowOnMap?.(place)}>
+      <Svg size={17}><path d="M12 21s7-6.6 7-12a7 7 0 1 0-14 0c0 5.4 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></Svg>
+      <span>Show on map</span><span className="sr-only"> ({place.name})</span>
+    </button> : lowData ? null : showMap ? <div className={styles.mapFrameWrap}>
       <iframe title={`Google Maps preview for ${place.name}`} src={googleEmbedHref(place)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
     </div> : <button type="button" className={styles.mapLoad} onClick={() => setShowMap(true)}>
       <Svg size={17}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" /></Svg>
@@ -393,6 +408,15 @@ export default function MapAssistant() {
   const [goalOpen, setGoalOpen] = useState(false);
   const setGoal = (next: DestinationContext | null) => { goalRef.current = next; setGoalState(next); };
   const [lowData, setLowData] = useState(false);
+  // The live map (same as the app's Map AI screen): style, route summary, hide, follow.
+  const [layer, setLayer] = useState<MapLayer>("light");
+  const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
+  const [mapHidden, setMapHidden] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [livePosition, setLivePosition] = useState<LivePosition | null>(null);
+  const watchRef = useRef<number | null>(null);
+  const mapHandle = useRef<LiveMapHandle | null>(null);
   const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -409,6 +433,7 @@ export default function MapAssistant() {
   useEffect(() => () => {
     try { voiceRef.current?.stop(); } catch {}
     abortRef.current?.abort();
+    if (watchRef.current !== null) navigator.geolocation?.clearWatch(watchRef.current);
   }, []);
 
   useEffect(() => {
@@ -421,6 +446,7 @@ export default function MapAssistant() {
     try { stored = window.localStorage.getItem(LOW_DATA_KEY); } catch {}
     if (stored === "1" || stored === "0") setLowData(stored === "1");
     else if (slowConnection()) { setLowData(true); setLowDataAuto(true); }
+    try { setMapHidden(window.localStorage.getItem(MAP_HIDDEN_KEY) === "1"); } catch {}
     // Follow the connection while the visitor has not chosen for themselves.
     const info = connection();
     const onChange = () => {
@@ -489,8 +515,60 @@ export default function MapAssistant() {
     setNotice("");
     setGoal(null);
     setGoalOpen(false);
+    stopFollowing();
     conversationId.current = `map-${Date.now()}`;
     inputRef.current?.focus();
+  }
+
+  /* ---------- live map ---------- */
+
+  function toggleMap() {
+    setMapHidden((hidden) => {
+      const next = !hidden;
+      try { window.localStorage.setItem(MAP_HIDDEN_KEY, next ? "1" : "0"); } catch {}
+      if (next) stopFollowing();
+      return next;
+    });
+  }
+
+  function nextLayer() {
+    const next = MAP_LAYERS[(MAP_LAYERS.indexOf(layer) + 1) % MAP_LAYERS.length]!;
+    setLayer(next);
+    setNotice(`Map style: ${MAP_LAYER_NAMES[next]}.`);
+  }
+
+  function stopFollowing() {
+    if (watchRef.current !== null) navigator.geolocation?.clearWatch(watchRef.current);
+    watchRef.current = null;
+    setFollowing(false);
+    setLivePosition(null);
+  }
+
+  /**
+   * Follow the way on the map: the blue dot moves with the visitor. The exact
+   * position is drawn on this page only; it is never sent anywhere or saved.
+   */
+  function startFollowing(to: MapPoint & { name: string }) {
+    if (!("geolocation" in navigator)) { setNotice("This browser cannot share your location, so the map cannot follow you."); return; }
+    stopFollowing();
+    setFollowing(true);
+    setNotice(`Following the way to ${to.name}. Your position stays on this page.`);
+    watchRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const here = { lat: position.coords.latitude, lng: position.coords.longitude };
+        const heading = typeof position.coords.heading === "number" && Number.isFinite(position.coords.heading) ? position.coords.heading : null;
+        setLivePosition({ ...here, heading });
+        if (distanceKm({ latitude: here.lat, longitude: here.lng }, { latitude: to.lat, longitude: to.lng }) * 1000 <= ARRIVED_METERS) {
+          stopFollowing();
+          setNotice(`You have arrived at ${to.name}.`);
+        }
+      },
+      (error) => {
+        stopFollowing();
+        setNotice(error.code === error.PERMISSION_DENIED ? "Location is off for this site, so the map cannot follow you. You can still use Directions." : "Your position could not be found just now. Try again in the open, or use Directions.");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 },
+    );
   }
 
   /** Remember the location, and answer the question that was waiting for it. */
@@ -566,6 +644,10 @@ export default function MapAssistant() {
     if (busy) return;
     setTurns(entry.turns.filter((turn) => !turn.typing));
     conversationId.current = entry.id;
+    // Like the app: a reopened conversation starts without a destination.
+    setGoal(null);
+    setGoalOpen(false);
+    stopFollowing();
     closeHistory();
     setError("");
     setNotice("");
@@ -798,8 +880,20 @@ export default function MapAssistant() {
     for (let at = index - 1; at >= 0; at -= 1) if (turns[at]?.role === "user") return turns[at]!.text;
     return "";
   };
+  // The newest answer drives the map: its places are pins and the route is drawn to the first one.
+  const rawPins = withGoal(pinsFor(lastAssistant >= 0 ? turns[lastAssistant] : null), goal);
+  const pinsKey = JSON.stringify(rawPins);
+  const pins = useMemo(() => rawPins, [pinsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const userPoint = useMemo<MapPoint | null>(() => (gpsOrigin ? { lat: gpsOrigin.latitude, lng: gpsOrigin.longitude } : null), [gpsOrigin?.latitude, gpsOrigin?.longitude]); // eslint-disable-line react-hooks/exhaustive-deps
+  const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint]);
+  const destinationPin = pins[0] ?? null;
+  const showMap = !lowData && !mapHidden && !mapFailed;
+  const showOnMap = showMap ? (place: Place) => {
+    if (typeof place.latitude !== "number" || typeof place.longitude !== "number") return;
+    mapHandle.current?.focus({ lat: place.latitude, lng: place.longitude });
+  } : undefined;
 
-  return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} aria-labelledby="map-assistant-title">
+  return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} data-map={showMap ? "true" : "false"} aria-labelledby="map-assistant-title">
     <header className={styles.topbar}>
       <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><PinPath /></Svg></span>Epe directions</p>
       <div className={styles.topbarActions}>
@@ -813,9 +907,14 @@ export default function MapAssistant() {
           <button type="button" role="menuitem" className={styles.menuItem} onClick={openHistory}>
             <Svg size={17}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg><span>History</span>
           </button>
+          {!lowData ? <button type="button" role="menuitemcheckbox" aria-checked={!mapHidden} className={styles.menuItem} onClick={() => { toggleMap(); setMenuOpen(false); }}>
+            <Svg size={17}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" /></Svg>
+            <span>Live map<small>{mapFailed ? "Could not load · check your connection" : mapHidden ? "Hidden · answers only" : "Shown · pins and the route"}</small></span>
+            <span className={styles.switch} data-on={!mapHidden && !mapFailed ? "true" : "false"} aria-hidden="true" />
+          </button> : null}
           <button type="button" role="menuitemcheckbox" aria-checked={lowData} className={styles.menuItem} onClick={toggleLowData}>
             <Svg size={17}><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8" /></Svg>
-            <span>Low-data mode<small>{lowData ? (lowDataAuto ? "On · your connection looks slow" : "On · text and links only") : "Off · map previews shown"}</small></span>
+            <span>Low-data mode<small>{lowData ? (lowDataAuto ? "On · your connection looks slow" : "On · text and links only, no live map") : "Off · live map and previews shown"}</small></span>
             <span className={styles.switch} data-on={lowData ? "true" : "false"} aria-hidden="true" />
           </button>
           <a role="menuitem" className={styles.menuItem} href="/map/contribute">
@@ -824,6 +923,53 @@ export default function MapAssistant() {
         </div> : null}
       </div>
     </header>
+
+    {showMap ? <div className={styles.mapPane}>
+      <LiveMap
+        pins={pins}
+        user={userPoint}
+        route={following ? null : route}
+        layer={layer}
+        live={livePosition}
+        follow={following}
+        handleRef={mapHandle}
+        onRoute={setRouteResult}
+        onPin={(name) => setNotice(name)}
+        onLayerFallback={(to) => setLayer(to)}
+        onFailed={() => { setMapFailed(true); setNotice("The map could not load, so answers show as text with Google Maps links."); }}
+      />
+      <div className={styles.mapControls}>
+        <button type="button" className={styles.mapButton} onClick={nextLayer} aria-label={`Map style: ${MAP_LAYER_NAMES[layer]}. Change`} title="Map style">
+          <Svg size={20}><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Svg>
+        </button>
+        {pins.length ? <button type="button" className={styles.mapButton} onClick={() => mapHandle.current?.fit()} aria-label="Show all places" title="Show all places">
+          <Svg size={20}><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></Svg>
+        </button> : null}
+        <button type="button" className={`${styles.mapButton} ${styles.mapLocate}`} data-on={userPoint ? "true" : "false"} disabled={originState === "prompting"}
+          onClick={() => { if (userPoint) mapHandle.current?.focus(userPoint, 15); else requestOrigin(); }}
+          aria-label={userPoint ? "Show my location" : "Use my location"} title={userPoint ? "Show my location" : "Use my location"}>
+          <Svg size={20}><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></Svg>
+        </button>
+        <button type="button" className={styles.mapButton} onClick={toggleMap} aria-label="Hide the map" title="Hide the map">
+          <Svg size={20}><path d="M6 6l12 12M18 6 6 18" /></Svg>
+        </button>
+      </div>
+      {destinationPin && (route || following) ? <div className={styles.routeCard} role="status">
+        <div className={styles.routeText}>
+          {following ? <><strong>Following the way</strong><span>to {destinationPin.name}</span></>
+            : routeResult?.ok && typeof routeResult.seconds === "number" ? <><strong>{durationText(routeResult.seconds)} · {distanceText(routeResult.meters)}</strong><span>{`by road to ${route!.to.name}${routeResult.via ? ` via ${routeResult.via}` : ""}`}</span></>
+            : routeResult ? <><strong>{distanceText(routeResult.meters)} in a straight line</strong><span>to {route!.to.name} · the road route could not be drawn</span></>
+            : <><strong>Finding the road…</strong><span>to {route!.to.name}</span></>}
+        </div>
+        {following ? <button type="button" className={styles.routeAction} onClick={stopFollowing}>Stop</button>
+          : <>
+            {userPoint ? <button type="button" className={styles.routeAction} onClick={() => startFollowing(destinationPin)}>Follow</button> : null}
+            <a className={styles.routeLink} href={googleDirectionsUrl(route!)} target="_blank" rel="noopener noreferrer">Google Maps<span className="sr-only"> directions (opens in a new tab)</span></a>
+          </>}
+      </div> : null}
+    </div> : !lowData && mapHidden ? <button type="button" className={styles.mapShow} onClick={toggleMap}>
+      <Svg size={16}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" /></Svg><span>Show map{pins.length ? ` · ${pins.length} ${pins.length === 1 ? "place" : "places"}` : ""}</span>
+    </button> : null}
 
     {historyOpen ? <div className={styles.historyPanel} role="dialog" aria-label="Assistant history">
       <div className={styles.historyHead}>
@@ -882,7 +1028,7 @@ export default function MapAssistant() {
             {turn.offline ? <span className={styles.badge}>Saved answer · you&apos;re offline</span> : null}
             {(turn.unsure || turn.fallback) && turn.nearestKnown ? <div className={styles.unsure}>
               <p className={styles.unsureTitle}>I&apos;m not sure — here&apos;s the nearest known place</p>
-              <PlaceCard place={turn.nearestKnown} lowData={lowData} activeOrigin={activeOrigin} />
+              <PlaceCard place={turn.nearestKnown} lowData={lowData} activeOrigin={activeOrigin} onShowOnMap={showOnMap} />
               <a className={styles.unsureLink} href={reportHref(turn, question)}>Know the right answer? Tell us and a reviewer will check it</a>
             </div> : null}
             {turn.needsLocation && index === lastAssistant && !location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} intro="Share your location, or type the area you're in, and I'll answer from there." /> : null}
@@ -906,7 +1052,7 @@ export default function MapAssistant() {
                 const km = gpsOrigin && point && typeof place.latitude === "number" && typeof place.longitude === "number"
                   ? distanceKm(gpsOrigin, { latitude: place.latitude, longitude: place.longitude })
                   : null;
-                return <PlaceCard key={`${place.name}-${place.query}`} place={place} km={km} nearest={placeIndex === nearestIndex} lowData={lowData} activeOrigin={activeOrigin} />;
+                return <PlaceCard key={`${place.name}-${place.query}`} place={place} km={km} nearest={placeIndex === nearestIndex} lowData={lowData} activeOrigin={activeOrigin} onShowOnMap={showOnMap} />;
               })}
             </div> : null}
             {!turn.offTopic && !turn.needsLocation ? <div className={styles.turnActions}>

@@ -113,8 +113,9 @@ export default async function AboutPage() {
         <aside className="ui-sidebar">
           <Panel className="ui-subtle">
             <SectionHeading title="Want to reach the team?" />
-            <p className="ui-muted">The on-site message forms are unavailable, but the team can be reached by email at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
-            <TextLink href="/contact">View contact availability</TextLink>
+            <p className="ui-muted">Open a support ticket and follow the reply from one private link, or email the team at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+            <TextLink href="/support">Open a support ticket</TextLink>
+            <TextLink href="/contact">All the ways to reach us</TextLink>
           </Panel>
           <Panel className="ui-stack-sm" id="corrections">
             <div className="ui-row">

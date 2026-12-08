@@ -12,7 +12,10 @@ test('About page presents the approved public-information paths without invented
   }
   assert.match(source, /approved records/i);
   assert.match(source, /Editorial staff details will appear here once confirmed/i);
-  assert.match(source, /on-site message forms are unavailable/i);
+  // Item 13: Support tickets are the working on-site path (no "forms unavailable" leftover).
+  assert.match(source, /Open a support ticket/);
+  assert.ok(source.includes('href="/support"'));
+  assert.doesNotMatch(source, /forms are unavailable/i);
   assert.match(source, /CONTACT_EMAIL/);
   assert.match(source, /mailto:\$\{CONTACT_EMAIL\}/);
   assert.match(source, /Correction requests/);

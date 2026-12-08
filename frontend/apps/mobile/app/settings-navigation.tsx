@@ -52,7 +52,7 @@ export default function NavigationSettingsScreen() {
 
   return (
     <View style={styles.screen}>
-      <DetailHeader title="Navigation" />
+      <DetailHeader title="Customize the bottom bar" />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.md, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md }}>
         <AppText variant="small" tone="muted">
           {layout.mode === "rail"

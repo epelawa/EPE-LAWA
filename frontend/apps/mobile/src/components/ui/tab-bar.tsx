@@ -20,6 +20,8 @@ import { haptic } from "../../lib/haptics";
 import { GlassFill, useReduceTransparency } from "./glass";
 import { useAdminMode } from "../../features/admin/mode";
 import { useUnreadAdminCount, useUnreadCount } from "../../features/notifications/unread";
+import { useTourTarget } from "../../features/tour/store";
+import { TourSpot } from "../../features/tour/spot";
 import { NAV, SECTION_LABELS, activeWidth, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
 
 export type BottomTabBarProps = MaterialTopTabBarProps;
@@ -118,6 +120,8 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
   };
 
   const hidden = keyboard || journey || chromeHidden || scrollHidden || fullScreenVideo;
+  // The pointing tour explains the bar (or the side rail on wide screens).
+  const railTarget = useTourTarget("nav.rail");
   const slide = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(slide, { toValue: hidden ? 1 : 0, duration: reduce ? 0 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -129,13 +133,17 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
         pointerEvents={hidden ? "none" : "box-none"}
         style={[styles.railWrap, { paddingTop: insets.top + spacing.md, paddingBottom: Math.max(insets.bottom, spacing.md), paddingLeft: insets.left, width: NAV.railWidth + insets.left, opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
       >
-        <View style={[styles.rail, iosGlass && styles.barGlass]} accessibilityRole="tablist">
+        <View {...railTarget} style={[styles.rail, iosGlass && styles.barGlass]} accessibilityRole="tablist">
           {iosGlass ? <GlassFill /> : null}
           {layout.pill.map((key) => (
-            <RailItem key={key} sectionKey={key} focused={activeKey === key} onPress={() => go(key)} />
+            <TourSpot key={key} id={`nav.${key}`}>
+              <RailItem sectionKey={key} focused={activeKey === key} onPress={() => go(key)} />
+            </TourSpot>
           ))}
           {layout.more.length ? (
-            <RailItem sectionKey={activeInMore ? (activeKey as SectionKey) : "more"} focused={activeInMore} onPress={() => setMoreOpen(true)} radioDot={layout.more.includes("radio")} />
+            <TourSpot id="nav.more">
+              <RailItem sectionKey={activeInMore ? (activeKey as SectionKey) : "more"} focused={activeInMore} onPress={() => setMoreOpen(true)} radioDot={layout.more.includes("radio")} />
+            </TourSpot>
           ) : null}
           <View style={styles.flex} />
           <MeButton focused={activeKey === "me"} size={52} onPress={() => go("me")} />
@@ -234,9 +242,10 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   for (const value of values.slice(0, activeIndex)) left = Animated.add(left, value);
   const font = labelFont(geometry, textScale);
   const itemHeight = NAV.height - geometry.pillPadding * 2;
+  const pillTarget = useTourTarget("nav.pill");
 
   return (
-    <View style={[styles.pill, { width, paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
+    <View {...pillTarget} style={[styles.pill, { width, paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
       {glass ? <GlassFill /> : null}
       {inner > 0 ? <Animated.View style={[styles.highlight, { top: geometry.pillPadding, bottom: geometry.pillPadding, borderRadius: itemHeight / 2, left, width: values[activeIndex], opacity: fade }]} /> : null}
       <View style={[styles.row, { height: itemHeight }]}>
@@ -250,6 +259,7 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
             : 1;
           return (
             <Animated.View key={item.key} style={{ width: values[index], height: itemHeight }}>
+              <TourSpot id={`nav.${item.key}`} style={styles.fill}>
               <Pressable
                 onPress={() => onPress(item.key)}
                 onLongPress={() => onLongPress(item.key)}
@@ -268,6 +278,7 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
                   </AppText>
                 ) : null}
               </Pressable>
+              </TourSpot>
             </Animated.View>
           );
         })}
@@ -297,6 +308,7 @@ function MeButton({ focused, size, onPress }: { focused: boolean; size: number; 
   const uri = memberAvatarUrl(session, profile);
   const label = [session ? "Me: your profile and settings" : "Me: settings and sign in", unread > 0 ? `${unread} unread notifications` : null, adminUnread > 0 ? `${adminUnread} admin alerts` : null].filter(Boolean).join(". ");
   return (
+    <TourSpot id="nav.me">
     <Pressable
       onPress={onPress}
       accessibilityRole="tab"
@@ -313,6 +325,7 @@ function MeButton({ focused, size, onPress }: { focused: boolean; size: number; 
       <CountBadge count={unread} border={colors.midnight} style={styles.meBadge} />
       {admin && adminUnread > 0 ? <CountBadge count={adminUnread} border={colors.midnight} style={[styles.meAdminBadge]} /> : null}
     </Pressable>
+    </TourSpot>
   );
 }
 
@@ -353,7 +366,7 @@ function MoreSheet({ visible, sections, activeKey, onClose, onOpen }: { visible:
       <View style={styles.shortcuts}>
         <Shortcut icon="apps-outline" label="Customize the bottom bar" onPress={() => shortcut("/settings-navigation")} />
         <Shortcut icon="notifications-outline" label="Notifications" onPress={() => shortcut("/notifications")} />
-        <Shortcut icon="settings-outline" label="Settings" onPress={() => shortcut("/account")} />
+        <Shortcut icon="settings-outline" label="Account and settings" onPress={() => shortcut("/account")} />
       </View>
     </Sheet>
   );
@@ -370,6 +383,7 @@ function Shortcut({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphM
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   wrap: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center" },
   pill: {
     height: NAV.height,

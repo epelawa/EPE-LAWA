@@ -119,6 +119,14 @@ function Dashboard() {
         </Section>
       ) : null}
 
+      {fullAdmin ? (
+        <Section title="App" note="The update popup people see when a newer version is out.">
+          <View style={adminStyles.wrap}>
+            <Tile icon="cloud-download-outline" label="App updates" hint="Latest version, must-update minimum, what’s new" tone="info" onPress={() => go("/admin/app-update")} wide />
+          </View>
+        </Section>
+      ) : null}
+
       <Section title="Your admin alerts" note="Which events reach this phone, quiet hours, and the role rules.">
         <View style={adminStyles.wrap}>
           <Tile icon="notifications-outline" label="Alert settings" hint={fullAdmin ? "Your alerts, rules, escalation, test" : "Your alerts and quiet hours"} tone="neutral" onPress={() => go("/admin/alert-rules")} wide />

@@ -30,6 +30,9 @@ test("the latest map reply stays above the composer when its notice wraps", asyn
     }),
   );
   await page.goto("/map");
+  // The live map loads its own code after the page; in dev that chunk compiles on first use.
+  // Wait for it, so typing never races a rebuild.
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible({ timeout: 60_000 });
   // A question naming its own starting point ("from …") skips the "Which area are you in?" step.
 
   const input = page.getByRole("textbox", { name: "Ask about a road, market or landmark in Epe" });

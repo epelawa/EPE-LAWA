@@ -16,6 +16,8 @@ import { GlassTargetContext } from "../src/components/ui/glass";
 import { AnimatedSplash } from "../src/components/ui/animated-splash";
 import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
+import { AppUpdatePrompt } from "../src/features/app-update/update-prompt";
+import { CoachTour } from "../src/features/tour/coach-tour";
 import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
 import { useUnreadSync } from "../src/features/notifications/unread";
@@ -152,6 +154,9 @@ function AppShell({ children }: { children: ReactNode }) {
       {sessionReady ? children : null}
       {sessionReady ? <AdminLaunch /> : null}
       {splashDone ? <NotificationPrompt /> : null}
+      {/* After the splash: the update popup, then the one-time pointing tour (never stacked). */}
+      {splashDone && sessionReady ? <AppUpdatePrompt /> : null}
+      {splashDone && sessionReady ? <CoachTour /> : null}
       <DialogHost />
       <ShareSheetHost />
       {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {

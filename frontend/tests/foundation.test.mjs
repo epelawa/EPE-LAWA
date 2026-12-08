@@ -179,7 +179,9 @@ test('main has honest indexable metadata, working public links and security head
         assert.doesNotMatch(html, /mailto:/i, route);
       }
       if (route === '/contact') {
-        assert.match(html, /Forms unavailable/);
+        // Item 13: with intake off, the page points to Support tickets (no fake form, no "unavailable" badge).
+        assert.match(html, /href="\/support"/);
+        assert.doesNotMatch(html, /Forms unavailable/);
         assert.doesNotMatch(html, /Coming Soon|nothing is sent or stored/i);
         assert.doesNotMatch(html.split("</main>")[0], /<form\b/i);
       }

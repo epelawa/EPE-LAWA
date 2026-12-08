@@ -386,9 +386,130 @@
 .locationRow input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 10px 14px; border: 1px solid #cfd8e6; border-radius: 12px; background: #fff; color: #16233c; font: inherit; font-size: 16px; }
 .locationLink { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: #2f5fc4; font: inherit; text-decoration: underline; cursor: pointer; }
 .composer .locationCard { margin: 0 0 8px; max-width: none; }
+@media (max-width: 380px) {
+  /* Narrow phones: the mic is icon-only (it keeps its spoken name) so the question box has room. */
+  .micLabel { display: none; }
+  .form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mic { padding: 0 12px; }
+}
 @media (max-width: 360px) {
   .locationRow { flex-direction: column; }
   .locationPrimary, .locationSecondary { width: 100%; }
 }
 /* "Going to …" under the composer when a destination is picked. */
 .goalLine { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: #eef4fd; color: #16233c; font-size: .85rem; }
+
+/* ---------- live map (same as the app's Map AI screen) ----------
+   Phones: the map sits under the top bar and the chat scrolls beneath it.
+   Wide screens: the map fills the left, the conversation is a column on the right. */
+.mapPane {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 clamp(170px, 36dvh, 380px);
+  overflow: hidden;
+  background: #f4f6f9;
+  border-bottom: 1px solid #e3e9f3;
+  isolation: isolate;
+}
+.root[data-empty="true"] .mapPane { flex-basis: clamp(150px, 28dvh, 300px); }
+.mapControls { position: absolute; top: 10px; right: 10px; z-index: 500; display: grid; gap: 8px; }
+.mapButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e3e9f3;
+  border-radius: 50%;
+  background: #fff;
+  color: #16233c;
+  box-shadow: 0 2px 10px rgb(10 16 35 / .16);
+  cursor: pointer;
+}
+.mapButton:hover { background: #f2f6fc; }
+.mapButton:disabled { cursor: progress; opacity: .7; }
+.mapButton:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.mapLocate { color: #2f5fc4; }
+.mapLocate[data-on="true"] { background: #eef4fd; }
+.routeCard {
+  position: absolute;
+  left: 10px;
+  right: 64px;
+  bottom: 10px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(10 16 35 / .18);
+}
+.routeText { display: grid; flex: 1 1 auto; min-width: 0; }
+.routeText strong { color: #16233c; font-size: .9rem; font-weight: 800; }
+.routeText span { overflow: hidden; color: #5a6a87; font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.routeAction, .routeLink {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.routeAction { background: #1a56db; color: #fff; }
+.routeAction:hover { background: #1747b5; }
+.routeLink { background: #f2f6fc; color: #2f5fc4; }
+.routeLink:hover { background: #e6edf8; }
+.routeAction:focus-visible, .routeLink:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.mapShow {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 8px auto 0;
+  padding: 0 14px;
+  border: 1px solid #dfe6f2;
+  border-radius: 18px;
+  background: #fff;
+  color: #2f5fc4;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mapShow:hover { background: #f2f6fc; }
+.mapShow:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+
+@media (min-width: 961px) {
+  .root[data-map="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 520px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .root[data-map="true"] .mapPane { grid-column: 1; grid-row: 1 / -1; border-bottom: 0; border-right: 1px solid #e3e9f3; }
+  .root[data-map="true"] > :not(.mapPane):not(.historyPanel) { grid-column: 2; width: 100%; }
+  .root[data-map="true"] .topbar { grid-row: 1; }
+  .root[data-map="true"] .log { grid-row: 2; }
+  .root[data-map="true"] .composer { grid-row: 3; }
+  .routeCard { left: 16px; bottom: 16px; }
+}
+@media (max-width: 600px) {
+  /* Phones: once there is a conversation the map gets smaller, so the newest
+     answer and its actions still fit between the map and the composer. */
+  .root[data-map="true"][data-empty="false"] .mapPane { flex-basis: clamp(150px, 26dvh, 300px); }
+  /* One row across the top, so the buttons never run into the zoom buttons. */
+  .mapControls { grid-auto-flow: column; }
+  .routeCard { right: 62px; padding-left: 12px; }
+  .routeLink { padding: 0 10px; }
+}
+@media (forced-colors: active) {
+  .mapButton, .routeCard, .mapShow { border: 1px solid CanvasText; }
+}
