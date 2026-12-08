@@ -9,7 +9,8 @@ import styles from "./radio-page.module.css";
 import { pageMetadata } from "../../lib/metadata";
 import { PUBLIC_SCHEDULE_COLUMNS, publicScheduleSlot } from "../../lib/radio-schedule";
 import { publicDb } from "../../lib/supabase-public";
-import { lagosNow, onAirSlotId } from "./programmes/on-air";
+import { lagosNow, onAirSlotId, upNextSlotId } from "./programmes/on-air";
+import { to12h } from "../../lib/clock12";
 
 // Served from the CDN cache. "On air now" depends on the clock, so the page is rebuilt
 // at most once a minute (only when someone visits), and at once when the schedule changes.
@@ -30,7 +31,13 @@ export default async function RadioPage() {
     else slots = (data ?? []).map(publicScheduleSlot);
   } catch { unavailable = true; }
   const onAirId = unavailable ? null : onAirSlotId(slots);
-  const onAirName = onAirId ? slots.find((slot) => slot.id === onAirId)?.programme ?? null : null;
+  const onAir = onAirId ? slots.find((slot) => slot.id === onAirId) ?? null : null;
+  const onAirName = onAir?.programme ?? null;
+  // "Up next" only from the published schedule; nothing is shown when there isn't one.
+  const nextId = unavailable ? null : upNextSlotId(slots);
+  const next = nextId && nextId !== onAirId ? slots.find((slot) => slot.id === nextId) ?? null : null;
+  const today = lagosNow().day;
+  const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   return <div className={`${styles.page} page-full-bleed`}>
     <section className={styles.hero} aria-labelledby="radio-hero-title">
@@ -42,6 +49,10 @@ export default async function RadioPage() {
             <RadioListenButton className={styles.primaryAction} />
             <Link className={styles.secondaryAction} href="/radio/programmes">Explore programmes</Link>
           </div>
+          {onAir?.programme || next?.programme ? <dl className={styles.upNext} aria-label="Radio schedule right now">
+            {onAir?.programme ? <div><dt><span className={styles.liveDot} aria-hidden="true" />On air now</dt><dd><strong>{onAir.programme}</strong><span>until {to12h(onAir.ends_at)} WAT</span></dd></div> : null}
+            {next?.programme ? <div><dt>Up next</dt><dd><strong>{next.programme}</strong><span>{next.day_of_week === today ? "" : `${DAY[next.day_of_week]}, `}{to12h(next.starts_at)} WAT</span></dd></div> : null}
+          </dl> : null}
         </div>
         {/* The sponsor card is the business picked on the admin Ads desk; slimmer than before (turn 5). */}
         <div>

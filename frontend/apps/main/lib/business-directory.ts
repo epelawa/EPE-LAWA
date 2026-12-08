@@ -33,7 +33,7 @@ export const SORT_OPTIONS: ReadonlyArray<{ value: DirectorySort; label: string }
   { value: "name", label: "Name A–Z" },
 ];
 
-export type DirectoryQuery = { q: string; area: string; category: string; verified: boolean; sort: DirectorySort; page: number };
+export type DirectoryQuery = { q: string; area: string; category: string; verified: boolean; sort: DirectorySort; page: number; /** "Open now only", across every matching listing. */ open: boolean };
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value.trim().slice(0, 100) : "");
 
@@ -47,6 +47,7 @@ export function parseDirectoryQuery(params: Record<string, string | string[] | u
     verified: one(params.verified) === "1",
     sort: sort === "newest" || sort === "name" ? sort : "verified",
     page: /^\d{1,4}$/.test(requested) ? Math.min(1000, Math.max(1, Number(requested))) : 1,
+    open: one(params.open) === "1",
   };
 }
 
@@ -56,6 +57,7 @@ export function directoryHref(query: Partial<DirectoryQuery>): string {
   if (query.category) p.set("category", query.category);
   if (query.area) p.set("area", query.area);
   if (query.verified) p.set("verified", "1");
+  if (query.open) p.set("open", "1");
   if (query.sort && query.sort !== "verified") p.set("sort", query.sort);
   if (query.page && query.page > 1) p.set("page", String(query.page));
   const suffix = p.toString();

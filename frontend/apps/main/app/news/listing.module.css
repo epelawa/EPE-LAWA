@@ -196,3 +196,13 @@
 .mostRead a:hover { color: var(--news-blue); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1100px) { .withSidebar { grid-template-columns: minmax(0, 1fr); } .mostRead { position: static; } }
 @media (max-width: 520px) { .withSidebar .storyGrid { grid-template-columns: 1fr; } }
+
+/* Card types: text-first cards for stories without a photo (no logo stand-in). */
+.textCard { position: relative; background: #f8faff; }
+.textCard::before { content: ""; display: block; height: 4px; background: #294b91; }
+.textCard .storyCopy { padding-top: 22px; }
+.textCard .storyTitle { font-size: 1.35rem; line-height: 1.25; }
+.textCard .storySummary { font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.featureText { grid-template-columns: 1fr; background: #f6f9ff; border-top: 4px solid #294b91; }
+.featureText .featureCopy { max-width: 820px; padding: clamp(28px, 5vw, 56px); }
+.featureText .featureTitle { font-size: clamp(1.9rem, 3.4vw, 3rem); }

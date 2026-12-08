@@ -147,13 +147,13 @@ async function loadEngagement(client: SupabaseClient, stories: PublishedStory[])
   return map;
 }
 
-function StoryStats({ stats }: { stats?: StoryEngagement }) {
-  return <span className={styles.storyStats} role="img" aria-label={stats
-    ? `${stats.view_count} views, ${stats.read_minutes} minute read, ${stats.comment_count} comments`
-    : "Engagement is unavailable for this story"}>
-    <span className={styles.storyStat} title="Unique daily views"><EyeIcon size={13} /><span>{stats ? stats.view_count.toLocaleString("en-NG") : "—"}</span></span>
-    <span className={styles.storyStat} title="Estimated read time"><ClockIcon size={13} /><span>{stats ? `${stats.read_minutes} min` : "—"}</span></span>
-    <span className={styles.storyStat} title="Comments"><MessageCircleIcon size={13} /><span>{stats ? stats.comment_count.toLocaleString("en-NG") : "—"}</span></span>
+/** Views, read time and comments. Shown only when the numbers loaded: no row of "—" chips. */
+function StoryStats({ stats, inline = false }: { stats?: StoryEngagement; inline?: boolean }) {
+  if (!stats) return null;
+  return <span className={`${styles.storyStats} ${inline ? styles.storyStatsInline : ""}`} role="img" aria-label={`${stats.view_count} views, ${stats.read_minutes} minute read, ${stats.comment_count} comments`}>
+    <span className={styles.storyStat} title="Unique daily views"><EyeIcon size={13} /><span>{stats.view_count.toLocaleString("en-NG")}</span></span>
+    <span className={styles.storyStat} title="Estimated read time"><ClockIcon size={13} /><span>{`${stats.read_minutes} min`}</span></span>
+    <span className={styles.storyStat} title="Comments"><MessageCircleIcon size={13} /><span>{stats.comment_count.toLocaleString("en-NG")}</span></span>
   </span>;
 }
 
@@ -169,22 +169,26 @@ function StoryMeta({ story }: { story: PublishedStory }) {
 }
 
 function StoryCard({ story, stats }: { story: PublishedStory; stats?: StoryEngagement }) {
-  return <li className={styles.storyCard}>
+  // Photo card, or a text-first card when the story has no photo (never a logo stand-in).
+  const hasCover = Boolean(publishedNewsCover(story)?.url);
+  return <li className={`${styles.storyCard} ${hasCover ? "" : styles.storyCardText}`} data-card={hasCover ? "photo" : "text"}>
     <Link href={newsArticlePath(story.slug)} className={styles.storyCardLink} aria-label={`Read: ${story.title}`}>
-      <span className={styles.storyImageWrap}>{storyImage(story)}<StoryStats stats={stats} /></span>
+      {hasCover ? <span className={styles.storyImageWrap}>{storyImage(story)}<StoryStats stats={stats} /></span> : null}
       <span className={styles.storyCardCopy}>
-        <span className={styles.storyCategory}>Epe Division</span>
+        <span className={styles.storyCategory}>{story.category_label || "Epe Division"}</span>
         <span className={styles.storyTitle}>{story.title}</span>
         {story.summary ? <span className={styles.storySummary}>{story.summary}</span> : null}
         <StoryMeta story={story} />
+        {hasCover ? null : <StoryStats stats={stats} inline />}
       </span>
     </Link>
   </li>;
 }
 
 function BreakingStory({ story, stats }: { story: PublishedStory; stats?: StoryEngagement }) {
+  const hasCover = Boolean(publishedNewsCover(story)?.url);
   return <Link href={newsArticlePath(story.slug)} className={styles.breakingStory} aria-label={`Read breaking story: ${story.title}`}>
-    <span className={styles.breakingImage}>{storyImage(story)}<StoryStats stats={stats} /></span>
+    {hasCover ? <span className={styles.breakingImage}>{storyImage(story)}<StoryStats stats={stats} /></span> : null}
     <span className={styles.breakingCopy}>
       <span className={styles.storyCategory}><StatusBadge tone="warning">Breaking</StatusBadge></span>
       <strong>{story.title}</strong>

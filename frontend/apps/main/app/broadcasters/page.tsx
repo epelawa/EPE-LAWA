@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { publicDb } from "../../lib/supabase-public";
+import { RadioIcon } from "../../components/icons";
 import { PageFrame, PageIntro, SectionHeading, Notice, EmptyPanel } from "../../components/design-system";
 import { pageMetadata } from "../../lib/metadata";
 import { publicMediaUrl } from "../../lib/media";
@@ -54,6 +55,7 @@ export default async function BroadcastersPage() {
         <Notice tone="danger" role="alert">The roster could not be loaded. Please try again shortly.</Notice>
       ) : broadcasters.length === 0 ? (
         <EmptyPanel
+          icon={<RadioIcon size={26} />}
           title="No broadcasters published yet"
           description="The on-air roster is being prepared. Profiles appear here as soon as the team publishes them."
         />
@@ -81,7 +83,7 @@ export default async function BroadcastersPage() {
                     />
                   ) : (
                     <span className={styles.initials} aria-hidden="true">
-                      {person.name.slice(0, 1).toUpperCase()}
+                      {person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")}
                     </span>
                   )}
                   <div className={styles.body}>

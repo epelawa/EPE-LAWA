@@ -204,10 +204,10 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       /> : <>
         {lead ? <section className={styles.featureSection} aria-labelledby="featured-heading">
           <div className={styles.sectionHeading}><h2 id="featured-heading">Featured story</h2><span>From the newsroom</span></div>
-          <article className={styles.featureCard}>
-            <Link href={newsArticlePath(lead.slug)} className={styles.featureMedia} tabIndex={-1} aria-hidden="true">
+          <article className={`${styles.featureCard} ${coverUrl(lead) ? "" : styles.featureText}`} data-card={coverUrl(lead) ? "photo" : "text"}>
+            {coverUrl(lead) ? <Link href={newsArticlePath(lead.slug)} className={styles.featureMedia} tabIndex={-1} aria-hidden="true">
               <NewsImage className={styles.featureImage} src={coverUrl(lead)} alt="" loading="eager" fetchPriority="high" />
-            </Link>
+            </Link> : null}
             <div className={styles.featureCopy}>
               {lead.is_breaking ? <div className={styles.categoryLabel}><BreakingBadge until={lead.breaking_until} initialTime={now} /></div> : null}
               <h3 className={styles.featureTitle}><Link href={newsArticlePath(lead.slug)}>{lead.title}</Link></h3>
@@ -222,10 +222,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           <div className={styles.sectionHeading}><h2 id="stories-heading">{lead ? "Latest reports" : "Stories"}</h2><span>{articles.length} on this page</span></div>
           <ul className={styles.storyGrid}>{latest.map((article) => {
             const image = coverUrl(article);
-            return <li key={article.slug}><article className={styles.storyCard}>
-              <Link href={newsArticlePath(article.slug)} className={styles.storyMedia} tabIndex={-1} aria-hidden="true">
+            // Two card types: a photo card, or (no photo) a text-first card. Never a logo stand-in.
+            return <li key={article.slug}><article className={`${styles.storyCard} ${image ? "" : styles.textCard}`} data-card={image ? "photo" : "text"}>
+              {image ? <Link href={newsArticlePath(article.slug)} className={styles.storyMedia} tabIndex={-1} aria-hidden="true">
                 <NewsImage className={styles.storyImage} src={image} alt="" />
-              </Link>
+              </Link> : null}
               <div className={styles.storyCopy}>
                 {article.is_breaking ? <div className={styles.categoryLabel}><BreakingBadge until={article.breaking_until} initialTime={now} /></div> : null}
                 <h3 className={styles.storyTitle}><Link href={newsArticlePath(article.slug)}>{article.title}</Link></h3>

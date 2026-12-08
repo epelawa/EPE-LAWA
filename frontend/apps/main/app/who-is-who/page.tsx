@@ -5,6 +5,7 @@ import { publicDb } from "../../lib/supabase-public";
 import { formatIsoDay } from "../../lib/dates";
 import { publicMediaUrl } from "../../lib/media";
 import { FilterIcon, SearchIcon, UsersIcon } from "../../components/icons";
+import styles from "./who-is-who.module.css";
 import { EmptyPanel, Notice, PageFrame, PageIntro, StatusBadge } from "../../components/design-system";
 import { buildOrIlikeContains } from "../../lib/postgrest-search";
 import { DiscoverTabs } from "../../components/discover/discover-tabs";
@@ -129,18 +130,19 @@ export default async function WhoIsWhoPage({ searchParams }: { searchParams: Pro
           const name = person.preferred_name || person.full_name;
           const portrait = publicMediaUrl(person.portrait_key);
           const offices = officesByPerson.get(person.id) ?? [];
-          return <li key={person.id} className="ui-card">
-            <div className="ui-row items-start">
-              <div className="flex-shrink-0">{portrait ? <img src={portrait} alt={person.portrait_alt || person.full_name} className="h-16 w-16 rounded-xl border object-cover" loading="lazy" decoding="async" /> : <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-secondary text-muted-foreground"><UsersIcon size={22} /></div>}</div>
+          const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
+          return <li key={person.id} className={`ui-card ${styles.person}`}>
+            <div className={styles.personRow}>
+              <div className={styles.avatarWrap}>{portrait ? <img src={portrait} alt={person.portrait_alt || person.full_name} className={styles.avatar} loading="lazy" decoding="async" /> : <div className={`${styles.avatar} ${styles.avatarInitials}`} aria-hidden="true">{initials || <UsersIcon size={22} />}</div>}</div>
               <div className="min-w-0">
-                <h2 className="ui-item-title"><Link href={`/who-is-who/${encodeURIComponent(person.slug)}`} className="ui-text-link">{name}</Link></h2>
-                <p className="ui-meta mt-1"><span>{person.community || "Community not recorded"}</span>{person.is_deceased ? <><span aria-hidden="true">·</span><StatusBadge tone="neutral">Deceased</StatusBadge></> : null}</p>
-                {person.is_verified ? <p className="mt-2"><StatusBadge tone="success">Verified</StatusBadge></p> : null}
-                {offices.length > 0 ? <ul className="ui-list ui-meta mt-3">{offices.map((office) => {
+                <h2 className={styles.personName}><Link href={`/who-is-who/${encodeURIComponent(person.slug)}`}>{name}</Link></h2>
+                {person.preferred_name && person.preferred_name !== person.full_name ? <p className={styles.fullName}>{person.full_name}</p> : null}
+                <p className={styles.personMeta}><span>{person.community || "Community not recorded"}</span>{person.is_verified ? <StatusBadge tone="success">Verified</StatusBadge> : null}{person.is_deceased ? <StatusBadge tone="neutral">Deceased</StatusBadge> : null}</p>
+                {offices.length > 0 ? <ul className={`ui-list ${styles.offices}`}>{offices.map((office) => {
                   const startDay = formatIsoDay(office.term_start);
                   const endDay = formatIsoDay(office.term_end);
                   const years = office.is_current ? startDay ? `${startDay} – present` : "Current" : startDay || endDay ? `${startDay ?? "start not recorded"} – ${endDay ?? "end not recorded"}` : null;
-                  return <li key={`${office.person_id}-${office.title}-${office.term_start ?? "x"}`} className="ui-tag">{office.title}{office.institution ? `, ${office.institution}` : ""}{years ? ` · ${years}` : ""}</li>;
+                  return <li key={`${office.person_id}-${office.title}-${office.term_start ?? "x"}`} ><strong>{office.title}{office.institution ? `, ${office.institution}` : ""}</strong>{years ? <span>{years}</span> : null}</li>;
                 })}</ul> : null}
               </div>
             </div>

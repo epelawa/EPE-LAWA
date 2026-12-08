@@ -49,3 +49,12 @@
   .heroInner { padding-block: 20px; }
   .heroTitle { font-size: clamp(1.7rem, 5vw, 2.2rem); }
 }
+
+/* "On air now" / "Up next", from the published schedule only. */
+.upNext { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; max-width: 520px; margin: 14px 0 0; }
+.upNext > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #d7e1f0; border-radius: 14px; background: rgb(255 255 255 / .8); }
+.upNext dt { display: inline-flex; align-items: center; gap: 6px; color: #294b91; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.upNext dd { display: grid; gap: 2px; margin: 0; }
+.upNext strong { color: #0a1023; font-size: 1rem; line-height: 1.3; }
+.upNext dd span { color: #4a5872; font-size: .85rem; }
+.liveDot { width: 8px; height: 8px; border-radius: 50%; background: #d92d20; box-shadow: 0 0 0 3px rgb(217 45 32 / .15); }

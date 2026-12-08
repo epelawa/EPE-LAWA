@@ -49,3 +49,20 @@ export function onAirSlotId(slots: ScheduleSlot[], date: Date = new Date()): str
   }
   return null;
 }
+
+/**
+ * The next scheduled slot after now in Lagos (later today, else the earliest on the
+ * following days, wrapping round the week), or null when nothing is scheduled.
+ */
+export function upNextSlotId(slots: ScheduleSlot[], date: Date = new Date()): string | null {
+  const { day, minutes } = lagosNow(date);
+  let best: { id: string; wait: number } | null = null;
+  for (const slot of slots) {
+    const start = toMinutes(slot.starts_at);
+    if (start === null) continue;
+    let wait = ((slot.day_of_week - day + 7) % 7) * 1440 + start - minutes;
+    if (wait <= 0) wait += 7 * 1440;
+    if (!best || wait < best.wait) best = { id: slot.id, wait };
+  }
+  return best?.id ?? null;
+}

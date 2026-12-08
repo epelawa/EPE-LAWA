@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   ActivityIndicator, Animated, Easing, FlatList, Platform, Pressable, RefreshControl, StyleSheet, TextInput, View,
   type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,7 @@ import { DEVICE_TIMEOUT_MS, LOAD_TIMEOUT_MS, loadWithRetry, logChatError, RETRY_
 import { peekSnapshot, readSnapshot, saveSnapshot } from "../../src/features/chat/snapshot";
 import { usePresence, useNow } from "../../src/features/chat/hooks";
 import { clock, dayLabel, lagosDay, lastSeen } from "../../src/features/chat/format";
+import { connectionSnapshot, onReconnect, useConnection } from "../../src/lib/connection";
 import { ChatAvatar } from "../../src/features/chat/components/chat-avatar";
 import { Composer, type Outgoing } from "../../src/features/chat/components/composer";
 import { MessageMenu, type MenuAction, type MenuTarget } from "../../src/features/chat/components/message-menu";
@@ -79,8 +80,6 @@ function afterOpen(work: () => void): () => void {
   return () => clearTimeout(timer);
 }
 
-const subscribeOnline = (notify: () => void) => onlineManager.subscribe(() => notify());
-const isOnline = () => onlineManager.isOnline();
 
 /** A message waiting to go out (also written to the outbox, so leaving the chat keeps it). */
 type Queued = OutboxItem;
@@ -94,7 +93,11 @@ function ChatScreen({ id }: { id: string }) {
   const reduce = useReduceMotion();
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const now = useNow();
-  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  // Calm status (a weak signal's flicker is ignored): drives the header line and when to load.
+  const connection = useConnection();
+  const offline = connection === "offline";
+  /** Offline, or back but not steady yet: don't start loads that would just fail. */
+  const waiting = connection !== "online";
   // Seen before in this session: its messages are on screen from the first frame.
   const [initial] = useState(() => (id ? peekSnapshot(id) : null));
   const [messages, setMessages] = useState<UiMessage[]>(() => initial?.messages ?? []);
@@ -137,13 +140,14 @@ function ChatScreen({ id }: { id: string }) {
   const [searching, setSearching] = useState(false);
   const [needle, setNeedle] = useState("");
   const [pinIndex, setPinIndex] = useState(0);
-  const [headerHeight, setHeaderHeight] = useState(0);
   const [menu, setMenu] = useState<{ message: UiMessage; target: MenuTarget } | null>(null);
   /** Scrolled up away from the newest message, and how many arrived since. */
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const [unseen, setUnseen] = useState(0);
   const [olderBusy, setOlderBusy] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
+  /** After a failed "earlier messages" load, scrolling doesn't retry again until this time (a tap always does). */
+  const olderRetryAt = useRef(0);
   const awayRef = useRef(false);
   const list = useRef<FlatList<Row>>(null);
   const loadingOlder = useRef(false);
@@ -261,6 +265,13 @@ function ChatScreen({ id }: { id: string }) {
     const dev = deviceRef.current;
     if (!c || !uid || !c.member) return;
     if (c.e2ee && dev.id === null) return;
+    // Offline: nothing to try. Cached messages stay; a chat never opened waits calmly; the
+    // first real reconnection loads (onReconnect below). A pull-to-refresh still says so.
+    if (connectionSnapshot().status !== "online") {
+      if (loadedRef.current) setStale(true);
+      if (mode === "refresh") showToast("You're offline. Messages will update when you're back online.");
+      return;
+    }
     // A nudge while a load is running: run once more when it's done.
     if (mode === "live" && inFlight.current) { again.current = true; return; }
     controller.current?.abort();
@@ -320,18 +331,28 @@ function ChatScreen({ id }: { id: string }) {
     controller.current?.abort();
   }, []);
 
-  // Back online (or the app thinks so): catch up if we're behind.
-  useEffect(() => onlineManager.subscribe((isOnline) => {
-    if (isOnline && (staleRef.current || !loadedRef.current)) {
-      setLoadError(null);
-      void loadLatestRef.current("open");
-    }
+  // Properly back online (not every flicker of a weak signal): catch up once if we're behind.
+  useEffect(() => onReconnect(() => {
+    if (!staleRef.current && loadedRef.current && !deviceRef.current.failed) return;
+    setLoadError(null);
+    setOlderFailed(false);
+    olderRetryAt.current = 0;
+    if (deviceRef.current.failed) setDeviceAttempt((n) => n + 1);
+    void loadLatestRef.current("open");
   }), []);
+
+  // Cached messages that didn't refresh: try again quietly now and then while online.
+  useEffect(() => {
+    if (!stale || offline) return undefined;
+    const timer = setTimeout(() => void loadLatestRef.current("live"), 20_000);
+    return () => clearTimeout(timer);
+  }, [stale, offline]);
 
   // Whatever went wrong or never answered, a screen with nothing to show stops waiting.
   const settingUpKeys = Boolean(chat?.e2ee && device.busy);
   useEffect(() => {
-    if (loaded || loadError) return;
+    // Offline isn't "stuck": the calm offline view shows instead and the reconnection loads.
+    if (loaded || loadError || waiting) return;
     const timer = setTimeout(() => {
       if (loadedRef.current || !alive.current) return;
       const error = new AppError("timeout", "chat_open");
@@ -339,7 +360,7 @@ function ChatScreen({ id }: { id: string }) {
       setLoadError(error);
     }, settingUpKeys ? DEVICE_TIMEOUT_MS + 5_000 : WATCHDOG_MS);
     return () => clearTimeout(timer);
-  }, [loaded, loadError, attempt, settingUpKeys, id]);
+  }, [loaded, loadError, attempt, settingUpKeys, id, waiting]);
 
   // Fresh messages are kept for the next visit (and the next launch).
   useEffect(() => {
@@ -367,9 +388,13 @@ function ChatScreen({ id }: { id: string }) {
     void Promise.allSettled([loadLatest("refresh"), info.refetch()]).finally(() => { if (alive.current) setRefreshing(false); });
   };
 
-  const loadOlder = async () => {
+  const loadOlder = async (tapped = false) => {
     const c = chatRef.current;
     if (!hasOlder || loadingOlder.current || !messages.length || !c || !userId) return;
+    // Offline: earlier messages wait for the connection (the top of the list says so).
+    if (connectionSnapshot().status !== "online") return;
+    // Scrolling near the top fires again and again; after a failure only a tap or a pause retries.
+    if (!tapped && Date.now() < olderRetryAt.current) return;
     loadingOlder.current = true;
     setOlderBusy(true);
     setOlderFailed(false);
@@ -383,6 +408,7 @@ function ChatScreen({ id }: { id: string }) {
     } catch (error) {
       // Scrolling up again (or "Load earlier messages") retries.
       logChatError("older", error, { chat: id, e2ee: c.e2ee, cached: true });
+      olderRetryAt.current = Date.now() + 15_000;
       if (alive.current) setOlderFailed(true);
     } finally {
       loadingOlder.current = false;
@@ -468,11 +494,22 @@ function ChatScreen({ id }: { id: string }) {
     }
   };
 
-  useEffect(() => {
-    if (!ready || !queued.current.length) return;
+  /** Sending now would only fail: no chat yet, or no steady connection (it waits, then goes out). */
+  const mustWait = () => !readyRef.current || connectionSnapshot().status !== "online";
+  const flushQueued = () => {
+    if (mustWait() || !queued.current.length) return;
     const jobs = queued.current.splice(0);
     void (async () => { for (const job of jobs) await deliver(job); })();
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const flushRef = useRef(flushQueued);
+  flushRef.current = flushQueued;
+
+  useEffect(() => {
+    if (ready) flushRef.current();
+  }, [ready]);
+
+  // Written while offline: goes out, in order, once the phone is properly back online.
+  useEffect(() => onReconnect(() => flushRef.current()), []);
 
   // Messages still waiting are never dropped: while the chat is open it sends them;
   // after leaving, they go out in the background (or show here again next time).
@@ -489,8 +526,8 @@ function ChatScreen({ id }: { id: string }) {
         return [...p, ...restored].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
       });
       const waiting = items.filter((item) => !item.failed && !shownIds.has(item.localId));
-      if (readyRef.current) void (async () => { for (const job of waiting) await deliver(job); })();
-      else queued.current.push(...waiting);
+      queued.current.push(...waiting);
+      flushRef.current();
     });
     return () => {
       live = false;
@@ -541,7 +578,7 @@ function ChatScreen({ id }: { id: string }) {
     await putOutbox(id, job);
     setPending((p) => [placeholderFor(job, "pending"), ...p]);
     glideTo(0);
-    if (!readyRef.current) { queued.current.push(job); return; }
+    if (mustWait()) { queued.current.push(job); return; }
     await deliver(job);
   };
 
@@ -566,7 +603,7 @@ function ChatScreen({ id }: { id: string }) {
     await markOutbox(id, localId, null);
     setPending((p) => p.map((m) => (m.localId === localId ? { ...m, state: "pending", body: null } : m)));
     const fresh = { ...job, failed: null };
-    if (!readyRef.current) { queued.current.push(fresh); return; }
+    if (mustWait()) { queued.current.push(fresh); return; }
     await deliver(fresh);
   };
 
@@ -746,11 +783,13 @@ function ChatScreen({ id }: { id: string }) {
   }
 
   const title = chat?.kind === "dm" ? chat.peer?.display_name ?? "Chat" : chat?.kind === "saved" ? "Saved Messages" : chat?.title ?? "Chat";
-  const subtitle = typingNames.length
+  // Like Telegram / iMessage: the connection state replaces the line under the name while it matters.
+  const networkLine = offline ? "Waiting for network…" : connection === "connecting" || slow ? "Connecting…" : null;
+  const subtitle = networkLine ?? (typingNames.length
     ? `${typingNames.slice(0, 2).join(", ")} ${typingNames.length === 1 ? "is" : "are"} typing…`
     : chat?.kind === "dm" ? lastSeen(chat.peer?.last_seen_at, now) ?? (chat.e2ee ? "End-to-end encrypted" : "")
     : chat?.kind === "saved" ? "Only you can see this"
-    : chat ? `${chat.members_count} ${chat.members_count === 1 ? "member" : "members"}${chat.disappearing_seconds ? " · disappearing on" : ""}` : "";
+    : chat ? `${chat.members_count} ${chat.members_count === 1 ? "member" : "members"}${chat.disappearing_seconds ? " · disappearing on" : ""}` : "");
 
   const disabledReason = !chat ? null
     : chat.disabled ? `This group was disabled by Epe Lawa${chat.disabled_reason ? `: ${chat.disabled_reason}` : "."}`
@@ -764,15 +803,16 @@ function ChatScreen({ id }: { id: string }) {
 
   const changed = chat?.kind === "dm" && chat.peer ? identityChangedAt(chat.peer.user_id) : null;
   // Only shown when there is nothing else on screen; with cached messages the banner says it instead.
-  const blockingError = loaded ? null : loadError ?? (info.isError && !info.isFetching && !chat ? info.error : null) ?? (device.failed && chat?.e2ee ? device.failed : null);
-  const connecting = !blockingError && (slow || stale || (!online && Boolean(chat)));
+  // Offline with nothing saved on this phone: a calm note, never an error with Retry (that looped).
+  const waitingOffline = !loaded && waiting;
+  const blockingError = loaded || waitingOffline ? null : loadError ?? (info.isError && !info.isFetching && !chat ? info.error : null) ?? (device.failed && chat?.e2ee ? device.failed : null);
   const pins = chat?.pins ?? [];
   const pinShown = pins.length ? pins[pinIndex % pins.length] : null;
   const pinText = pinShown ? (pinShown.body ?? previewOf(messages.find((m) => m.id === pinShown.message_id)?.content ?? null, chat?.e2ee ? "e2ee" : undefined)) : "";
 
   return (
     <View ref={screenRef} style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 4 + HEADER_NUDGE }]} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+      <View style={[styles.header, { paddingTop: insets.top + 4 + HEADER_NUDGE }]}>
         <Pressable onPress={goBack} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={24} color={colors.white} /></Pressable>
         {searching ? (
           <TextInput value={needle} onChangeText={setNeedle} autoFocus placeholder="Search in this chat" placeholderTextColor={colors.silver} style={styles.search} accessibilityLabel="Search in this chat" />
@@ -781,7 +821,12 @@ function ChatScreen({ id }: { id: string }) {
             {chat ? <ChatAvatar kind={chat.kind} title={title} photoKey={chat.kind === "dm" ? chat.peer?.avatar_key ?? null : chat.photo_key} size={38} /> : null}
             <View style={styles.flex}>
               <AppText variant="subtitle" tone="inverse" numberOfLines={1}>{title}</AppText>
-              {subtitle ? <AppText variant="caption" tone="inverseMuted" numberOfLines={1}>{subtitle}</AppText> : null}
+              {subtitle ? (
+                <View style={styles.subtitleRow} accessibilityLiveRegion={networkLine ? "polite" : undefined}>
+                  {networkLine ? <ActivityIndicator size="small" color={colors.silver} style={styles.subtitleSpinner} /> : null}
+                  <AppText variant="caption" tone="inverseMuted" numberOfLines={1} style={styles.flex}>{subtitle}</AppText>
+                </View>
+              ) : null}
             </View>
           </Pressable>
         )}
@@ -817,6 +862,12 @@ function ChatScreen({ id }: { id: string }) {
       <View style={styles.flex}>
         {blockingError ? (
           <ErrorState error={blockingError} title="Couldn't load messages" note={errorCopy(blockingError).note} retryLabel="Retry" onRetry={retryLoad} />
+        ) : waitingOffline && snapshotChecked ? (
+          <View style={[styles.flex, styles.offlineNote]} accessibilityLiveRegion="polite">
+            <Ionicons name="cloud-offline-outline" size={28} color={colors.silver} />
+            <AppText variant="body" style={[styles.center, styles.bold]}>{offline ? "You're offline" : "Connecting…"}</AppText>
+            <AppText variant="small" tone="soft" style={styles.center}>Messages will appear when you're back online. Anything you send now goes out then.</AppText>
+          </View>
         ) : !loaded && !snapshotChecked ? (
           // Looking for this chat's saved copy (a moment at most): a plain area, never a loading screen.
           <View style={styles.flex} pointerEvents="none" />
@@ -868,7 +919,7 @@ function ChatScreen({ id }: { id: string }) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.royalSteel} colors={[colors.royalSteel]} />}
             // The top of the chat: earlier messages load as you reach it (with a spinner), or tap.
             ListFooterComponent={hasOlder && messages.length ? (
-              <OlderMessages busy={olderBusy} failed={olderFailed} onLoad={() => void loadOlder()} />
+              <OlderMessages busy={olderBusy} failed={olderFailed} offline={offline} onLoad={() => void loadOlder(true)} />
             ) : chat ? <ChatIntro chat={chat} title={title} /> : undefined}
             renderItem={({ item, index }) => {
               if (item.kind === "day") return <AppText variant="caption" style={styles.day}>{item.label}</AppText>;
@@ -930,12 +981,6 @@ function ChatScreen({ id }: { id: string }) {
         <Animated.View style={{ height: keyboard.inset }} />
       </View>
 
-      {connecting ? (
-        <View pointerEvents="none" style={[styles.connecting, { top: headerHeight + 6 }]} accessibilityLiveRegion="polite">
-          <AppText variant="caption" style={styles.connectingText}>Connecting…</AppText>
-        </View>
-      ) : null}
-
       <MessageMenu
         target={menu?.target ?? null}
         actions={menu ? menuActions(menu.message) : []}
@@ -984,7 +1029,15 @@ function ChatIntro({ chat, title }: { chat: ChatInfo; title: string }) {
 }
 
 /** The top of a long chat: earlier messages load here. */
-function OlderMessages({ busy, failed, onLoad }: { busy: boolean; failed: boolean; onLoad: () => void }) {
+function OlderMessages({ busy, failed, offline, onLoad }: { busy: boolean; failed: boolean; offline: boolean; onLoad: () => void }) {
+  if (offline) {
+    return (
+      <View style={styles.older}>
+        <Ionicons name="cloud-offline-outline" size={14} color={colors.silver} />
+        <AppText variant="caption">Earlier messages load when you're back online</AppText>
+      </View>
+    );
+  }
   if (busy) {
     return (
       <View style={styles.older} accessibilityLiveRegion="polite" accessibilityLabel="Loading earlier messages">
@@ -1173,8 +1226,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised,
   },
   jumpBadge: { position: "absolute", top: -6, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  connecting: { position: "absolute", alignSelf: "center", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(16, 24, 48, 0.78)" },
-  connectingText: { color: colors.white },
+  subtitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  subtitleSpinner: { transform: [{ scale: 0.6 }], width: 12, height: 12 },
+  offlineNote: { alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.xl },
   forwardRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52 },
 });
 

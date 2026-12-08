@@ -64,7 +64,7 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
   return <PageFrame className="ui-stack">
     {/* Long-form opening: one full-bleed photograph of the town, then the archive. */}
     <section className="itan-opening" aria-hidden="true">
-      <EpePhoto slug="21-epe-epe-river" sizes="100vw" eager className="itan-opening__photo" />
+      <EpePhoto slug="07-epe-boy-building-a-canoe-jpg" sizes="100vw" eager className="itan-opening__photo" />
     </section>
     <PageIntro kicker="Community history" title="Ìtàn Ilú Mi — My Community History" description="A community archive built from identifiable sources and reviewed contributions. Accounts are not published until evidence, consent and publication rights have been checked." meta={<span>Verified accounts · Private submissions</span>} actions={<><Link className="btn-primary" href="#contribute">Share a local history</Link><Link className="btn-secondary" href="#archive">Read the archive</Link></>} />
 

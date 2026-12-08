@@ -1104,7 +1104,7 @@ export default function MapAssistant() {
           <Svg size={20}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></Svg>
         </button>
         <label htmlFor={inputId} className="sr-only">Ask about a road, market or landmark in Epe</label>
-        <textarea id={inputId} name="question" ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a road, market or landmark…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
+        <textarea id={inputId} name="question" ref={inputRef} rows={1} value={text} maxLength={500} enterKeyHint="send" placeholder="Ask about a place in Epe…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(text); } }} />
         {voiceSupported ? <button type="button" className={styles.mic} data-listening={listening ? "true" : "false"} onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Speak your question"}>
           <MicIcon /><span className={styles.micLabel} aria-hidden="true">{listening ? "Stop" : "Speak"}</span>
         </button> : null}
