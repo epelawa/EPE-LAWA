@@ -11,7 +11,8 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Field, useWebAction, YesNo } from "../../src/features/admin/form";
 
 type Contribution = { id: string; title: string; account: string; source_description: string | null; source_url: string | null; submitted_at: string; community: string | null; category: string | null; family_name: string | null; lineage_description: string | null; rights_description: string | null; submitter_name: string | null; image_key: string | null };
@@ -78,16 +79,21 @@ function ContributionCard({ row, busy, run }: { row: Contribution; busy: string 
   const [citation, setCitation] = useState(row.source_description ?? "");
   const [sourceUrl, setSourceUrl] = useState(row.source_url ?? "");
   const [publishImage, setPublishImage] = useState(false);
+  // Edits survive leaving the app; the card reopens with them.
+  const draft = useFormDraft(`admin-contribution:${row.id}`, { account, familyName, lineage, citation, sourceUrl }, (saved) => {
+    setAccount(saved.account ?? row.account); setFamilyName(saved.familyName ?? ""); setLineage(saved.lineage ?? ""); setCitation(saved.citation ?? ""); setSourceUrl(saved.sourceUrl ?? ""); setOpen(true);
+  });
   const urlBad = Boolean(sourceUrl.trim()) && !/^https:\/\//i.test(sourceUrl.trim());
   const publishProblem = account.trim().length < 20 ? "The public text needs at least 20 characters." : citation.trim().length < 3 ? "Add a citation (3+ characters)." : urlBad ? "The source link must start with https://" : null;
   const decide = (decision: "published" | "needs_revision" | "rejected") => run("history.decide", {
     contributionId: row.id, decision, publicAccount: account.trim(), publicFamilyName: familyName.trim(), publicLineageDescription: lineage.trim(),
     publicCitation: citation.trim(), publicSourceUrl: sourceUrl.trim(), publishImage: publishImage ? "yes" : "",
-  }, { tag: row.id, success: decision === "published" ? "Published to Ìtàn Ìlú Mi" : decision === "rejected" ? "Contribution rejected" : "Sent back for changes" });
+  }, { tag: row.id, success: decision === "published" ? "Published to Ìtàn Ìlú Mi" : decision === "rejected" ? "Contribution rejected" : "Sent back for changes" }).then((result) => { if (result) draft.clear(); return result; });
   return (
     <Card>
       <View style={adminStyles.wrap}>{row.category ? <Pill label={row.category} /> : null}{row.community ? <Pill label={row.community} tone="info" /> : null}</View>
       <AppText variant="subtitle">{row.title}</AppText>
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       {!open ? <AppText variant="small" tone="muted" numberOfLines={8}>{row.account}</AppText> : null}
       {row.rights_description ? <Meta>Rights: {row.rights_description}</Meta> : null}
       <Meta>{row.submitter_name ? `From ${row.submitter_name} · ` : ""}{when(row.submitted_at)}</Meta>

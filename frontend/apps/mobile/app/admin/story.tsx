@@ -6,8 +6,12 @@
  * Story text: plain paragraphs separated by a blank line. A story written on the
  * website with headings, bold, links or pictures keeps that formatting unless the
  * editor chooses to rewrite the text here (the app then warns first).
+ *
+ * Everything typed is kept on the phone until it is saved (useFormDraft), so
+ * leaving the app to copy something never loses the story.
  */
 import { useEffect, useMemo, useState } from "react";
+import { File } from "expo-file-system";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +23,8 @@ import { openInApp } from "../../src/lib/browser";
 import { siteLink } from "../../src/lib/config";
 import { staffRows } from "../../src/features/admin/api";
 import { can, useAdminMode } from "../../src/features/admin/mode";
-import { Actions, AdminGate, AdminScreen, Banner, Card, Empty, Failed, Loading, Meta, Pill, Section } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Banner, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, Section } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, PhotoField, photoFields, useWebAction } from "../../src/features/admin/form";
 import { bodyToText } from "../../src/features/admin/story-body";
 import type { PickedPhoto } from "../../src/features/admin/web";
@@ -129,6 +134,31 @@ function Story() {
     if (!categoryId && refs.categories[0] && !articleId) setCategoryId(refs.categories[0].id);
   }, [references.data, authorId, categoryId, articleId]);
 
+  // Unsaved text (and a picked photo) survive leaving the app; restored after the saved copy is loaded.
+  const draft = useFormDraft(
+    `admin-story:${articleId ?? "new"}`,
+    { title, summary, body, rewrite, authorId, categoryId, seoTitle, seoDescription, coverAlt, coverCredit, coverSource, coverLicense, coverCaption, removeCover, tags, photo },
+    (saved) => {
+      setTitle(saved.title ?? ""); setSummary(saved.summary ?? ""); setRewrite(Boolean(saved.rewrite));
+      setBody(saved.body ?? ""); setBodyTouched((saved.body ?? "") !== original.text);
+      if (saved.authorId) setAuthorId(saved.authorId);
+      if (saved.categoryId) setCategoryId(saved.categoryId);
+      setSeoTitle(saved.seoTitle ?? ""); setSeoDescription(saved.seoDescription ?? "");
+      setCoverAlt(saved.coverAlt ?? ""); setCoverCredit(saved.coverCredit ?? ""); setCoverSource(saved.coverSource ?? "");
+      setCoverLicense(saved.coverLicense ?? ""); setCoverCaption(saved.coverCaption ?? ""); setRemoveCover(Boolean(saved.removeCover));
+      setTags(saved.tags ?? "");
+      // The photo comes back only while its file is still on the phone.
+      let keep: PickedPhoto | null = null;
+      try { keep = saved.photo?.uri && new File(saved.photo.uri).exists ? saved.photo : null; } catch { keep = null; }
+      setPhoto(keep);
+    },
+    {
+      ready: loadedFor !== null && (!articleId || Boolean(story)),
+      // The section and author the screen picks by itself are not a draft; typed text or a photo is.
+      hasContent: (v) => Boolean(v.photo) || v.removeCover || [v.title, v.summary, v.body, v.seoTitle, v.seoDescription, v.coverAlt, v.coverCredit, v.coverSource, v.coverLicense, v.coverCaption, v.tags].some((text) => Boolean(text?.trim())),
+    },
+  );
+
   const { run, busy } = useWebAction([KEY]);
 
   if (!mayWrite && !mayPublish && !mayUnpublish && !can(capabilities, "article.review")) {
@@ -157,19 +187,22 @@ function Story() {
     return { ...fields, ...(await photoFields("coverUpload", photo)) };
   };
 
+  // Alt text, credit, source page, licence link and caption are optional; links, when given, must be https.
+  const badLink = (value: string) => Boolean(value.trim()) && !/^https:\/\/\S+$/i.test(value.trim());
   const missing = !title.trim() ? "Write a headline." : !body.trim() ? "Write the story text." : !authorId ? "Choose an author." : !categoryId ? "Choose a section." :
-    coverNeeded && (!coverAlt.trim() || !coverCredit.trim() || !/^https:\/\//.test(coverSource.trim()) || !/^https:\/\//.test(coverLicense.trim())) ? "A cover needs alt text, credit, and https links to its source page and licence." : null;
+    coverNeeded && (badLink(coverSource) || badLink(coverLicense)) ? "Source page and licence links must start with https://, or leave them empty." : null;
 
   const save = async () => {
     if (!story) {
       const result = await run("news.create", formFields, { tag: "save" });
+      if (result) draft.clear();
       const newId = result?.detail?.articleId;
       if (newId) router.replace(`/admin/story?id=${newId}` as never);
       return;
     }
     const action = draftLike && mayWrite ? "news.save-draft" : "news.revise";
     const result = await run(action, formFields, { tag: "save" });
-    if (result) await article.refetch();
+    if (result) { draft.clear(); await article.refetch(); }
   };
 
   const simple = async (name: string, fields: Record<string, string>, tag: string) => {
@@ -183,6 +216,7 @@ function Story() {
 
   return (
     <AdminScreen title={story ? "Edit story" : "New story"} subtitle={story ? `/news/${story.slug}` : "Saved stories appear in the Newsroom"} onRefresh={story ? () => article.refetch() : undefined}>
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       {story ? (
         <Card>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -228,17 +262,17 @@ function Story() {
         </Card>
       </Section>
 
-      <Section title="Cover photo" note="Optional. A photo needs alt text for blind readers, the photographer's credit, and links to where it came from and its licence.">
+      <Section title="Cover photo" note="Optional. Every detail below is optional too; alt text helps blind readers and a credit thanks the photographer.">
         <Card>
           <PhotoField label="Cover" photo={photo} currentUrl={hasCover ? version?.cover_url : null} onChange={(next) => { setPhoto(next); if (next) setRemoveCover(false); }} />
           {hasCover && !photo ? <Button label="Remove the cover" size="sm" variant="ghost" icon="trash-outline" onPress={() => setRemoveCover(true)} /> : null}
           {coverNeeded ? (
             <>
-              <Field label="Alt text" hint="What the photo shows, for screen readers." value={coverAlt} onChangeText={setCoverAlt} maxLength={500} />
-              <Field label="Credit" value={coverCredit} onChangeText={setCoverCredit} maxLength={300} placeholder="Photo: Ade Bello / EPE LAWA" />
-              <Field label="Source page (https)" value={coverSource} onChangeText={setCoverSource} autoCapitalize="none" keyboardType="url" maxLength={2048} />
-              <Field label="Licence link (https)" value={coverLicense} onChangeText={setCoverLicense} autoCapitalize="none" keyboardType="url" maxLength={2048} />
-              <Field label="Caption" value={coverCaption} onChangeText={setCoverCaption} maxLength={500} />
+              <Field label="Alt text (optional)" hint="What the photo shows, for screen readers." value={coverAlt} onChangeText={setCoverAlt} maxLength={500} />
+              <Field label="Credit (optional)" value={coverCredit} onChangeText={setCoverCredit} maxLength={300} placeholder="Photo: Ade Bello / EPE LAWA" />
+              <Field label="Source page (optional, https)" value={coverSource} onChangeText={setCoverSource} autoCapitalize="none" keyboardType="url" maxLength={2048} />
+              <Field label="Licence link (optional, https)" value={coverLicense} onChangeText={setCoverLicense} autoCapitalize="none" keyboardType="url" maxLength={2048} />
+              <Field label="Caption (optional)" value={coverCaption} onChangeText={setCoverCaption} maxLength={500} />
             </>
           ) : null}
         </Card>

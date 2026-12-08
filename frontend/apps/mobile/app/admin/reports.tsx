@@ -15,7 +15,8 @@ import { adminErrorText, staffRows, staffRpc } from "../../src/features/admin/ap
 import { can, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY } from "../../src/features/admin/queries";
 import { Field } from "../../src/features/admin/form";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 
 type Correction = { id: string; reason: string; status: string; resolution_note: string | null; created_at: string; reporter_name: string | null; articles: { id: string; slug: string } | null };
 type Suggestion = { id: string; place_name: string; details: string | null; directions_query: string | null; source_note: string | null; source_url: string | null; submitted_at: string };
@@ -103,6 +104,11 @@ function SuggestionCard({ row, onDone }: { row: Suggestion; onDone: (message: st
   const [longitude, setLongitude] = useState("");
   const [sourceNote, setSourceNote] = useState(row.source_note ?? "");
   const [sourceUrl, setSourceUrl] = useState(row.source_url ?? "");
+  // Edits survive leaving the app; the card reopens in edit mode with them.
+  const draft = useFormDraft(`admin-suggestion:${row.id}`, { placeName, details, directions, latitude, longitude, sourceNote, sourceUrl }, (saved) => {
+    setPlaceName(saved.placeName ?? row.place_name); setDetails(saved.details ?? ""); setDirections(saved.directions ?? ""); setLatitude(saved.latitude ?? "");
+    setLongitude(saved.longitude ?? ""); setSourceNote(saved.sourceNote ?? ""); setSourceUrl(saved.sourceUrl ?? ""); setEditing(true);
+  });
   const lat = latitude.trim() ? Number(latitude) : null;
   const lng = longitude.trim() ? Number(longitude) : null;
   const coordsBad = (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) || (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) || ((lat === null) !== (lng === null));
@@ -115,6 +121,7 @@ function SuggestionCard({ row, onDone }: { row: Suggestion; onDone: (message: st
         p_directions_query: directions.trim().slice(0, 500), p_latitude: lat, p_longitude: lng,
         p_source_note: sourceNote.trim().slice(0, 1200), p_source_url: sourceUrl.trim().slice(0, 2000),
       });
+      draft.clear();
       await onDone(decision === "approve" ? "Added to the map" : "Suggestion rejected");
     } catch (e) {
       showToast(adminErrorText(e), { icon: "alert-circle-outline" });
@@ -124,6 +131,7 @@ function SuggestionCard({ row, onDone }: { row: Suggestion; onDone: (message: st
   };
   return (
     <Card>
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       {editing ? (
         <>
           <Field label="Place name" value={placeName} onChangeText={setPlaceName} maxLength={180} />

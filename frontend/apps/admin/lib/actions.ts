@@ -80,7 +80,7 @@ const COVER_UPLOAD_ERRORS: Record<string, string> = {
   unconfigured: "Image storage is not configured, so direct uploads are unavailable. Link a public HTTPS image instead.",
   invalid_file: "That file type cannot be used as a cover. Upload a JPEG, PNG, WebP or AVIF image.",
   too_large: "That image is too large. Upload a cover smaller than 26 MB.",
-  invalid: "An uploaded cover needs alt text, credit, a safe HTTPS source page and a license URL.",
+  invalid: "Check the cover details: the source page and licence link must be public HTTPS links, and the text fields must be shorter.",
   storage_failed: "The image could not be stored right now. Check your connection and try again.",
 };
 /** The cover sent with the form, or the one the browser uploaded straight to storage. */
@@ -94,13 +94,15 @@ function uploadedCoverMetadata(formData: FormData): UploadedCoverMetadata {
   const rawSource = rawText(formData, "coverSourceUrl");
   const rawLicense = rawText(formData, "coverLicenseUrl");
   const rawCaption = rawText(formData, "coverCaption");
-  const sourceUrl = normalizeExternalNewsCoverUrl(rawSource);
-  const licenseUrl = normalizeExternalNewsCoverUrl(rawLicense);
+  // Alt text, credit, source page, licence link and caption are all optional; whatever is
+  // given must still be a safe HTTPS link (source / licence) and within the length caps.
+  const sourceUrl = rawSource ? normalizeExternalNewsCoverUrl(rawSource) : null;
+  const licenseUrl = rawLicense ? normalizeExternalNewsCoverUrl(rawLicense) : null;
   if (
-    rawAlt.length < 1 || rawAlt.length > 500 || rawCredit.length < 1 || rawCredit.length > 300 ||
-    rawCaption.length > 500 || !sourceUrl || !licenseUrl
+    rawAlt.length > 500 || rawCredit.length > 300 || rawCaption.length > 500 ||
+    (rawSource && !sourceUrl) || (rawLicense && !licenseUrl)
   ) return { state: "error", message: COVER_UPLOAD_ERRORS.invalid };
-  return { state: "ok", fields: { coverUrl: "", coverAlt: rawAlt, coverCredit: rawCredit, coverSourceUrl: sourceUrl, coverLicenseUrl: licenseUrl, coverCaption: rawCaption || null } };
+  return { state: "ok", fields: { coverUrl: "", coverAlt: rawAlt || null, coverCredit: rawCredit || null, coverSourceUrl: sourceUrl, coverLicenseUrl: licenseUrl, coverCaption: rawCaption || null } };
 }
 type StoredCover = { fields: CoverFields } | { error: string };
 async function storeCoverUpload(formData: FormData, file: File): Promise<StoredCover> {
@@ -124,7 +126,8 @@ async function storeCoverUpload(formData: FormData, file: File): Promise<StoredC
   }
   try {
     const { error } = await supabase.rpc("media_asset_create", {
-      p_kind: "cover",
+      // media_assets only accepts image / video_thumb / document; "cover" made every upload fail.
+      p_kind: "image",
       p_title: stem.replace(/-/g, " ").slice(0, 180),
       p_credit: meta.fields.coverCredit ?? null,
       p_rights_note: meta.fields.coverLicenseUrl,
@@ -160,16 +163,17 @@ function coverFields(formData: FormData): CoverFields | null {
   const rawLicense = rawText(formData, "coverLicenseUrl");
   const rawCaption = rawText(formData, "coverCaption");
   if (
-    !url || rawAlt.length < 1 || rawAlt.length > 500 || rawCredit.length < 1 || rawCredit.length > 300 ||
+    !url || rawAlt.length > 500 || rawCredit.length > 300 ||
     rawSource.length > 2048 || rawLicense.length > 2048 || rawCaption.length > 500
   ) return null;
-  const sourceUrl = normalizeExternalNewsCoverUrl(rawSource);
-  const licenseUrl = normalizeExternalNewsCoverUrl(rawLicense);
-  if (!sourceUrl || !licenseUrl) return null;
+  // Optional details: only checked when given.
+  const sourceUrl = rawSource ? normalizeExternalNewsCoverUrl(rawSource) : null;
+  const licenseUrl = rawLicense ? normalizeExternalNewsCoverUrl(rawLicense) : null;
+  if ((rawSource && !sourceUrl) || (rawLicense && !licenseUrl)) return null;
   return {
     coverUrl: url,
-    coverAlt: rawAlt,
-    coverCredit: rawCredit,
+    coverAlt: rawAlt || null,
+    coverCredit: rawCredit || null,
     coverSourceUrl: sourceUrl,
     coverLicenseUrl: licenseUrl,
     coverCaption: rawCaption || null,
@@ -268,7 +272,7 @@ async function createArticleCore(formData: FormData): Promise<{ status: "error" 
     cover = stored.fields;
   } else {
     cover = coverFields(formData);
-    if (!cover) return { status: "error", message: "To add a cover image, link a safe HTTPS image with alt text, credit, source and license." };
+    if (!cover) return { status: "error", message: "To add a cover image, link a safe public HTTPS image. Source and licence links, if given, must be HTTPS too." };
   }
   if (!title || !body || !UUID.test(authorId) || !UUID.test(categoryId)) return { status: "error", message: "Add a headline, article body, author and category." };
 
@@ -344,7 +348,7 @@ function editFailure(code: string | null, uncertain: boolean): EditResult {
 }
 async function saveDraftCore(formData: FormData): Promise<EditResult> {
   const requestedArticleId = text(formData, "articleId", 64);
-  if (invalidCover(formData)) return { status: "error", message: "Check the cover source, alt text and credit details." };
+  if (invalidCover(formData)) return { status: "error", message: "Check the cover photo: its link, and any source or licence link, must be public HTTPS addresses." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const coverUpload = await coverUploadFile(formData);
@@ -407,7 +411,7 @@ async function autoPublishArticle(supabase: Awaited<ReturnType<typeof createClie
 
 async function reviseArticleCore(formData: FormData): Promise<EditResult> {
   const requestedArticleId = text(formData, "articleId", 64);
-  if (invalidCover(formData)) return { status: "error", message: "Check the cover source, alt text and credit details." };
+  if (invalidCover(formData)) return { status: "error", message: "Check the cover photo: its link, and any source or licence link, must be public HTTPS addresses." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const revisionUpload = await coverUploadFile(formData);

@@ -8,19 +8,29 @@ import { MOBILE_GROUPS } from "../lib/mobile-navigation";
 import LanguageSwitch from "./language-switch";
 import { useSiteLanguage } from "../lib/use-site-language";
 import { type SiteLanguage, fullNavLabel, navGroupLabel, navLabel } from "../lib/i18n-messages";
-import { ArrowRightIcon, ArrowUpRightIcon } from "./icons";
+import { ArrowRightIcon } from "./icons";
+import { clockFace } from "./lagos-live-clock";
 import { BrandLockup } from "./brand";
 import NotificationCentre from "./notification-centre";
 import SiteSearch from "./site-search";
 import "./navigation-refinement.css";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])';
+/** Five destinations in the bar; everything else lives in the "More" panel (DESKTOP_GROUPS). */
+const PRIMARY_LINKS = [["/news", "News"], ["/itan-ilu-mi", "Ìtàn Ilú Mi"], ["/business-directory", "Business"], ["/map", "Map"], ["/radio", "Radio & Live"]] as const;
 const DESKTOP_GROUPS = [
-  { label: "Community", routes: [["/events", "Events"], ["/itan-ilu-mi", "Ìtàn Ilú Mi"], ["/forum", "Village Square"], ["/who-is-who", "Who is Who"]] },
-  { label: "Discover", routes: [["/map", "Map & Navigation"], ["/business-directory", "Business Directory"], ["/tourism", "Tourism"], ["/gallery", "Gallery"], ["/radio", "Radio"]] },
+  { label: "Community", routes: [["/events", "Events"], ["/who-is-who", "Who is Who"], ["/forum", "Village Square"], ["/broadcasters", "Broadcasters"]] },
+  { label: "Discover", routes: [["/tourism", "Tourism"], ["/gallery", "Gallery"], ["/live", "Live video"], ["/careers", "Careers"]] },
   { label: "About", routes: [["/about", "About"], ["/contact", "Contact"], ["/advertise", "Advertise"]] },
 ] as const;
 
+
+/** Today's date in Lagos, rendered after mount so a cached page never shows yesterday. */
+function TodayInLagos() {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => { setToday(clockFace(Date.now()).date); }, []);
+  return <span className="site-topbar__date" suppressHydrationWarning>{today ?? "\u00a0"}</span>;
+}
 
 function isCurrent(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
@@ -31,6 +41,7 @@ export default function SiteHeader({ items }: { items: NavItem[] }) {
   const lang: SiteLanguage = useSiteLanguage();
   const pathname = usePathname() ?? "/";
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(MOBILE_GROUPS[0]?.label ?? null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +70,7 @@ export default function SiteHeader({ items }: { items: NavItem[] }) {
 
   const renderLink = (href: string, label: string, className: string) => {
     const item = navItem(href, label);
-    const display = lang === "en" ? item.label : fullNavLabel(lang, item.href, navLabel(lang, item.href, item.label));
+    const display = lang === "en" ? label : fullNavLabel(lang, item.href, navLabel(lang, item.href, item.label));
     return <Link className={className} href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} key={item.href}>{display}</Link>;
   };
 
@@ -89,6 +100,16 @@ export default function SiteHeader({ items }: { items: NavItem[] }) {
       </section>
     );
   };
+
+  // The bar tightens once the reader scrolls; one passive listener, state flips only at the edge.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => { frame = 0; setCompact(window.scrollY > 48); };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); if (frame) cancelAnimationFrame(frame); };
+  }, []);
 
   useEffect(() => {
     if (previousPath.current === pathname) return;
@@ -169,34 +190,47 @@ export default function SiteHeader({ items }: { items: NavItem[] }) {
   }, [drawerOpen, closeDrawer]);
 
   return (
-    <header className="site-head site-head--home">
+    <header className="site-head site-head--home" data-compact={compact ? "true" : undefined}>
+      <div className="site-topbar">
+        <div className="site-topbar__inner">
+          <p className="site-topbar__meta"><TodayInLagos /><span aria-hidden="true">·</span><span>Epe, Lagos State</span></p>
+          <div className="site-topbar__links">
+            <Link className="site-topbar__link" href="/radio"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4" /><circle cx="12" cy="12" r="2" /></svg>Listen live</Link>
+            <Link className="site-topbar__link" href="/get-the-app"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>Get the app</Link>
+            <LanguageSwitch lang={lang} className="lang-switch--masthead" buttonsOnly />
+          </div>
+        </div>
+      </div>
       <div className="masthead-bar">
         <Link className="nav-brand" href="/"><BrandLockup size={32} />{" "}<span className="home-brand-tagline">The Voice of Epe Division</span><span className="sr-only"> home page</span></Link>
         <nav ref={desktopNavRef} className="site-head__nav" aria-label="Primary navigation">
           <ul className="nav-items">
-            <li>{renderLink("/news", "News", "nav-link")}</li>
-            {DESKTOP_GROUPS.map((group) => {
-              const groupItems = group.routes.map(([href, label]) => navItem(href, label));
-              const active = groupItems.some((item) => isCurrent(pathname, item.href));
-              return <li key={group.label}>
-                <details className="nav-disclosure" onToggle={handleDisclosureToggle}>
-                  <summary className="nav-link" data-active={active ? "true" : undefined}>
-                    {navGroupLabel(lang, group.label)}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </summary>
-                  <ul className="nav-disclosure__list" aria-label={`${group.label} pages`}>
-                    {group.routes.map(([href, label]) => <li key={href}>{renderLink(href, label, "nav-link")}</li>)}
-                  </ul>
-                </details>
-              </li>;
-            })}
+            {PRIMARY_LINKS.map(([href, label]) => <li key={href}>{renderLink(href, label, "nav-link")}</li>)}
+            <li>
+              <details className="nav-disclosure nav-more" onToggle={handleDisclosureToggle}>
+                <summary className="nav-link" data-active={DESKTOP_GROUPS.some((group) => group.routes.some(([href]) => isCurrent(pathname, href))) ? "true" : undefined}>
+                  {lang === "en" ? "More" : "Síwájú"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </summary>
+                <div className="nav-more__panel">
+                  {DESKTOP_GROUPS.map((group) => (
+                    <section className="nav-more__group" key={group.label} aria-label={`${group.label} pages`}>
+                      <h2>{navGroupLabel(lang, group.label)}</h2>
+                      <ul className="nav-disclosure__list">
+                        {group.routes.map(([href, label]) => <li key={href}>{renderLink(href, label, "nav-link")}</li>)}
+                      </ul>
+                    </section>
+                  ))}
+                  <Link className="nav-more__app" href="/get-the-app"><strong>EPE LAWA app</strong><span>Chats, groups, radio and alerts on your phone.</span></Link>
+                </div>
+              </details>
+            </li>
           </ul>
         </nav>
         <div className="masthead-actions">
-          <LanguageSwitch lang={lang} className="lang-switch--masthead" buttonsOnly />
           <SiteSearch />
           <NotificationCentre />
           <Link className="header-signin" href="/login">Sign in</Link>
-          <Link className="btn-primary header-cta" href="/auth">Join the community <ArrowRightIcon size={15} aria-hidden="true" /></Link>
+          <Link className="btn-primary header-cta" href="/auth">Join <ArrowRightIcon size={15} aria-hidden="true" /></Link>
           <button
             ref={menuButtonRef}
             className="btn-icon site-head__menu"

@@ -76,6 +76,33 @@ function coverUrl(article: ArticleListItem): string | null {
   return publishedNewsCover(article)?.url ?? null;
 }
 
+type MostRead = { slug: string; title: string; views: number };
+
+/** "Most read": the five most-viewed published stories. Fails soft to an empty list. */
+async function loadMostRead(supabase: ReturnType<typeof publicDb>): Promise<MostRead[]> {
+  try {
+    const { data: counts, error } = await supabase.from("published_article_engagement")
+      .select("article_id,view_count").gt("view_count", 0).order("view_count", { ascending: false }).limit(5);
+    if (error || !counts?.length) return [];
+    const rows = counts as { article_id: string; view_count: number | string }[];
+    const { data: stories, error: storyError } = await supabase.from("published_articles").select("id,slug,title").in("id", rows.map((row) => row.article_id));
+    if (storyError || !stories) return [];
+    const byId = new Map((stories as { id: string; slug: string; title: string }[]).map((story) => [story.id, story]));
+    return rows.flatMap((row) => { const story = byId.get(row.article_id); const views = Number(row.view_count); return story && Number.isSafeInteger(views) ? [{ slug: story.slug, title: story.title, views }] : []; });
+  } catch { return []; }
+}
+
+/** Topic tabs: the most-used tags on the current page of stories (the newsroom has one section, so tags are the categories). */
+function topicTabs(rows: ArticleListItem[]): { slug: string; label: string }[] {
+  const counts = new Map<string, { slug: string; label: string; n: number }>();
+  for (const row of rows) for (const item of row.tags ?? []) {
+    if (!item?.slug) continue;
+    const entry = counts.get(item.slug) ?? { slug: item.slug, label: (item.label ?? item.slug).replace(/^#/, ""), n: 0 };
+    entry.n += 1; counts.set(item.slug, entry);
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, 8);
+}
+
 function NewsError() {
   return <>
     <PageFrame className={`${styles.newsPage} ui-stack`}>
@@ -119,7 +146,8 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   }
 
   const rows = (articleResult.data ?? []) as ArticleListItem[];
-  const engagement = await loadEngagementMap(supabase, rows.map((row) => row.id));
+  const [engagement, mostRead] = await Promise.all([loadEngagementMap(supabase, rows.map((row) => row.id)), loadMostRead(supabase)]);
+  const topics = topicTabs(rows);
   const statsFor = (item: ArticleListItem) => { const numbers = engagement.get(item.id); return numbers ? <StoryStats tone="muted" stats={numbers} /> : null; };
   const tagMatch = (item: ArticleListItem) => !tag || (item.tags ?? []).some((item2) => item2.slug === tag);
   const rowsForTag = query && tag ? rows.filter(tagMatch) : rows;
@@ -157,6 +185,13 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         </form>
       </div>
 
+      {topics.length ? <nav className={styles.topicTabs} aria-label="News topics">
+        <ul>
+          <li><Link href={filterHref(query)} aria-current={!tag ? "page" : undefined}>All stories</Link></li>
+          {topics.map((topic) => <li key={topic.slug}><Link href={filterHref(query, topic.slug)} aria-current={tag === topic.slug ? "page" : undefined}>#{topic.label}</Link></li>)}
+        </ul>
+      </nav> : null}
+
       {tag ? <div className={styles.tagFilterBar} role="status">
         <span>Stories tagged <strong>{tagLabel}</strong></span>
         <Link className={styles.tagFilterClear} href={filterHref(query)}>Clear topic filter</Link>
@@ -182,6 +217,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
             </div>
           </article>
         </section> : null}
+        <div className={mostRead.length ? styles.withSidebar : undefined}>
         {latest.length ? <section className={styles.storiesSection} aria-labelledby="stories-heading">
           <div className={styles.sectionHeading}><h2 id="stories-heading">{lead ? "Latest reports" : "Stories"}</h2><span>{articles.length} on this page</span></div>
           <ul className={styles.storyGrid}>{latest.map((article) => {
@@ -199,6 +235,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
             </article></li>;
           })}</ul>
         </section> : null}
+        {mostRead.length ? <aside className={styles.mostRead} aria-labelledby="most-read-heading">
+          <h2 id="most-read-heading">Most read</h2>
+          <ol>{mostRead.map((item) => <li key={item.slug}><Link href={newsArticlePath(item.slug)}>{item.title}</Link></li>)}</ol>
+        </aside> : null}
+        </div>
       </>}
       {page > 1 || hasOlder || hasSearchOrCategory ? <nav className={styles.pagination} aria-label="News pages">{page > 1 ? <Link className="btn-secondary" href={pageHref(page - 1, query, tag)}>Newer stories</Link> : null}<span className={styles.pageNumber} aria-live="polite">Page {page}</span>{hasOlder ? <Link className="btn-secondary" href={pageHref(page + 1, query, tag)}>Load more news</Link> : null}{hasSearchOrCategory || page > 1 ? <Link className={`${styles.viewAll} btn-primary`} href="/news">View all available news</Link> : null}</nav> : null}
     </PageFrame>

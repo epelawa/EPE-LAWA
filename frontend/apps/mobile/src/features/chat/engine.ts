@@ -14,6 +14,7 @@ import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./cry
 import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
 import { clearMediaCache, serverMedia } from "./media";
 import { clearDrafts } from "./drafts";
+import { clearFormDrafts } from "../../lib/form-drafts";
 import { clearSnapshots, dropSnapshot } from "./snapshot";
 import { withDeadline, yieldToUi } from "../../lib/with-timeout";
 
@@ -225,6 +226,7 @@ export async function wipeChatsOnDevice(): Promise<void> {
   loading.clear();
   clearSnapshots();
   clearDrafts();
+  clearFormDrafts();
   await retireDevice().catch(() => undefined);
   clearMediaCache();
 }

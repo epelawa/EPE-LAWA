@@ -3,6 +3,7 @@ import { BrandLockup } from "./brand";
 import NewsletterForm from "./newsletter-form";
 import styles from "./news-footer.module.css";
 import SiteText from "./site-text";
+import { PLAY_STORE_URL } from "../lib/app-store";
 
 /**
  * Site footer (owner brief, 2026-11-29): four calm groups and no repetition.
@@ -50,6 +51,10 @@ export default function NewsFooter(_props: { listing?: boolean }) {
             </a>
           </li>)}
         </ul>
+        <a className={styles.storeBadge} href={PLAY_STORE_URL} rel="noopener">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M4.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l9.2-9.7-9.2-9.7Zm10.6 8.3 2.7-2.8L6.6 1.4l8.6 9.2Zm0 2.8-8.6 9.2 11.3-6.4-2.7-2.8Zm5.6-3.2-2.4-1.4-3 3.2 3 3.2 2.4-1.4c.9-.5.9-1.9 0-3.6Z" /></svg>
+          <span><small>Get the app on</small> Google Play</span>
+        </a>
       </section>
 
       <nav className={styles.listingLinks} aria-label="Footer">
@@ -69,7 +74,7 @@ export default function NewsFooter(_props: { listing?: boolean }) {
     </div>
 
     <div className={styles.listingBottom}>
-      <span>© {new Date().getFullYear()} EPE LAWA</span>
+      <span>© {new Date().getFullYear()} EPE LAWA <span aria-hidden="true">·</span> <span className={styles.company}>Toyin Kawojue Communications</span></span>
       <nav className={styles.legalLinks} aria-label="Legal and site information">
         <Link href="/photo-credits"><SiteText k="footer.photoCredits" /></Link>
         <Link href="/privacy"><SiteText k="footer.privacy" /></Link>

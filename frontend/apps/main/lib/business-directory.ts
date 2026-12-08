@@ -20,9 +20,11 @@ export type BusinessSummary = {
   is_verified: boolean;
   logo_key: string | null;
   published_at: string | null;
+  /** Weekly opening hours as stored; drives the browser-side "Open now" mark. */
+  hours?: unknown;
 };
 
-export const SUMMARY_COLUMNS = "id,slug,name,category_slug,category_label,description,area,address,is_verified,logo_key,published_at";
+export const SUMMARY_COLUMNS = "id,slug,name,category_slug,category_label,description,area,address,is_verified,logo_key,published_at,hours";
 
 export type DirectorySort = "verified" | "newest" | "name";
 export const SORT_OPTIONS: ReadonlyArray<{ value: DirectorySort; label: string }> = [

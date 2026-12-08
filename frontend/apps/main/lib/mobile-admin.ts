@@ -30,6 +30,8 @@ export const MOBILE_ADMIN_ACTIONS = [
   "web.run",
   // A signed address for one shrunk photo (WebP) sent straight to storage.
   "web.upload",
+  // Fallback: the shrunk photo comes through the server when storage refuses the direct upload.
+  "web.upload-relay",
   // Read-only views that need a server secret.
   "view.backups",
   "view.storage",

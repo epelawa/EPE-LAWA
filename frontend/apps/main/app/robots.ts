@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
   // the serverless functions.
   return {
     rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/login", "/auth", "/dashboard"] },
-    sitemap: absoluteUrl("/sitemap.xml"),
+    // The Google News sitemap lists stories from the last 48 hours.
+    sitemap: [absoluteUrl("/sitemap.xml"), absoluteUrl("/news-sitemap.xml")],
   };
 }

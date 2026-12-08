@@ -61,7 +61,7 @@ export default function OpenInAppBanner() {
   };
 
   return (
-    <aside className={styles.bar} aria-label="Open in the EPE LAWA app">
+    <aside className={styles.bar} aria-label="Open in the EPE LAWA app" data-open-in-app="">
       <img src="/brand-logo.webp" alt="" className={styles.logo} width={36} height={36} />
       <div className={styles.text}>
         <span className={styles.title}>{state === "missing" ? "The app is not on this phone yet" : "Open in the EPE LAWA app"}</span>

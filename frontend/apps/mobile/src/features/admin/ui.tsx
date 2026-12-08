@@ -344,6 +344,19 @@ export function Segmented<T extends string>({ value, options, onChange, swipe = 
   );
 }
 
+/** Shown when unsaved text from an earlier visit was put back into a form. */
+export function DraftRestored({ onDiscard }: { onDiscard: () => void }) {
+  return (
+    <View style={[styles.banner, { backgroundColor: TONE.info.bg }]} accessibilityLiveRegion="polite">
+      <Ionicons name="document-text-outline" size={18} color={TONE.info.fg} />
+      <AppText variant="small" style={[styles.flex, { color: TONE.info.fg }]}>Your unsaved changes were brought back.</AppText>
+      <Pressable onPress={onDiscard} accessibilityRole="button" accessibilityLabel="Discard the unsaved changes" hitSlop={10} style={{ minHeight: touch.min, justifyContent: "center" }}>
+        <AppText variant="small" style={{ color: TONE.info.fg, fontWeight: "700", textDecorationLine: "underline" }}>Discard</AppText>
+      </Pressable>
+    </View>
+  );
+}
+
 export function Banner({ tone, text, onClose }: { tone: Tone; text: string; onClose?: () => void }) {
   const t = TONE[tone];
   return (

@@ -30,6 +30,9 @@ export const publicPaths = [
   "/privacy",
   "/terms",
   "/photo-credits",
+  "/editorial-policy",
+  "/corrections",
+  "/get-the-app",
 ] as const;
 
 const MAX_PUBLIC_DETAIL_URLS_PER_SECTION = 1000;
@@ -57,6 +60,9 @@ const STATIC_PAGE_META: Record<(typeof publicPaths)[number], { changeFrequency: 
   "/privacy": { changeFrequency: "yearly", priority: 0.2 },
   "/terms": { changeFrequency: "yearly", priority: 0.2 },
   "/photo-credits": { changeFrequency: "monthly", priority: 0.2 },
+  "/editorial-policy": { changeFrequency: "yearly", priority: 0.4 },
+  "/corrections": { changeFrequency: "yearly", priority: 0.3 },
+  "/get-the-app": { changeFrequency: "monthly", priority: 0.5 },
 };
 
 const SECTION_META: Record<string, { changeFrequency: ChangeFrequency; priority: number }> = {

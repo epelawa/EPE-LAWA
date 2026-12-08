@@ -31,7 +31,7 @@ export default async function RadioProgrammesPage() {
 
   return (
     <PageFrame className={`ui-stack ${styles.page}`}>
-      <PageIntro
+      <PageIntro kicker="Radio & Live"
         title="Programmes and schedule"
         description="Published EPE LAWA programmes and weekly listings. All times are West Africa Time (WAT)."
       />

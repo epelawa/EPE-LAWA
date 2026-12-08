@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "../../components/site-link";
 import { publicDb } from "../../lib/supabase-public";
+import EpePhoto from "../../components/epe-photo";
 import { PageFrame, PageIntro, Panel, SectionHeading, EmptyPanel, Notice, StatusBadge } from "../../components/design-system";
 import ContributeForm from "./contribute-form";
 import { publicMediaUrl } from "../../lib/media";
@@ -61,7 +62,11 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
   } catch { failed = true; }
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="Ìtàn Ilú Mi — My Community History" description="A community archive built from identifiable sources and reviewed contributions. Accounts are not published until evidence, consent and publication rights have been checked." meta={<span>Verified accounts · Private submissions</span>} />
+    {/* Long-form opening: one full-bleed photograph of the town, then the archive. */}
+    <section className="itan-opening" aria-hidden="true">
+      <EpePhoto slug="21-epe-epe-river" sizes="100vw" eager className="itan-opening__photo" />
+    </section>
+    <PageIntro kicker="Community history" title="Ìtàn Ilú Mi — My Community History" description="A community archive built from identifiable sources and reviewed contributions. Accounts are not published until evidence, consent and publication rights have been checked." meta={<span>Verified accounts · Private submissions</span>} actions={<><Link className="btn-primary" href="#contribute">Share a local history</Link><Link className="btn-secondary" href="#archive">Read the archive</Link></>} />
 
     <form method="get" className="ui-toolbar filter-panel filter-panel--compact" role="search" aria-label="Search published records">
       <div className="filter-panel__heading"><span className="filter-panel__icon" aria-hidden="true"><FilterIcon/></span><div><h2 className="filter-panel__title">Search the archive</h2></div></div>

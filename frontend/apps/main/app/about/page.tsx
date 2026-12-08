@@ -45,7 +45,7 @@ export default async function AboutPage() {
   const photos = (editable?.photos ?? []).filter((photo) => typeof photo.url === "string" && photo.url.startsWith("https://") && (photo.alt ?? "").length >= 3);
   return (
     <PageFrame className={styles.page}>
-      <PageIntro
+      <PageIntro kicker="About EPE LAWA"
         title={<>Our place.<br />A shared perspective.</>}
         description="A web home for people in Epe Division, Lagos State, and everyone connected to the community."
         actions={<TextLink href="/news">Explore the latest</TextLink>}

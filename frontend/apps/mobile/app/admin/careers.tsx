@@ -9,7 +9,8 @@ import { supabase } from "../../src/lib/supabase";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, Section, Segmented, adminStyles, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, useWebAction } from "../../src/features/admin/form";
 
 type Job = { id: string; slug: string; title: string; department: string | null; location: string | null; employment_type: string; description: string; requirements: string | null; apply_by: string | null; status: string; revision: number };
@@ -136,10 +137,14 @@ function JobForm({ job, onClose }: { job?: Job; onClose: () => void }) {
   // fails with a conflict instead of being overwritten by these older fields.
   const [revision] = useState(job?.revision);
   const set = (key: keyof typeof f) => (value: string) => setF((s) => ({ ...s, [key]: value }));
+  // Unsaved text survives leaving the app; it is back when this job form opens again.
+  const draft = useFormDraft(`admin-job:${job?.id ?? "new"}`, { f, type, status }, (saved) => { setF((s) => ({ ...s, ...saved.f })); if (saved.type) setType(saved.type); if (saved.status) setStatus(saved.status); });
+  const close = () => { draft.clear(); onClose(); };
   const { run, busy } = useWebAction([KEY]);
   const problem = f.title.trim().length < 3 ? "Give the job a title." : f.description.trim().length < 10 ? "Describe the job (10+ characters)." : f.apply_by && !/^\d{4}-\d{2}-\d{2}$/.test(f.apply_by) ? "Write the closing date as YYYY-MM-DD." : null;
   return (
     <Card tone="info">
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <Field label="Title" value={f.title} onChangeText={set("title")} maxLength={200} />
       <Field label="Department" value={f.department} onChangeText={set("department")} maxLength={120} />
       <Field label="Location" value={f.location} onChangeText={set("location")} maxLength={160} />
@@ -150,8 +155,8 @@ function JobForm({ job, onClose }: { job?: Job; onClose: () => void }) {
       <Choice label="State" value={status} onChange={setStatus} options={[{ value: "draft", label: "Draft" }, { value: "open", label: "Open" }, { value: "closed", label: "Closed" }]} />
       {problem ? <Meta>{problem}</Meta> : null}
       <Actions>
-        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("careers.save", { ...(job ? { id: job.id, revision: String(revision) } : {}), ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])), employment_type: type, status }, { tag: "save" }).then((r) => { if (r) onClose(); })} />
-        <Button label="Cancel" size="sm" variant="ghost" onPress={onClose} />
+        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("careers.save", { ...(job ? { id: job.id, revision: String(revision) } : {}), ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])), employment_type: type, status }, { tag: "save" }).then((r) => { if (r) close(); })} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={close} />
       </Actions>
     </Card>
   );

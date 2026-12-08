@@ -1,4 +1,5 @@
 import "./fonts.css";
+import "./fonts-editorial.css";
 import "@epelawa/ui/tokens.css";
 import "@epelawa/ui/ui.css";
 import "@epelawa/ui/forms.css";
@@ -91,6 +92,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" data-theme="light" style={{ colorScheme: "light" }} suppressHydrationWarning>
       <head>
+        {/* The headline face paints the first headline on every page; start it with the document. */}
+        <link rel="preload" href="/fonts/newsreader-latin-wght-normal.62981321.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>
         {/* Supabase is only called from the browser after the first view (sign-in state, live counts),

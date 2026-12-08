@@ -6,10 +6,12 @@ export function PageFrame({ children, className = "", ...props }: HTMLAttributes
   return <div className={`ui-page ${className}`} {...props}>{children}</div>;
 }
 
-export function PageIntro({ title, description, actions, meta }: {
+export function PageIntro({ title, description, actions, meta, kicker }: {
   title: ReactNode; description?: ReactNode; actions?: ReactNode; meta?: ReactNode;
+  /** Small section label above the headline ("Business directory", "Tourism"…). */
+  kicker?: ReactNode;
 }) {
-  return <header className="ui-page-intro"><div className="ui-page-intro__copy"><h1>{title}</h1>{description ? <div className="ui-page-intro__description">{description}</div> : null}{meta ? <div className="ui-meta">{meta}</div> : null}</div>{actions ? <div className="ui-page-intro__actions">{actions}</div> : null}</header>;
+  return <header className="ui-page-intro"><div className="ui-page-intro__copy">{kicker ? <p className="ui-page-intro__kicker">{kicker}</p> : null}<h1>{title}</h1>{description ? <div className="ui-page-intro__description">{description}</div> : null}{meta ? <div className="ui-meta">{meta}</div> : null}</div>{actions ? <div className="ui-page-intro__actions">{actions}</div> : null}</header>;
 }
 
 export function Panel({ children, className = "", ...props }: HTMLAttributes<HTMLDivElement>) {

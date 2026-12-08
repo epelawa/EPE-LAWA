@@ -117,7 +117,7 @@ test('Eagle FM joins the player and the homepage promotes all three stations', a
  const store=await read('frontend/apps/main/lib/radio-store.ts');
  const player=await read('frontend/apps/main/components/radio-player.tsx');
  const home=await read('frontend/apps/main/app/page.tsx');
- const css=await read('frontend/apps/main/app/home-client-refresh.css');
+ const css=await read('frontend/apps/main/app/home.css');
  assert.ok(eagle.includes('streamUrl: "https://stream.zeno.fm/tqfux3rznv8uv"'), 'Eagle FM uses its HTTPS Zeno stream');
  assert.match(store,/export type StationId = "lagos" \| "guts" \| "eagle"/);
  assert.match(store,/STATIONS_BY_ID\[state\.stationId\] \?\? LAGOS_STATION/);

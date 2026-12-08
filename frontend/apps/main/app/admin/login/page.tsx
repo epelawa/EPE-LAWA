@@ -23,6 +23,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: S
 
   return (
     <AccountShell
+      story={false}
       title="Welcome back"
       description="Authorised staff only. Sign in to continue."
       fixedViewport

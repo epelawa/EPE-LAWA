@@ -27,7 +27,7 @@ async function activeCategories(): Promise<{ id: string; label: string }[] | nul
 
 export default async function Page() {
   const cats = await activeCategories();
-  return <PageFrame className="ui-stack"><nav className="ui-meta" aria-label="Breadcrumb"><Link className="ui-back-link" href="/business-directory">Business directory</Link><span aria-hidden="true">/</span><span>Submit a listing</span></nav><PageIntro title="Submit your business" description="Anyone can suggest a listing — signing in is optional. Listings stay unpublished until our team reviews them." />
+  return <PageFrame className="ui-stack"><nav className="ui-meta" aria-label="Breadcrumb"><Link className="ui-back-link" href="/business-directory">Business directory</Link><span aria-hidden="true">/</span><span>Submit a listing</span></nav><PageIntro kicker="Business directory" title="Submit your business" description="Anyone can suggest a listing — signing in is optional. Listings stay unpublished until our team reviews them." />
     {!cats?.length ? <EmptyPanel title="Categories are unavailable" description="Submissions cannot be accepted right now. Please try again later." /> : <Panel className="ui-card"><BusinessForm categories={cats} /></Panel>}
   </PageFrame>;
 }

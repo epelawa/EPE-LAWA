@@ -47,7 +47,7 @@ export default async function GalleryPage() {
 
   return (
     <PageFrame className={styles.page}>
-      <PageIntro
+      <PageIntro kicker="Gallery"
         title={<>Epe,<br />through a local lens.</>}
         description="A considered home for photographs from across Epe, published with a source and credit for every image."
         meta={<StatusBadge tone={photos.length ? "success" : "warning"}>{photos.length ? "Published photographs" : "Archive not yet published"}</StatusBadge>}

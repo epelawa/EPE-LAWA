@@ -88,3 +88,43 @@ export async function getHomeBreakingStories(now: number): Promise<PublicListRes
     return {state:"ok",items:(result.data ?? []) as HomeBreakingStory[]};
   } catch { return {state:"error",items:[]}; }
 }
+
+/* ---- Front-page sections beyond the newsroom. Each read fails soft to an empty list. ---- */
+
+export type HomeBusiness = { slug: string; name: string; category: string | null; area: string | null; verified: boolean; logoKey: string | null };
+export type HomePlace = { slug: string; name: string; summary: string; location: string | null };
+export type HomeEvent = { slug: string; title: string; venue: string | null; startsAt: string; category: string | null };
+
+/** Verified listings first, then the newest. */
+export async function getHomeBusinesses(limit = 3): Promise<HomeBusiness[]> {
+  try {
+    const { data, error } = await publicDb().from("published_businesses")
+      .select("slug,name,category_label,area,is_verified,logo_key")
+      .order("is_verified", { ascending: false }).order("published_at", { ascending: false, nullsFirst: false }).limit(limit);
+    if (error) return [];
+    return (data ?? []).map((row) => ({ slug: row.slug, name: row.name, category: row.category_label ?? null, area: row.area ?? null, verified: Boolean(row.is_verified), logoKey: row.logo_key ?? null }));
+  } catch { return []; }
+}
+
+/** Approved, source-backed destinations only (the view already filters to published rows). */
+export async function getHomePlaces(limit = 4): Promise<HomePlace[]> {
+  try {
+    const { data, error } = await publicDb().from("tourism_destinations")
+      .select("slug,name,description,visitor_context,location_label")
+      .order("published_at", { ascending: false }).limit(limit);
+    if (error) return [];
+    return (data ?? []).map((row) => ({ slug: row.slug, name: row.name, summary: (row.visitor_context || row.description || "").trim(), location: row.location_label ?? null }));
+  } catch { return []; }
+}
+
+/** Upcoming published events (anything that started in the last 12 hours still counts as current). */
+export async function getHomeEvents(now: number, limit = 3): Promise<HomeEvent[]> {
+  try {
+    const { data, error } = await publicDb().from("events")
+      .select("slug,title,venue,category,starts_at")
+      .eq("status", "published").gte("starts_at", new Date(now - 12 * 60 * 60 * 1000).toISOString())
+      .order("starts_at", { ascending: true }).limit(limit);
+    if (error) return [];
+    return (data ?? []).map((row) => ({ slug: row.slug, title: row.title, venue: row.venue ?? null, startsAt: row.starts_at, category: row.category ?? null }));
+  } catch { return []; }
+}

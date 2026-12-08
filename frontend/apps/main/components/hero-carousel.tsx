@@ -35,7 +35,8 @@ function hostedFormat(format: ImageFormat): ImageFormat {
 }
 const slides = HERO_SLIDES.slice(0, MAX_HERO_SLIDES).map((slide) => ({ ...slide, avif: hostedFormat(slide.avif), webp: hostedFormat(slide.webp), fallbackSrc: siteImageUrl(slide.fallbackSrc) }));
 const IMAGE_ORIGIN = siteImageOrigin();
-const IMAGE_SIZES = "100vw";
+/** Full width on phones; the photo takes the right half of the split hero from 961px. */
+const IMAGE_SIZES = "(min-width: 961px) 52vw, 100vw";
 const ROTATION_DELAY_MS = 7200;
 
 type NetworkConnection = EventTarget & { saveData?: boolean; effectiveType?: string };

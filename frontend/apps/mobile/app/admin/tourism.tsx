@@ -10,7 +10,8 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Section, adminStyles, when } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Section, adminStyles, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Field, useWebAction, YesNo } from "../../src/features/admin/form";
 
 type Submission = { id: string; name: string; description: string; visitor_context: string | null; visit_details: string | null; source_citation: string | null; source_url: string | null; media_url: string | null; media_rights: string | null; submitted_at: string; submitter_name: string | null };
@@ -55,15 +56,21 @@ function SubmissionCard({ row, busy, run }: { row: Submission; busy: string | nu
   const [access, setAccess] = useState("");
   const [provenance, setProvenance] = useState(false);
   const [rights, setRights] = useState(false);
+  // Typed details survive leaving the app; the card reopens with them. The two checks are not restored on purpose.
+  const draft = useFormDraft(`admin-tourism:${row.id}`, { slug, location, directions, latitude, longitude, hours, price, access }, (saved) => {
+    setSlug(saved.slug ?? slugify(row.name)); setLocation(saved.location ?? ""); setDirections(saved.directions ?? ""); setLatitude(saved.latitude ?? "");
+    setLongitude(saved.longitude ?? ""); setHours(saved.hours ?? ""); setPrice(saved.price ?? ""); setAccess(saved.access ?? ""); setOpen(true);
+  });
   const coordsBad = [latitude, longitude].some((v) => v.trim() && !Number.isFinite(Number(v)));
   const problem = !/^[a-z0-9-]{2,80}$/.test(slug) ? "The web address may use lower-case letters, numbers and dashes." : coordsBad ? "Coordinates must be numbers." : !provenance || !rights ? "Confirm where it came from and the photo rights before publishing." : null;
   const decide = (decision: "published" | "needs_revision" | "rejected") => run("tourism.decide", {
     submission_id: row.id, decision, provenance_verified: provenance ? "yes" : "", rights_verified: rights ? "yes" : "", slug,
     location_label: location, directions_query: directions, latitude, longitude, opening_hours: hours, price_details: price, access_details: access,
-  }, { tag: row.id, success: decision === "published" ? "Published to Tourism" : decision === "rejected" ? "Rejected" : "Sent back for changes" });
+  }, { tag: row.id, success: decision === "published" ? "Published to Tourism" : decision === "rejected" ? "Rejected" : "Sent back for changes" }).then((result) => { if (result) draft.clear(); return result; });
   return (
     <Card>
       <AppText variant="subtitle">{row.name}</AppText>
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <AppText variant="small" tone="muted" numberOfLines={open ? undefined : 6}>{row.description}</AppText>
       {row.visit_details ? <Meta>Visiting: {row.visit_details}</Meta> : null}
       {row.source_citation ? <Meta>Source: {row.source_citation}</Meta> : null}

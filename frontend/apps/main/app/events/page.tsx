@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import StructuredData from "../../components/structured-data";
+import { eventSchema } from "../../lib/structured-data";
 import Link from "../../components/site-link";
 import { publicDb } from "../../lib/supabase-public";
 import { EmptyPanel, PageFrame } from "../../components/design-system";
@@ -56,6 +58,7 @@ export default async function EventsPage() {
   }
 
   return <PageFrame className="ui-stack">
+    {events.length ? <StructuredData data={events.slice(0, 20).map((event) => eventSchema({ ...event, image: publicMediaUrl(event.image_key) }))} /> : null}
     <header className={styles.header}>
       <div>
         <h1>What is happening in Epe.</h1>

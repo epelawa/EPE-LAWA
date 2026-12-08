@@ -10,7 +10,8 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, adminStyles } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, Section, Segmented, adminStyles } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, useWebAction } from "../../src/features/admin/form";
 
 type Programme = { id: string; name: string; description: string | null; publication_status: string; revision: number };
@@ -82,6 +83,9 @@ function ProgrammeForm({ programme, onClose }: { programme?: Programme; onClose:
   const [description, setDescription] = useState(programme?.description ?? "");
   const [status, setStatus] = useState<Status>((programme?.publication_status as Status) ?? "draft");
   const [rights, setRights] = useState("");
+  // Unsaved text survives leaving the app; back when this programme is opened again.
+  const draft = useFormDraft(`admin-programme:${programme?.id ?? "new"}`, { name, description, rights }, (saved) => { setName(saved.name ?? ""); setDescription(saved.description ?? ""); setRights(saved.rights ?? ""); });
+  const close = () => { draft.clear(); onClose(); };
   const { run, busy } = useWebAction([KEY]);
   const problem = !name.trim() ? "Give the programme a name." : status === "published" && rights.trim().length < 3 ? "Publishing needs a rights note (who owns the content)." : null;
   // Revision as opened: a newer save by someone else then fails with a conflict instead of being overwritten.
@@ -89,15 +93,16 @@ function ProgrammeForm({ programme, onClose }: { programme?: Programme; onClose:
   const base = programme ? { id: programme.id, revision: String(opened) } : {};
   return (
     <Card tone="info">
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <Field label="Name" value={name} onChangeText={setName} maxLength={120} />
       <Field label="Description" value={description} onChangeText={setDescription} multiline maxLength={4000} />
       <Choice label="State" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
       <Field label="Rights note" hint="Needed to publish." value={rights} onChangeText={setRights} maxLength={2000} placeholder="Produced in-house by EPE LAWA" />
       {problem ? <Meta>{problem}</Meta> : null}
       <Actions>
-        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("radio.programme-save", { ...base, name: name.trim(), description: description.trim(), publication_status: status, rights_note: rights.trim() }, { tag: "save" }).then((r) => { if (r) onClose(); })} />
-        <Button label="Cancel" size="sm" variant="ghost" onPress={onClose} />
-        {programme ? <Button label="Delete" size="sm" variant="danger" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Delete ${programme.name}?`, message: "This also removes its time slots from the weekly schedule. A programme with recorded episodes cannot be deleted.", confirmLabel: "Delete", destructive: true }).then(async (ok) => { if (ok && await run("radio.programme-delete", { ...base, kind: "programme" }, { tag: "delete" })) onClose(); })} /> : null}
+        <Button label="Save" size="sm" loading={busy === "save"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("radio.programme-save", { ...base, name: name.trim(), description: description.trim(), publication_status: status, rights_note: rights.trim() }, { tag: "save" }).then((r) => { if (r) close(); })} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={close} />
+        {programme ? <Button label="Delete" size="sm" variant="danger" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Delete ${programme.name}?`, message: "This also removes its time slots from the weekly schedule. A programme with recorded episodes cannot be deleted.", confirmLabel: "Delete", destructive: true }).then(async (ok) => { if (ok && await run("radio.programme-delete", { ...base, kind: "programme" }, { tag: "delete" })) close(); })} /> : null}
       </Actions>
     </Card>
   );

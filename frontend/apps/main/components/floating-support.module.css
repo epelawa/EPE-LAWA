@@ -64,3 +64,7 @@
    rides just above it instead of overlapping. !important outranks the storage-notice placement
    above, which has a higher specificity; a dragged button (inline style) keeps its own spot. */
 @media (max-width:767px) { :global(html[data-radio-mini="open"]) .widget:not([style]) { bottom:calc(var(--radio-mini-offset, 76px) + 10px) !important; } }
+
+/* Website redesign (declutter): one prompt at a time. The support button steps aside while the
+   cookie notice, the open-in-app bar or the push prompt is on screen, and returns once it is closed. */
+:global(body:has(.storage-notice, [data-open-in-app], [data-push-onboarding])) .widget { display:none; }

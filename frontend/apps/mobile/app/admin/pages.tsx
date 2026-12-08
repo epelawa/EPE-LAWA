@@ -9,7 +9,8 @@ import { supabase } from "../../src/lib/supabase";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { staffRows } from "../../src/features/admin/api";
-import { AdminGate, AdminScreen, Card, Failed, Loading, Meta, Section, Segmented, when } from "../../src/features/admin/ui";
+import { AdminGate, AdminScreen, Card, DraftRestored, Failed, Loading, Meta, Section, Segmented, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Field, PhotoField, photoFields, useWebAction, YesNo } from "../../src/features/admin/form";
 import type { PickedPhoto } from "../../src/features/admin/web";
 
@@ -60,16 +61,18 @@ function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null
   const [uploads, setUploads] = useState<Array<{ photo: PickedPhoto | null; alt: string; credit: string }>>(Array.from({ length: NEW_SLOTS }, () => ({ photo: null, alt: "", credit: "" })));
   useEffect(() => { setKeep(existing.map(() => true)); }, [existing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const { run, busy } = useWebAction([KEY]);
+  // Unsaved page text survives leaving the app (photos are picked again).
+  const draft = useFormDraft(`admin-page:${page}`, { body }, (saved) => setBody(saved.body ?? ""));
   const dirty = body !== (row?.body ?? "") || uploads.some((u) => u.photo) || keep.some((k) => !k);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const missingAlt = uploads.some((u) => u.photo && u.alt.trim().length < 3);
 
   const save = async () => {
     if (page !== "about") {
-      await run("pages.legal-save", { page, body, revision: String(row?.revision ?? 0) }, { tag: "save", success: "Page saved" });
+      if (await run("pages.legal-save", { page, body, revision: String(row?.revision ?? 0) }, { tag: "save", success: "Page saved" })) draft.clear();
       return;
     }
-    await run("pages.site-save", async () => {
+    const saved = await run("pages.site-save", async () => {
       const fields: Record<string, string | boolean> = { page, body, revision: String(row?.revision ?? 0) };
       existing.forEach((photo, index) => {
         const slot = index + 1;
@@ -83,12 +86,14 @@ function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null
       }
       return fields;
     }, { tag: "save", success: "Page saved" });
+    if (saved) draft.clear();
   };
 
   return (
     <>
       <Section title={info.label} note={row ? `Last saved ${when(row.updated_at)}` : "Not written yet"}>
         <Card>
+          {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
           <Field label="Text" hint={info.hint} value={body} onChangeText={setBody} multiline maxLength={50000} style={{ minHeight: 200 }} />
         </Card>
       </Section>

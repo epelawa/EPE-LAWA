@@ -1,4 +1,5 @@
 import Link from "../site-link";
+import { OpenNowMark } from "./open-now-filter";
 import type { ReactNode } from "react";
 import { MapPinIcon } from "../icons";
 import BusinessLogo from "./business-logo";
@@ -47,6 +48,7 @@ export function BusinessCard({ business, featured = false, headingLevel = 3 }: {
     </div>
     <div className={styles.cardFoot}>
       {place ? <span className={styles.cardPlace}><MapPinIcon size={15} /><span>{place}</span></span> : <span />}
+      {business.hours ? <OpenNowMark hours={business.hours} /> : null}
       <span className={styles.cardCta} aria-hidden="true">View business <span>→</span></span>
     </div>
   </article>;
