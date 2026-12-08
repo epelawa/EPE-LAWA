@@ -117,7 +117,10 @@ const dataServer = createHttpsServer({ key: readFileSync(keyPath), cert: readFil
       respond(response, 503, { code: "LOCAL_CAPABILITY_UNAVAILABLE", message: "The isolated fixture is simulating an unavailable permission check." });
       return;
     }
-    respond(response, 200, mode === "denied" ? [] : ["admin.access", ...capabilities]);
+    // The synthetic person is the verified primary administrator (staff_roles_authorized below
+    // answers true outside "denied"), so like the owner they also hold staff.roles.manage,
+    // which the route guard needs for /users, /roles and /danger.
+    respond(response, 200, mode === "denied" ? [] : ["admin.access", "staff.roles.manage", ...capabilities]);
     return;
   }
   if (request.method === "POST" && url.pathname === "/rest/v1/rpc/staff_roles_authorized") {
