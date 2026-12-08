@@ -50,7 +50,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - **Staff app** `frontend/apps/admin` — canonical place for new staff pages; `adminHref()` resolves base paths.
 - **Android app** `frontend/apps/mobile` — Expo ~58.1, expo-router ~58.0, React Native 0.88, Reanimated 4.7. Seven sections: Home, News, Square, Itan Ilu Mi, Discover, Radio (in a floating bar that adapts to screen size and text size, with a More sheet and a Customize screen) and Me (round button outside the bar). Admin mode lives in the same app (`app/admin/*`, 39 screens).
 - **Shared UI** `frontend/packages/ui`.
-- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270119090000_durable_audit_evidence.sql`.
+- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270119091000_forum_archive_counts.sql`.
 - **Tests** `frontend/tests` (node `--test` via tsx), `frontend/vitest`, `backend/tests` (PGlite with the full migration chain), Playwright browser smoke in CI only.
 - Route manifest `frontend/apps/main/public/manus-routes.json` — update it whenever website routes change.
 
@@ -69,7 +69,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - Rate limiting: `form_rate_allowance(scope, limit)`; a new scope needs the `form_rate_buckets_scope_check` constraint widened.
 - Admin Settings values live in `public.app_settings` (public rows readable by everyone) and change only through `staff_setting_set`, which validates each key: `listing.admin_whatsapp`, `listing.bank`, `listing.payment_note`, `app.update` (migrations `20270114090000`, `20270118090000`).
 - Apply migrations to project `igqmybuiovaxqmrteebd` one statement at a time, then **insert and verify the ledger row** in `supabase_migrations.schema_migrations`. Never bulk-replay historical migrations; use new unique versions.
-- Every migration through `20270119090000` is applied live and recorded (ledger checked 2026-11-26).
+- Every migration through `20270119091000` is applied live and recorded (ledger checked 2026-11-26).
 
 ---
 
@@ -129,7 +129,7 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 **Open:**
 
 1. **11 — Device checks of the adaptive bar and notifications** on a real phone. Needs the next production build installed.
-2. **D** — 15 truthful plan: done (`4fc3e14`). 16 durable audit evidence: done (migration `20270119090000`, applied live; tests in `backend/tests/schema.test.mjs`). 17 archived forum media and counts.
+2. **D** — 15 truthful plan: done (`4fc3e14`). 16 durable audit evidence: done (migration `20270119090000`, applied live; tests in `backend/tests/schema.test.mjs`; evidence index `docs/evidence/README.md`). 17 archived forum media and counts: done (migration `20270119091000`, applied live: profiles no longer report archived forum counts, forum categories can no longer be followed; the forum never stored media).
 3. **E, G, H** — Phase E, Phase G, then Phase H (full review, tests, PR).
 4. **F — iOS, last:** HIG pass, Face ID, APNs, background audio, payments store-policy flag, store compliance, TestFlight.
 5. **Not now:** calls in the Square.
@@ -168,6 +168,7 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 
 ## 11. Changelog (recent)
 
+- **Item 17** (migration `20270119091000`): archived forum no longer feeds profile counts or follows.
 - **Item 16** (migration `20270119090000`): append-only audit trail, Danger-zone wipe keeps it, member delete records its evidence first.
 - **PR #407** (`460efdf`): see §8 "Done on PR #407"; also fixed the website map on small phones and the admin smoke fixture.
 - **PR #406** (`932d939`): Map AI rebuilt (streamed answers, destinations, auto-pins, shared 30-day answer cache).

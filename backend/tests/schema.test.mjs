@@ -1646,3 +1646,16 @@ test('20270119090000: deleting a member leaves evidence (hashed email, counts) a
   const own = await rows("select actor_id from public.audit_events where action = 'fixture.by_gone'");
   assert.deepEqual(own, [{ actor_id: null }], 'their own audit lines stay, detached from the deleted account');
 });
+
+// Item 17: archived forum media and counts.
+
+test('20270119091000: profiles no longer report archived forum counts and forum categories cannot be followed', async () => {
+  const card = (await as(U.m2, () => rows("select public.member_profile_card('member_one') c")))[0].c;
+  assert.equal(card.handle, 'member_one');
+  for (const key of ['threads', 'posts', 'answers']) assert.ok(!(key in card), `${key} is gone`);
+  for (const key of ['followers', 'following', 'viewer_follows', 'message_block']) assert.ok(key in card, `${key} stays`);
+  assert.match(await asFails(U.m1, "select public.topic_follow_toggle('forum_category', gen_random_uuid())") ?? '', /follow_type_invalid/);
+  const fn = (await rows("select pg_get_functiondef('public.topic_follow_toggle(text,uuid)'::regprocedure) d, pg_get_functiondef('public.member_profile_card(text)'::regprocedure) p"))[0];
+  assert.doesNotMatch(fn.d + fn.p, /archive\.|forum_/, 'neither reaches into the forum archive');
+  assert.equal((await rows("select count(*)::int n from public.topic_follows where topic_type = 'forum_category'"))[0].n, 0);
+});
