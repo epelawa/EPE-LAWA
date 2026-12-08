@@ -28,11 +28,13 @@ type Props = {
   padBottom: number;
   onRoute: (result: RouteResult | null) => void;
   onPinPress: (name: string) => void;
+  /** Long press on the map: the person sets where they are. */
+  onSetHere?: (point: MapPoint) => void;
   /** Journey mode overlay: route line, destination and the live marker. */
   journey?: JourneyOverlay | null;
 };
 
-export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, journey }, ref) {
+export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, onSetHere, journey }, ref) {
   // Map pans and pinches never change section.
   useSectionSwipeLock("map");
   const web = useRef<WebHandle | null>(null);
@@ -88,6 +90,7 @@ export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({
           if (message.type === "ready") { setReady(true); setFailed(false); }
           else if (message.type === "failed") setFailed(true);
           else if (message.type === "pin") onPinPress(message.name);
+          else if (message.type === "here") onSetHere?.({ lat: message.lat, lng: message.lng });
           else if (message.type === "route") onRoute({ ok: message.ok, seconds: message.seconds, meters: message.meters, via: message.via });
         }}
         onError={() => setFailed(true)}

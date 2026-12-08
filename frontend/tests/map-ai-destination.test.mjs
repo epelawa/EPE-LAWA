@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerCacheTarget } from "../apps/main/lib/map-answer-cache.ts";
-import { parseDestination, describeDestinationForModel } from "../apps/main/lib/map-location.ts";
+import { parseDestination, describeDestinationForModel, describeJourneyForModel, asksForStart, parseLocationContext } from "../apps/main/lib/map-location.ts";
 import { insideEpeDivision } from "../apps/main/lib/epe-area.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -69,4 +69,31 @@ test("app and website: From (My location) and To (destination picker) chips, cle
   assert.match(web, /<DestinationCard/);
   assert.match(web, /destination: goalRef\.current \?\? undefined/);
   assert.match(web, /next\.slice\(-10\)/);
+});
+
+// Owner report (turn 114): a destination picked on the map still got "Are you
+// looking for directions within Epe, or are you travelling to Epe from another location?"
+test("with a start and a destination the AI is told to answer, and a reply asking for the start is refused", () => {
+  const here = parseLocationContext({ source: "gps", latitude: 6.583456, longitude: 3.978912 });
+  assert.equal(here.latitude, 6.5835, "the app's position is kept to ~11 m");
+  const goal = { kind: "place", label: "Epe Fish Market", latitude: 6.5876, longitude: 3.9815 };
+  const journey = describeJourneyForModel(here, goal);
+  assert.equal(journey.to, "Epe Fish Market");
+  assert.equal(typeof journey.straight_line_km, "number");
+  assert.match(journey.instruction, /Do not ask where the visitor is/);
+  assert.equal(describeJourneyForModel({ source: "manual", label: "Ikorodu LGA", approximate: true, updatedAt: 0 }, { kind: "area", label: "Epe" }).from, "Ikorodu LGA");
+  for (const reply of [
+    "Are you looking for directions within Epe, or are you travelling to Epe from another location?",
+    "Which area are you currently in?",
+    "Where are you coming from?",
+    "Where will you be travelling from?",
+  ]) assert.ok(asksForStart(reply), reply);
+  for (const reply of [
+    "From your location, take a bike to Epe Garage (about ₦500, 5-10 min), then walk to the fish market.",
+    "Board a bus at Epe Garage and stop at Oluwo Market.",
+  ]) assert.ok(!asksForStart(reply), reply);
+  const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
+  assert.match(ai, /JOURNEY: describeJourneyForModel\(location, destination\)/);
+  assert.match(ai, /return value && asksForStart\(value\.answer\) \? null : value;/);
+  assert.match(ai, /Only when DATA has no DESTINATION and the visitor names only a town/);
 });

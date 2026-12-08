@@ -85,6 +85,11 @@ export function coarse(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
+/** ~11 m: the phone app's position (owner brief: directions from where I really am). */
+export function precise(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
 /** Questions whose answer depends on where the visitor is now. */
 export function needsLocation(question: string): boolean {
   const text = question.toLowerCase();
@@ -108,7 +113,8 @@ export function parseLocationContext(value: unknown): LocationContext | null {
   const latitude = Number(record.latitude), longitude = Number(record.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   if (Math.abs(latitude) < 0.01 && Math.abs(longitude) < 0.01) return null;
-  return { source, label: "Current location", approximate: true, latitude: coarse(latitude), longitude: coarse(longitude), updatedAt: Date.now() };
+  // The app sends ~11 m, the website ~110 m; nothing finer than ~11 m is ever kept.
+  return { source, label: "Current location", approximate: true, latitude: precise(latitude), longitude: precise(longitude), updatedAt: Date.now() };
 }
 
 /** What the model is told about the visitor's position (no more than it needs). */
@@ -118,7 +124,7 @@ export function describeLocationForModel(location: LocationContext, inside: bool
     return { area: location.label, area_type: area?.kind ?? "area", region: area?.context ?? "", source: "typed by the visitor", approximate: true, note: "start directions from this area; ask for a landmark if you need more precision" };
   }
   return {
-    latitude: location.latitude, longitude: location.longitude, source: "device GPS (rounded to about 100 m)", approximate: true,
+    latitude: location.latitude, longitude: location.longitude, source: "the visitor's phone (GPS, Wi-Fi and mobile signal; within about 10-100 m)", approximate: true,
     note: `${inside === null ? "" : inside ? "inside" : "outside"} Epe Division; give directions from here when asked how to get somewhere`.trim(),
   };
 }
@@ -162,4 +168,37 @@ export function describeDestinationForModel(destination: DestinationContext): Re
     ...(typeof destination.latitude === "number" ? { pinned_on_map: true } : {}),
     note: "the visitor picked this destination; answer about it and the way there",
   };
+}
+
+/**
+ * Both ends of the journey are known: the model must give the way from one to
+ * the other at once (owner brief: never ask where I am coming from when the
+ * app already sent my position and the place I picked on the map).
+ */
+export function describeJourneyForModel(location: LocationContext, destination: DestinationContext): Record<string, unknown> {
+  const both = typeof location.latitude === "number" && typeof location.longitude === "number"
+    && typeof destination.latitude === "number" && typeof destination.longitude === "number";
+  const km = both ? straightLineKm(location.latitude!, location.longitude!, destination.latitude!, destination.longitude!) : null;
+  return {
+    from: location.source === "manual" ? location.label : "USER_LOCATION (the visitor's position)",
+    to: destination.label,
+    ...(km !== null ? { straight_line_km: Math.round(km * 10) / 10 } : {}),
+    instruction: "Give directions from the start to the destination now, with travel options. Do not ask where the visitor is or where they are coming from.",
+  };
+}
+
+/** A reply that asks for the starting point (used to refuse it when the start is already known). */
+export function asksForStart(answer: string): boolean {
+  const text = answer.toLowerCase();
+  return text.includes(LOCATION_QUESTION.toLowerCase())
+    || /are you looking for directions within\b/.test(text)
+    || /travel+ing to [^?.]{1,60} from another location/.test(text)
+    || /where (are|will) you (be )?(coming|travel+ing|starting|leaving) from/.test(text)
+    || /which (area|town|place) are you (currently )?(in|at|coming from)\b/.test(text);
+}
+
+function straightLineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = (value: number) => (value * Math.PI) / 180;
+  const h = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }

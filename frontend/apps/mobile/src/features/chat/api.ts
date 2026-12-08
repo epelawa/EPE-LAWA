@@ -141,6 +141,8 @@ export const fetchPage = (id: string, device: number | null, before?: string) =>
   call<ServerMessage[]>("chat_messages_page", { p_conversation: id, p_device: device, p_before: before ?? null, p_limit: PAGE }).then((rows) => rows ?? []);
 export const fetchMessage = (id: string, device: number | null) => call<ServerMessage | null>("chat_message_get", { p_message: id, p_device: device });
 export const openDm = (userId: string) => call<string>("chat_open_dm", { p_user: userId });
+/** "Message" on a business page: the chat with the listing's owner (the owner's id never reaches the app). */
+export const openBusinessChat = (slug: string) => call<string>("business_open_chat", { p_slug: slug });
 export const savedId = () => call<string>("chat_saved_id");
 export const generalId = () => call<string | null>("chat_general_id");
 

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, snoozeFor, storeLinks, updateFormProblem, updatePayload, SNOOZE_MS } = await import("../apps/mobile/src/features/app-update/decide.ts");
-const { TOURS, TOUR_VERSION, arrowLeft, bubblePlacement, usableRect } = await import("../apps/mobile/src/features/tour/steps.ts");
+const { TOURS, TOUR_VERSION, arrowLeft, bubblePlacement, usableRect, stepOrder } = await import("../apps/mobile/src/features/tour/steps.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const settings = (patch = {}) => ({ latestVersion: "1.1.0", minVersion: "", notes: "Faster Map AI", iosUrl: "", ...patch });
@@ -97,7 +97,7 @@ test("admins set it on the phone and on the website", () => {
 test("the pointing tour: real targets, fallbacks, shown once, placement", () => {
   const ids = TOURS.app.flatMap((step) => step.targets.map((target) => target.id));
   assert.deepEqual(ids, ["nav.pill", "nav.rail", "nav.square", "nav.itan", "nav.discover", "nav.more", "home.mapai", "home.bell", "nav.me"]);
-  assert.equal(TOUR_VERSION.app, 1);
+  assert.equal(TOUR_VERSION.app, 2, "the expanded guide (turn 114) is shown again once");
   const tabBar = read("frontend/apps/mobile/src/components/ui/tab-bar.tsx");
   for (const id of ['useTourTarget("nav.pill")', 'useTourTarget("nav.rail")', "id={`nav.${item.key}`}", 'id="nav.me"', 'id="nav.more"']) assert.ok(tabBar.includes(id), id);
   const home = read("frontend/apps/mobile/app/(tabs)/home/index.tsx");
@@ -142,4 +142,49 @@ test("app versions are automatic (semantic versioning) and app.json stays at the
     assert.match(workflow, /- patch\n\s+- minor\n\s+- major\n\s+default: patch/, file);
   }
   assert.match(read(".github/workflows/android-release.yml"), /--version "\$TAG_VERSION" --write/, "a pushed tag builds exactly that version");
+});
+
+// Owner brief (turn 114): the guide shows News, swiping, Radio and business
+// pages with a moving hand; one sentence per tip; skip or go back; smooth loops.
+test("the guide: animated hand previews, one sentence per tip, Back and Skip", () => {
+  const previews = TOURS.app.filter((step) => step.preview).map((step) => step.preview.kind);
+  assert.deepEqual(previews, ["swipe", "news", "radio", "business"]);
+  for (const step of TOURS.app) {
+    for (const tip of step.preview ? [step.preview] : step.targets) {
+      const sentences = tip.body.split(/[.!?](\s|$)/).filter((part) => part && part.trim()).length;
+      assert.equal(sentences, 1, `one sentence: ${tip.body}`);
+      assert.ok(tip.body.length <= 110, `short: ${tip.body}`);
+    }
+  }
+  assert.match(TOURS.app.find((step) => step.preview?.kind === "business").preview.body, /Message[\s\S]*Directions/);
+  assert.deepEqual(stepOrder(2, 1, 5), [2, 3, 4]);
+  assert.deepEqual(stepOrder(2, -1, 5), [2, 1, 0]);
+
+  const previewsSrc = read("frontend/apps/mobile/src/features/tour/previews.tsx");
+  for (const kind of ["NewsPreview", "SwipePreview", "RadioPreview", "BusinessPreview"]) assert.ok(previewsSrc.includes(`function ${kind}(`), kind);
+  assert.match(previewsSrc, /👆/, "a hand");
+  assert.match(previewsSrc, /if \(reduce\) return undefined;[\s\S]*?while \(alive\)/, "loops, except with reduce motion");
+  assert.match(previewsSrc, /useNativeDriver: true/);
+  assert.ok(!/useNativeDriver: false/.test(previewsSrc), "only native-driver animations (smooth on low-end phones)");
+  assert.match(previewsSrc, /STATIONS\.map/, "the real station names");
+
+  const overlay = read("frontend/apps/mobile/src/features/tour/coach-tour.tsx");
+  assert.match(overlay, /<Button label="Back"/);
+  assert.match(overlay, /<Button label="Skip"/);
+  assert.match(overlay, /stepOrder\(active\.index, active\.dir, steps\.length\)/);
+  assert.match(overlay, /<TourPreviewView key=\{shown\.preview\.kind\}/);
+  assert.match(read("frontend/apps/mobile/src/features/tour/store.ts"), /back: \(\) => \{/);
+});
+
+test("business pages have Message (chat with the owner) and Directions (Map AI)", () => {
+  const page = read("frontend/apps/mobile/app/business/[slug].tsx");
+  assert.match(page, /<Button label="Message"/);
+  assert.match(page, /<Button label="Directions"/);
+  assert.match(page, /const canMessage = extras\.data\?\.claimed === true;/);
+  assert.match(page, /await openBusinessChat\(b\.slug\)/);
+  assert.match(page, /pathname: "\/map-ai", params: \{ to:/);
+  assert.match(read("frontend/apps/mobile/src/features/chat/api.ts"), /call<string>\("business_open_chat", \{ p_slug: slug \}\)/);
+  const mapAi = read("frontend/apps/mobile/app/map-ai/index.tsx");
+  assert.match(mapAi, /setGoal\(\{ kind: "place", label, \.\.\.point \}\);\s*setTimeout\(\(\) => sendRef\.current\(`How do I get to \$\{label\}\?`\), 0\);/);
+  assert.match(read("backend/supabase/migrations/20270120090000_business_open_chat.sql"), /return public\.chat_open_dm\(v_owner\);/);
 });

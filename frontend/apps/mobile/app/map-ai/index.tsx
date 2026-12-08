@@ -55,6 +55,10 @@ const SUGGESTIONS = [
 // The conversation is remembered: the server reads the last 10 turns (it accepts 12).
 const MAX_TURNS = 10;
 const GPS_TIMEOUT_MS = 12_000;
+/** A position this recent is used as it is. */
+const FRESH_FIX_MS = 2 * 60_000;
+/** Longest a question waits for a first position. */
+const SEND_FIX_WAIT_MS = 6_000;
 
 export default function MapAiScreen() {
   const insets = useSafeAreaInsets();
@@ -94,11 +98,23 @@ export default function MapAiScreen() {
     (text) => sendRef.current(text),
   );
 
-  // Other screens (Emergency help) can open Map AI with a question ready to send.
-  const { q: preset } = useLocalSearchParams<{ q?: string }>();
+  // Other screens (Emergency help) can open Map AI with a question ready to send;
+  // a business page's "Directions" opens it with that business as the destination.
+  const { q: preset, to, lat, lng } = useLocalSearchParams<{ q?: string; to?: string; lat?: string; lng?: string }>();
   useEffect(() => {
     if (typeof preset === "string" && preset.trim()) setDraft(preset.trim().slice(0, 500));
   }, [preset]);
+  const askedToRef = useRef("");
+  useEffect(() => {
+    const label = typeof to === "string" ? to.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    if (!label || !history.loaded || askedToRef.current === label) return;
+    askedToRef.current = label;
+    const latitude = Number(lat), longitude = Number(lng);
+    const point = Number.isFinite(latitude) && Number.isFinite(longitude) && lat && lng ? { latitude, longitude } : {};
+    setGoal({ kind: "place", label, ...point });
+    setTimeout(() => sendRef.current(`How do I get to ${label}?`), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, lat, lng, history.loaded]);
 
   useEffect(() => {
     void history.load();
@@ -112,24 +128,44 @@ export default function MapAiScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, streaming, conversationId]);
 
-  // Auto-location mode: if switched on and already permitted, locate quietly on open —
-  // last known fix first (instant), then a fresh balanced fix in the background.
+  // The phone's position (GPS, Wi-Fi and mobile signal, fused by the system) is
+  // found by itself: on open and before every question, so directions always
+  // start from where the person really is. Permission is asked once, ever; if it
+  // is refused, the area list or a long press on the map says where they are.
+  const setPinned = useMapLocation((state) => state.setPinned);
+  const locateNow = useCallback(async (waitMs: number): Promise<boolean> => {
+    try {
+      const last = await Location.getLastKnownPositionAsync({ maxAge: FRESH_FIX_MS, requiredAccuracy: 150 }).catch(() => null);
+      if (last) setGps(last.coords.latitude, last.coords.longitude);
+      const fresh = await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.High }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs)),
+      ]).catch(() => null);
+      // A spot the person set by hand on the map is never overwritten.
+      if (fresh && !useMapLocation.getState().location?.pinned) setGps(fresh.coords.latitude, fresh.coords.longitude);
+      return Boolean(last || fresh);
+    } catch {
+      return false;
+    }
+  }, [setGps]);
   useEffect(() => {
-    if (!history.loaded || !history.autoLocation || location) return;
+    if (!history.loaded || !history.autoLocation) return;
     let cancelled = false;
     void (async () => {
       try {
-        const permission = await Location.getForegroundPermissionsAsync();
-        if (!permission.granted || cancelled) return;
-        const last = await Location.getLastKnownPositionAsync({ maxAge: 15 * 60_000 }).catch(() => null);
-        if (last && !cancelled) setGps(last.coords.latitude, last.coords.longitude);
-        const fresh = await Promise.race([
-          Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.Balanced }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), GPS_TIMEOUT_MS)),
-        ]).catch(() => null);
-        if (fresh && !cancelled) setGps(fresh.coords.latitude, fresh.coords.longitude);
+        let permission = await Location.getForegroundPermissionsAsync();
+        if (!permission.granted && permission.canAskAgain && !history.locationAsked && !cancelled) {
+          history.setPref("locationAsked", true);
+          permission = await Location.requestForegroundPermissionsAsync();
+        }
+        if (cancelled) return;
+        if (!permission.granted) {
+          if (!useMapLocation.getState().location) setLocationNote("Location is off for EPE LAWA. Choose your area, or press and hold the map where you are.");
+          return;
+        }
+        await locateNow(GPS_TIMEOUT_MS);
       } catch {
-        // Auto-location is a convenience; the area picker still works.
+        // The area picker and the map still work.
       }
     })();
     return () => {
@@ -239,12 +275,24 @@ export default function MapAiScreen() {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      // Directions start from where the person is now: a fix older than a
+      // couple of minutes is refreshed first (a short wait, never a long one).
+      const here = useMapLocation.getState().location;
+      const stale = !here || (here.source === "gps" && !here.pinned && Date.now() - here.updatedAt > FRESH_FIX_MS);
+      if (stale && useMapAiHistory.getState().autoLocation) {
+        const permission = await Location.getForegroundPermissionsAsync().catch(() => null);
+        if (permission?.granted) {
+          setStatusLine("Finding where you are…");
+          await locateNow(here ? 2500 : SEND_FIX_WAIT_MS);
+        }
+      }
       let finalReply: AssistantReply | null = null;
       let answerText = "";
       try {
         await askMapAssistant({
           turns: history,
-          location,
+          // Read now, not from the last render: the fix above may have just arrived.
+          location: useMapLocation.getState().location,
           // Read now, not from the last render: picking a destination asks at once.
           destination: useMapLocation.getState().destination,
           signal: controller.signal,
@@ -291,7 +339,7 @@ export default function MapAiScreen() {
         setStreamText("");
       }
     },
-    [messages, streaming, location, waiting, conversationId],
+    [messages, streaming, waiting, conversationId, locateNow],
   );
 
   sendRef.current = (q: string, auto?: boolean) => void send(q, auto);
@@ -322,9 +370,9 @@ export default function MapAiScreen() {
         return;
       }
       setLocating(true);
-      // Balanced accuracy: enough for "nearest bus stop", never a precise fix.
+      // High accuracy: GPS, Wi-Fi and mobile signal together, rounded to ~11 m.
       const fix = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.Balanced }),
+        Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.High }),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), GPS_TIMEOUT_MS)),
       ]);
       const position = fix ?? (await Location.getLastKnownPositionAsync().catch(() => null));
@@ -437,7 +485,7 @@ export default function MapAiScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
-        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} journey={journeyOverlay} />
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={onPinPress} onSetHere={(point) => { setPinned(point.lat, point.lng); setLocationNote(""); haptic.select(); showToast("Starting point set here", { icon: "location-outline" }); }} journey={journeyOverlay} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -447,7 +495,7 @@ export default function MapAiScreen() {
           <View style={styles.tripChips}>
             <Pressable onPress={() => setShowAreaPicker(true)} accessibilityRole="button" accessibilityLabel={location ? `From: ${location.source === "gps" ? "My location" : location.label}. Change` : "Choose where you are"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
               <Ionicons name={location?.source === "gps" ? "locate" : "location-outline"} size={15} color={colors.royalSteel} />
-              <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? (location.source === "gps" ? "My location" : location.label) : "From: set your area"}</AppText>
+              <AppText variant="small" numberOfLines={1} style={styles.areaChipText}>{location ? (location.pinned ? "Point on map" : location.source === "gps" ? "My location" : location.label) : "From: set your area"}</AppText>
               <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
             </Pressable>
             <Pressable onPress={() => setGoalOpen(true)} accessibilityRole="button" accessibilityLabel={goal ? `To: ${goal.label}. Change` : "Choose where you are going"} style={({ pressed }) => [styles.areaChip, pressed && styles.pressed]}>
@@ -695,7 +743,7 @@ export default function MapAiScreen() {
             <Ionicons name="locate" size={18} color={colors.royalSteel} />
             <View style={styles.flex}>
               <AppText variant="body">Use my location</AppText>
-              <AppText variant="caption">Approximate (about 110 m), only for your questions</AppText>
+              <AppText variant="caption">GPS, Wi-Fi and mobile signal (about 10 m), only for your questions</AppText>
             </View>
           </Pressable>
           <Pressable
@@ -710,7 +758,7 @@ export default function MapAiScreen() {
             style={styles.area}
           >
             <Ionicons name="flash-outline" size={18} color={colors.royalSteel} />
-            <AppText variant="body" style={styles.flex}>Always use my location when I open Map AI</AppText>
+            <AppText variant="body" style={styles.flex}>Find my location automatically</AppText>
             <Ionicons name={history.autoLocation ? "toggle" : "toggle-outline"} size={30} color={history.autoLocation ? colors.royalSteel : colors.silver} />
           </Pressable>
           <SearchBar value={areaQuery} onChangeText={setAreaQuery} placeholder="Search towns in Epe Division" />

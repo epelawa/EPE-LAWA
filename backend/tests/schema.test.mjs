@@ -1659,3 +1659,20 @@ test('20270119091000: profiles no longer report archived forum counts and forum 
   assert.doesNotMatch(fn.d + fn.p, /archive\.|forum_/, 'neither reaches into the forum archive');
   assert.equal((await rows("select count(*)::int n from public.topic_follows where topic_type = 'forum_category'"))[0].n, 0);
 });
+
+// Business page "Message" (turn 114).
+
+test('20270120090000: Message on a business page opens the chat with its owner, never exposing the owner id', async () => {
+  // (member 2 is still under the item-16 test's short ban; owners may be banned, visitors not)
+  await ownedBusiness(U.m2, 'Message Owner Shop', 'published');
+  await ownedBusiness(null, 'Unclaimed Shop', 'published');
+  const id = (await as(U.m1, () => rows("select public.business_open_chat('message-owner-shop') id")))[0].id;
+  assert.ok(id, 'a conversation id comes back');
+  const members = await rows('select user_id from public.chat_members where conversation_id = $1 order by user_id', [id]);
+  assert.deepEqual(members.map((r) => r.user_id).sort(), [U.m2, U.m1].sort(), 'the visitor and the owner');
+  assert.equal((await as(U.m1, () => rows("select public.business_open_chat('message-owner-shop') id")))[0].id, id, 'the same chat again');
+  assert.match(await asFails(U.m2, "select public.business_open_chat('message-owner-shop')") ?? '', /business_own_listing/);
+  assert.match(await asFails(U.m1, "select public.business_open_chat('unclaimed-shop')") ?? '', /business_owner_unavailable/);
+  assert.match(await asFails(U.m1, "select public.business_open_chat('no-such-shop')") ?? '', /business_owner_unavailable/);
+  assert.match(await asFails(null, "select public.business_open_chat('message-owner-shop')") ?? '', /permission denied|sign_in_required/);
+});
