@@ -1,0 +1,40 @@
+diff --git a/lib/module/TabView.js b/lib/module/TabView.js
+index 89040b502f9f8a421f8d72831e2e493f09b1806e..3ee7ea99a4a330102572cf4fe83ae9a29665d1dd 100644
+--- a/lib/module/TabView.js
++++ b/lib/module/TabView.js
+@@ -29,6 +29,7 @@ export function TabView({
+   tabBarPosition = 'top',
+   animationEnabled = true,
+   overScrollMode,
++  offscreenPageLimit,
+   options: sceneOptions,
+   commonOptions
+ }) {
+@@ -91,6 +92,7 @@ export function TabView({
+       onTabSelect: onTabSelect,
+       animationEnabled: animationEnabled,
+       overScrollMode: overScrollMode,
++      offscreenPageLimit: offscreenPageLimit,
+       style: pagerStyle,
+       layoutDirection: direction,
+       children: ({
+diff --git a/src/TabView.tsx b/src/TabView.tsx
+index 0ddccf5a886dd560c1cb0984d45dfd23be5f794d..c683cf245a24075a09508da1a1572e66ae5ed0f5 100644
+--- a/src/TabView.tsx
++++ b/src/TabView.tsx
+@@ -67,6 +67,7 @@ export function TabView<T extends Route>({
+   tabBarPosition = 'top',
+   animationEnabled = true,
+   overScrollMode,
++  offscreenPageLimit,
+   options: sceneOptions,
+   commonOptions,
+ }: Props<T>) {
+@@ -154,6 +155,7 @@ export function TabView<T extends Route>({
+         onTabSelect={onTabSelect}
+         animationEnabled={animationEnabled}
+         overScrollMode={overScrollMode}
++        offscreenPageLimit={offscreenPageLimit}
+         style={pagerStyle}
+         layoutDirection={direction}
+       >

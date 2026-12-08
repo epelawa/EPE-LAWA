@@ -46,3 +46,7 @@ overrides:
   # escape() mismatch. Reached only through expo > @expo/fingerprint, which
   # uses the unchanged Minimatch class API; 11.0.8+ is the fix.
   '@expo/fingerprint>minimatch': '^11.0.8'
+# react-native-tab-view: forward `offscreenPageLimit` to the native pager so the app
+# keeps every main section attached while swiping (no blank page on arrival).
+patchedDependencies:
+  react-native-tab-view@4.3.5: patches/react-native-tab-view@4.3.5.patch

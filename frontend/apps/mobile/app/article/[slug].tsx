@@ -31,12 +31,21 @@ import { CommentSection } from "../../src/features/news/comment-section";
 import { CorrectionPrompt } from "../../src/features/news/correction-sheet";
 import { recordView } from "../../src/features/news/comments";
 
+/** Cover height ÷ width: 16:9 at the widest, 4:5 at the tallest, 3:2 until the photo loads. */
+const COVER_RATIO_MIN = 9 / 16;
+const COVER_RATIO_MAX = 5 / 4;
+const COVER_RATIO_DEFAULT = 2 / 3;
+
 export default function ArticleScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = typeof rawSlug === "string" ? rawSlug : "";
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const heroHeight = Math.round(width * 0.78);
+  // The cover box takes the photo's own shape, so it shows whole instead of being cropped
+  // or stretched. Very tall or very wide photos are capped and shown uncropped ("contain").
+  const [coverRatio, setCoverRatio] = useState<number | null>(null);
+  const coverFits = coverRatio === null || (coverRatio >= COVER_RATIO_MIN && coverRatio <= COVER_RATIO_MAX);
+  const heroHeight = Math.round(width * Math.min(COVER_RATIO_MAX, Math.max(COVER_RATIO_MIN, coverRatio ?? COVER_RATIO_DEFAULT)));
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollView>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -162,7 +171,7 @@ export default function ArticleScreen() {
   const views = engagement.data?.views ?? 0;
   const minutes = engagement.data?.readMinutes;
   const heroTranslate = scrollY.interpolate({ inputRange: [-heroHeight, 0, heroHeight], outputRange: [-heroHeight / 2, 0, heroHeight * 0.4], extrapolate: "clamp" });
-  const heroScale = scrollY.interpolate({ inputRange: [-heroHeight, 0], outputRange: [2, 1], extrapolateRight: "clamp" });
+  const heroScale = scrollY.interpolate({ inputRange: [-heroHeight, 0], outputRange: [2, 1], extrapolate: "clamp" });
 
   return (
     <View style={styles.screen}>
@@ -189,7 +198,7 @@ export default function ArticleScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
       >
         <Animated.View style={[styles.hero, { height: heroHeight, transform: [{ translateY: heroTranslate }, { scale: heroScale }] }]}>
-          <CoverImage uri={story.cover_url} alt={story.cover_alt} style={StyleSheet.absoluteFill} />
+          <CoverImage uri={story.cover_url} alt={story.cover_alt} style={StyleSheet.absoluteFill} thumb={720} fit={coverFits ? "cover" : "contain"} onSize={(w, h) => setCoverRatio(h / w)} />
           <LinearGradient colors={["rgba(10,16,35,0.45)", "rgba(10,16,35,0)", "rgba(10,16,35,0)"]} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
         </Animated.View>
 

@@ -15,7 +15,8 @@ import { NAV, SECTION_LABELS, useNavLayout, useNavPrefs, type SectionKey } from 
  * person sees: sections in the pill first, then the ones in More, then Me, so a
  * swipe always lands on the neighbour shown in the bar (WhatsApp / Telegram
  * style, follows the finger, snaps past ~30% or on a flick, no wrap-around).
- * Every section stays mounted once visited; the neighbours are preloaded.
+ * Every section is mounted and stays attached to the pager, so a swipe shows the
+ * next section straight away (see offscreenPageLimit below).
  *
  * The swipe pauses while something else owns horizontal gestures (map, carousels,
  * viewers, Live, video, a journey, sub-tab swipes), while the keyboard is open, and
@@ -54,6 +55,10 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       overScrollMode="always"
       keyboardDismissMode="none"
+      // Keep every section attached to the native pager (WhatsApp-style): the page you
+      // swipe to is already drawn, never a blank screen that fills in after landing.
+      // (Android's pager otherwise detaches pages more than one step away.)
+      offscreenPageLimit={layout.order.length}
       screenOptions={{
         swipeEnabled: swipe,
         animationEnabled: !reduce,
