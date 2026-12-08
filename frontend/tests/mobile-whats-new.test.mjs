@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const mobile = (path) => readFileSync(new URL(`../apps/mobile/${path}`, import.meta.url), "utf8");
+
+test("What's New opens only after the splash has finished, on a clear Home", () => {
+  const sheet = mobile("src/features/library/whats-new.tsx");
+  // The splash flag is set by the root layout when the animated splash's exit has completed.
+  assert.match(mobile("app/_layout.tsx"), /setSplashDone\(true\);\s+useLaunch\.getState\(\)\.finishSplash\(\);/);
+  assert.match(mobile("src/lib/launch.ts"), /finishSplash: \(\) => set\(\{ splashDone: true \}\)/);
+  assert.match(sheet, /const clear = splashDone && onHome && !locked && \(updateChecked \|\| updateWaitOver\) && !updateShowing && !notificationsShowing && !tourShowing;/);
+  assert.match(sheet, /if \(!clear\) return;/);
+  // An update popup takes priority; What's New steps aside rather than stacking.
+  assert.match(sheet, /const visible = open && !updateShowing;/);
+  assert.match(sheet, /<Sheet visible=\{visible\}/);
+  // The one-time tour never starts over What's New.
+  assert.match(mobile("src/features/tour/coach-tour.tsx"), /updateShowing \|\| whatsNewOpen\) return;/);
+  // Still keyed on the build and skipped on fresh installs.
+  assert.match(sheet, /seen === APP_BUILD_ID/);
+  assert.match(sheet, /seen === null && !hasHistory/);
+});
+
+test("What's New lists members' changes only, never admin or newsroom tools", () => {
+  const sheet = mobile("src/features/library/whats-new.tsx");
+  const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
+  for (const title of ["Calmer when the signal drops", "Unread count on Square", "Instant swipes", "Full story photos"]) {
+    assert.ok(list.includes(title), title);
+  }
+  assert.doesNotMatch(list, /admin|Admin|newsroom|Newsroom|draft|upload|staff/);
+});

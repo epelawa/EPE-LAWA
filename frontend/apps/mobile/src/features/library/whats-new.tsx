@@ -1,8 +1,14 @@
 /**
  * "What's new" — shown once after the app updates (never on a fresh install).
- * Static, bundled copy: no network.
+ * Static, bundled copy: no network. Members' changes only: admin and newsroom
+ * tools never appear here.
+ *
+ * It opens only once the splash has fully finished, on Home, with the app
+ * unlocked and no other popup (update, notifications, tour) on screen, so it
+ * never covers the splash or stacks on another sheet.
  */
 import { useEffect, useState } from "react";
+import { useSegments } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
@@ -12,17 +18,23 @@ import { Button } from "../../components/ui/button";
 import { APP_BUILD_ID, APP_VERSION } from "../../lib/config";
 import { useLibrary } from "./store";
 import { usePrefs } from "./prefs";
+import { useLaunch } from "../../lib/launch";
+import { useAppLock } from "../security/app-lock";
+import { useAppUpdate } from "../app-update/store";
+import { useNotificationStore } from "../notifications/store";
+import { useTour } from "../tour/store";
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
 export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
-  { icon: "cloud-offline", title: "Works offline", note: "News, businesses, chats and pictures you've seen open with no signal. Messages you send offline go out when you're back." },
-  { icon: "happy", title: "Reactions and stickers", note: "Long-press a message to react, and make stickers from your photos and videos." },
-  { icon: "qr-code", title: "Your QR code", note: "Friends scan it to add you. Groups have their own QR code too." },
-  { icon: "moon", title: "Dark mode", note: "Settings → Appearance: Automatic, Light or Dark." },
-  { icon: "lock-closed", title: "App lock", note: "Lock EPE LAWA with your fingerprint, face or phone PIN in Privacy & Security." },
-  { icon: "cloud-upload", title: "Chat backup", note: "Back up your chats, encrypted, and restore them on a new phone." },
+  { icon: "cloud-offline", title: "Calmer when the signal drops", note: "A small pill at the bottom says you're offline or reconnecting, instead of a banner over the screen. Chats stay steady and show “Waiting for network…” at the top." },
+  { icon: "chatbubbles", title: "Unread count on Square", note: "The Square button shows how many messages you haven't read yet. Muted chats don't count." },
+  { icon: "swap-horizontal", title: "Instant swipes", note: "Swipe between sections and the next one is already there, with no blank screen first." },
+  { icon: "image", title: "Full story photos", note: "The photo at the top of a story now shows whole, never stretched or cut off." },
 ];
+
+/** Longest wait for the after-splash update check before What's New may open. */
+const UPDATE_WAIT_MS = 6000;
 
 export function WhatsNew() {
   const loaded = usePrefs((s) => s.loaded);
@@ -31,6 +43,24 @@ export function WhatsNew() {
   const libraryLoaded = useLibrary((s) => s.loaded);
   const hasHistory = useLibrary((s) => s.recent.length > 0 || s.saved.length > 0);
   const [open, setOpen] = useState(false);
+  // Only after the splash has finished, on Home, unlocked, with nothing else on screen.
+  const splashDone = useLaunch((l) => l.splashDone);
+  const segments = useSegments() as string[];
+  const onHome = segments[0] === "(tabs)" && (segments[1] === undefined || segments[1] === "home");
+  const locked = useAppLock((a) => !a.loaded || (a.enabled && a.locked));
+  const updateShowing = useAppUpdate((u) => u.decision.kind !== "none");
+  // The update check runs right after the splash; wait for its answer so the two never stack
+  // (or at most UPDATE_WAIT_MS, so a stalled network call cannot hold What's New back forever).
+  const updateChecked = useAppUpdate((u) => u.checkedAt > 0 && !u.checking);
+  const [updateWaitOver, setUpdateWaitOver] = useState(false);
+  useEffect(() => {
+    if (!splashDone) return;
+    const timer = setTimeout(() => setUpdateWaitOver(true), UPDATE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [splashDone]);
+  const notificationsShowing = useNotificationStore((n) => n.modalVisible);
+  const tourShowing = useTour((t) => t.active !== null);
+  const clear = splashDone && onHome && !locked && (updateChecked || updateWaitOver) && !updateShowing && !notificationsShowing && !tourShowing;
 
   useEffect(() => {
     // Keyed on the build (version + build number), so every update shows it once, even when the version name stays the same.
@@ -40,9 +70,18 @@ export function WhatsNew() {
       markSeen(APP_BUILD_ID);
       return;
     }
-    const timer = setTimeout(() => setOpen(true), 1200);
+    if (!clear) return;
+    // A short beat after Home settles, so it never lands mid-transition.
+    const timer = setTimeout(() => setOpen(true), 700);
     return () => clearTimeout(timer);
-  }, [loaded, libraryLoaded, seen, hasHistory, markSeen]);
+  }, [loaded, libraryLoaded, seen, hasHistory, markSeen, clear]);
+
+  // An update popup takes priority: What's New steps aside while it shows and comes back after.
+  const visible = open && !updateShowing;
+  useEffect(() => {
+    useLaunch.getState().setWhatsNewOpen(visible);
+    return () => useLaunch.getState().setWhatsNewOpen(false);
+  }, [visible]);
 
   const close = () => {
     setOpen(false);
@@ -50,7 +89,7 @@ export function WhatsNew() {
   };
 
   return (
-    <Sheet visible={open} onClose={close} title="What’s new" subtitle={`EPE LAWA ${APP_VERSION}`}>
+    <Sheet visible={visible} onClose={close} title="What’s new" subtitle={`EPE LAWA ${APP_VERSION}`}>
       <View style={styles.list}>
         {WHATS_NEW.map((item) => (
           <View key={item.title} style={styles.item}>

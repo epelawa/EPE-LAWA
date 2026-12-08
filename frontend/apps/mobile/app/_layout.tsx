@@ -14,6 +14,7 @@ import { MiniPlayer } from "../src/components/ui/mini-player";
 import { BlurTargetView } from "expo-blur";
 import { GlassTargetContext } from "../src/components/ui/glass";
 import { AnimatedSplash } from "../src/components/ui/animated-splash";
+import { useLaunch } from "../src/lib/launch";
 import { StatusBarScrim } from "../src/components/ui/status-bar-scrim";
 import { NotificationPrompt } from "../src/components/ui/notification-prompt";
 import { AppUpdatePrompt } from "../src/features/app-update/update-prompt";
@@ -186,6 +187,7 @@ function AppShell({ children }: { children: ReactNode }) {
       {splashDone ? null : <AnimatedSplash ready={sessionReady && dataReady} reduceMotion={reduceMotion} onFinish={() => {
             markAppStarted();
             setSplashDone(true);
+            useLaunch.getState().finishSplash();
           }} />}
       {/* Last child: the navy status-bar band sits above every screen and the splash. */}
       <StatusBarScrim launching={!splashDone} />
