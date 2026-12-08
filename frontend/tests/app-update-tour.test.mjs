@@ -114,3 +114,32 @@ test("the pointing tour: real targets, fallbacks, shown once, placement", () => 
   assert.equal(bubblePlacement({ x: 0, y: 0, width: 80, height: 800 }, screen, 150).side, "right", "the side rail gets its tip beside it");
   assert.equal(arrowLeft({ x: 380, y: 0, width: 20, height: 20 }, 40, 340), 340 - 18 - 14, "arrow stays off the rounded corner");
 });
+
+test("app versions are automatic (semantic versioning) and app.json stays at the base version", async () => {
+  const { nextVersion, latestReleased, parseSemver, bumpSemver } = await import("../apps/mobile/scripts/release-version.mjs");
+  assert.equal(JSON.parse(read("frontend/apps/mobile/app.json")).expo.version, "1.0.0", "nobody raises app.json by hand");
+  const tags = ["mobile-v1.0.0", "v0.9.0", "mobile-vbad", "release-2"];
+  assert.deepEqual(latestReleased(tags), [1, 0, 0]);
+  assert.equal(nextVersion({ tags, appVersion: "1.0.0" }), "1.0.1", "the next production build after 1.0.0");
+  assert.equal(nextVersion({ tags: [...tags, "mobile-v1.0.9"], appVersion: "1.0.0", bump: "patch" }), "1.0.10", "numbers, not text");
+  assert.equal(nextVersion({ tags: ["mobile-v1.0.9"], appVersion: "1.0.0", bump: "minor" }), "1.1.0");
+  assert.equal(nextVersion({ tags: ["mobile-v1.4.2"], appVersion: "1.0.0", bump: "major" }), "2.0.0");
+  assert.equal(nextVersion({ tags: [], appVersion: "1.0.0" }), "1.0.0", "the very first release uses app.json");
+  assert.equal(nextVersion({ tags: ["mobile-v1.0.3"], appVersion: "2.0.0" }), "2.0.0", "a deliberately raised app.json starts a new line");
+  assert.equal(nextVersion({ tags, appVersion: "1.0.0", explicit: "mobile-v1.3.0" }), "1.3.0", "a pushed release tag wins");
+  assert.throws(() => nextVersion({ tags, appVersion: "1.0.0", bump: "huge" }), /patch, minor or major/);
+  assert.throws(() => nextVersion({ tags, appVersion: "1.0.0", explicit: "1.0" }), /not a version/);
+  assert.equal(parseSemver("01.0.0"), null, "no leading zeros (semver)");
+  assert.deepEqual(bumpSemver([1, 2, 3], "minor"), [1, 3, 0]);
+
+  const eas = JSON.parse(read("frontend/apps/mobile/eas.json"));
+  assert.equal(eas.cli.appVersionSource, "remote", "EAS keeps the build number");
+  assert.equal(eas.build.production.autoIncrement, true);
+  for (const file of [".github/workflows/android-production.yml", ".github/workflows/android-release.yml"]) {
+    const workflow = read(file);
+    assert.match(workflow, /node scripts\/release-version\.mjs --bump "\$BUMP" --write/, file);
+    assert.match(workflow, /git tag "\$TAG" "\$GITHUB_SHA"/, file);
+    assert.match(workflow, /- patch\n\s+- minor\n\s+- major\n\s+default: patch/, file);
+  }
+  assert.match(read(".github/workflows/android-release.yml"), /--version "\$TAG_VERSION" --write/, "a pushed tag builds exactly that version");
+});

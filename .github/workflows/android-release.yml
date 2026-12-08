@@ -4,7 +4,10 @@ name: Android release build
 # By default ONE EAS build (profile production-release) runs
 # `:app:bundleRelease :app:assembleRelease`: the AAB is the build's archive and
 # the APK is uploaded with it as a build artifact — same commit, same upload key,
-# same version (app.json: 1.0.0, versionCode 1 for the first release).
+# same version. Versions are automatic (semantic versioning): a pushed
+# mobile-vX.Y.Z tag builds exactly X.Y.Z; a manual run raises the newest
+# release by the chosen part (scripts/release-version.mjs) and tags it.
+# The build number (versionCode) is raised by EAS on every build (remote).
 # "separate" mode keeps the old way: two EAS builds (production + production-apk).
 # Two deliberate triggers:
 #   1. Pushing a protected release tag (mobile-v*).
@@ -27,9 +30,18 @@ on:
           - single
           - separate
         default: single
+      bump:
+        description: "Manual runs only — version part to raise: patch (1.0.3 → 1.0.4), minor (→ 1.1.0) or major (→ 2.0.0)"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
 
 permissions:
-  contents: read
+  # write: only to push the mobile-vX.Y.Z tag after a manual run.
+  contents: write
 
 concurrency:
   group: android-release
@@ -68,6 +80,21 @@ jobs:
       - name: TypeScript gate
         run: pnpm typecheck
 
+      - name: Pick the version (automatic)
+        id: version
+        env:
+          BUMP: ${{ github.event.inputs.bump || 'patch' }}
+          TAG_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet origin
+          if [ -n "$TAG_VERSION" ]; then
+            version=$(node scripts/release-version.mjs --version "$TAG_VERSION" --write)
+          else
+            version=$(node scripts/release-version.mjs --bump "$BUMP" --write)
+          fi
+          echo "::notice title=App version::$version (build number set by EAS)"
+
       - name: Guard — Expo token required
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -81,12 +108,12 @@ jobs:
       - name: Install EAS CLI
         run: npm install --global eas-cli@latest
 
-      # Both builds are signed with the same key from EAS Secure Credentials. Version
-      # name and build number come from app.json (appVersionSource: local), so every
-      # build of one version carries the same numbers.
+      # Both builds are signed with the same key from EAS Secure Credentials. The
+      # version name was written into app.json by the step above; EAS raises the
+      # build number (appVersionSource: remote, autoIncrement).
       - name: Show the version being built
         run: |
-          node -e 'const a=require("./app.json").expo; console.log(`::notice title=Building version ${a.version} (build ${a.android.versionCode})::Signed with the upload key from EAS credentials`)'
+          node -e 'const a=require("./app.json").expo; console.log(`::notice title=Building version ${a.version} (build number from EAS)::Signed with the upload key from EAS credentials`)'
 
       - name: Start the signed AAB and APK builds (EAS)
         id: start
@@ -169,6 +196,18 @@ jobs:
           done
           exit $failed
 
+      - name: Tag the release (manual runs; next run counts from it)
+        if: success() && github.ref_type != 'tag'
+        working-directory: .
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG" "$GITHUB_SHA"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
+          echo "::notice title=Release tagged::$TAG on $GITHUB_SHA"
+
       - name: Release summary
         env:
           MODE: ${{ github.event.inputs.mode || 'single' }}
@@ -184,6 +223,6 @@ jobs:
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               echo "- Tag: ${GITHUB_REF#refs/tags/}"
             fi
-            echo "- Version and build number: app.json (expo.version, android.versionCode)."
+            echo "- Version: ${{ steps.version.outputs.version }} (automatic, semantic versioning); build number raised by EAS."
             echo "- Download links are listed above once EAS finishes; status is also on the Expo dashboard."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -13,6 +13,15 @@ name: Android production build (APK + AAB)
 #     It still uses the production profile, the remote build number and the
 #     upload key from EAS credentials, so the files are identical in kind.
 #
+# Version numbers are automatic (semantic versioning, MAJOR.MINOR.PATCH):
+#   - version name: scripts/release-version.mjs takes the newest mobile-vX.Y.Z
+#     tag and raises the part chosen in "bump" (patch by default), writes it
+#     into this run's app.json, and the run tags the commit mobile-vX.Y.Z once
+#     the build is accepted. Nobody edits app.json by hand.
+#   - build number (versionCode): raised by EAS on every build (remote).
+# Tags pushed by this workflow's GITHUB_TOKEN never start other workflows, so
+# the tag does not trigger android-release.yml a second time.
+#
 # Requires the EXPO_TOKEN repository secret. Signing keys stay in EAS
 # credentials — never in this repository.
 
@@ -26,9 +35,18 @@ on:
           - expo
           - github
         default: expo
+      bump:
+        description: "Version part to raise: patch = fixes and small changes (1.0.3 → 1.0.4), minor = new features (1.0.4 → 1.1.0), major = big changes (1.4.2 → 2.0.0)"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
 
 permissions:
-  contents: read
+  # write: only to push the mobile-vX.Y.Z release tag after the build.
+  contents: write
 
 concurrency:
   group: android-production-v2
@@ -68,6 +86,16 @@ jobs:
 
       - name: TypeScript gate
         run: pnpm typecheck
+
+      - name: Pick the version (automatic)
+        id: version
+        env:
+          BUMP: ${{ github.event.inputs.bump || 'patch' }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet origin
+          version=$(node scripts/release-version.mjs --bump "$BUMP" --write)
+          echo "::notice title=App version::$version (raised: $BUMP; build number set by EAS)"
 
       - name: Check Expo access token
         env:
@@ -218,6 +246,19 @@ jobs:
           { echo "version=$version"; echo "code=$code"; echo "sha256=$sha256"; echo "sha1=$sha1"; } >> "$GITHUB_OUTPUT"
           echo "::notice title=Production build ready — version $version (build $code)::Signed with the upload key (SHA-256 $sha256)"
 
+      - name: Tag the release (next run counts from it)
+        if: success() && (steps.build.outcome == 'success' || steps.local.outcome == 'success')
+        working-directory: .
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG" "$GITHUB_SHA"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
+          echo "::notice title=Release tagged::$TAG on $GITHUB_SHA"
+          echo "- Release tag: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload the AAB (Google Play)
         if: env.BUILDER == 'github'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -240,7 +281,7 @@ jobs:
         if: always()
         env:
           BUILD_ID: ${{ env.BUILDER == 'expo' && 'see the Expo links above' || 'built on the GitHub runner' }}
-          VERSION: ${{ steps.local.outputs.version }}
+          VERSION: ${{ steps.local.outputs.version || steps.version.outputs.version }}
           CODE: ${{ steps.local.outputs.code }}
           SHA256: ${{ steps.local.outputs.sha256 }}
           SHA1: ${{ steps.local.outputs.sha1 }}

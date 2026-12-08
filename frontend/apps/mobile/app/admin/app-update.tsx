@@ -67,7 +67,7 @@ function AppUpdateSettings() {
       <Section title="This phone">
         <Card>
           <AppText variant="body">Version {thisVersion ?? "unknown"}{thisBuild ? ` (build ${thisBuild})` : ""}</AppText>
-          <Meta>Raise the version in app.json before each production build, so phones can tell builds apart.</Meta>
+          <Meta>Every production build gets the next version automatically (1.0.1, 1.0.2, …). Once a build is live in the Play Store, enter its version as the latest below.</Meta>
         </Card>
       </Section>
 

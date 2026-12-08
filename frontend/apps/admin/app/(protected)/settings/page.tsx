@@ -128,7 +128,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className={styles.pauseArt} aria-hidden="true"><BoltIcon size={30} /></div>
       <div className={styles.pauseBody}>
         <h2>App updates</h2>
-        <p>When a newer version is in the Play Store, phones on an older version see a popup with <strong>Update now</strong> and <strong>Remind me later</strong> (it comes back after a day). Builds older than the minimum must update: no “Remind me later”. Raise the version in the app’s app.json before each production build.</p>
+        <p>When a newer version is in the Play Store, phones on an older version see a popup with <strong>Update now</strong> and <strong>Remind me later</strong> (it comes back after a day). Builds older than the minimum must update: no “Remind me later”. Every production build gets the next version automatically (1.0.1, 1.0.2, …); enter it here once it is live in the Play Store.</p>
         <p className="ui-muted" aria-live="polite">
           Latest: <strong>{appUpdate.latest_version || "not set (no popup)"}</strong> · Minimum: <strong>{appUpdate.min_version || "none (never forced)"}</strong>
         </p>
