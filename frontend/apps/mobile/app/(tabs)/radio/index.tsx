@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   station: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.hairline },
   stationOn: { borderColor: colors.cobalt, backgroundColor: colors.mist },
   stationIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
-  stationIconOn: { backgroundColor: colors.royalSteel },
+  stationIconOn: { backgroundColor: colors.accentFill },
   scheduleHead: { marginTop: spacing.md },
   bleed: { marginHorizontal: -spacing.lg },
   days: { gap: spacing.sm, paddingHorizontal: spacing.lg },

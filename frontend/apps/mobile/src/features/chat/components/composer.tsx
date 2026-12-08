@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { BackHandler, Keyboard, Pressable, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -20,7 +20,9 @@ import { MESSAGE_MAX, type ChatContent, type Member } from "../api";
 import { fileCheck, preparePhoto, type UploadInput } from "../media";
 import { firstUrl, mentionsEveryone } from "../format";
 import { stickerFile, type Sticker } from "../stickers";
-import { ExpressionSheet } from "./expression-sheet";
+import { ExpressionPanel } from "./expression-sheet";
+import { emojiShortcuts } from "../emoji-data";
+import { useRecentEmoji } from "../recent-emoji";
 import { fetchLinkPreview } from "../link-preview";
 import { formatDuration } from "./message-parts";
 import { readDraft, saveDraft } from "../drafts";
@@ -70,6 +72,35 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
   const [staged, setStaged] = useState<Staged | null>(null);
   const [original, setOriginal] = useState(false);
   const draftLoaded = useRef(false);
+  const { height: windowHeight } = useWindowDimensions();
+  const panelHeight = Math.round(Math.max(240, Math.min(340, windowHeight * 0.38)));
+
+  // The emoji panel takes the keyboard's place: the keyboard coming up closes it,
+  // and Android's back button closes it before leaving the chat.
+  useEffect(() => {
+    if (keyboardOpen) setExpressionsOpen(false);
+  }, [keyboardOpen]);
+  useEffect(() => {
+    if (!expressionsOpen) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setExpressionsOpen(false); return true; });
+    return () => sub.remove();
+  }, [expressionsOpen]);
+  const toggleExpressions = () => {
+    haptic.select();
+    if (expressionsOpen) {
+      setExpressionsOpen(false);
+      input.current?.focus();
+    } else {
+      Keyboard.dismiss();
+      setExpressionsOpen(true);
+    }
+  };
+  const backspace = () => setText((current) => {
+    if (!current) return current;
+    const Segmenter = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
+    const parts = Segmenter ? [...new Segmenter(undefined, { granularity: "grapheme" }).segment(current)].map((p) => p.segment) : Array.from(current);
+    return parts.slice(0, -1).join("");
+  });
 
   // The unsent text of this chat comes back when you return to it.
   useEffect(() => {
@@ -106,6 +137,9 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
     if (mentionQuery === null) return [];
     return members.filter((m) => m.user_id !== myId && m.handle && (m.handle.startsWith(mentionQuery) || m.display_name.toLowerCase().includes(mentionQuery))).slice(0, 5);
   }, [mentionQuery, members, myId]);
+  // ":word" offers matching emoji (":fire" → 🔥); picking one replaces the word.
+  const emojiQuery = /(?:^|\s):([a-z0-9]{2,16})$/i.exec(text)?.[1] ?? null;
+  const emojiMatches = useMemo(() => (emojiQuery ? emojiShortcuts(emojiQuery) : []), [emojiQuery]);
   // "@all" is offered first while typing "@", "@a", "@al"… (or "@ev…" for @everyone).
   const offerEveryone = allowEveryone && mentionQuery !== null && ("all".startsWith(mentionQuery) || "everyone".startsWith(mentionQuery));
 
@@ -236,6 +270,24 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
 
   return (
     <View style={[styles.wrap, { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + spacing.sm }]}>
+      {emojiMatches.length ? (
+        <View style={styles.emojiRow} accessibilityRole="list" accessibilityLabel="Emoji suggestions">
+          {emojiMatches.map((e) => (
+            <Pressable
+              key={e}
+              onPress={() => {
+                setText(text.replace(/:([a-z0-9]{2,16})$/i, `${e} `));
+                useRecentEmoji.getState().use(e);
+              }}
+              style={({ pressed }) => [styles.emojiPick, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Insert ${e}`}
+            >
+              <Text style={styles.emojiPickText}>{e}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {suggestions.length || offerEveryone ? (
         <View style={styles.suggestions} accessibilityRole="list">
           {offerEveryone ? (
@@ -306,11 +358,12 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
             multiline
             maxLength={MESSAGE_MAX}
             style={[styles.input, styles.inputInWrap, !editing && styles.inputWithButton]}
+            onFocus={() => setExpressionsOpen(false)}
             accessibilityLabel="Message"
           />
           {!editing ? (
-            <Pressable onPress={() => setExpressionsOpen(true)} hitSlop={6} style={styles.smiley} accessibilityRole="button" accessibilityLabel="Emoji and stickers">
-              <Ionicons name="happy-outline" size={24} color={colors.inkMuted} />
+            <Pressable onPress={toggleExpressions} hitSlop={6} style={styles.smiley} accessibilityRole="button" accessibilityLabel={expressionsOpen ? "Show keyboard" : "Emoji and stickers"}>
+              <Ionicons name={expressionsOpen ? "keypad-outline" : "happy-outline"} size={24} color={expressionsOpen ? colors.royalSteel : colors.inkMuted} />
             </Pressable>
           ) : null}
           </View>
@@ -325,6 +378,20 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
           )}
         </View>
       )}
+      {/* Close to the limit: how many characters are left. */}
+      {!recording && MESSAGE_MAX - text.length <= 300 ? (
+        <AppText variant="caption" tone={MESSAGE_MAX - text.length <= 50 ? "danger" : "muted"} style={styles.counter} accessibilityLiveRegion="polite">
+          {MESSAGE_MAX - text.length} characters left
+        </AppText>
+      ) : null}
+      {expressionsOpen && !recording && !editing ? (
+        <ExpressionPanel
+          height={panelHeight}
+          onEmoji={(emoji) => setText((current) => (current + emoji).slice(0, MESSAGE_MAX))}
+          onBackspace={backspace}
+          onSticker={sendSticker}
+        />
+      ) : null}
 
       <Sheet visible={attachOpen} onClose={() => setAttachOpen(false)} title="Send">
         <View style={styles.grid}>
@@ -335,12 +402,6 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
           {allowPolls ? <AttachTile icon="stats-chart" label="Poll" onPress={() => { setAttachOpen(false); setPollOpen(true); }} /> : null}
         </View>
       </Sheet>
-      <ExpressionSheet
-        visible={expressionsOpen}
-        onClose={() => setExpressionsOpen(false)}
-        onEmoji={(emoji) => setText((current) => (current + emoji).slice(0, MESSAGE_MAX))}
-        onSticker={sendSticker}
-      />
       <Sheet visible={Boolean(staged)} onClose={() => setStaged(null)} title={staged?.video ? "Send video" : "Send photo"}>
         {staged ? (
           <View style={styles.stage}>
@@ -413,14 +474,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-end", gap: spacing.xs },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   inputWrap: { flex: 1, justifyContent: "flex-end" },
+  counter: { textAlign: "right", paddingHorizontal: spacing.md },
+  emojiRow: { flexDirection: "row", flexWrap: "wrap", backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, paddingHorizontal: spacing.xs },
+  emojiPick: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  emojiPickText: { fontSize: 26 },
   inputInWrap: { flex: 0, flexGrow: 0, alignSelf: "stretch" },
   inputWithButton: { paddingRight: 44 },
   smiley: { position: "absolute", right: 6, bottom: 4, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  everyoneIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  everyoneIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, backgroundColor: colors.cloud, paddingHorizontal: spacing.md, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.ink },
   recordingBox: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.dangerFill },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   off: { opacity: 0.45 },
   context: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 6, backgroundColor: colors.cloud, borderRadius: radius.sm },
   blocked: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline },
@@ -428,7 +493,7 @@ const styles = StyleSheet.create({
   suggestion: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 44 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, paddingVertical: spacing.md },
   tile: { width: 84, alignItems: "center", gap: 6, paddingVertical: spacing.xs },
-  tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  tileIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   pollForm: { gap: spacing.sm, paddingBottom: spacing.md },
   toggle: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
 });

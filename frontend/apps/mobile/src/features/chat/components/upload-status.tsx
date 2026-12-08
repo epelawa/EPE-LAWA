@@ -35,6 +35,6 @@ const styles = StyleSheet.create({
   cancel: { minHeight: 32, justifyContent: "center" },
   track: { height: 3, borderRadius: radius.pill, backgroundColor: colors.hairline, overflow: "hidden" },
   trackOwn: { backgroundColor: "rgba(255,255,255,0.3)" },
-  fill: { height: 3, backgroundColor: colors.royalSteel },
+  fill: { height: 3, backgroundColor: colors.accentFill },
   fillOwn: { backgroundColor: colors.white },
 });

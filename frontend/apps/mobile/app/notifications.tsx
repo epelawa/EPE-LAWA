@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
   unread: { backgroundColor: colors.cloud, borderColor: colors.mist },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
-  iconUnread: { backgroundColor: colors.royalSteel },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.cobalt, marginTop: spacing.xs },
+  iconUnread: { backgroundColor: colors.accentFill },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.badgeFill, marginTop: spacing.xs },
   prefCard: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 44 },
 });

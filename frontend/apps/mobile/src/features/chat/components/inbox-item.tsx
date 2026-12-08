@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.mist },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2, minHeight: 68 },
   rowTop: { flexDirection: "row", alignItems: "center", gap: 6 },
-  unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center" },
+  unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center" },
   unreadMuted: { backgroundColor: colors.silver },
-  mention: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.cobalt, alignItems: "center", justifyContent: "center" },
+  mention: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center" },
 });

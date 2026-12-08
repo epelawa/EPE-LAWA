@@ -29,6 +29,7 @@ import { useLocale } from "../src/lib/i18n";
 import { AppLockGate } from "../src/features/security/app-lock-gate";
 import { useAppLock } from "../src/features/security/app-lock";
 import { useBackupSchedule } from "../src/features/chat/backup-schedule";
+import { useEnvelopeResender, usePendingPhone } from "../src/features/chat/resend-schedule";
 import { useUnreadSync } from "../src/features/notifications/unread";
 import { useLibrary } from "../src/features/library/store";
 import { useRadioStore } from "../src/features/radio/store";
@@ -144,6 +145,9 @@ function AppShell({ children }: { children: ReactNode }) {
   usePrivateCache();
   // Automatic encrypted chat backups (daily / weekly, Settings → Storage & Data).
   useBackupSchedule();
+  // Messages others are waiting for (sent before their phone was set up): seal them again.
+  useEnvelopeResender();
+  usePendingPhone();
   // Live unread counts (bell, Me, Admin) and the app-icon badge.
   useUnreadSync();
 

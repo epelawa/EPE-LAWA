@@ -1088,7 +1088,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, maxHeight: 120, paddingTop: 16, paddingBottom: 16, fontSize: 16, color: ask.text },
   inputButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginBottom: 6 },
   sendOn: { backgroundColor: ask.accent },
-  stop: { backgroundColor: colors.danger },
+  stop: { backgroundColor: colors.dangerFill },
   listening: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   listeningText: { color: colors.dangerSoft, fontWeight: "700" },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },

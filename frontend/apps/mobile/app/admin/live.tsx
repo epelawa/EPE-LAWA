@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   overlay: { position: "absolute", top: spacing.sm, left: spacing.sm, right: spacing.sm, flexDirection: "row", gap: spacing.sm },
   overlayBottom: { position: "absolute", bottom: spacing.sm, left: spacing.sm, right: spacing.sm, flexDirection: "row", gap: spacing.sm },
   progress: { height: 8, borderRadius: 4, backgroundColor: colors.mist, overflow: "hidden" },
-  progressFill: { height: 8, backgroundColor: colors.cobalt },
+  progressFill: { height: 8, backgroundColor: colors.badgeFill },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

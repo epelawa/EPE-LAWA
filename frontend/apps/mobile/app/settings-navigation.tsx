@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   segment: { flexDirection: "row", borderRadius: radius.lg, backgroundColor: colors.cloud, padding: 3, gap: 3 },
   choice: { minWidth: 56, minHeight: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
-  choiceOn: { backgroundColor: colors.royalSteel },
+  choiceOn: { backgroundColor: colors.accentFill },
   choiceOff: { opacity: 0.4 },
 });
 

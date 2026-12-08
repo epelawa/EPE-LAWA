@@ -166,7 +166,7 @@ function ModeChips() {
         const on = mode === m.value;
         return (
           <Pressable key={m.value} onPress={() => { haptic.select(); setMode(m.value); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={m.label} style={[styles.mode, on && styles.modeOn]}>
-            <Ionicons name={m.icon} size={16} color={on ? colors.white : colors.navy} />
+            <Ionicons name={m.icon} size={16} color={on ? colors.white : colors.heading} />
             <AppText variant="caption" style={[styles.modeText, on && styles.modeTextOn]}>{m.label}</AppText>
           </Pressable>
         );
@@ -215,19 +215,19 @@ const styles = StyleSheet.create({
   card: { position: "absolute", left: spacing.md, right: spacing.md + 64, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, ...shadow.raised },
   arrived: { borderWidth: 2, borderColor: colors.success },
   planRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
-  planIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  planIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   away: { fontWeight: "700", color: colors.heading },
   waiting: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   modes: { flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" },
   mode: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.mist },
-  modeOn: { backgroundColor: colors.royalSteel },
+  modeOn: { backgroundColor: colors.accentFill },
   modeText: { color: colors.heading, fontWeight: "700" },
   modeTextOn: { color: colors.white },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
   stats: { flexDirection: "row", gap: spacing.md },
   stat: { flex: 1 },
   banner: { position: "absolute", left: spacing.md, right: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.navy, borderRadius: radius.lg, padding: spacing.md, ...shadow.raised },
-  bannerIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  bannerIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
 });

@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing } from "../src/theme";
@@ -50,7 +50,9 @@ export default function ChatPrivacyScreen() {
   const client = useQueryClient();
   const userId = useAuth((s) => s.session?.user.id ?? null);
   const privacy = useQuery({ queryKey: [...PRIVACY_KEY, userId], queryFn: privacyGet, enabled: Boolean(userId), staleTime: 60_000 });
-  const [phoneOpen, setPhoneOpen] = useState(false);
+  // "Add your phone number" (sign-up prompt) opens straight at the number field.
+  const params = useLocalSearchParams<{ phone?: string }>();
+  const [phoneOpen, setPhoneOpen] = useState(params.phone === "1");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState("");
 

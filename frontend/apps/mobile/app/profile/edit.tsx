@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
   photoBlock: { alignItems: "center", gap: spacing.sm },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  cameraBadge: { position: "absolute", right: 2, bottom: 2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: colors.cloud, ...shadow.raised },
+  cameraBadge: { position: "absolute", right: 2, bottom: 2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: colors.cloud, ...shadow.raised },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   error: { color: colors.danger },
   sheetActions: { gap: spacing.sm },

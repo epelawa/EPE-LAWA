@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   section: { marginTop: spacing.sm },
   hours: { gap: spacing.sm, paddingRight: spacing.lg },
   hour: { width: 64, alignItems: "center", gap: 6, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  hourNow: { backgroundColor: colors.royalSteel, borderColor: colors.royalSteel },
+  hourNow: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
   hourNowText: { color: colors.white },
   rainSmall: { color: colors.royalSteel, fontWeight: "700" },
   hidden: { opacity: 0 },

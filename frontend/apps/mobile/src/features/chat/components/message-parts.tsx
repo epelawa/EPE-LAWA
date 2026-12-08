@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Linking, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
@@ -14,7 +14,9 @@ import { resolveDeepLink } from "../../../lib/deep-links";
 import { errorMessage } from "../../../lib/errors";
 import { cachedMediaUri, cancelDownload, downloadProgress, localMediaUri, signedMediaUrl, subscribeDownloads } from "../media";
 import { useAutoDownloadMedia } from "../../library/prefs";
+import { readJson, writeJson } from "../../../lib/storage";
 import { segments } from "../format";
+import { ENTER_MS, prefersReducedMotion } from "../../../lib/motion";
 import type { ChatContent, MediaRef } from "../api";
 
 function useMediaUri(media: MediaRef | undefined, eager: boolean): { uri: string | null; failed: boolean; load: () => Promise<string | null> } {
@@ -48,12 +50,47 @@ export function RichText({ text, own, onMention }: { text: string; own: boolean;
         const linkStyle = [styles.link, own && styles.linkOwn];
         // @all / @everyone: highlighted like a mention, but it's the whole chat, not a profile.
         if (part.type === "everyone") return <AppText key={index} variant="body" style={[styles.everyone, own && styles.linkOwn]} accessibilityLabel="Mention of everyone in this chat">{part.value}</AppText>;
+        // Phone numbers and e-mail addresses open the dialler / mail app.
+        if (part.type === "phone") return <AppText key={index} variant="body" style={linkStyle} onPress={() => void Linking.openURL(`tel:${part.value.replace(/[\s-]/g, "")}`).catch(() => showToast("Calls aren't available on this phone."))} accessibilityRole="link" accessibilityHint="Calls this number">{part.value}</AppText>;
+        if (part.type === "email") return <AppText key={index} variant="body" style={linkStyle} onPress={() => void Linking.openURL(`mailto:${part.value}`).catch(() => showToast("No mail app is set up on this phone."))} accessibilityRole="link" accessibilityHint="Writes an e-mail">{part.value}</AppText>;
         if (part.type === "mention") {
           return <AppText key={index} variant="body" style={linkStyle} onPress={() => (onMention ? onMention(part.value.slice(1)) : router.push(`/member/${part.value.slice(1).toLowerCase()}` as Href))}>{part.value}</AppText>;
         }
         return <AppText key={index} variant="body" style={linkStyle} onPress={() => openLink(router, part.value)}>{part.value}</AppText>;
       })}
     </AppText>
+  );
+}
+
+/**
+ * A message that is just one to three emoji: big and without a bubble. New
+ * ones pop in (ease-out, no bounce); a single emoji then breathes gently a few
+ * times, and a tap plays it again. "Reduce motion" keeps it still.
+ */
+export function BigEmoji({ text, count, fresh }: { text: string; count: number; fresh: boolean }) {
+  const scale = useRef(new Animated.Value(fresh && !prefersReducedMotion() ? 0.4 : 1)).current;
+  const play = (intro: boolean) => {
+    if (prefersReducedMotion()) return;
+    const pulse = Animated.sequence([
+      Animated.timing(scale, { toValue: 1.12, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]);
+    const steps: Animated.CompositeAnimation[] = [];
+    if (intro) steps.push(Animated.timing(scale, { toValue: 1, duration: ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }));
+    if (count === 1) steps.push(Animated.loop(pulse, { iterations: intro ? 3 : 1 }));
+    else if (!intro) steps.push(pulse);
+    if (steps.length) Animated.sequence(steps).start();
+  };
+  useEffect(() => {
+    if (fresh) play(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const size = count === 1 ? 64 : count === 2 ? 48 : 40;
+  return (
+    <Pressable onPress={() => play(false)} accessibilityRole="text" accessibilityLabel={text}>
+      <Animated.Text style={[styles.bigEmoji, { fontSize: size, lineHeight: Math.round(size * 1.2), transform: [{ scale }] }]} allowFontScaling={false}>
+        {text.trim()}
+      </Animated.Text>
+    </Pressable>
   );
 }
 
@@ -102,7 +139,7 @@ function DownloadBadge({ mediaKey, progress, dark = true }: { mediaKey: string; 
     <View style={[styles.downloadBadge, !dark && styles.downloadBadgeLight]}>
       <AppText variant="caption" tone={dark ? "inverse" : "default"} style={styles.bold}>{Math.round(progress * 100)}%</AppText>
       <Pressable onPress={() => cancelDownload(mediaKey)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel download" style={styles.downloadCancel}>
-        <Ionicons name="close" size={16} color={dark ? colors.white : colors.navy} />
+        <Ionicons name="close" size={16} color={dark ? colors.white : colors.ink} />
       </Pressable>
     </View>
   );
@@ -140,64 +177,191 @@ export function formatDuration(seconds: number): string {
 }
 
 const SPEEDS = [1, 1.5, 2] as const;
+type Speed = (typeof SPEEDS)[number];
 
-/** Voice note: waveform, play/pause, 1x / 1.5x / 2x. */
-export function VoicePart({ media, own }: { media: MediaRef; own: boolean }) {
+/**
+ * Voice notes play one at a time (starting one pauses any other), stop by
+ * themselves at the end, and the next voice note in the chat starts on its own
+ * (like WhatsApp). The chosen speed is remembered on this phone.
+ */
+type VoiceEntry = { key: string; at: string; play: () => void; pause: () => void };
+const voiceEntries = new Map<string, VoiceEntry>();
+let voiceNow: string | null = null;
+let savedSpeed: Speed = 1;
+let speedLoaded = false;
+const SPEED_FILE = "voice-speed";
+
+function voiceStarted(key: string): void {
+  if (voiceNow && voiceNow !== key) voiceEntries.get(voiceNow)?.pause();
+  voiceNow = key;
+}
+
+/** The voice note right after this one (by time), if it is on screen. */
+export function nextVoiceAfter(at: string, keys: { key: string; at: string }[]): string | null {
+  const later = keys.filter((entry) => entry.at > at).sort((a, b) => (a.at < b.at ? -1 : 1));
+  return later[0]?.key ?? null;
+}
+
+function voiceFinished(key: string): void {
+  const entry = voiceEntries.get(key);
+  if (voiceNow === key) voiceNow = null;
+  if (!entry) return;
+  const next = nextVoiceAfter(entry.at, [...voiceEntries.values()]);
+  if (next) voiceEntries.get(next)?.play();
+}
+
+export function VoicePart({ media, own, at = "" }: { media: MediaRef; own: boolean; at?: string }) {
+  // Wide enough for the waveform on most phones, never wider than a 320 dp screen allows.
+  const { width: screenWidth } = useWindowDimensions();
+  const rowWidth = Math.round(Math.min(280, Math.max(200, screenWidth * 0.6)));
   const player = useRef<AudioPlayer | null>(null);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
-  useEffect(() => () => { player.current?.remove(); player.current = null; }, []);
-  const toggle = async () => {
+  const [elapsed, setElapsed] = useState(0);
+  const [speed, setSpeed] = useState<Speed>(savedSpeed);
+  const waveWidth = useRef(0);
+  const playingRef = useRef(false);
+  const key = `${media.key}:${at}`;
+
+  useEffect(() => {
+    if (speedLoaded) return;
+    speedLoaded = true;
+    void readJson<number>(SPEED_FILE, 1).then((value) => {
+      if (value === 1 || value === 1.5 || value === 2) { savedSpeed = value; setSpeed(value); }
+    });
+  }, []);
+
+  const stop = (rewind: boolean) => {
+    playingRef.current = false;
+    setPlaying(false);
+    if (rewind) { setProgress(0); setElapsed(0); }
+    const current = player.current;
+    if (!current) return;
+    try { current.pause(); } catch { /* already stopped */ }
+    if (rewind) void current.seekTo(0).catch(() => undefined);
+  };
+
+  const ensurePlayer = async (): Promise<AudioPlayer> => {
+    if (player.current) return player.current;
+    setBusy(true);
     try {
-      if (!player.current) {
-        setBusy(true);
-        const uri = await localMediaUri(media);
-        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined);
-        const next = createAudioPlayer({ uri }, { updateInterval: 200 });
-        next.addListener("playbackStatusUpdate", (status) => {
-          const duration = status.duration || media.duration || 0;
-          setProgress(duration ? status.currentTime / duration : 0);
-          if (status.didJustFinish) { setPlaying(false); setProgress(0); void next.seekTo(0); }
-        });
-        next.setPlaybackRate(speed);
-        player.current = next;
-        setBusy(false);
-      }
-      if (playing) { player.current.pause(); setPlaying(false); }
-      else { player.current.play(); setPlaying(true); }
-    } catch (error) {
+      const uri = await localMediaUri(media);
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined);
+      const next = createAudioPlayer({ uri }, { updateInterval: 200 });
+      next.addListener("playbackStatusUpdate", (status) => {
+        const duration = status.duration || media.duration || 0;
+        const time = status.currentTime || 0;
+        setProgress(duration ? Math.min(1, time / duration) : 0);
+        setElapsed(time);
+        // The end: stop for real (pause the player too) and hand over to the next voice note.
+        const ended = status.didJustFinish || (duration > 0 && time >= duration - 0.05 && playingRef.current && !status.playing);
+        if (ended && playingRef.current) {
+          stop(true);
+          voiceFinished(key);
+        }
+      });
+      next.setPlaybackRate(speed);
+      player.current = next;
+      return next;
+    } finally {
       setBusy(false);
+    }
+  };
+
+  const play = async () => {
+    try {
+      const current = await ensurePlayer();
+      voiceStarted(key);
+      current.setPlaybackRate(speed);
+      current.play();
+      playingRef.current = true;
+      setPlaying(true);
+    } catch (error) {
       showToast(errorMessage(error));
     }
   };
+
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    voiceEntries.set(key, { key, at, play: () => void playRef.current(), pause: () => stop(false) });
+    return () => {
+      voiceEntries.delete(key);
+      if (voiceNow === key) voiceNow = null;
+      player.current?.remove();
+      player.current = null;
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = () => {
+    if (playing) stop(false);
+    else void play();
+  };
+
+  // Tap anywhere on the waveform to jump there.
+  const seek = async (x: number) => {
+    const duration = media.duration || player.current?.duration || 0;
+    if (!waveWidth.current || !duration) return;
+    const fraction = Math.max(0, Math.min(1, x / waveWidth.current));
+    try {
+      const current = await ensurePlayer();
+      await current.seekTo(fraction * duration);
+      setProgress(fraction);
+      setElapsed(fraction * duration);
+      if (!playing) void play();
+    } catch {
+      // The file isn't ready yet: the tap does nothing.
+    }
+  };
+
   const bars = (media.waveform?.length ? media.waveform : Array.from({ length: 28 }, (_, i) => 0.3 + 0.5 * Math.abs(Math.sin(i * 1.7)))).slice(0, 40);
-  const tint = own ? colors.white : colors.royalSteel;
+  const tint = own ? colors.white : colors.accentFill;
+  const total = media.duration ?? 0;
   return (
-    <View style={styles.voice}>
-      <Pressable onPress={() => void toggle()} style={[styles.voiceButton, own && styles.voiceButtonOwn]} accessibilityRole="button" accessibilityLabel={playing ? "Pause voice message" : "Play voice message"}>
-        {busy ? <ActivityIndicator color={own ? colors.royalSteel : colors.white} /> : <Ionicons name={playing ? "pause" : "play"} size={20} color={own ? colors.royalSteel : colors.white} />}
+    <View style={[styles.voice, { width: rowWidth }]}>
+      <Pressable onPress={toggle} style={[styles.voiceButton, own && styles.voiceButtonOwn]} accessibilityRole="button" accessibilityLabel={playing ? "Pause voice message" : "Play voice message"}>
+        {busy ? <ActivityIndicator color={own ? colors.accentFill : colors.white} /> : <Ionicons name={playing ? "pause" : "play"} size={20} color={own ? colors.accentFill : colors.white} />}
       </Pressable>
-      <View style={styles.wave} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {bars.map((value, index) => (
-          <View key={index} style={[styles.bar, { height: 4 + Math.max(0, Math.min(1, value)) * 22, backgroundColor: tint, opacity: index / bars.length <= progress ? 1 : 0.4 }]} />
-        ))}
+      <View style={styles.voiceMiddle}>
+        <Pressable
+          onPress={(event) => void seek(event.nativeEvent.locationX)}
+          onLayout={(event) => { waveWidth.current = event.nativeEvent.layout.width; }}
+          style={styles.wave}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Voice message position"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+          accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+          onAccessibilityAction={(event) => {
+            const step = event.nativeEvent.actionName === "increment" ? 0.1 : -0.1;
+            void seek(Math.max(0, Math.min(1, progress + step)) * waveWidth.current);
+          }}
+        >
+          {bars.map((value, index) => (
+            <View key={index} style={[styles.bar, { height: 4 + Math.max(0, Math.min(1, value)) * 22, backgroundColor: tint, opacity: index / bars.length <= progress ? 1 : 0.4 }]} />
+          ))}
+        </Pressable>
+        {total || elapsed ? (
+          <AppText variant="caption" tone={own ? "inverseMuted" : "muted"}>
+            {playing || elapsed > 0 ? `${formatDuration(elapsed)} / ${formatDuration(total)}` : formatDuration(total)}
+          </AppText>
+        ) : null}
       </View>
       <Pressable
         onPress={() => {
           const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!;
           setSpeed(next);
+          savedSpeed = next;
+          void writeJson(SPEED_FILE, next);
           player.current?.setPlaybackRate(next);
         }}
         style={[styles.speed, own && styles.speedOwn]}
         accessibilityRole="button"
-        accessibilityLabel={`Playback speed ${speed}x. Tap to change`}
-        hitSlop={8}
+        accessibilityLabel={`Playback speed ${speed} times. Tap to change`}
+        hitSlop={6}
       >
-        <AppText variant="caption" tone={own ? "inverse" : "accent"} style={styles.bold}>{speed}x</AppText>
+        <AppText variant="label" style={[styles.speedText, own && styles.speedTextOwn]}>{speed}×</AppText>
       </Pressable>
-      {media.duration ? <AppText variant="caption" tone={own ? "inverseMuted" : "muted"}>{formatDuration(media.duration)}</AppText> : null}
     </View>
   );
 }
@@ -348,26 +512,32 @@ const styles = StyleSheet.create({
   everyone: { fontWeight: "700", color: colors.cobalt },
   flex: { flex: 1 },
   bold: { fontWeight: "700" },
+  bigEmoji: { textAlign: "center", color: colors.ink },
   link: { textDecorationLine: "underline", color: colors.cobalt },
   linkOwn: { color: colors.white },
   media: { width: 240, maxWidth: "100%", borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
   video: { backgroundColor: colors.midnight },
   duration: { position: "absolute", right: 8, bottom: 6 },
   failed: { alignItems: "center", gap: 4 },
-  voice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 196 },
-  voiceButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
-  voiceButtonOwn: { backgroundColor: colors.surface },
-  wave: { flex: 1, flexDirection: "row", alignItems: "center", gap: 2, height: 28 },
-  bar: { width: 3, borderRadius: 2 },
-  speed: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, backgroundColor: colors.mist, minWidth: 36, alignItems: "center" },
-  speedOwn: { backgroundColor: "rgba(255,255,255,0.2)" },
+  voice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minWidth: 200 },
+  voiceButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
+  voiceButtonOwn: { backgroundColor: colors.white },
+  voiceMiddle: { flex: 1, minWidth: 0, gap: 2 },
+  // The bars shrink a little on narrow phones (320 dp) so the speed button always fits.
+  wave: { flexDirection: "row", alignItems: "center", gap: 2, height: 30, overflow: "hidden" },
+  bar: { width: 3, minWidth: 1, flexShrink: 1, borderRadius: 2 },
+  // A clear pill (not a faint label): solid colour, bold, big enough to hit.
+  speed: { minWidth: 48, height: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
+  speedOwn: { backgroundColor: colors.white },
+  speedText: { color: colors.white, fontSize: 14, lineHeight: 18, fontWeight: "800" },
+  speedTextOwn: { color: colors.accentFill },
   doc: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.cloud, minWidth: 220 },
   docOwn: { backgroundColor: "rgba(255,255,255,0.14)" },
   docIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   poll: { gap: spacing.xs, minWidth: 196 },
   option: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline, overflow: "hidden" },
   optionOwn: { borderColor: "rgba(255,255,255,0.35)" },
-  optionFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: colors.iceBlue },
+  optionFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: colors.pollFill },
   optionFillOwn: { backgroundColor: "rgba(255,255,255,0.18)" },
   linkCard: { borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.cloud, marginTop: 4, maxWidth: 260 },
   linkCardOwn: { backgroundColor: "rgba(255,255,255,0.14)" },

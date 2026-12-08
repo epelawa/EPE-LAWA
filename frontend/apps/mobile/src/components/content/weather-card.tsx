@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   rain: { alignItems: "center", gap: 2, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.md, backgroundColor: colors.mist },
-  rainHigh: { backgroundColor: colors.royalSteel },
+  rainHigh: { backgroundColor: colors.accentFill },
   rainText: { fontWeight: "700", color: colors.royalSteel },
   rainTextHigh: { color: colors.white },
 });

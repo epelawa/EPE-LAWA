@@ -53,6 +53,11 @@ export function pushFailureReason(error: unknown): string {
 
 const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]{8,}\]$/;
 
+/** The words the server uses when it can't (or mustn't) show a chat message. */
+export function isPlaceholderBody(body: string | null | undefined): boolean {
+  return body === "New message" || body === "Mentioned you";
+}
+
 /** Foreground presentation: pushes stay visible while the app is open. */
 Notifications.setNotificationHandler({
   // A chat's own alerts stay quiet while that chat is open on screen; everything else shows.
@@ -61,6 +66,19 @@ Notifications.setNotificationHandler({
     const quiet = isForOpenChat(data);
     // Grouped by chat: this alert replaces the chat's earlier ones in the shade.
     const chat = chatOfPush(data);
+    // An encrypted chat says only "New message": with the app open, show the real words instead.
+    if (chat && !quiet && !data?.readable && isPlaceholderBody(notification.request.content.body)) {
+      const text = await import("../chat/push-preview").then((m) => m.readablePushTextSoon(chat)).catch(() => null);
+      if (text) {
+        const content = notification.request.content;
+        const channelId = (content as { channelId?: string }).channelId ?? "chat";
+        void Notifications.scheduleNotificationAsync({
+          content: { title: content.title ?? "EPE LAWA", body: text, data: { ...(data ?? {}), readable: true }, sound: content.sound ? "default" : undefined },
+          trigger: Platform.OS === "android" ? { channelId, seconds: 1, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL } : null,
+        }).catch(() => undefined);
+        return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
+      }
+    }
     if (chat && !quiet) void dismissChatAlerts(chat, notification.request.identifier);
     return {
       shouldShowBanner: !quiet,

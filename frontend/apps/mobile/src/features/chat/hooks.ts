@@ -2,9 +2,28 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../stores/auth";
 import { fetchInbox, fetchUnread, INBOX_KEY, presencePing, previewOf, UNREAD_KEY, type InboxRow } from "./api";
-import { cachedPreview } from "./engine";
+import { cachedPreview, previewByFetch } from "./engine";
 import { useChatTopic } from "./live";
 import { sortInbox } from "./format";
+
+async function fillPreviews(userId: string, rows: InboxRow[]): Promise<number> {
+  let filled = 0;
+  for (const row of rows) {
+    if (!row.last) continue;
+    const content = await previewByFetch(userId, row.id, row.last.id).catch(() => null);
+    if (content) filled += 1;
+  }
+  return filled;
+}
+
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+function refreshSoon(client: ReturnType<typeof useQueryClient>): void {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    void client.invalidateQueries({ queryKey: INBOX_KEY });
+  }, 300);
+}
 
 /** Inbox with live nudges on "chat-user:<me>" and readable previews for encrypted chats. */
 export function useInbox() {
@@ -14,11 +33,21 @@ export function useInbox() {
     queryKey: [...INBOX_KEY, userId],
     queryFn: async () => {
       const rows = await fetchInbox();
-      return Promise.all(sortInbox(rows).map(async (row) => {
+      const misses: InboxRow[] = [];
+      const out = await Promise.all(sortInbox(rows).map(async (row) => {
         if (!row.e2ee || !row.last || row.last.deleted || row.last.kind === "system") return row;
         const content = await cachedPreview(row.id, row.last.id);
+        if (!content && userId) misses.push(row);
         return { ...row, last: { ...row.last, body: content ? previewOf(content) : null } };
       }));
+      // Not on this phone yet: open the newest few in the background, then show them.
+      if (misses.length && userId) void fillPreviews(userId, misses.slice(0, 6)).then((filled) => { if (filled) refreshSoon(client); });
+      // Offline reading: the newest messages of the top chats are kept on the phone (throttled).
+      if (userId) {
+        const forPrefetch = out;
+        setTimeout(() => void import("./prefetch").then((m) => m.prefetchChats(userId, forPrefetch)).catch(() => undefined), 8_000);
+      }
+      return out;
     },
     enabled: Boolean(userId),
     staleTime: 15_000,

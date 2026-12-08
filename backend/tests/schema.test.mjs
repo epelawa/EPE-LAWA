@@ -1704,7 +1704,7 @@ test('20270122090000: deleted messages never show in the chat list, stickers are
     const inbox = await as(uid, async () => (await rows('select public.chat_inbox() as j'))[0].j);
     for (const row of inbox) assert.ok(!row.last || row.last.deleted === false, 'the preview is the newest message that still exists');
   }
-  const send = (await rows("select pg_get_functiondef('public.chat_send(uuid,text,text,jsonb,jsonb,uuid,boolean,uuid[],jsonb,integer)'::regprocedure) d"))[0].d;
+  const send = (await rows("select pg_get_functiondef('public.chat_send(uuid,text,text,jsonb,jsonb,uuid,boolean,uuid[],jsonb,integer,uuid)'::regprocedure) d"))[0].d;
   assert.match(send, /'share', 'sticker'\) then perform/);
   assert.match(send, /then 'Sticker'/);
   assert.match(send, /@\(all\|everyone\)/, 'an admin @all in an open room is an announcement');
@@ -1827,4 +1827,87 @@ test('20270127091000: a member\'s default disappearing timer applies to chats th
   await as(a, () => db.query(`select public.member_privacy_set('{"disappearing_default":0}'::jsonb)`));
   const saved = await as(a, async () => (await rows('select public.chat_saved_id() as id'))[0].id);
   assert.equal((await rows('select disappearing_seconds from public.chat_conversations where id = $1', [saved]))[0].disappearing_seconds, null, 'Saved Messages never disappear');
+});
+
+test('20270128090000: a resent message posts once, newcomers are welcomed, everyone sees the member list, a waiting message can be re-sent', async () => {
+  const a = 'dddddddd-0001-4ddd-8ddd-dddddddddddd';
+  const b = 'dddddddd-0002-4ddd-8ddd-dddddddddddd';
+  const stranger = 'dddddddd-0003-4ddd-8ddd-dddddddddddd';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now()), ($3, now())', [a, b, stranger]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'wel_a', 'Welcome A'), ($2, 'wel_b', 'Welcome B'), ($3, 'wel_c', 'Welcome C') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [a, b, stranger]);
+  await db.query("insert into public.member_privacy (user_id, who_can_add) values ($1, 'everyone') on conflict (user_id) do update set who_can_add = 'everyone'", [b]);
+
+  // 1. The same client id twice: one message.
+  const saved = await as(a, async () => (await rows('select public.chat_saved_id() as id'))[0].id);
+  const clientId = 'dddddddd-1111-4ddd-8ddd-dddddddddddd';
+  const sendSaved = () => as(a, async () => (await rows(`select public.chat_send('${saved}', 'e2ee', null, null, null, null, false, null, '[]'::jsonb, 3, '${clientId}') as j`))[0].j);
+  const first = await sendSaved();
+  const again = await sendSaved();
+  assert.equal(again.id, first.id, 'a retry returns the first copy');
+  assert.equal(again.duplicate, true);
+  assert.equal((await rows('select count(*)::int n from public.chat_messages where client_id = $1', [clientId]))[0].n, 1);
+  const mine = await as(a, async () => (await rows(`select public.chat_message_get('${first.id}', 3) as j`))[0].j);
+  assert.equal(mine.client_id, clientId, 'the sender sees its own client id (to swap the sending bubble)');
+
+  // 2. Joining a group: a tagged welcome, and the admin hears about it.
+  const group = await as(a, async () => (await rows("select public.chat_group_create('Welcome group', null, null, 'private', false, '{}'::uuid[]) as j"))[0].j);
+  assert.equal((await rows("select count(*)::int n from public.chat_messages where conversation_id = $1 and payload ? 'welcome'", [group.id]))[0].n, 0, 'no welcome for the creator');
+  await db.query("update public.chat_conversations set created_at = now() - interval '1 day' where id = $1", [group.id]);
+  await as(a, () => db.query(`select public.chat_members_add('${group.id}', array['${b}']::uuid[])`));
+  const welcome = await rows("select body, mentions, payload from public.chat_messages where conversation_id = $1 and payload->>'welcome' = $2", [group.id, b]);
+  assert.equal(welcome.length, 1);
+  assert.match(welcome[0].body, /Welcome to Welcome group, @wel_b/);
+  assert.deepEqual(welcome[0].mentions, [b]);
+  assert.equal((await rows("select count(*)::int n from public.notifications where user_id = $1 and kind = 'chat_mention'", [b]))[0].n, 1, 'the newcomer is tagged');
+  assert.equal((await rows("select count(*)::int n from public.notifications where user_id = $1 and kind = 'chat_moderation' and resource_id = $2", [a, group.id]))[0].n, 1, 'the admin is told');
+
+  // 3. Every member sees who is in the chat; outsiders don't.
+  const list = await as(b, async () => (await rows(`select public.chat_members_list('${group.id}') as j`))[0].j);
+  assert.deepEqual(list.map((m) => m.user_id).sort(), [a, b].sort());
+  assert.equal(list[0].role, 'owner', 'owners and admins first');
+  const found = await as(b, async () => (await rows(`select public.chat_members_list('${group.id}', 'wel_a') as j`))[0].j);
+  assert.deepEqual(found.map((m) => m.user_id), [a]);
+  assert.match(await asFails(stranger, `select public.chat_members_list('${group.id}')`) ?? '', /not_member/);
+  const general = (await rows("select id from public.chat_conversations where kind = 'general'"))[0].id;
+  assert.ok((await as(b, async () => (await rows(`select public.chat_members_list('${general}', null, 0) as j`))[0].j)).length >= 1, 'the General chat lists its members for everyone');
+
+  // 4. Sent before B's phone was ready: B asks, A's phone re-encrypts it.
+  const env = JSON.stringify([{ u: b, d: 1, t: 1, b: 'Y2lwaGVy' }]);
+  const sent = await as(a, async () => (await rows(`select public.chat_send('${group.id}', 'e2ee', null, null, null, null, false, null, '${env}'::jsonb, 7) as j`))[0].j);
+  await db.query("insert into public.e2ee_devices (user_id, device_id, registration_id, identity_key, signed_prekey_id, signed_prekey, signed_prekey_signature, approved_at) values ($1, 2, 42, repeat('k', 44), 1, repeat('s', 44), repeat('g', 88), now())", [b]);
+  assert.match(await asFails(b, `select public.chat_envelope_request(array['${sent.id}']::uuid[], 9)`) ?? '', /device_pending/, 'only an approved phone can ask');
+  assert.equal((await as(b, () => rows(`select public.chat_envelope_request(array['${sent.id}']::uuid[], 2) n`)))[0].n, 1);
+  assert.deepEqual(await as(a, async () => (await rows('select public.chat_envelope_requests_pending(8) j'))[0].j), [], 'another phone of the sender can\'t answer');
+  const pending = await as(a, async () => (await rows('select public.chat_envelope_requests_pending(7) j'))[0].j);
+  assert.deepEqual(pending.map((p) => [p.message_id, p.user_id, p.device_id]), [[sent.id, b, 2]]);
+  assert.match(await asFails(b, `select public.chat_envelope_fulfil('${sent.id}', '[]'::jsonb)`) ?? '', /not_allowed/);
+  const fresh = JSON.stringify([{ u: b, d: 2, t: 3, b: 'bmV3' }, { u: stranger, d: 1, t: 1, b: 'bm9wZQ==' }]);
+  assert.equal((await as(a, () => rows(`select public.chat_envelope_fulfil('${sent.id}', '${fresh}'::jsonb) n`)))[0].n, 1, 'only phones that asked get one');
+  assert.equal((await rows('select count(*)::int n from public.chat_envelope_requests where message_id = $1', [sent.id]))[0].n, 0);
+  assert.equal((await rows('select body from public.chat_envelopes where message_id = $1 and recipient_id = $2 and recipient_device = 2', [sent.id, b]))[0].body, 'bmV3');
+  assert.match(await asFails(b, 'select * from public.chat_envelope_requests') ?? '', /permission denied/);
+  const seenByB = await as(b, async () => (await rows(`select public.chat_message_get('${sent.id}', 2) as j`))[0].j);
+  assert.equal(seenByB.client_id, null, 'nobody else sees a client id');
+});
+
+test('20270128091000: a newcomer gets one welcome, not a "joined" line as well', async () => {
+  const owner = 'eeeeeeee-0001-4eee-8eee-eeeeeeeeeeee';
+  const joiner = 'eeeeeeee-0002-4eee-8eee-eeeeeeeeeeee';
+  const asker = 'eeeeeeee-0003-4eee-8eee-eeeeeeeeeeee';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now()), ($3, now())', [owner, joiner, asker]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'one_a', 'One A'), ($2, 'one_b', 'One B'), ($3, 'one_c', 'One C') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [owner, joiner, asker]);
+  const count = async (conversation, where) => (await rows(`select count(*)::int n from public.chat_messages where conversation_id = $1 and ${where}`, [conversation]))[0].n;
+
+  const open = await as(owner, async () => (await rows("select public.chat_group_create('Open group', null, null, 'public', false, '{}'::uuid[]) as j"))[0].j);
+  await db.query("update public.chat_conversations set created_at = now() - interval '1 day' where id = $1", [open.id]);
+  assert.equal(await as(joiner, async () => (await rows(`select public.chat_join('${open.id}') as s`))[0].s), 'joined');
+  assert.equal(await count(open.id, "payload->>'welcome' = '" + joiner + "'"), 1, 'welcomed once');
+  assert.equal(await count(open.id, "body like '% joined'"), 0, 'no extra "joined" line');
+
+  const gated = await as(owner, async () => (await rows("select public.chat_group_create('Gated group', null, null, 'public', true, '{}'::uuid[]) as j"))[0].j);
+  await db.query("update public.chat_conversations set created_at = now() - interval '1 day' where id = $1", [gated.id]);
+  assert.equal(await as(asker, async () => (await rows(`select public.chat_join('${gated.id}') as s`))[0].s), 'requested');
+  await as(owner, () => db.query(`select public.chat_join_decide('${gated.id}', '${asker}', true)`));
+  assert.equal(await count(gated.id, "payload->>'welcome' = '" + asker + "'"), 1, 'approved members are welcomed once');
+  assert.equal(await count(gated.id, "body like '% joined'"), 0);
 });

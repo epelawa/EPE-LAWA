@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, Share, StyleSheet, Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +25,7 @@ import { compressPhoto } from "../../src/features/listings/api";
 import { blockMember, unblockMember } from "../../src/features/community/blocks";
 import {
   addMembers, decideJoin, openDm, DISAPPEARING_OPTIONS, fetchInfo, INBOX_KEY, inviteLink, joinRequests, leave, MUTE_OPTIONS, removeMember, report, REPORT_REASONS,
-  searchPeople, setMine, setRole, TONES, unban, updateGroup, type ChatInfo, type Member,
+  membersList, searchPeople, setMine, setRole, TONES, unban, updateGroup, type ChatInfo, type MemberRow,
 } from "../../src/features/chat/api";
 import { ChatAvatar } from "../../src/features/chat/components/chat-avatar";
 
@@ -44,6 +44,7 @@ export default function ChatInfoScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [invite, setInvite] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const chat = info.data;
 
   const refresh = () => { void info.refetch(); void client.invalidateQueries({ queryKey: INBOX_KEY }); };
@@ -58,6 +59,22 @@ export default function ChatInfoScreen() {
   const me = chat.me;
   const admin = Boolean(me?.admin || (chat.kind === "general" && me?.staff));
   const isGroup = chat.kind === "group" || chat.kind === "general" || chat.kind === "channel";
+  const exportNow = async () => {
+    if (!userId) return;
+    if (chat.e2ee) {
+      const ok = await confirmDialog({ title: "Export this chat?", message: "The file is made on this phone and is not encrypted. Anyone you share it with can read it.", confirmLabel: "Export" });
+      if (!ok) return;
+    }
+    setExporting(true);
+    try {
+      const { exportChat } = await import("../../src/features/chat/export");
+      await exportChat(userId, chat, title);
+    } catch {
+      showToast("Couldn't export the chat. Check your connection and try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
   const title = chat.kind === "dm" ? chat.peer?.display_name ?? "Chat" : chat.kind === "saved" ? "Saved Messages" : chat.title ?? "Group";
   const photo = chat.kind === "dm" ? chat.peer?.avatar_key ?? null : chat.photo_key;
   const muted = Boolean(me?.muted_until && new Date(me.muted_until).getTime() > Date.now());
@@ -79,7 +96,7 @@ export default function ChatInfoScreen() {
   const showInvite = async (reset = false) => {
     try { setInvite(`${siteUrl()}/join/${await inviteLink(id, reset)}`); } catch (error) { showToast(errorMessage(error)); }
   };
-  const memberMenu = async (m: Member) => {
+  const memberMenu = async (m: MemberRow) => {
     if (m.user_id === userId) return;
     const canManage = admin && m.role !== "owner" && (me?.role === "owner" || m.role === "member");
     const pick = await showDialog({
@@ -137,6 +154,7 @@ export default function ChatInfoScreen() {
             <Row icon="timer-outline" label="Disappearing messages" value={DISAPPEARING_OPTIONS.find((o) => o.seconds === (chat.disappearing_seconds ?? 0))?.label ?? "Off"} onPress={() => void disappearingMenu()} />
           ) : null}
           <Row icon="star-outline" label="Starred messages" onPress={() => router.push({ pathname: "/chat-search", params: { starred: "1" } } as unknown as Href)} />
+          <Row icon="download-outline" label={exporting ? "Exporting…" : "Export chat"} value="Text file, newest 1,000 messages" onPress={exporting ? undefined : () => void exportNow()} />
         </Card>
 
         {chat.kind !== "saved" ? (
@@ -161,24 +179,16 @@ export default function ChatInfoScreen() {
           </Card>
         ) : null}
 
-        {chat.kind === "group" ? (
-          <Card title={`${chat.members_count} members`}>
-            {admin ? <Row icon="person-add" label="Add members" onPress={() => setAddOpen(true)} /> : null}
-            {admin || chat.visibility === "public" ? <Row icon="qr-code-outline" label="Invite with QR code or link" onPress={() => void showInvite()} /> : null}
-            {(chat.members ?? []).map((m) => (
-              <Pressable key={m.user_id} onPress={() => void memberMenu(m)} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${m.display_name}${m.role !== "member" ? `, ${m.role}` : ""}`}>
-                <Avatar name={m.display_name} uri={publicMediaUrl(m.avatar_key)} size={40} />
-                <View style={styles.flex}>
-                  <AppText variant="subtitle" numberOfLines={1}>{m.user_id === userId ? "You" : m.display_name}</AppText>
-                  {m.handle ? <AppText variant="caption">@{m.handle}</AppText> : null}
-                </View>
-                {m.role !== "member" ? <AppText variant="caption" tone="accent">{m.role === "owner" ? "Owner" : "Admin"}</AppText> : null}
-              </Pressable>
-            ))}
-            {(chat.bans ?? []).length ? <AppText variant="label" style={styles.subhead}>Banned</AppText> : null}
-            {(chat.bans ?? []).map((b) => (
+        {isGroup ? (
+          <Card title={`${chat.members_count} ${chat.members_count === 1 ? "member" : "members"}`}>
+            {admin && chat.kind === "group" ? <Row icon="person-add" label="Add members" onPress={() => setAddOpen(true)} /> : null}
+            {chat.kind === "group" && (admin || chat.visibility === "public") ? <Row icon="qr-code-outline" label="Invite with QR code or link" onPress={() => void showInvite()} /> : null}
+            {/* Every member sees who is here (General included), owners and admins first. */}
+            <MembersList id={id} count={chat.members_count} userId={userId} version={info.dataUpdatedAt} onPick={(m) => void memberMenu(m)} />
+            {admin && (chat.bans ?? []).length ? <AppText variant="label" style={styles.subhead}>Banned</AppText> : null}
+            {admin ? (chat.bans ?? []).map((b) => (
               <Row key={b.user_id} icon="ban-outline" label={b.display_name} value="Unban" onPress={() => void run(() => unban(id, b.user_id), "Unbanned")} />
-            ))}
+            )) : null}
           </Card>
         ) : null}
 
@@ -226,6 +236,63 @@ export default function ChatInfoScreen() {
         ) : null}
       </Sheet>
       <JoinRequests id={id} visible={invite === "requests"} onClose={() => { setInvite(null); refresh(); }} />
+    </View>
+  );
+}
+
+/** Members, 50 at a time, with search (any member can see the list). */
+function MembersList({ id, count, userId, version, onPick }: { id: string; count: number; userId: string | null; version: number; onPick: (m: MemberRow) => void }) {
+  const [term, setTerm] = useState("");
+  const [query, setQuery] = useState("");
+  const [extra, setExtra] = useState<MemberRow[]>([]);
+  const [more, setMore] = useState(false);
+  const [moreBusy, setMoreBusy] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(term.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [term]);
+  const list = useQuery({
+    queryKey: ["chat", "members", id, query, version],
+    queryFn: () => membersList(id, query, 0),
+    enabled: Boolean(id && userId),
+    staleTime: 60_000,
+  });
+  useEffect(() => { setExtra([]); setMore(false); }, [query, version]);
+  const rows = [...(list.data ?? []), ...extra];
+  const canMore = (list.data?.length ?? 0) === 50 && (extra.length === 0 ? true : more);
+  const loadMore = async () => {
+    setMoreBusy(true);
+    try {
+      const next = await membersList(id, query, rows.length);
+      setExtra((current) => [...current, ...next]);
+      setMore(next.length === 50);
+    } catch (error) {
+      showToast(errorMessage(error));
+    } finally {
+      setMoreBusy(false);
+    }
+  };
+  return (
+    <View>
+      {count > 8 ? (
+        <View style={styles.memberSearch}>
+          <TextField label="Search members" value={term} onChangeText={setTerm} autoCapitalize="none" autoCorrect={false} />
+        </View>
+      ) : null}
+      {list.isLoading ? <SkeletonRow /> : null}
+      {list.isError ? <Row icon="refresh" label="Couldn't load members" value="Tap to try again" onPress={() => void list.refetch()} /> : null}
+      {!list.isLoading && !list.isError && !rows.length ? <AppText variant="caption" style={styles.note}>{query ? "No members match that." : "No members to show."}</AppText> : null}
+      {rows.map((m) => (
+        <Pressable key={m.user_id} onPress={() => onPick(m)} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${m.display_name}${m.role !== "member" ? `, ${m.role}` : ""}`}>
+          <Avatar name={m.display_name} uri={publicMediaUrl(m.avatar_key)} size={40} />
+          <View style={styles.flex}>
+            <AppText variant="subtitle" numberOfLines={1}>{m.user_id === userId ? "You" : m.display_name}</AppText>
+            {m.handle ? <AppText variant="caption">@{m.handle}</AppText> : null}
+          </View>
+          {m.role !== "member" ? <AppText variant="caption" tone="accent">{m.role === "owner" ? "Owner" : "Admin"}</AppText> : null}
+        </Pressable>
+      ))}
+      {canMore && rows.length ? <Button label={moreBusy ? "Loading…" : "Show more members"} variant="ghost" onPress={() => void loadMore()} disabled={moreBusy} /> : null}
     </View>
   );
 }
@@ -367,6 +434,7 @@ const styles = StyleSheet.create({
   subhead: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, color: colors.inkMuted },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.md, minHeight: 52 },
   note: { padding: spacing.md },
+  memberSearch: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   inviteBox: { alignItems: "center", gap: spacing.md, paddingBottom: spacing.md },
   // The QR card stays white in dark mode too (scanners need the contrast).
   onWhite: { color: colors.midnight },

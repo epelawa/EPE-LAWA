@@ -51,3 +51,38 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
     emoji: list(`🇳🇬 🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🇬🇭 🇰🇪 🇿🇦 🇧🇯 🇨🇲 🇸🇳 🇨🇮 🇪🇬 🇲🇦 🇪🇹 🇺🇬 🇹🇿 🇷🇼 🇬🇧 🇺🇸 🇨🇦 🇫🇷 🇩🇪 🇮🇹 🇪🇸 🇵🇹 🇳🇱 🇧🇪 🇮🇪 🇧🇷 🇦🇷 🇯🇲 🇨🇳 🇯🇵 🇰🇷 🇮🇳 🇦🇪 🇸🇦 🇹🇷 🇦🇺`),
   },
 ];
+
+/**
+ * Type ":" and a word (":laugh", ":fire") to get matching emoji above the
+ * keyboard, like Telegram and Slack. A small hand-picked word list, kept on
+ * the phone.
+ */
+const SHORTCUTS: Array<[string, string]> = [
+  ["smile", "😀 😄 😊 🙂"], ["happy", "😀 😁 😊 🥳"], ["laugh", "😂 🤣 😆 😅"], ["lol", "😂 🤣"], ["joy", "😂 🥹"],
+  ["wink", "😉 😜"], ["love", "❤️ 😍 🥰 😘 💕"], ["heart", "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔"], ["kiss", "😘 😗 💋"],
+  ["cool", "😎 🆒"], ["think", "🤔 🧐"], ["sad", "😢 😭 😞 🥺"], ["cry", "😭 😢 🥹"], ["angry", "😠 😡 🤬"], ["mad", "😡 🤬"],
+  ["shock", "😱 😮 😲 🤯"], ["wow", "😮 🤩 😲"], ["sleep", "😴 💤 🥱"], ["tired", "😩 😫 🥱"], ["sick", "🤒 🤢 😷"],
+  ["shy", "🙈 😳 🤭"], ["eyes", "👀"], ["skull", "💀"], ["dead", "💀 😵"], ["clown", "🤡"], ["poop", "💩"],
+  ["ok", "👌 🆗"], ["yes", "👍 ✅"], ["no", "👎 ❌ 🙅"], ["like", "👍"], ["thumbs", "👍 👎"], ["clap", "👏"],
+  ["pray", "🙏"], ["thanks", "🙏 🤝"], ["please", "🙏 🥺"], ["wave", "👋"], ["hi", "👋 🙋"], ["bye", "👋"],
+  ["hug", "🤗 🫂"], ["muscle", "💪"], ["strong", "💪 🦾"], ["fingers", "🤞 ✌️"], ["point", "👉 👈 👆 👇"], ["hands", "🙌 👐 🤲"],
+  ["party", "🥳 🎉 🎊"], ["celebrate", "🎉 🥳 🍾 🎊"], ["congrats", "🎉 👏 🥂"], ["birthday", "🎂 🥳 🎁 🎈"], ["gift", "🎁"],
+  ["fire", "🔥"], ["lit", "🔥"], ["star", "⭐ 🌟 ✨"], ["sparkle", "✨"], ["100", "💯"], ["check", "✅ ✔️"], ["cross", "❌"],
+  ["warning", "⚠️"], ["money", "💰 💵 🤑"], ["cash", "💵 💰"], ["sun", "☀️ 🌤️"], ["rain", "🌧️ ☔"], ["moon", "🌙"],
+  ["flower", "🌸 🌺 🌻 🌹"], ["rose", "🌹"], ["tree", "🌳 🌴"], ["water", "💧 🌊"], ["sea", "🌊 🐟"], ["fish", "🐟 🐠 🎣"],
+  ["dog", "🐶 🐕"], ["cat", "🐱 🐈"], ["chicken", "🐔 🍗"], ["food", "🍲 🍛 🍚 🍗"], ["rice", "🍚 🍛"], ["eat", "😋 🍽️"],
+  ["drink", "🥤 🍹 🍺"], ["coffee", "☕"], ["tea", "🍵"], ["beer", "🍺 🍻"], ["cake", "🎂 🍰"], ["football", "⚽"],
+  ["ball", "⚽ 🏀"], ["win", "🏆 🥇"], ["music", "🎵 🎶 🎧"], ["radio", "📻"], ["phone", "📱 📞"], ["car", "🚗 🚕"],
+  ["bus", "🚌"], ["home", "🏠 🏡"], ["church", "⛪"], ["mosque", "🕌"], ["school", "🏫 🎓"], ["book", "📖 📚"],
+  ["news", "📰"], ["time", "⏰ ⌛"], ["camera", "📷"], ["nigeria", "🇳🇬"], ["flag", "🇳🇬 🏳️"], ["rocket", "🚀"],
+];
+
+export function emojiShortcuts(query: string, limit = 8): string[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const exact = SHORTCUTS.filter(([word]) => word === q);
+  const starts = SHORTCUTS.filter(([word]) => word !== q && word.startsWith(q));
+  const out: string[] = [];
+  for (const [, emoji] of [...exact, ...starts]) for (const e of emoji.split(" ")) if (!out.includes(e)) out.push(e);
+  return out.slice(0, limit);
+}

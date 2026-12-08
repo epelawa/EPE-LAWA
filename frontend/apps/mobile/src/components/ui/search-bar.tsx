@@ -58,7 +58,7 @@ export function SearchBar({
           accessibilityState={{ selected: Boolean(filterActive) }}
           style={({ pressed }) => [styles.filter, filterActive && styles.filterOn, pressed && styles.pressed]}
         >
-          <Ionicons name="options-outline" size={22} color={filterActive ? colors.white : colors.navy} style={styles.filterIcon} />
+          <Ionicons name="options-outline" size={22} color={filterActive ? colors.white : colors.heading} style={styles.filterIcon} />
           {filterActive ? <View style={styles.dot} /> : null}
         </Pressable>
       ) : null}
@@ -84,5 +84,5 @@ const styles = StyleSheet.create({
   filterOn: { backgroundColor: colors.navy },
   filterIcon: { transform: [{ rotate: "90deg" }] },
   pressed: { transform: [{ scale: 0.94 }], opacity: 0.9 },
-  dot: { position: "absolute", top: 12, right: 12, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.cobalt, borderWidth: 1.5, borderColor: colors.white },
+  dot: { position: "absolute", top: 12, right: 12, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.badgeFill, borderWidth: 1.5, borderColor: colors.white },
 });

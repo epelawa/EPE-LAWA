@@ -143,8 +143,8 @@ const styles = StyleSheet.create({
   flow: { gap: 6, paddingVertical: spacing.xs },
   step: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: colors.silver, alignItems: "center", justifyContent: "center" },
-  dotDone: { backgroundColor: colors.success, borderColor: colors.success },
-  dotCurrent: { backgroundColor: colors.royalSteel, borderColor: colors.royalSteel },
+  dotDone: { backgroundColor: colors.successFill, borderColor: colors.successFill },
+  dotCurrent: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
   outside: { alignSelf: "flex-start", borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
   bank: { backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
 });

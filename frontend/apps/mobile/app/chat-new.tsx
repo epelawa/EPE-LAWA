@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Switch, View } from "react-native";
+import { FlatList, Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,7 +21,9 @@ import { resolveDeepLink } from "../src/lib/deep-links";
 import { siteRequest } from "../src/lib/http";
 import { compressPhoto } from "../src/features/listings/api";
 import { createGroup, openDm, savedId, searchPeople, type PersonHit } from "../src/features/chat/api";
-import { matchContacts, type ContactMatch } from "../src/features/chat/contacts";
+import { inviteText, matchContacts, type ContactInvite, type ContactMatch } from "../src/features/chat/contacts";
+import { Sheet } from "../src/components/ui/sheet";
+import { siteLink } from "../src/lib/config";
 import { QrScanner } from "../src/features/chat/components/qr-scanner";
 
 /** New chat (search, contacts, QR) and new group (pick members → details). */
@@ -36,6 +38,9 @@ export default function NewChatScreen() {
   const [term, setTerm] = useState("");
   const [picked, setPicked] = useState<Map<string, PersonHit>>(new Map());
   const [contacts, setContacts] = useState<ContactMatch[] | null>(null);
+  const [invites, setInvites] = useState<ContactInvite[]>([]);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -70,14 +75,30 @@ export default function NewChatScreen() {
   };
 
   const findContacts = async () => {
+    if (finding) return;
+    setFinding(true);
     try {
       const result = await matchContacts();
-      if (!result.granted) { showToast("Allow contacts access in Settings to find people you know."); return; }
+      if (!result.granted) {
+        const pick = await showDialog({ title: "Allow contacts", message: "EPE LAWA needs contacts access to find people you know. Numbers are checked as scrambled codes and never uploaded.", actions: [{ id: "settings", label: "Open Settings" }, { id: "cancel", label: "Not now", style: "cancel" }] });
+        if (pick === "settings") void Linking.openSettings();
+        return;
+      }
       setContacts(result.matches);
-      if (!result.matches.length) showToast("None of your contacts have made their number findable yet.");
+      setInvites(result.invites);
+      if (!result.matches.length) showToast(result.invites.length ? "None of your contacts can be found yet. Invite them below." : "None of your contacts can be found yet.");
     } catch (error) {
       showToast(errorMessage(error));
+    } finally {
+      setFinding(false);
     }
+  };
+
+  const appLink = siteLink("/get-the-app");
+  const inviteOne = async (contact: ContactInvite) => {
+    const body = inviteText(appLink);
+    const sms = `sms:${contact.number.replace(/[^\d+]/g, "")}${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(body)}`;
+    try { await Linking.openURL(sms); } catch { void Share.share({ message: body }); }
   };
 
   const openSaved = async () => {
@@ -116,7 +137,9 @@ export default function NewChatScreen() {
                 <Action icon="bookmark" label="Saved Messages" onPress={() => void openSaved()} />
               </>
             ) : null}
-            <Action icon="call" label={contacts ? `Contacts on Epe Lawa (${contacts.length})` : "Find people from my contacts"} onPress={() => void findContacts()} />
+            <Action icon="call" label={finding ? "Checking your contacts…" : contacts ? `Contacts on Epe Lawa (${contacts.length})` : "Find people from my contacts"} onPress={() => void findContacts()} />
+            {invites.length ? <Action icon="paper-plane" label={`Invite contacts (${invites.length})`} onPress={() => setInviteOpen(true)} /> : null}
+            {!group ? <Action icon="share-social" label="Invite friends to EPE LAWA" onPress={() => void Share.share({ message: inviteText(appLink) })} /> : null}
             <Action icon="qr-code" label="Scan a QR code" onPress={() => setScanning(true)} />
             <Action icon="person-add" label="My QR code and friends" onPress={() => router.push("/my-qr" as Href)} />
             {term.length >= 2 ? <AppText variant="label" style={styles.section}>People</AppText> : null}
@@ -147,6 +170,23 @@ export default function NewChatScreen() {
           <Button label={picked.size ? `Next (${picked.size})` : "Next"} disabled={!picked.size} onPress={() => setStep("details")} fullWidth />
         </View>
       ) : null}
+      <Sheet visible={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite contacts">
+        <FlatList
+          data={invites}
+          keyExtractor={(c) => `${c.name}:${c.number}`}
+          style={styles.inviteList}
+          renderItem={({ item }) => (
+            <View style={styles.row}>
+              <Avatar name={item.name} uri={null} size={40} />
+              <View style={styles.flex}>
+                <AppText variant="subtitle" numberOfLines={1}>{item.name}</AppText>
+                <AppText variant="caption">{item.number}</AppText>
+              </View>
+              <Button label="Invite" size="sm" variant="secondary" onPress={() => void inviteOne(item)} accessibilityLabel={`Invite ${item.name}`} />
+            </View>
+          )}
+        />
+      </Sheet>
       <QrScanner visible={scanning} onClose={() => setScanning(false)} onCode={(code) => {
         setScanning(false);
         const route = resolveDeepLink(code);
@@ -241,13 +281,14 @@ function GroupDetails({ members, accessToken, onBack, onCreated }: { members: Pe
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cloud },
   flex: { flex: 1 },
+  inviteList: { maxHeight: 460 },
   pressed: { backgroundColor: colors.mist },
   pad: { padding: spacing.lg, gap: spacing.md },
   top: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.sm, minHeight: 32, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, maxWidth: 160 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 60 },
-  actionIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.royalSteel, alignItems: "center", justifyContent: "center" },
+  actionIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
   section: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, color: colors.inkMuted },
   footer: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.lg, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline },
   details: { padding: spacing.lg, gap: spacing.md },

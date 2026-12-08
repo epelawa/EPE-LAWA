@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   stat: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   chart: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 110 },
-  bar: { flex: 1, backgroundColor: colors.royalSteel, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  bar: { flex: 1, backgroundColor: colors.accentFill, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";
