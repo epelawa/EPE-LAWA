@@ -28,6 +28,7 @@ import * as Location from "expo-location";
 import { emptyDraft, emptyPlan, fetchSubmitCategories, submitBusinessListing, validateDraft, WEEK, type BusinessDraft, type Day, type SubmitResult } from "../../src/features/discover/submit";
 import { PhotoPicker } from "../../src/features/listings/photo-picker";
 import { PlanPicker } from "../../src/features/listings/plan-picker";
+import { IOS_PLAN_NOTE, useListingPrices } from "../../src/features/listings/store-policy";
 import { OrderCard } from "../../src/features/listings/order-card";
 import { fetchPlans } from "../../src/features/listings/api";
 import { watInputToIso } from "../../src/features/listings/format";
@@ -44,6 +45,7 @@ export default function SubmitBusiness() {
   const session = useAuth((s) => s.session);
   const guest = !session;
   const [draft, setDraft] = useState<BusinessDraft>(emptyDraft);
+  const prices = useListingPrices();
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
   const [busy, setBusy] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
@@ -102,7 +104,9 @@ export default function SubmitBusiness() {
 
   const submit = async () => {
     if (busy) return;
-    const problems = validateDraft(draft, guest);
+    // iPhone with listing prices off (store policy): no plan or price is chosen here; the admin agrees it after review.
+    const sent: BusinessDraft = prices ? draft : { ...draft, plan: { ...draft.plan, planId: null, addons: [], promo: "", negotiate: true, custom: draft.plan.custom.trim().length >= 5 ? draft.plan.custom : IOS_PLAN_NOTE } };
+    const problems = validateDraft(sent, guest);
     setErrors(problems);
     if (Object.values(problems).some(Boolean)) {
       haptic.error();
@@ -112,9 +116,9 @@ export default function SubmitBusiness() {
     setBusy(true);
     setProgress("Sending your listing…");
     try {
-      const result = await submitBusinessListing(draft, session?.access_token ?? null, (sent, total) => setProgress(`Uploading photos ${sent}/${total}…`));
+      const result = await submitBusinessListing(sent, session?.access_token ?? null, (sent, total) => setProgress(`Uploading photos ${sent}/${total}…`));
       haptic.success();
-      setDone({ ...result, draft });
+      setDone({ ...result, draft: sent });
       if (result.photosFailed) showToast(`${result.photosFailed} photo(s) could not be uploaded. You can send them to the admin on WhatsApp.`, { icon: "alert-circle-outline", durationMs: 6000 });
       void writeJson(DRAFT_FILE, null).catch(() => undefined);
     } catch (cause) {
@@ -320,8 +324,17 @@ export default function SubmitBusiness() {
             </>
           ) : null}
 
-          <Section title="Listing plan *" note="Choose how long your listing runs. You pay only after agreeing the price with the admin." />
-          <PlanPicker value={draft.plan} error={errors.plan} onChange={(plan) => { setDraft((d) => ({ ...d, plan })); if (errors.plan) setErrors((e) => ({ ...e, plan: undefined })); }} />
+          {prices ? (
+            <>
+              <Section title="Listing plan *" note="Choose how long your listing runs. You pay only after agreeing the price with the admin." />
+              <PlanPicker value={draft.plan} error={errors.plan} onChange={(plan) => { setDraft((d) => ({ ...d, plan })); if (errors.plan) setErrors((e) => ({ ...e, plan: undefined })); }} />
+            </>
+          ) : (
+            <>
+              <Section title="How long it runs" note="After review, the admin contacts you to agree how long your listing runs." />
+              <TextField label="Anything the admin should know? (optional)" value={draft.plan.custom} onChangeText={(custom) => setDraft((d) => ({ ...d, plan: { ...d.plan, custom: custom.slice(0, 1000) } }))} multiline placeholder="e.g. I'd like it to run during the Epe Fish Festival" />
+            </>
+          )}
 
           {progress ? <AppText variant="small" tone="accent" style={styles.center} accessibilityLiveRegion="polite">{progress}</AppText> : null}
           <Button label={busy ? "Sending…" : "Submit for review"} icon="send" onPress={() => void submit()} disabled={busy} fullWidth />

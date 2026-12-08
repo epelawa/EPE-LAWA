@@ -6,13 +6,14 @@
  * Saved through staff_setting_set('app.update'), which re-checks every rule.
  */
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { showToast } from "../../src/components/ui/dialog";
 import { haptic } from "../../src/lib/haptics";
 import { adminErrorText, staffRpc } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Banner, Card, Failed, Loading, Meta, Section } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Banner, Card, Failed, Loading, Meta, Section, ToggleRow } from "../../src/features/admin/ui";
+import { fetchStorePolicy, STORE_POLICY_KEY } from "../../src/features/listings/store-policy";
 import { Field } from "../../src/features/admin/form";
 import { updateFormProblem, updatePayload, type UpdateSettings } from "../../src/features/app-update/decide";
 import { currentAppBuild, currentAppVersion, fetchUpdateSettings, useAppUpdate } from "../../src/features/app-update/store";
@@ -117,7 +118,43 @@ function AppUpdateSettings() {
           <Button label="Save" icon="save-outline" loading={busy} disabled={Boolean(problem) || !form} onPress={() => void save()} />
         </Card>
       </Section>
+
+      <StorePolicySection />
     </AdminScreen>
+  );
+}
+
+/** iPhone store policy (phase F): show listing prices and bank details on iOS, or keep them with the admin. */
+function StorePolicySection() {
+  const client = useQueryClient();
+  const policy = useQuery({ queryKey: STORE_POLICY_KEY, queryFn: fetchStorePolicy });
+  const [busy, setBusy] = useState(false);
+  const on = policy.data?.iosListingPrices ?? false;
+  const change = async (next: boolean) => {
+    setBusy(true);
+    try {
+      await staffRpc("staff_setting_set", { p_key: "store.policy", p_value: { ios_listing_prices: next } });
+      haptic.success();
+      showToast(next ? "iPhones now show listing prices" : "iPhones no longer show listing prices");
+      await client.invalidateQueries({ queryKey: STORE_POLICY_KEY });
+    } catch (error) {
+      showToast(adminErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="App Store payments" note="iPhone only. Android and the website always show prices.">
+      <Card>
+        <ToggleRow
+          label="Show listing prices on iPhone"
+          note="Off: iPhones send listings without a plan or price, hide amounts and bank details, and the admin agrees the plan with the owner. Turn on only once you have confirmed it meets the App Store rules."
+          value={on}
+          disabled={busy || policy.isLoading}
+          onChange={(next) => void change(next)}
+        />
+      </Card>
+    </Section>
   );
 }
 

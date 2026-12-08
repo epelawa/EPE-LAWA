@@ -5,7 +5,7 @@ import { createStaffClient } from "../../../lib/supabase";
 import { systemReadiness } from "../../../lib/system-status";
 import { setMaintenance } from "./maintenance-actions";
 import { restoreOwnerAuthority } from "./owner-authority-actions";
-import { saveAppUpdate } from "./app-update-actions";
+import { saveAppUpdate, saveStorePolicy } from "./app-update-actions";
 import BusySubmit from "../../../components/busy-submit";
 import styles from "./settings.module.css";
 
@@ -51,7 +51,7 @@ const shortcutIcon: Record<string, ReactNode> = {
   Enquiries: <InboxIcon size={22} />,
 };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string; appupdate?: string}> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string; appupdate?: string; storepolicy?: string}> }) {
   const params = await searchParams;
   const db = await createStaffClient();
   let authorized = false;
@@ -77,6 +77,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       appUpdate = { latest_version: read("latest_version"), min_version: read("min_version"), notes: read("notes"), ios_url: read("ios_url") };
     }
   } catch { /* unreadable: the form starts empty; saving still goes through the checked RPC */ }
+  // Phase F: iPhone store policy for listing prices (public setting, default off).
+  let iosListingPrices = false;
+  try {
+    const { data } = await db.from("app_settings").select("value").eq("key", "store.policy").maybeSingle();
+    iosListingPrices = (data?.value as { ios_listing_prices?: unknown } | null | undefined)?.ios_listing_prices === true;
+  } catch { /* unreadable: shown as off, the safe default */ }
   const tiles = systemReadiness(process.env);
   const readyCount = tiles.filter(tile => tile.state === "ready").length;
 
@@ -156,6 +162,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </label>
           <p className="ui-muted">Set a minimum only after the new version is live in the store.</p>
           <BusySubmit className="btn-primary" pendingLabel="Saving…">Save app update settings</BusySubmit>
+        </form>
+      </div>
+    </Panel>
+
+    <Panel className={styles.pause} data-on={iosListingPrices ? "true" : "false"} id="store-policy">
+      <div className={styles.pauseArt} aria-hidden="true"><ShieldIcon size={30} /></div>
+      <div className={styles.pauseBody}>
+        <h2>App Store payments (iPhone)</h2>
+        <p>While this is off, the iPhone app sends business listings without a plan or price and hides amounts and bank details; the admin agrees the plan with the owner. Android and the website always show prices. Turn it on only once you have confirmed it meets the App Store rules.</p>
+        <p className="ui-muted" aria-live="polite">Listing prices on iPhone: <strong>{iosListingPrices ? "Shown" : "Hidden"}</strong></p>
+        {params.storepolicy === "saved" && <p role="status" className={styles.note}>Store policy saved.</p>}
+        {params.storepolicy === "failed" && <p role="alert" className={styles.note}>The setting could not be saved. Refresh the page and try again.</p>}
+      </div>
+      <div className={styles.pauseAction}>
+        <form action={saveStorePolicy}>
+          <input type="hidden" name="ios_listing_prices" value={String(!iosListingPrices)} />
+          <BusySubmit className="btn-primary" pendingLabel="Saving…">{iosListingPrices ? "Hide prices on iPhone" : "Show prices on iPhone"}</BusySubmit>
         </form>
       </div>
     </Panel>

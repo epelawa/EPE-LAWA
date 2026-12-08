@@ -45,3 +45,18 @@ export async function saveAppUpdate(form: FormData) {
   } catch { /* never disclose provider errors */ }
   return await redirect(adminHref(`/settings?appupdate=${saved ? "saved" : "failed"}#app-updates`));
 }
+
+/**
+ * Phase F store policy: whether iPhones show listing prices and bank details.
+ * staff_setting_set('store.policy') accepts exactly { ios_listing_prices: boolean }.
+ */
+export async function saveStorePolicy(form: FormData) {
+  const on = text(form, "ios_listing_prices") === "true";
+  let saved = false;
+  try {
+    const db = await createStaffClient();
+    const { error } = await db.rpc("staff_setting_set", { p_key: "store.policy", p_value: { ios_listing_prices: on } });
+    saved = !error;
+  } catch { /* never disclose provider errors */ }
+  return await redirect(adminHref(`/settings?storepolicy=${saved ? "saved" : "failed"}#store-policy`));
+}
