@@ -18,7 +18,8 @@ import { colors, radius, spacing } from "../../src/theme";
 import { supabase } from "../../src/lib/supabase";
 import { haptic } from "../../src/lib/haptics";
 import { adminErrorText, staffRows, staffRpc } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, when, type Tone } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, type Tone, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, RowLink } from "../../src/features/admin/form";
 import { storeStaffImage } from "../../src/features/listings/api";
 import { itanMediaUrl, type ItanImage, type ItanPlace, type ItanStory } from "../../src/features/itan/api";
@@ -176,6 +177,9 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // Unsaved text survives leaving the app; it is back when this story is opened again.
+  const local = useFormDraft(`admin-itan:${story?.id ?? "new"}`, draft, (saved) => setDraft((d) => ({ ...d, ...saved })));
+  const done = () => { local.clear(); onDone(); };
 
   const upload = async (target: "cover" | "image") => {
     const asset = await pickImage();
@@ -218,7 +222,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
         },
       });
       showToast(status === "published" ? "Published" : status === "scheduled" ? "Scheduled" : status === "archived" ? "Archived" : "Draft saved", { icon: "checkmark-circle" });
-      onDone();
+      done();
     } catch (e) {
       setError(adminErrorText(e));
     } finally {
@@ -234,7 +238,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
     try {
       await staffRpc("staff_itan_save", { p_kind: "story", p_row: { id: story.id, delete: "true" } });
       showToast("Story deleted", { icon: "trash-outline" });
-      onDone();
+      done();
     } catch (e) {
       setError(adminErrorText(e));
     } finally {
@@ -245,6 +249,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
   const cover = itanMediaUrl(draft.cover_key);
   return (
     <>
+      {local.restored ? <DraftRestored onDiscard={local.discard} /> : null}
       {story ? <Card><Meta>{`${STATUS_LABEL[story.status]} · ${story.read_count} reads · ${story.listen_count} listens · edited ${when(story.updated_at)}`}</Meta></Card> : null}
       <Section title="Story">
         <Field label="Title" value={draft.title} onChangeText={(v) => set("title", v)} maxLength={160} />
@@ -304,7 +309,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
       <Actions>
         {story && story.status !== "archived" ? <Button label="Archive" size="sm" variant="ghost" loading={busy === "archived"} disabled={Boolean(busy)} onPress={() => void save("archived")} /> : null}
         {story ? <Button label="Delete" size="sm" variant="danger" icon="trash-outline" loading={busy === "delete"} disabled={Boolean(busy)} onPress={() => void remove()} /> : null}
-        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={done} />
       </Actions>
     </>
   );

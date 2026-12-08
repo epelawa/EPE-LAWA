@@ -18,7 +18,8 @@ import { supabase } from "../../src/lib/supabase";
 import { haptic } from "../../src/lib/haptics";
 import { adminErrorText, staffRows } from "../../src/features/admin/api";
 import { can, useAdminMode } from "../../src/features/admin/mode";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, useAdminSwipe, type Tone } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, Section, Segmented, ToggleRow, type Tone, useAdminSwipe } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, RowLink } from "../../src/features/admin/form";
 import { fetchListingSettings, saveCatalog, saveSetting, staffOrders, staffRevenue, type Addon, type Plan, type Promo } from "../../src/features/listings/api";
 import { durationLabel, naira, orderStatusLabel, orderStatusTone, parseNaira, watDateTime } from "../../src/features/listings/format";
@@ -259,11 +260,14 @@ function PlanEditor({ plan, categories, onCancel, onSave }: { plan: Partial<Plan
     active: plan.is_active !== false,
     sort: String(plan.sort_order ?? 100),
   });
+  // Unsaved plan text survives leaving the app; back when this plan is opened again.
+  const draft = useFormDraft(`admin-plan:${plan.id ?? "new"}`, form, (saved) => setForm((f) => ({ ...f, ...saved })));
   const hours = Number(form.hours);
   const price = form.price.trim() ? parseNaira(form.price) : 0;
   const problem = form.name.trim().length < 2 ? "Name the plan." : !Number.isInteger(hours) || hours < 24 || hours > 8784 ? "Duration must be 24 hours to 12 months (8,784 hours)." : price === null ? "Enter the price in naira." : null;
   return (
     <Card>
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <AppText variant="label" tone="accent">{plan.id ? "Edit plan" : "New plan"}</AppText>
       <Field label="Name" value={form.name} onChangeText={(name) => setForm({ ...form, name })} maxLength={80} />
       <Field label="Description" value={form.description} onChangeText={(description) => setForm({ ...form, description })} maxLength={300} />
@@ -276,8 +280,8 @@ function PlanEditor({ plan, categories, onCancel, onSave }: { plan: Partial<Plan
       <ToggleRow label="Offered to owners" value={form.active} onChange={(active) => setForm({ ...form, active })} />
       {problem ? <Meta>{problem}</Meta> : <Meta>Changing the price affects new orders only.</Meta>}
       <Actions>
-        <Button label="Save plan" size="sm" disabled={Boolean(problem)} onPress={() => onSave({ id: plan.id ?? "", name: form.name.trim(), description: form.description.trim(), duration_hours: hours, price_kobo: price ?? 0, badge: form.badge, town: form.town.trim(), category_id: form.category, is_active: form.active, sort_order: Number(form.sort) || 100 })} />
-        <Button label="Cancel" size="sm" variant="ghost" onPress={onCancel} />
+        <Button label="Save plan" size="sm" disabled={Boolean(problem)} onPress={() => { draft.clear(); onSave({ id: plan.id ?? "", name: form.name.trim(), description: form.description.trim(), duration_hours: hours, price_kobo: price ?? 0, badge: form.badge, town: form.town.trim(), category_id: form.category, is_active: form.active, sort_order: Number(form.sort) || 100 }); }} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={() => { draft.clear(); onCancel(); }} />
       </Actions>
     </Card>
   );

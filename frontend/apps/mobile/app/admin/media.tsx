@@ -11,7 +11,8 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { staffRows } from "../../src/features/admin/api";
-import { AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Section, when } from "../../src/features/admin/ui";
+import { AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Section, when } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Field, useWebAction } from "../../src/features/admin/form";
 
 type Photo = { id: string; title: string; credit: string | null; alt_text: string | null; provider: string; object_key: string; created_at: string };
@@ -33,19 +34,22 @@ function Media() {
   });
   const [form, setForm] = useState({ title: "", credit: "", alt_text: "", media_url: "", rights_note: "" });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  // Unsaved text survives leaving the app (cleared once the photo is added).
+  const draft = useFormDraft("admin-media:new", form, (saved) => setForm((f) => ({ ...f, ...saved })));
   const { run, busy } = useWebAction([KEY]);
   const problem = form.title.trim().length < 2 ? "Give the photo a title." : form.alt_text.trim().length < 5 ? "Describe the photo (5+ characters)." : !/^https:\/\/\S+$/.test(form.media_url.trim()) ? "Paste the photo's public https address." : form.rights_note.trim().length < 5 ? "Say why we may publish it (5+ characters)." : null;
   return (
     <AdminScreen title="Media library" subtitle="Photos in the public gallery" onRefresh={() => photos.refetch()}>
       <Section title="Add a photo">
         <Card>
+          {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
           <Field label="Title" value={form.title} onChangeText={set("title")} maxLength={160} />
           <Field label="Photo address (https)" value={form.media_url} onChangeText={set("media_url")} autoCapitalize="none" keyboardType="url" maxLength={2048} />
           <Field label="Describe the photo" value={form.alt_text} onChangeText={set("alt_text")} maxLength={300} />
           <Field label="Credit" value={form.credit} onChangeText={set("credit")} maxLength={300} />
           <Field label="Rights" hint="Who owns it and why we may publish it." value={form.rights_note} onChangeText={set("rights_note")} multiline maxLength={2000} />
           {problem ? <Meta>{problem}</Meta> : null}
-          <Button label="Add to gallery" size="sm" icon="add" loading={busy === "add"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("media.add", Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])), { tag: "add", success: "Added to the gallery" }).then((r) => { if (r) setForm({ title: "", credit: "", alt_text: "", media_url: "", rights_note: "" }); })} />
+          <Button label="Add to gallery" size="sm" icon="add" loading={busy === "add"} disabled={Boolean(problem) || Boolean(busy)} onPress={() => void run("media.add", Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])), { tag: "add", success: "Added to the gallery" }).then((r) => { if (r) { draft.clear(); setForm({ title: "", credit: "", alt_text: "", media_url: "", rights_note: "" }); } })} />
         </Card>
       </Section>
       {photos.isLoading ? <Loading /> : photos.error ? <Failed error={photos.error} onRetry={() => void photos.refetch()} /> : (

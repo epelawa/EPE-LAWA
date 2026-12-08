@@ -3,6 +3,7 @@
  * come back (also after a restart). Kept in the same encrypted on-phone vault as
  * the chat keys, so signing out removes every draft with it.
  */
+import { AppState } from "react-native";
 import { readSealed, writeSealed } from "./crypto/vault";
 
 const DOC = "chat-drafts";
@@ -31,6 +32,19 @@ function load(): Promise<Record<string, string>> {
   }
   return loading;
 }
+
+function flush(): void {
+  if (!timer || !drafts) return;
+  clearTimeout(timer);
+  timer = null;
+  void writeSealed(DOC, drafts).catch(() => undefined);
+}
+
+// Leaving the app (for example to copy something) writes the draft at once: Android may
+// close EPE LAWA in the background before the short typing delay has passed.
+AppState.addEventListener("change", (state) => {
+  if (state !== "active") flush();
+});
 
 export async function readDraft(conversationId: string): Promise<string> {
   const all = await load();

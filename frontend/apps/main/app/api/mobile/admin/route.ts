@@ -15,7 +15,7 @@ import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink, type MobileAdminActi
 import { runDanger, type DangerAction } from "../../../../../admin/lib/danger";
 import { WEB_ACTIONS, formFromFields, isWebAction } from "../../../../lib/mobile-web-actions";
 import { outcomeFromError, outcomeFromResult, redirectTarget } from "../../../../lib/web-action-outcome";
-import { requestStagedUpload } from "../../../../../admin/lib/staged-upload-action";
+import { relayStagedUpload, requestStagedUpload } from "../../../../../admin/lib/staged-upload-action";
 import { listBackups } from "../../../../../admin/lib/backup-r2";
 import { listBucket } from "../../../../../admin/lib/storage-r2";
 import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
@@ -204,7 +204,7 @@ async function allowedFor(action: MobileAdminAction, body: Record<string, unknow
     if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
     if (action === "view.storage" || action === "view.ai") return await hasAny("full");
     if (action === "media.store") return await hasAny(["history.review", "business.review", "order.manage"]);
-    // web.upload: requestStagedUpload itself requires an active staff role.
+    // web.upload / web.upload-relay: requestStagedUpload and relayStagedUpload require an active staff role.
     return true;
   }
   const { data, error } = needed === "owner"
@@ -333,6 +333,22 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "web.upload": {
       const target = await requestStagedUpload("image/webp", Number(body.bytes));
       return target ? { ok: true, url: target.url, key: target.key } : { ok: false, message: "Photo uploads from the app are not switched on. Ask the owner to turn on direct uploads, or add the photo on the website." };
+    }
+    case "web.upload-relay": {
+      // The app's fallback when storage refuses its direct upload (see relayStagedUpload).
+      const data = typeof body.data === "string" ? body.data : "";
+      const match = /^data:image\/webp;base64,([A-Za-z0-9+/=]+)$/.exec(data);
+      if (!match) return { ok: false, message: "The photo must be a WebP image." };
+      const stored = await relayStagedUpload(new Uint8Array(Buffer.from(match[1], "base64")));
+      if ("key" in stored) return { ok: true, key: stored.key };
+      const messages: Record<typeof stored.error, string> = {
+        staff: "Only active staff can add photos.",
+        format: "The photo must be a WebP image.",
+        too_large: "This photo is too large to send. Choose a smaller one.",
+        unconfigured: "Image storage is not connected on this deployment.",
+        unavailable: "Storage is busy. Try again in a moment.",
+      };
+      return { ok: false, message: messages[stored.error] };
     }
     case "media.store": return await mediaStore(body);
     // Answered in POST before any role check.

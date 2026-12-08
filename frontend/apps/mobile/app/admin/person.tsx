@@ -4,6 +4,7 @@
  * the Verified mark, each saved with the website's own action.
  */
 import { useEffect, useState } from "react";
+import { File } from "expo-file-system";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../src/lib/supabase";
@@ -11,7 +12,8 @@ import { publicMediaUrl } from "../../src/lib/media";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, PhotoField, photoFields, useWebAction, YesNo } from "../../src/features/admin/form";
 import type { PickedPhoto } from "../../src/features/admin/web";
 
@@ -22,6 +24,10 @@ const KEY = ["admin", "people"] as const;
 const UUID = /^[0-9a-f-]{36}$/i;
 const KINDS = [{ value: "publication", label: "Publication" }, { value: "government_record", label: "Government record" }, { value: "document", label: "Document" }, { value: "interview", label: "Interview" }, { value: "family_record", label: "Family record" }] as const;
 type Kind = (typeof KINDS)[number]["value"];
+
+function stillOnPhone(photo: PickedPhoto | null | undefined): PickedPhoto | null {
+  try { return photo?.uri && new File(photo.uri).exists ? photo : null; } catch { return null; }
+}
 
 export default function AdminPerson() {
   return (
@@ -66,6 +72,10 @@ function PersonEditor() {
     setDeceased(person.is_deceased); setStatus(person.status); setPortrait(null); setLoaded(ref);
   }, [person, loaded]);
   const { run, busy } = useWebAction([KEY]);
+  // Unsaved details survive leaving the app; restored once the saved record is in the form.
+  const draft = useFormDraft(`admin-person:${id ?? "new"}`, { f, deceased, portrait }, (saved) => {
+    setF((s) => ({ ...s, ...saved.f })); setDeceased(Boolean(saved.deceased)); setPortrait(stillOnPhone(saved.portrait));
+  }, { ready: !id || loaded !== null, hasContent: (v) => Boolean(v.portrait) || Object.values(v.f).some((text) => Boolean(text.trim())) });
   const set = (key: keyof typeof f) => (value: string) => setF((s) => ({ ...s, [key]: value }));
   const refetch = async (result: unknown) => { if (result) await data.refetch(); };
 
@@ -82,6 +92,7 @@ function PersonEditor() {
       portrait_key: person?.portrait_key ?? "",
       ...(await photoFields("portrait_file", portrait)),
     }), { tag: "save" });
+    if (result) draft.clear();
     if (result && !person) router.back();
     else await refetch(result);
   };
@@ -90,6 +101,7 @@ function PersonEditor() {
   return (
     <AdminScreen title={person ? person.full_name : "Add a person"} subtitle="Who is Who" onRefresh={person ? () => data.refetch() : undefined}>
       {person ? <Pill label={data.data?.verified ? "Verified" : "Not verified"} tone={data.data?.verified ? "success" : "neutral"} icon={data.data?.verified ? "checkmark-circle" : undefined} /> : null}
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <Section title="Details">
         <Card>
           <Field label="Full name" value={f.full_name} onChangeText={set("full_name")} maxLength={160} />

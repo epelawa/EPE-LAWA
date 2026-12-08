@@ -4,6 +4,7 @@
  * business editor actions, so the checks and the logo storage are the same.
  */
 import { useEffect, useState } from "react";
+import { File } from "expo-file-system";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,8 @@ import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog } from "../../src/components/ui/dialog";
 import { staffRows } from "../../src/features/admin/api";
-import { Actions, AdminGate, AdminScreen, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section } from "../../src/features/admin/ui";
+import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section } from "../../src/features/admin/ui";
+import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, PhotoField, photoFields, useWebAction } from "../../src/features/admin/form";
 import type { PickedPhoto } from "../../src/features/admin/web";
 
@@ -28,6 +30,10 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const PHONE = /^\+?[0-9][0-9 ()-]{6,19}$/;
 const DAYS = [["monday", "Mon"], ["tuesday", "Tue"], ["wednesday", "Wed"], ["thursday", "Thu"], ["friday", "Fri"], ["saturday", "Sat"], ["sunday", "Sun"]] as const;
 const RANGE = /^\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}$/;
+
+function stillOnPhone(photo: PickedPhoto | null | undefined): PickedPhoto | null {
+  try { return photo?.uri && new File(photo.uri).exists ? photo : null; } catch { return null; }
+}
 
 export default function AdminBusinessEditor() {
   return (
@@ -77,6 +83,10 @@ function Editor() {
   }, [biz, params.edit, router]);
   const { run, busy } = useWebAction([KEY, ["admin", "biz-listings"], ["admin", "biz-directory"]]);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  // Unsaved details survive leaving the app; restored once the saved listing is in the form.
+  const draft = useFormDraft(`admin-business:${id ?? "new"}`, { form, hours, logo }, (saved) => {
+    setForm((f) => ({ ...f, ...saved.form })); setHours(saved.hours ?? {}); setLogo(stillOnPhone(saved.logo));
+  }, { ready: loaded !== null, hasContent: (v) => Boolean(v.logo) || Object.entries(v.form).some(([k, text]) => k !== "category_id" && Boolean(text.trim())) || Object.values(v.hours).some((r) => Boolean(r.trim())) });
 
   if (data.isLoading) return <AdminScreen title="Business"><Loading /></AdminScreen>;
   if (data.error) return <AdminScreen title="Business"><Failed error={data.error} onRetry={() => void data.refetch()} /></AdminScreen>;
@@ -99,6 +109,7 @@ function Editor() {
       ...(await photoFields("logo_file", logo)),
     });
     const result = await run(biz ? "business.update" : "business.create", fields, { tag: "save" });
+    if (result) draft.clear();
     if (result && !biz) router.back();
     else if (result) await data.refetch();
   };
@@ -111,6 +122,7 @@ function Editor() {
           {data.data?.verified ? <Pill label="Verified" tone="info" icon="checkmark-circle" /> : null}
         </View>
       ) : null}
+      {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
       <Section title="Details">
         <Card>
           <Field label="Business name" value={form.name} onChangeText={set("name")} maxLength={160} />

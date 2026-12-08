@@ -52,7 +52,7 @@ const MESSAGES: Record<string, string> = {
   delete: "The story could not be deleted. Pull down to refresh and try again.",
   tags: "Topics must be 2 to 40 characters each, 12 at most.",
   breaking: "The breaking label could not be changed. Pull down to refresh and try again.",
-  cover: "A cover needs alt text, credit, a source page and a licence link (both https).",
+  cover: "Check the cover photo: its source page and licence link, if given, must be https links.",
   publish_denied: "Your role cannot publish stories.",
   stale: "This changed meanwhile, or is no longer waiting. Pull down to refresh.",
   correction_stale: "This request changed meanwhile. Pull down to refresh.",
