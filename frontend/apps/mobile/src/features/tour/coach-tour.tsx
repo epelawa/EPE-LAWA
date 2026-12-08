@@ -1,8 +1,10 @@
 /**
  * The pointing tour overlay: dims the screen except a cut-out around the part
  * being explained, with a ring around it and a small tip bubble with an arrow.
- * "Next" (or tapping the highlighted part) moves on; "Skip" ends the tour;
- * Android back ends it too. Steps whose target is not on screen are skipped.
+ * "Next" (or tapping the highlighted part) moves on; "Back" returns to the
+ * previous tip; "Skip" ends the tour; Android back ends it too. Steps whose
+ * target is not on screen are skipped. Preview steps show a small animated
+ * picture (a hand scrolling, swiping and tapping) in the middle of the screen.
  *
  * CoachTour also starts the app tour once ever: on Home, after the splash,
  * after the first-launch notifications popup and never over the update popup.
@@ -19,7 +21,8 @@ import { useReduceMotion } from "../../lib/motion";
 import { useNotificationStore } from "../notifications/store";
 import { useNavChrome } from "../navigation/nav-layout";
 import { useAppUpdate } from "../app-update/store";
-import { arrowLeft, bubblePlacement, TOURS, usableRect, type Rect, type TourTarget } from "./steps";
+import { arrowLeft, bubblePlacement, stepOrder, TOURS, usableRect, type Rect, type TourPreview, type TourTarget } from "./steps";
+import { TourPreviewView } from "./previews";
 import { hasTarget, measureTarget, useTour } from "./store";
 
 const START_DELAY_MS = 900;
@@ -28,7 +31,9 @@ const ARROW = 14;
 const BUBBLE_MAX = 340;
 const DIM = "rgba(9, 16, 36, 0.72)";
 
-type Shown = { rect: Rect; target: TourTarget; index: number; total: number };
+type Shown =
+  | { kind: "point"; rect: Rect; target: TourTarget; index: number; total: number }
+  | { kind: "preview"; preview: TourPreview; index: number; total: number };
 
 function useAutoStart() {
   const segments = useSegments() as string[];
@@ -78,19 +83,33 @@ export function CoachTour() {
     let cancelled = false;
     void (async () => {
       const steps = TOURS[active.tour];
-      for (let index = active.index; index < steps.length; index += 1) {
-        for (const target of steps[index].targets) {
+      // Forwards after Next, backwards after Back, skipping what is not on screen.
+      for (const index of stepOrder(active.index, active.dir, steps.length)) {
+        const step = steps[index];
+        const settle = () => {
+          if (index !== active.index) useTour.setState({ active: { tour: active.tour, index, dir: active.dir } });
+        };
+        if (step.preview) {
+          settle();
+          setShown({ kind: "preview", preview: step.preview, index, total: steps.length });
+          AccessibilityInfo.announceForAccessibility(`${step.preview.title}. ${step.preview.body}`);
+          return;
+        }
+        for (const target of step.targets) {
           const rect = usableRect(await measureTarget(target.id), screen);
           if (cancelled) return;
           if (rect) {
-            if (index !== active.index) useTour.setState({ active: { tour: active.tour, index } });
-            setShown({ rect, target, index, total: steps.length });
+            settle();
+            setShown({ kind: "point", rect, target, index, total: steps.length });
             AccessibilityInfo.announceForAccessibility(`${target.title}. ${target.body}`);
             return;
           }
         }
       }
-      if (!cancelled) useTour.getState().end();
+      if (cancelled) return;
+      // Nothing earlier could be shown: stay where we were; nothing later: the tour is over.
+      if (active.dir === -1) useTour.setState({ active: { tour: active.tour, index: active.index + 1, dir: 1 } });
+      else useTour.getState().end();
     })();
     return () => {
       cancelled = true;
@@ -109,7 +128,48 @@ export function CoachTour() {
 
   if (!active || !shown) return null;
 
-  const { rect, target, index, total } = shown;
+  const { index, total } = shown;
+  const last = index >= total - 1;
+  const next = () => {
+    haptic.select();
+    useTour.getState().next();
+  };
+  const back = () => {
+    haptic.select();
+    useTour.getState().back();
+  };
+  const skip = () => useTour.getState().end();
+  const actions = (
+    <View style={styles.actions}>
+      {last ? <View style={styles.flex} /> : <Button label="Skip" variant="ghost" size="sm" onPress={skip} accessibilityLabel="Skip tour" />}
+      <View style={styles.actionsEnd}>
+        {index > 0 ? <Button label="Back" variant="secondary" size="sm" icon="arrow-back" onPress={back} /> : null}
+        <Button label={last ? "Done" : "Next"} size="sm" icon={last ? "checkmark" : "arrow-forward"} onPress={next} />
+      </View>
+    </View>
+  );
+
+  if (shown.kind === "preview") {
+    const cardWidth = Math.min(BUBBLE_MAX + 20, screen.width - spacing.lg * 2);
+    const previewWidth = cardWidth - spacing.lg * 2;
+    return (
+      <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={skip}>
+        <StatusBar style="light" hidden={false} />
+        <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade }]}>
+          <Pressable style={[StyleSheet.absoluteFill, styles.dimFull]} onPress={next} accessible={false} />
+          <View style={[styles.bubble, styles.previewCard, { width: cardWidth, maxHeight: screen.height - spacing.xl * 2 }]} accessibilityViewIsModal>
+            <TourPreviewView key={shown.preview.kind} kind={shown.preview.kind} width={previewWidth} reduce={reduce} />
+            <AppText variant="caption" tone="accent" style={styles.previewCount}>{`${index + 1} of ${total}`}</AppText>
+            <AppText variant="subtitle" accessibilityRole="header">{shown.preview.title}</AppText>
+            <AppText variant="small" tone="muted">{shown.preview.body}</AppText>
+            {actions}
+          </View>
+        </Animated.View>
+      </Modal>
+    );
+  }
+
+  const { rect, target } = shown;
   const hole = { x: rect.x - PAD, y: rect.y - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 };
   const holeRadius = Math.min(hole.height / 2, radius.xl);
   const bubbleWidth = Math.min(BUBBLE_MAX, screen.width - spacing.lg * 2);
@@ -119,12 +179,6 @@ export function CoachTour() {
     ? Math.min(hole.x + hole.width + spacing.md, screen.width - spacing.lg - bubbleWidth)
     : Math.min(Math.max(spacing.lg, rect.x + rect.width / 2 - bubbleWidth / 2), screen.width - spacing.lg - bubbleWidth);
   const arrowX = arrowLeft(hole, bubbleLeft, bubbleWidth, ARROW);
-  const last = index >= total - 1;
-  const next = () => {
-    haptic.select();
-    useTour.getState().next();
-  };
-  const skip = () => useTour.getState().end();
   const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] });
 
@@ -152,10 +206,7 @@ export function CoachTour() {
           <AppText variant="caption" tone="accent">{`${index + 1} of ${total}`}</AppText>
           <AppText variant="subtitle" accessibilityRole="header">{target.title}</AppText>
           <AppText variant="small" tone="muted">{target.body}</AppText>
-          <View style={styles.actions}>
-            {last ? <View style={styles.flex} /> : <Button label="Skip tour" variant="ghost" size="sm" onPress={skip} />}
-            <Button label={last ? "Done" : "Next"} size="sm" icon={last ? "checkmark" : "arrow-forward"} onPress={next} />
-          </View>
+          {actions}
         </View>
       </Animated.View>
     </Modal>
@@ -172,4 +223,9 @@ const styles = StyleSheet.create({
   arrowTop: { top: -ARROW / 2 },
   arrowBottom: { bottom: -ARROW / 2 },
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, marginTop: spacing.sm },
+  actionsEnd: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  center: { alignItems: "center", justifyContent: "center" },
+  dimFull: { backgroundColor: DIM },
+  previewCard: { position: "relative" },
+  previewCount: { marginTop: spacing.sm },
 });

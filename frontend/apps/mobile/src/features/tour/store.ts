@@ -49,11 +49,13 @@ type Saved = Partial<Record<TourId, number>>;
 type TourStore = {
   loaded: boolean;
   seen: Saved;
-  active: { tour: TourId; index: number } | null;
+  /** dir: which way the person last moved (Back looks for the previous step that can be shown). */
+  active: { tour: TourId; index: number; dir: 1 | -1 } | null;
   load: () => Promise<void>;
   /** Starts a tour; without `force` only when this version of it was never shown here. */
   start: (tour: TourId, options?: { force?: boolean }) => boolean;
   next: () => void;
+  back: () => void;
   end: () => void;
 };
 
@@ -71,7 +73,7 @@ export const useTour = create<TourStore>((set, get) => ({
     if (active) return false;
     if (!force && (seen[tour] ?? 0) >= TOUR_VERSION[tour]) return false;
     const nextSeen = { ...seen, [tour]: TOUR_VERSION[tour] };
-    set({ seen: nextSeen, active: { tour, index: 0 } });
+    set({ seen: nextSeen, active: { tour, index: 0, dir: 1 } });
     void writeJson(FILE, nextSeen);
     return true;
   },
@@ -79,7 +81,12 @@ export const useTour = create<TourStore>((set, get) => ({
     const { active } = get();
     if (!active) return;
     const index = active.index + 1;
-    set({ active: index < TOURS[active.tour].length ? { tour: active.tour, index } : null });
+    set({ active: index < TOURS[active.tour].length ? { tour: active.tour, index, dir: 1 } : null });
+  },
+  back: () => {
+    const { active } = get();
+    if (!active || active.index <= 0) return;
+    set({ active: { tour: active.tour, index: active.index - 1, dir: -1 } });
   },
   end: () => set({ active: null }),
 }));

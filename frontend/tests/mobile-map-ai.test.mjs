@@ -54,16 +54,16 @@ test("the area list matches the website's public areas", () => {
   for (const town of towns) {
     assert.ok(areas.includes(`"${town}"`), `mobile area list is missing ${town}`);
   }
-  // GPS is coarsened to ~110 m exactly like the server does.
-  assert.match(areas, /Math\.round\(value \* 1000\) \/ 1000/);
-  assert.match(server, /Math\.round\(value \* 1000\) \/ 1000/);
+  // The phone's position is rounded to ~11 m exactly like the server keeps it.
+  assert.match(areas, /Math\.round\(value \* 10000\) \/ 10000/);
+  assert.match(server, /Math\.round\(value \* 10000\) \/ 10000/);
 });
 
-test("location is permission-first, coarse, and never persisted", () => {
+test("location is permission-first, rounded, and never persisted", () => {
   const location = mobile("src/features/map-ai/location.ts");
   const screen = mobile("app/map-ai/index.tsx");
   assert.match(screen, /requestForegroundPermissionsAsync/);
-  assert.match(screen, /LocationAccuracy\.Balanced/);
+  assert.match(screen, /LocationAccuracy\.High/);
   // Refusal is never a dead end: the manual picker is offered.
   assert.match(screen, /setShowAreaPicker\(true\)/);
   // No persistent storage of location anywhere.
@@ -106,4 +106,25 @@ test("expo-location is installed and registered", () => {
   assert.ok(pkg.dependencies["expo-location"], "expo-location missing");
   const appConfig = mobile("app.json");
   assert.ok(appConfig.includes('"expo-location"'), "expo-location plugin missing from app.json");
+});
+
+// Owner report (turn 114): with a destination picked on the map the AI still
+// asked "Are you looking for directions within Epe, or are you travelling to
+// Epe from another location?".
+test("Map AI finds the phone's position by itself and sends it with every question", () => {
+  const screen = mobile("app/map-ai/index.tsx");
+  const history = mobile("src/features/map-ai/history.ts");
+  // On by default; v1 prefs (off by default) do not carry auto-location over.
+  assert.match(history, /autoLocation: true,/);
+  assert.match(history, /autoLocation: prefs\.autoLocation !== false/);
+  assert.match(history, /const prefs = saved \?\? \{ speakAnswers: old\.speakAnswers \}/);
+  // Permission is asked once, ever.
+  assert.match(screen, /!history\.locationAsked[\s\S]{0,80}history\.setPref\("locationAsked", true\);\s*permission = await Location\.requestForegroundPermissionsAsync\(\)/);
+  // A stale or missing fix is refreshed before asking, and the latest is read at send time.
+  assert.match(screen, /await locateNow\(here \? 2500 : SEND_FIX_WAIT_MS\)/);
+  assert.match(screen, /location: useMapLocation\.getState\(\)\.location,/);
+  assert.match(screen, /destination: useMapLocation\.getState\(\)\.destination,/);
+  // Refused: the area list, or a long press on the map.
+  assert.match(screen, /onSetHere=\{\(point\) => \{ setPinned\(point\.lat, point\.lng\)/);
+  assert.match(mobile("src/features/map-ai/map-html.ts"), /map\.on\("contextmenu"/);
 });

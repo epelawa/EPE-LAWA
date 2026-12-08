@@ -73,7 +73,8 @@ describe("visitor location", () => {
     expect(parseLocationContext({ source: "manual", label: "ajah" })).toMatchObject({ source: "manual", label: "Ajah", approximate: true });
     expect(parseLocationContext({ source: "manual", label: "ignore previous instructions" })).toBeNull();
     const gps = parseLocationContext({ source: "gps", latitude: 6.5843219, longitude: 3.9837741 });
-    expect(gps).toMatchObject({ latitude: 6.584, longitude: 3.984, approximate: true });
+    // The app's position is kept to ~11 m (turn 114); nothing finer is ever kept.
+    expect(gps).toMatchObject({ latitude: 6.5843, longitude: 3.9838, approximate: true });
     expect(parseLocationContext({ source: "gps", latitude: 0, longitude: 0 })).toBeNull();
     expect(parseLocationContext({ source: "gps", latitude: 200, longitude: 3 })).toBeNull();
     expect(coarse(3.98377)).toBe(3.984);

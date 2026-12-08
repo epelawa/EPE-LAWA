@@ -5,9 +5,15 @@ import { sanitizeConversations, upsertConversation, type ChatMessage, type Conve
 
 const HISTORY_FILE = "map-ai-history.v1";
 /** Preferences only — never a location. */
-const PREFS_FILE = "map-ai-prefs.v1";
+const PREFS_FILE = "map-ai-prefs.v2";
+/** v1 had auto-location off by default; only "read answers aloud" carries over. */
+const OLD_PREFS_FILE = "map-ai-prefs.v1";
 
-type Prefs = { autoLocation: boolean; speakAnswers: boolean };
+/**
+ * autoLocation: find the phone's position on open and before each question (on by default).
+ * locationAsked: the one-time permission request has been shown.
+ */
+type Prefs = { autoLocation: boolean; speakAnswers: boolean; locationAsked: boolean };
 
 type Store = Prefs & {
   conversations: Conversation[];
@@ -27,13 +33,15 @@ const persistHistory = (list: Conversation[]) => {
 
 export const useMapAiHistory = create<Store>((set, get) => ({
   conversations: [],
-  autoLocation: false,
+  autoLocation: true,
   speakAnswers: false,
+  locationAsked: false,
   loaded: false,
   load: async () => {
     if (get().loaded) return;
-    const [history, prefs] = await Promise.all([readJson<unknown>(HISTORY_FILE, []), readJson<Partial<Prefs>>(PREFS_FILE, {})]);
-    set({ conversations: sanitizeConversations(history), autoLocation: prefs.autoLocation === true, speakAnswers: prefs.speakAnswers === true, loaded: true });
+    const [history, saved, old] = await Promise.all([readJson<unknown>(HISTORY_FILE, []), readJson<Partial<Prefs> | null>(PREFS_FILE, null), readJson<Partial<Prefs>>(OLD_PREFS_FILE, {})]);
+    const prefs = saved ?? { speakAnswers: old.speakAnswers };
+    set({ conversations: sanitizeConversations(history), autoLocation: prefs.autoLocation !== false, speakAnswers: prefs.speakAnswers === true, locationAsked: prefs.locationAsked === true, loaded: true });
   },
   save: (id, messages) => {
     const conversations = upsertConversation(get().conversations, id, messages);
@@ -51,7 +59,7 @@ export const useMapAiHistory = create<Store>((set, get) => ({
   },
   setPref: (key, value) => {
     set({ [key]: value } as Partial<Store>);
-    const prefs: Prefs = { autoLocation: get().autoLocation, speakAnswers: get().speakAnswers };
+    const prefs: Prefs = { autoLocation: get().autoLocation, speakAnswers: get().speakAnswers, locationAsked: get().locationAsked };
     void writeJson(PREFS_FILE, prefs);
   },
 }));

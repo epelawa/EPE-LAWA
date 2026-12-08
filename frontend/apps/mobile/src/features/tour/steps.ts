@@ -9,32 +9,52 @@
 
 export type TourId = "app";
 export type TourTarget = { id: string; title: string; body: string };
-export type TourStep = { targets: TourTarget[] };
+/** Animated previews: a small picture of a screen with a hand that scrolls, swipes and taps. */
+export type PreviewKind = "news" | "swipe" | "radio" | "business";
+export type TourPreview = { kind: PreviewKind; title: string; body: string };
+/**
+ * A step points at a real part of the screen (`targets`, first one on screen
+ * wins) or shows an animated preview in the middle of the screen (`preview`,
+ * always shown; its `targets` list is empty).
+ */
+export type TourStep = { targets: TourTarget[]; preview?: TourPreview };
 
 /** Bump when the tour changes enough that everyone should see it again. */
-export const TOUR_VERSION: Record<TourId, number> = { app: 1 };
+export const TOUR_VERSION: Record<TourId, number> = { app: 2 };
 
+/** Each tip is one short sentence (owner brief, turn 114). */
 export const TOURS: Record<TourId, TourStep[]> = {
   app: [
     {
       targets: [
-        { id: "nav.pill", title: "Your sections", body: "Tap a section to open it, or swipe left and right on the screen to move between them." },
-        { id: "nav.rail", title: "Your sections", body: "Tap a section to open it. Everything in EPE LAWA starts from this side bar." },
+        { id: "nav.pill", title: "Your sections", body: "Tap a section to open it." },
+        { id: "nav.rail", title: "Your sections", body: "Tap a section in this side bar to open it." },
       ],
     },
-    { targets: [{ id: "nav.square", title: "Square", body: "Chats and groups. Everyone in EPE LAWA is in the General Group." }] },
+    { targets: [], preview: { kind: "swipe", title: "Swipe between sections", body: "Swipe left or right anywhere on a page to move to the next section." } },
+    { targets: [], preview: { kind: "news", title: "News", body: "Scroll through the latest stories from Epe Division and tap one to read it." } },
+    { targets: [{ id: "nav.square", title: "Square", body: "Chats and groups, including the General Group that everyone in EPE LAWA is in." }] },
     { targets: [{ id: "nav.itan", title: "Itan Ilu Mi", body: "Stories of Epe’s towns, people and history, to read and share." }] },
+    { targets: [], preview: { kind: "radio", title: "Radio", body: "Tap a station to listen, and tap another to switch." } },
     {
       targets: [
         { id: "nav.discover", title: "Discover", body: "Businesses, places to visit and who’s who in Epe Division." },
-        { id: "nav.more", title: "More", body: "Sections that don’t fit on your screen live here. You can choose which ones stay in the bar." },
+        { id: "nav.more", title: "More", body: "Sections that don’t fit on your screen live here, and you choose which ones stay in the bar." },
       ],
     },
-    { targets: [{ id: "home.mapai", title: "Map AI", body: "Ask how to get anywhere in Epe: routes, fares and places, in English, Yorùbá or Pidgin." }] },
-    { targets: [{ id: "home.bell", title: "Notifications", body: "Your inbox. Choose here which alerts reach this phone." }] },
-    { targets: [{ id: "nav.me", title: "Me", body: "Your account, settings and badges. You can take this tour again from Me at any time." }] },
+    { targets: [], preview: { kind: "business", title: "Business pages", body: "On a business page, tap Message to chat with the owner or Directions to get there." } },
+    { targets: [{ id: "home.mapai", title: "Map AI", body: "Ask how to get anywhere in Epe, with routes, fares and places, in English, Yorùbá or Pidgin." }] },
+    { targets: [{ id: "home.bell", title: "Notifications", body: "Your inbox, where you also choose which alerts reach this phone." }] },
+    { targets: [{ id: "nav.me", title: "Me", body: "Your account, settings and badges, and where you can take this tour again." }] },
   ],
 };
+
+/** The step indexes to try, from `from` towards the end (dir 1) or the start (dir -1). */
+export function stepOrder(from: number, dir: 1 | -1, length: number): number[] {
+  const order: number[] = [];
+  for (let index = from; index >= 0 && index < length; index += dir) order.push(index);
+  return order;
+}
 
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Screen = { width: number; height: number };

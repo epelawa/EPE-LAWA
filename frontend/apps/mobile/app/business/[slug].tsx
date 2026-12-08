@@ -1,6 +1,7 @@
 /**
  * Business profile — parity with epelawa.com/business-directory/<slug>:
- * logo, verified + featured badges, call / WhatsApp / directions / website,
+ * logo, verified + featured badges, call / WhatsApp / Message (Square chat
+ * with the owner) / Directions (Map AI) / Google Maps / website,
  * opening hours with "Open now", photo gallery, "More in <category>" and the
  * owner claim. Shows the list row instantly (from the Discover/Home cache)
  * while the full profile loads; the gallery/featured/claimed details come
@@ -51,6 +52,10 @@ import { publicMediaUrl } from "../../src/lib/media";
 import { siteLink } from "../../src/lib/config";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/stores/auth";
+import { useAuthGate } from "../../src/lib/auth-intent";
+import { openBusinessChat } from "../../src/features/chat/api";
+import { errorMessage } from "../../src/lib/errors";
+import type { Href } from "expo-router";
 
 /** Any render error on this screen lands here instead of a blank page. */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
@@ -97,6 +102,8 @@ export default function BusinessScreen() {
   const slug = typeof rawSlug === "string" ? rawSlug : "";
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
+  const gate = useAuthGate();
+  const [messaging, setMessaging] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
   const preview = useMemo(() => cachedRow(client, slug), [client, slug]);
 
@@ -156,6 +163,28 @@ export default function BusinessScreen() {
     const url = publicMediaUrl(photo.key);
     return url ? [{ id: photo.id, url, thumb: savedImageUrl(url, 480, dataSaverOn()) ?? url, alt: photo.alt ?? b.name }] : [];
   });
+  // Message: the Square chat with the owner (only listings with an owner).
+  const canMessage = extras.data?.claimed === true;
+  const message = async () => {
+    if (!gate(`/business/${b.slug}`) || messaging) return;
+    haptic.select();
+    setMessaging(true);
+    try {
+      const id = await openBusinessChat(b.slug);
+      router.push(`/chats/${id}` as Href);
+    } catch (error) {
+      const text = String((error as { message?: unknown })?.message ?? "");
+      showToast(/business_own_listing/.test(text) ? "This is your own listing." : /business_owner_unavailable/.test(text) ? "This business can’t receive messages in EPE LAWA yet." : errorMessage(error), { icon: "chatbubble-ellipses-outline" });
+    } finally {
+      setMessaging(false);
+    }
+  };
+  // Directions: Map AI with this business as the destination; it asks the way at once.
+  const goThere = () => {
+    haptic.select();
+    const point = extras.data?.point;
+    router.push({ pathname: "/map-ai", params: { to: [b.name, b.area].filter(Boolean).join(", ").slice(0, 80), ...(point ? { lat: String(point.lat), lng: String(point.lng) } : {}) } } as unknown as Href);
+  };
   const shareUrl = siteLink(`/business-directory/${encodeURIComponent(b.slug)}`);
   const share = () => openShare({ title: b.name, url: shareUrl, text: [b.category_label, b.area].filter(Boolean).join(" · "), imageUrl: publicMediaUrl(b.logo_key) });
 
@@ -196,6 +225,10 @@ export default function BusinessScreen() {
               {whatsapp ? <Button label="WhatsApp" icon="logo-whatsapp" variant="secondary" onPress={() => open(whatsapp)} style={styles.flex} /> : null}
             </View>
           ) : null}
+          <View style={styles.actions}>
+            {canMessage ? <Button label="Message" icon="chatbubble-ellipses-outline" variant="secondary" loading={messaging} onPress={() => void message()} style={styles.flex} /> : null}
+            <Button label="Directions" icon="navigate" variant={canMessage ? "primary" : "secondary"} onPress={goThere} style={styles.flex} />
+          </View>
 
           {b.description ? (
             <View style={styles.card}>
@@ -260,7 +293,7 @@ export default function BusinessScreen() {
           </View>
 
           <View style={styles.links}>
-            {directions ? <Button label="Get directions" icon="navigate-outline" variant="secondary" onPress={() => open(directions)} fullWidth /> : null}
+            {directions ? <Button label="Open in Google Maps" icon="map-outline" variant="secondary" onPress={() => open(directions)} fullWidth /> : null}
             <Button label="Share this business" icon="share-social-outline" variant="ghost" onPress={share} fullWidth />
           </View>
 

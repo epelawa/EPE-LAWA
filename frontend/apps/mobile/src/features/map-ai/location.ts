@@ -1,12 +1,13 @@
 /**
  * Where the mobile map assistant's user is, at the least precision that helps.
- * Mirrors the website's LocationContext rules: manual areas are names only;
- * GPS is rounded to ~110 m before it leaves the device. The chosen location
+ * Manual areas are names only. The phone's position (GPS, Wi-Fi and mobile
+ * signal) is rounded to ~11 m before it leaves the device, so directions start
+ * from where the person really is. The chosen location
  * lives in memory for the current session only — no location history is kept.
  */
 
 import { create } from "zustand";
-import { coarse } from "./areas";
+import { precise } from "./areas";
 
 export type LocationSource = "gps" | "manual";
 
@@ -19,6 +20,8 @@ export type LocationContext = {
   latitude?: number;
   longitude?: number;
   kind?: "town" | "lga" | "state";
+  /** Set by a long press on the map: never replaced by a fresh fix. */
+  pinned?: boolean;
   updatedAt: number;
 };
 
@@ -38,8 +41,10 @@ type MapLocationStore = {
   location: LocationContext | null;
   destination: DestinationContext | null;
   setDestination: (destination: DestinationContext | null) => void;
-  /** Set from a coarsened device GPS fix. */
+  /** Set from the phone's position fix. */
   setGps: (latitude: number, longitude: number) => void;
+  /** Set from a long press on the map ("I'm here"). */
+  setPinned: (latitude: number, longitude: number) => void;
   /** Set from the manual area picker (a known area name). */
   setManual: (areaName: string, kind?: LocationContext["kind"]) => void;
   clear: () => void;
@@ -51,7 +56,11 @@ export const useMapLocation = create<MapLocationStore>((set) => ({
   setDestination: (destination) => set({ destination }),
   setGps: (latitude, longitude) =>
     set({
-      location: { source: "gps", label: "Current location", approximate: true, latitude: coarse(latitude), longitude: coarse(longitude), updatedAt: Date.now() },
+      location: { source: "gps", label: "Current location", approximate: true, latitude: precise(latitude), longitude: precise(longitude), updatedAt: Date.now() },
+    }),
+  setPinned: (latitude, longitude) =>
+    set({
+      location: { source: "gps", label: "Point you set on the map", pinned: true, approximate: true, latitude: precise(latitude), longitude: precise(longitude), updatedAt: Date.now() },
     }),
   setManual: (areaName, kind) =>
     set({ location: { source: "manual", label: areaName, kind, approximate: true, updatedAt: Date.now() } }),

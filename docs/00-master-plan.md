@@ -50,7 +50,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - **Staff app** `frontend/apps/admin` — canonical place for new staff pages; `adminHref()` resolves base paths.
 - **Android app** `frontend/apps/mobile` — Expo ~58.1, expo-router ~58.0, React Native 0.88, Reanimated 4.7. Seven sections: Home, News, Square, Itan Ilu Mi, Discover, Radio (in a floating bar that adapts to screen size and text size, with a More sheet and a Customize screen) and Me (round button outside the bar). Admin mode lives in the same app (`app/admin/*`, 39 screens).
 - **Shared UI** `frontend/packages/ui`.
-- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270119091000_forum_archive_counts.sql`.
+- **Migrations** `backend/supabase/migrations` — forward-only, never rewritten. Latest: `20270120090000_business_open_chat.sql`.
 - **Tests** `frontend/tests` (node `--test` via tsx), `frontend/vitest`, `backend/tests` (PGlite with the full migration chain), Playwright browser smoke in CI only.
 - Route manifest `frontend/apps/main/public/manus-routes.json` — update it whenever website routes change.
 
@@ -69,7 +69,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 - Rate limiting: `form_rate_allowance(scope, limit)`; a new scope needs the `form_rate_buckets_scope_check` constraint widened.
 - Admin Settings values live in `public.app_settings` (public rows readable by everyone) and change only through `staff_setting_set`, which validates each key: `listing.admin_whatsapp`, `listing.bank`, `listing.payment_note`, `app.update` (migrations `20270114090000`, `20270118090000`).
 - Apply migrations to project `igqmybuiovaxqmrteebd` one statement at a time, then **insert and verify the ledger row** in `supabase_migrations.schema_migrations`. Never bulk-replay historical migrations; use new unique versions.
-- Every migration through `20270119091000` is applied live and recorded (ledger checked 2026-11-26).
+- Every migration through `20270120090000` is applied live and recorded (ledger checked 2026-11-26).
 
 ---
 
@@ -168,6 +168,7 @@ Work list as agreed on 2026-11-26 (turn 106 numbering). Done items are listed wi
 
 ## 11. Changelog (recent)
 
+- **Guide and Map AI (turn 114):** the app tour now has animated hand previews (swiping, News, Radio, business pages) with Back and Skip, one sentence per tip (tour v2, shown again once). Map AI finds the phone's position by itself (permission asked once; GPS, Wi-Fi and mobile signal, rounded to about 11 m; the privacy policy says so) and never asks where you are coming from when it has both your position and the destination you picked. If location is refused: choose an area or press and hold the map. Business pages gained Message (Square chat with the owner, migration `20270120090000`, applied live) and Directions (Map AI).
 - **Item 17** (migration `20270119091000`): archived forum no longer feeds profile counts or follows.
 - **Item 16** (migration `20270119090000`): append-only audit trail, Danger-zone wipe keeps it, member delete records its evidence first.
 - **PR #407** (`460efdf`): see §8 "Done on PR #407"; also fixed the website map on small phones and the admin smoke fixture.

@@ -3,7 +3,7 @@
  * public map-location module (frontend/apps/main/lib/map-location.ts) so the
  * manual location picker offers exactly the same areas. Keep in sync: the
  * source pins compare the two files. Area names only leave the device; GPS
- * is rounded to ~110 m (coarse()) before anything is sent.
+ * is rounded to ~11 m (precise()) before anything is sent.
  */
 
 export type AreaKind = "town" | "lga" | "state";
@@ -72,4 +72,9 @@ export function findArea(name: string): Area | null {
 /** ~110 m: enough for "nearest bus stop", not enough to pinpoint a house. */
 export function coarse(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+/** ~11 m: the phone's position for directions, exactly like the server keeps it. */
+export function precise(value: number): number {
+  return Math.round(value * 10000) / 10000;
 }

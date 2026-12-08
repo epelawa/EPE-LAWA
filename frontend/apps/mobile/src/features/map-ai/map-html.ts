@@ -47,13 +47,18 @@ export type MapEvent =
   | { type: "ready" }
   | { type: "failed" }
   | { type: "pin"; name: string }
-  | { type: "route"; ok: boolean; seconds: number | null; meters: number; via: string };
+  | { type: "route"; ok: boolean; seconds: number | null; meters: number; via: string }
+  /** A long press on the map: "I'm here" when the phone's location is off. */
+  | { type: "here"; lat: number; lng: number };
 
 export function parseMapEvent(raw: string): MapEvent | null {
   try {
     const data = JSON.parse(raw) as Record<string, unknown>;
     if (data.type === "ready" || data.type === "failed") return { type: data.type };
     if (data.type === "pin" && typeof data.name === "string") return { type: "pin", name: data.name.slice(0, 200) };
+    if (data.type === "here" && typeof data.lat === "number" && typeof data.lng === "number" && Math.abs(data.lat) <= 90 && Math.abs(data.lng) <= 180) {
+      return { type: "here", lat: data.lat, lng: data.lng };
+    }
     if (data.type === "route" && typeof data.meters === "number" && Number.isFinite(data.meters)) {
       const seconds = typeof data.seconds === "number" && Number.isFinite(data.seconds) ? data.seconds : null;
       return { type: "route", ok: data.ok === true, seconds, meters: data.meters, via: typeof data.via === "string" ? data.via.slice(0, 200) : "" };
@@ -107,6 +112,8 @@ export function mapHtml(initialLayer: MapLayer): string {
   var CAR = '<svg viewBox="0 0 24 24"><path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.5 16c-.8 0-1.5-.7-1.5-1.5S5.7 13 6.5 13s1.5.7 1.5 1.5S7.3 16 6.5 16zm11 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>';
   var PIN = '<svg viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
   var map = L.map("map", { zoomControl: false, attributionControl: true }).setView(${center}, 13);
+  // Leaflet reports a long press on touch screens as "contextmenu".
+  map.on("contextmenu", function (e) { send({ type: "here", lat: e.latlng.lat, lng: e.latlng.lng }); });
   var OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   var ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
   function esri(path, options) {
