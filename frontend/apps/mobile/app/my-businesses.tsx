@@ -27,6 +27,7 @@ import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
 import { fetchSubmitCategories } from "../src/features/discover/submit";
 import { OrderCard } from "../src/features/listings/order-card";
+import { useListingPrices } from "../src/features/listings/store-policy";
 import { dueKobo, fetchMyOrders, fetchPlans, renewListing, type Order } from "../src/features/listings/api";
 import { durationLabel, listingLifecycle, MY_LISTING_TABS, naira } from "../src/features/listings/format";
 import {
@@ -156,6 +157,7 @@ function ListingCard({ business, order, onEdit, onOpen, onRenew }: { business: M
 function RenewSheet({ business, onClose }: { business: MyBusiness; onClose: () => void }) {
   const client = useQueryClient();
   const plans = useQuery({ queryKey: ["listings", "plans"], queryFn: fetchPlans, staleTime: 5 * 60_000 });
+  const prices = useListingPrices();
   const [planId, setPlanId] = useState<string | null>(null);
   const [promo, setPromo] = useState("");
   const [custom, setCustom] = useState("");
@@ -163,23 +165,23 @@ function RenewSheet({ business, onClose }: { business: MyBusiness; onClose: () =
     mutationFn: () => renewListing(business.id, planId, promo, custom),
     onSuccess: (result) => {
       haptic.success();
-      showToast(`Renewal ${result.reference} started. Chat with the admin on WhatsApp to pay; the time is added on top.`, { icon: "checkmark-circle", durationMs: 6000 });
+      showToast(prices ? `Renewal ${result.reference} started. Chat with the admin on WhatsApp to pay; the time is added on top.` : `Renewal ${result.reference} started. The admin will contact you; the time is added on top.`, { icon: "checkmark-circle", durationMs: 6000 });
       void client.invalidateQueries({ queryKey: ["my-businesses"] });
       onClose();
     },
     onError: (error) => { haptic.error(); showToast(errorMessage(error), { icon: "alert-circle" }); },
   });
   return (
-    <Sheet visible onClose={onClose} title={`Renew ${business.name}`} subtitle="New time is added on top of what is left. Today’s prices apply.">
+    <Sheet visible onClose={onClose} title={`Renew ${business.name}`} subtitle={prices ? "New time is added on top of what is left. Today’s prices apply." : "New time is added on top of what is left."}>
       <View style={styles.chips}>
         {(plans.data ?? []).map((plan) => (
-          <Chip key={plan.id} label={`${plan.name} · ${durationLabel(plan.duration_hours)}${plan.price_kobo > 0 ? ` · ${naira(plan.price_kobo)}` : ""}`} selected={planId === plan.id} onPress={() => setPlanId(plan.id)} />
+          <Chip key={plan.id} label={`${plan.name} · ${durationLabel(plan.duration_hours)}${prices && plan.price_kobo > 0 ? ` · ${naira(plan.price_kobo)}` : ""}`} selected={planId === plan.id} onPress={() => setPlanId(plan.id)} />
         ))}
         <Chip label="Custom / Negotiate" selected={planId === null} onPress={() => setPlanId(null)} />
       </View>
-      {planId ? (
+      {planId && prices ? (
         <TextField label="Promo code" value={promo} onChangeText={(v) => setPromo(v.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24))} autoCapitalize="characters" />
-      ) : (
+      ) : planId ? null : (
         <TextField label="What do you need?" value={custom} onChangeText={(v) => setCustom(v.slice(0, 1000))} multiline />
       )}
       <Button label="Start renewal" icon="refresh" loading={renew.isPending} disabled={!planId && custom.trim().length < 5} onPress={() => renew.mutate()} />

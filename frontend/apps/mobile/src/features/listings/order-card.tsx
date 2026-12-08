@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/button";
 import { showToast } from "../../components/ui/dialog";
 import { fetchClockSkew, fetchListingSettings } from "./api";
 import { countdown, durationLabel, naira, orderStatusLabel, orderStatusTone, ownerWhatsAppMessage, STATUS_FLOW, waLink, watDateTime, type OrderSummary } from "./format";
+import { AGREED_WITH_ADMIN, useListingPrices } from "./store-policy";
 
 const TONE = { neutral: colors.inkMuted, info: colors.royalSteel, success: colors.success, warning: colors.warning, danger: colors.danger } as const;
 
@@ -68,6 +69,7 @@ export function OrderCard({ order, status, startsAt, endsAt, paidKobo, dueKobo, 
   onRenew?: () => void;
 }) {
   const settings = useListingSettings();
+  const prices = useListingPrices();
   const now = useServerNow();
   const link = waLink(settings.data?.whatsapp, ownerWhatsAppMessage(order));
   const left = endsAt && (status === "live" || status === "expiring_soon") ? countdown(endsAt, now) : "";
@@ -96,17 +98,17 @@ export function OrderCard({ order, status, startsAt, endsAt, paidKobo, dueKobo, 
       <Row label="Business" value={order.businessName} />
       <Row label="Plan" value={order.planName ? `${order.planName} · ${durationLabel(order.durationHours)}` : "Custom / Negotiate"} />
       {order.custom ? <Row label="Your request" value={order.custom} /> : null}
-      <Row label="Price" value={due > 0 ? naira(due) : "To be agreed with the admin"} />
-      {paidKobo ? <Row label="Paid" value={`${naira(paidKobo)}${owing > 0 ? ` · ${naira(owing)} left` : ""}`} /> : null}
+      <Row label="Price" value={!prices ? AGREED_WITH_ADMIN : due > 0 ? naira(due) : "To be agreed with the admin"} />
+      {prices && paidKobo ? <Row label="Paid" value={`${naira(paidKobo)}${owing > 0 ? ` · ${naira(owing)} left` : ""}`} /> : null}
       <Row label="Starts" value={startsAt ? watDateTime(startsAt) : order.startMode === "scheduled" && order.startAt ? watDateTime(order.startAt) : "As soon as it’s approved"} />
       {endsAt ? <Row label="Ends" value={watDateTime(endsAt)} /> : null}
       <StatusFlow status={status} />
       {link ? (
         <Button label="Chat with Admin on WhatsApp" icon="logo-whatsapp" fullWidth onPress={() => void Linking.openURL(link).catch(() => showToast("WhatsApp isn’t installed on this phone."))} />
       ) : (
-        <AppText variant="caption" tone="muted">{settings.isLoading ? "Loading the admin’s WhatsApp number…" : "The admin will contact you about payment. (No WhatsApp number has been set yet.)"}</AppText>
+        <AppText variant="caption" tone="muted">{settings.isLoading ? "Loading the admin’s WhatsApp number…" : prices ? "The admin will contact you about payment. (No WhatsApp number has been set yet.)" : "The admin will contact you. (No WhatsApp number has been set yet.)"}</AppText>
       )}
-      {owing > 0 && (status === "awaiting_payment" || status === "in_discussion") && bank?.account_number ? (
+      {prices && owing > 0 && (status === "awaiting_payment" || status === "in_discussion") && bank?.account_number ? (
         <View style={styles.bank}>
           <AppText variant="label" tone="accent">Pay by bank transfer</AppText>
           <AppText variant="small" selectable>{[bank.bank, bank.account_name, bank.account_number].filter(Boolean).join(" · ")}</AppText>

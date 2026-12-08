@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   const intake = process.env.ENQUIRY_INTAKE_ENABLED === "true";
   return (
     <InformationPage title="Privacy notice" description="How EPE LAWA collects, uses, stores and protects your personal information.">
-      <p className="legal-date"><strong>Last updated:</strong> 6 December 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 26 November 2026</p>
 
       <SitePageNote page="privacy" label="A note from EPE LAWA" />
 
@@ -50,6 +50,7 @@ export default function PrivacyPage() {
       <h3 id="android-app">2.6 The EPE LAWA Android app</h3>
       <p>The app works without an account for reading news, listening to radio and browsing places. It asks for each device permission only when you use the feature that needs it, and you can refuse or withdraw any of them in your phone&apos;s settings.</p>
       <ul>
+        <li><strong>Sign in with Google or Apple (optional).</strong> If you choose one of these instead of email and password, Google or Apple confirms who you are inside the app (never in a browser on Android) and shares your name and email address with us; with Apple you can hide your real address behind an Apple relay address. We never receive your Google or Apple password.</li>
         <li><strong>Location (optional).</strong> Used for Map AI, &quot;near me&quot; results and the Emergency help screen. In the app, your position (from GPS, Wi-Fi and mobile signal, after you allow location once) is rounded on your phone to about 10 metres before it is sent with a Map AI question, so directions start from where you are; on the website it is rounded to about 110 metres. We do not store your position with your account, and the app does not keep it after you close Map AI. You can switch automatic location off in Map AI. If you choose &quot;Send my location&quot; on the Emergency screen, your phone&apos;s share sheet sends a map link to the person or app you pick; it does not pass through us.</li>
         <li><strong>Microphone and speech (optional).</strong> Used only when you tap the microphone to ask Map AI a question. Your phone&apos;s speech service turns your voice into text; we receive the text, never the recording.</li>
         <li><strong>Camera and photos (optional).</strong> Used only when you choose a profile photo or a business logo. Photos are picked with Android&apos;s own photo picker, so the app cannot browse your gallery; only the picture you choose is uploaded.</li>

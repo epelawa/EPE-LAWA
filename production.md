@@ -24,7 +24,7 @@ Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, mo
 | Upload key | ❌ **Yours to create** with `eas credentials` (section 2). None is stored in the repo or workspace |
 | Play Console / store listing / testers | ❌ **Not started — all on you (sections 1, 5–9)** |
 | Live on Home, past-show downloads, Data usage + Data Saver, App Links, Retry recovery | ✅ In this release (sections 15–18); pass/fail/manual list in section 19 |
-| Android native Google sign-in | ⚠️ Native flow is implemented; this Firebase config has only the web OAuth client. Add upload-key and Play App Signing SHA-1 Android OAuth clients, refresh `google-services.json`, then install a new preview build (§§2, 16) |
+| Android native Google sign-in | ⚠️ Native sheet only (no browser). Owner: add the Firebase web client to Supabase → Google → Client IDs and make sure every signing SHA-1 is on the Firebase Android app (§16). |
 | Push notifications on Android (FCM V1) | ✅ FCM V1 key uploaded to EAS (you, Nov 2026). Confirm with a test push on the first build (section 10) |
 | Website Firebase web-push vars, Cloudflare Stream, R2 direct uploads | ✅ Set in Vercel by you (Nov 2026): Firebase web config, Stream subdomain/token, R2 CORS + `R2_DIRECT_UPLOADS=1` (section 11) |
 | Secret rotation | ✅ Done by you (Nov 2026). Repository secret scan: clean (section 11.1) |
@@ -369,11 +369,12 @@ Kept for reference, in case a key is ever shared again:
 
 ## 16. Google sign-in and sessions
 
-- Android: **native Google account sheet** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. Android never falls back to a website login.
-- Current blocker: the committed `google-services.json` has only the web client (`client_type: 3`), not an Android OAuth client. Add the upload-key SHA-1 and (after enrolling in Play App Signing) the Play App Signing SHA-1 as in §2, create/confirm the Android OAuth clients for package `com.epelawa.mobile`, and refresh the Firebase config file.
-- The app config now registers the package’s Expo config plugin so Android Google Services Gradle configuration is applied. After credentials are set, a **new preview APK** is needed to verify the Android sheet end to end; no build is started automatically.
-- On Android, Google configuration failures now explain that OAuth setup is incomplete rather than incorrectly saying the native feature is absent from the build. Use email sign-in until the OAuth setup and preview APK are ready.
-- iOS / Expo Go: the secure browser tab (PKCE), as before.
+- Android: **native Google account sheet only** (`@react-native-google-signin/google-signin`) → Google ID token → Supabase `signInWithIdToken`. **No browser, ever** (owner, turn 115): if the sheet cannot finish, the member sees a plain message and can use email.
+- **Why it kept opening the browser (found 2026-11-26):** Google completes the native sheet only when the Android OAuth client (package + SHA-1) is in the **same Google Cloud project** as the web client the app asks a token for. The app asked for the website's client (`471449644624-e046…`, project 471449644624), but the fingerprints were added in **Firebase project `epelawa2026` (751874381073)**, so Google answered DEVELOPER_ERROR and the app fell back to the browser. A package + SHA-1 pair can be registered in only one project, so the app now asks for the **Firebase project's web client** `751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com` (the `client_type: 3` entry in `google-services.json`).
+- **Owner step (required, 1 minute):** Supabase → **Authentication → Sign In / Providers → Google → Client IDs**: keep `471449644624-e046658u384c0qjmo5qd1uc6rpibu60t.apps.googleusercontent.com` first and add `,751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com` after it, then Save. Without it Supabase refuses the token ("Google confirmed your account but EPE LAWA could not finish signing you in").
+- **Fingerprints:** in Firebase → Project settings → Android app `com.epelawa.mobile`, add the SHA-1 of **every key that signs a copy people install**: the EAS keystore (APKs downloaded from Expo) and, once on Play, the **Play App Signing** key. The installed app shows its own fingerprint: **Account → long-press the version line at the bottom** (needs the next build). If it is not in Firebase, add it; it takes effect within minutes, no new build needed.
+- Needs the next app build (1.0.1) for the new client ID and the fingerprint screen.
+- iOS: the native sheet once an iOS OAuth client is set (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, phase F); until then Apple's in-app sign-in sheet (PKCE). Expo Go cannot use Google sign-in.
 - Sessions: members stay signed in until **7 days without opening the app** (same rule as the website's member session). Each launch renews it.
   Signing out because of inactivity only affects that phone.
 
@@ -494,9 +495,29 @@ Website **and** app. Database: migrations `member_social_and_forum_upgrade`, `li
 
 ---
 
+## 21. iPhone (phase F)  [mostly YOU, once the Apple Developer account exists]
+
+Everything that can live in the repository is done; the remaining steps need Apple accounts.
+
+**In the app (done)**
+- Permission texts for location (while using + "Always" for journey guidance), camera, photos, microphone, speech, Face ID and contacts; background audio (radio) and background location (journeys); privacy manifest (no tracking).
+- **Sign in with Apple** above Google on iPhone (App Store guideline 4.8 requires it when Google sign-in is offered). Native sheet, nonce-checked by Supabase.
+- Push: Expo push tokens, so APNs works as soon as the push key is in EAS.
+- **Store-policy switch:** Admin Settings → *App Store payments (iPhone)* (website) or Admin → App updates → *App Store payments* (app). Off by default: iPhones send listings without a plan or price and never show amounts or bank details; the admin agrees the plan with the owner. Android and the website are unaffected. Turn it on only once you are sure it meets the App Store rules (paid placement shown inside an app can count as a digital service that needs Apple's in-app purchase).
+
+**Owner steps, in order**
+1. Apple Developer Program membership (organisation account for Toyin Kawojue Communications) and an App Store Connect app with bundle ID `com.epelawa.mobile`.
+2. Supabase → Authentication → Sign In / Providers → **Apple** → enable; **Client IDs:** `com.epelawa.mobile`. No secret is needed for the in-app (native) sign-in.
+3. On a computer with the Expo CLI: `eas credentials --platform ios` → let EAS create the distribution certificate, provisioning profile and **push key (APNs)**, and add an **App Store Connect API key** (for TestFlight uploads).
+4. Optional, for Google's native sheet on iPhone: create an **iOS OAuth client** in Google Cloud project **751874381073** (bundle ID `com.epelawa.mobile`), add its ID to Supabase → Google → Client IDs and set it as the EAS environment variable `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Without it, iPhones use Apple's in-app web sheet for Google.
+5. Vercel env `APPLE_TEAM_ID` (10 characters) so Universal Links work (§15).
+6. GitHub → Settings → Variables → `ASC_APP_ID` = the app's Apple ID (App Store Connect → App Information).
+7. Actions → **iOS release build** → Run workflow (tick *testflight* to upload). It uses the same version as the newest Android release; EAS raises the build number.
+8. App Store Connect: export compliance (the app uses standard encryption, including end-to-end encrypted chats), App Privacy answers (match the Play Data safety form, §9.7), screenshots (6.7" and 6.5" iPhone; iPad as the app supports tablets), review notes with a demo account, then TestFlight testers and review.
+
 ### Reference facts
 - Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)
 - Supabase project `igqmybuiovaxqmrteebd` · Firebase `epelawa2026` · Vercel team `team_ieJzsCiKtLUIFGGHZKTX9apW`
 - Builds: `eas.json` profiles `development`, `preview` (APK), `preview-aab`, `production` (AAB, versionCode from app.json, channel `production`), **`production-release`** (one build: signed AAB + signed APK artifact), `production-apk` (signed APK, same numbers)
-- Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual; default single build → AAB + APK)
+- Workflows: `.github/workflows/android-preview.yml` (manual APK), `android-release.yml` (tag `mobile-v*` or manual; default single build → AAB + APK), `ios-release.yml` (manual only; App Store build, optional TestFlight)
 - Play rules used here: target API 36 (from 31 Aug 2026); 16 KB pages for updates from 1 Feb 2027; 12 testers for 14 days for personal accounts created after 13 Nov 2023; developer verification rolling out in 2027.

@@ -1,0 +1,125 @@
+name: iOS release build
+
+# Phase F. Manual only (Actions → iOS release build → Run workflow): pull
+# requests, pushes and tags never start an iPhone build.
+# Builds the signed App Store build on Expo's cloud (EAS, profile production)
+# with the SAME version as the newest Android release (the highest mobile-vX.Y.Z
+# tag), so both stores show one version number. The build number is raised by
+# EAS (appVersionSource remote, autoIncrement). This workflow never creates tags;
+# Android release runs own the version tags.
+# Optional: "testflight" sends the finished build to TestFlight (needs the
+# repository variable ASC_APP_ID, the App Store Connect app's Apple ID).
+# Before the first run (owner, once, on a computer with the Expo CLI):
+#   eas credentials --platform ios   → distribution certificate, provisioning
+#                                      profile, push key (APNs) and an App
+#                                      Store Connect API key, stored in EAS.
+# Requires the EXPO_TOKEN repository secret. No Apple secret lives in this repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Send the finished build to TestFlight (needs the ASC_APP_ID repository variable)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: iOS release / EAS App Store build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies from lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript gate
+        run: pnpm typecheck
+
+      - name: Use the newest Android release version
+        id: version
+        run: |
+          set -euo pipefail
+          latest=$(git tag --list 'mobile-v*' --sort=-v:refname | head -n 1)
+          if [ -n "$latest" ]; then
+            version=$(node scripts/release-version.mjs --version "${latest#mobile-v}" --write)
+          else
+            version=$(node -p 'require("./app.json").expo.version')
+          fi
+          echo "::notice title=iOS version::$version (same as the newest Android release; build number set by EAS)"
+
+      - name: Guard — Expo token required
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set on this repository."
+            exit 1
+          fi
+
+      - name: Prepare TestFlight submission
+        id: submit
+        env:
+          WANT: ${{ github.event.inputs.testflight }}
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$WANT" != "true" ]; then echo "flag=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [[ ! "${ASC_APP_ID:-}" =~ ^[0-9]{6,12}$ ]]; then
+            echo "::error::Set the repository variable ASC_APP_ID (App Store Connect → the app → App Information → Apple ID) before sending to TestFlight."
+            exit 1
+          fi
+          node -e 'const f="eas.json",fs=require("fs"),j=JSON.parse(fs.readFileSync(f,"utf8"));j.submit.production.ios={ascAppId:process.env.ASC_APP_ID};fs.writeFileSync(f,JSON.stringify(j,null,2))'
+          echo "flag=--auto-submit" >> "$GITHUB_OUTPUT"
+
+      - name: Install EAS CLI
+        run: npm install --global eas-cli@latest
+
+      - name: Start the iOS build (EAS)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          SUBMIT: ${{ steps.submit.outputs.flag }}
+        run: |
+          set -uo pipefail
+          if eas build --profile production --platform ios --non-interactive --no-wait $SUBMIT --json > "$RUNNER_TEMP/ios.json" 2> "$RUNNER_TEMP/ios.err"; then
+            id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/ios.json")
+            echo "::notice title=iOS build started::Build $id is running on Expo (expo.dev → Builds)."
+            {
+              echo "### iOS build started"
+              echo "- Build id: \`$id\` (open it from expo.dev → Builds)"
+              echo "- TestFlight: ${SUBMIT:+sent automatically when the build finishes}${SUBMIT:-not requested}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            reason=$(grep -m1 -iE "credential|certificate|provision|apple|error" "$RUNNER_TEMP/ios.err" || true)
+            echo "::error title=iOS build could not start::${reason:-See the log.} Set up iOS credentials once with: eas credentials --platform ios"
+            cat "$RUNNER_TEMP/ios.err"
+            exit 1
+          fi

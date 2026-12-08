@@ -21,7 +21,8 @@
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "com.google.android.gms.permission.AD_ID"
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.WRITE_CONTACTS"
       ],
       "intentFilters": [
         {
@@ -116,7 +117,51 @@
       "supportsTablet": true,
       "associatedDomains": [
         "applinks:epelawa.com"
-      ]
+      ],
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "EPE LAWA uses your location to show distance and guide your journey. It is only used while the Map page or a journey is open, and never shared.",
+        "NSCameraUsageDescription": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, to scan chat invite QR codes, and to broadcast live from the admin studio.",
+        "NSPhotoLibraryUsageDescription": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
+        "NSMicrophoneUsageDescription": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
+        "NSSpeechRecognitionUsageDescription": "Allow EPE LAWA to turn your spoken question into text.",
+        "NSFaceIDUsageDescription": "EPE LAWA uses Face ID to open your locked chats.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "EPE LAWA keeps guiding an active journey when your screen locks or you switch apps. Location is used only during the journey and never shared.",
+        "NSContactsUsageDescription": "EPE LAWA checks which of your contacts are on EPE LAWA so you can chat with them. Only scrambled numbers are compared; your address book is never uploaded."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          }
+        ]
+      },
+      "usesAppleSignIn": true
     },
     "plugins": [
       "./plugins/with-android-size",
@@ -125,7 +170,13 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-image",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
+          "enableBackgroundPlayback": true
+        }
+      ],
       "expo-sharing",
       [
         "expo-notifications",
@@ -154,14 +205,16 @@
           "locationWhenInUsePermission": "EPE LAWA uses your location to show distance and guide your journey. It is only used while the Map page or a journey is open, and never shared.",
           "locationAlwaysAndWhenInUsePermission": "EPE LAWA keeps guiding an active journey when your screen locks or you switch apps. Location is used only during the journey and never shared.",
           "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
-          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, and to broadcast live from the admin studio."
+          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, to scan chat invite QR codes, and to broadcast live from the admin studio.",
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone."
         }
       ],
       [
@@ -174,7 +227,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow EPE LAWA to hear your spoken question for Map AI. Speech is turned into text on your phone and the recording is not kept.",
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
           "speechRecognitionPermission": "Allow EPE LAWA to turn your spoken question into text.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
@@ -191,6 +244,27 @@
         }
       ],
       "expo-asset",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "EPE LAWA uses Face ID to open your locked chats."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, to scan chat invite QR codes, and to broadcast live from the admin studio.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "EPE LAWA checks which of your contacts are on EPE LAWA so you can chat with them. Only scrambled numbers are compared; your address book is never uploaded."
+        }
+      ],
+      "expo-apple-authentication",
       "@react-native-google-signin/google-signin"
     ],
     "extra": {

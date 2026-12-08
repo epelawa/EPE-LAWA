@@ -1676,3 +1676,22 @@ test('20270120090000: Message on a business page opens the chat with its owner, 
   assert.match(await asFails(U.m1, "select public.business_open_chat('no-such-shop')") ?? '', /business_owner_unavailable/);
   assert.match(await asFails(null, "select public.business_open_chat('message-owner-shop')") ?? '', /permission denied|sign_in_required/);
 });
+
+// --------------------------------------------------------------------------- 20270121090000
+// Phase F: iPhone store policy for listing prices ('store.policy').
+
+test('20270121090000: store.policy is public, off by default, admin-only and exactly one boolean', async () => {
+  const read = async (uid) => (await as(uid, () => rows("select value from public.app_settings where key = 'store.policy'")))[0]?.value;
+  assert.deepEqual(await read(null), { ios_listing_prices: false }, 'everyone (even signed out) can read it; prices hidden on iPhone by default');
+  const set = (value) => `select public.staff_setting_set('store.policy', '${JSON.stringify(value).replace(/'/g, "''")}'::jsonb)`;
+  for (const value of [{ ios_listing_prices: 'yes' }, { ios_listing_prices: true, extra: 1 }, {}, ['x'], true]) {
+    assert.match(await asFails(U.admin, set(value)) ?? '', /invalid_store_policy/, JSON.stringify(value));
+  }
+  assert.match(await asFails(U.m1, set({ ios_listing_prices: true })) ?? '', /not_allowed/, 'members cannot change it');
+  assert.match(await asFails(null, set({ ios_listing_prices: true })) ?? '', /permission denied/, 'signed-out people cannot call it');
+  assert.equal(await asFails(U.admin, set({ ios_listing_prices: true })), null);
+  assert.deepEqual(await read(U.m1), { ios_listing_prices: true });
+  assert.equal(await asFails(U.admin, set({ ios_listing_prices: false })), null);
+  assert.equal(await asFails(U.admin, "select public.staff_setting_set('app.update', '{\"latest_version\":\"\",\"min_version\":\"\",\"notes\":\"\",\"ios_url\":\"\"}'::jsonb)"), null, 'app.update still works');
+  assert.match(await asFails(U.admin, "select public.staff_setting_set('store.other', 'true'::jsonb)") ?? '', /unknown_setting/);
+});

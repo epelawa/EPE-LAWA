@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, touch } from "../../theme";
 import { AppText } from "./text";
@@ -26,10 +26,14 @@ const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
   inverse: { bg: colors.white, fg: colors.navy, border: colors.white },
 };
 
+/** Phones narrower than this get tighter side padding so two buttons side by side keep whole labels. */
+export const NARROW_PHONE = 380;
+
 /** Brand button: 44 dp minimum target, optional icon, honest loading state. */
 export function Button({ label, onPress, disabled, loading, variant = "primary", size = "md", icon, fullWidth, accessibilityLabel, style }: Props) {
   const tone = palette[variant];
   const inactive = Boolean(disabled || loading);
+  const narrow = useWindowDimensions().width < NARROW_PHONE;
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,6 +45,7 @@ export function Button({ label, onPress, disabled, loading, variant = "primary",
       style={({ pressed }) => [
         styles.base,
         size === "sm" ? styles.sm : styles.md,
+        narrow && size !== "sm" && styles.mdNarrow,
         { backgroundColor: tone.bg, borderColor: tone.border },
         fullWidth && styles.full,
         inactive && styles.disabled,
@@ -54,7 +59,7 @@ export function Button({ label, onPress, disabled, loading, variant = "primary",
         ) : icon ? (
           <Ionicons name={icon} size={size === "sm" ? 16 : 18} color={tone.fg} />
         ) : null}
-        <AppText variant={size === "sm" ? "small" : "subtitle"} style={[styles.label, { color: tone.fg }]} numberOfLines={1}>
+        <AppText variant={size === "sm" ? "small" : "subtitle"} style={[styles.label, { color: tone.fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {label}
         </AppText>
       </View>
@@ -71,9 +76,10 @@ const styles = StyleSheet.create({
   },
   md: { minHeight: touch.min + 4, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   sm: { minHeight: 36, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  mdNarrow: { paddingHorizontal: spacing.md },
   full: { alignSelf: "stretch" },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  label: { fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, maxWidth: "100%" },
+  label: { fontWeight: "700", flexShrink: 1 },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
 });

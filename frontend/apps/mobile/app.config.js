@@ -13,9 +13,28 @@
 const fs = require("fs");
 const path = require("path");
 
+/**
+ * iPhone Google sign-in (phase F): once an iOS OAuth client exists (Google
+ * Cloud project 751874381073, bundle id com.epelawa.mobile) and its ID is set as
+ * EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, the app shows Google's native sheet and
+ * iOS needs the reversed client ID as a URL scheme. Without it the scheme is
+ * left out and iPhones use Apple's in-app sign-in sheet instead.
+ */
+function withGoogleIosScheme(config) {
+  const clientId = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "").trim();
+  const match = /^([0-9]+-[a-z0-9]+)\.apps\.googleusercontent\.com$/.exec(clientId);
+  if (!match) return config;
+  const { IOSConfig, withInfoPlist } = require("expo/config-plugins");
+  const scheme = `com.googleusercontent.apps.${match[1]}`;
+  return withInfoPlist(config, (mod) => {
+    if (!IOSConfig.Scheme.hasScheme(scheme, mod.modResults)) mod.modResults = IOSConfig.Scheme.appendScheme(scheme, mod.modResults);
+    return mod;
+  });
+}
+
 module.exports = ({ config }) => {
   const local = path.join(__dirname, "google-services.json");
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON || (fs.existsSync(local) ? "./google-services.json" : undefined);
-  if (!googleServicesFile) return config;
-  return { ...config, android: { ...config.android, googleServicesFile } };
+  const withAndroid = googleServicesFile ? { ...config, android: { ...config.android, googleServicesFile } } : config;
+  return withGoogleIosScheme(withAndroid);
 };

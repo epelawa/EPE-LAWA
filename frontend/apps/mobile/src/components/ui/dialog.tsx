@@ -11,12 +11,13 @@
  */
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { haptic } from "../../lib/haptics";
+import { NARROW_PHONE } from "./button";
 import { AppText } from "./text";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -96,6 +97,7 @@ const toneColor: Record<Tone, { fg: string; bg: string }> = {
 };
 
 function DialogCard({ request }: { request: DialogRequest }) {
+  const { width } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(progress, { toValue: 1, damping: 20, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
@@ -110,7 +112,9 @@ function DialogCard({ request }: { request: DialogRequest }) {
   };
   const cancelId = request.actions.find((action) => action.style === "cancel")?.id ?? null;
   const palette = toneColor[request.tone];
-  const stacked = request.actions.length > 2;
+  // Narrow phones: long labels never squeeze into two half-width pills; they stack instead.
+  const narrow = width < NARROW_PHONE;
+  const stacked = request.actions.length > 2 || (narrow && request.actions.some((action) => action.label.length > 9));
 
   return (
     <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => finish(cancelId)}>
@@ -120,11 +124,11 @@ function DialogCard({ request }: { request: DialogRequest }) {
         <BlurView intensity={24} tint="dark" blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, styles.tint]} onPress={() => finish(cancelId)} accessibilityLabel="Close" />
       </Animated.View>
-      <View style={styles.center} pointerEvents="box-none">
+      <View style={[styles.center, narrow && styles.centerNarrow]} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           accessibilityRole="alert"
-          style={[styles.card, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
+          style={[styles.card, narrow && styles.cardNarrow, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
         >
           {request.icon ? (
             <View style={[styles.iconWrap, { backgroundColor: palette.bg }]}>
@@ -228,6 +232,8 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     ...shadow.raised,
   },
+  centerNarrow: { padding: spacing.lg },
+  cardNarrow: { padding: spacing.lg },
   center_text: { textAlign: "center" },
   iconWrap: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
   actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch", marginTop: spacing.md },
