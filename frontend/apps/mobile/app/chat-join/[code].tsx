@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
+import { ScrollView } from "../../src/components/ui/scroll";
 import { TextField } from "../../src/components/ui/text-field";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, SkeletonRow } from "../../src/components/ui/state-views";
@@ -70,7 +71,10 @@ export default function ChatJoinScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}>
       <DetailHeader title="Group invite" />
-      {body}
+      {/* Scrolls so a long description and the keyboard never hide the Join button on small phones. */}
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {body}
+      </ScrollView>
     </View>
   );
 }
