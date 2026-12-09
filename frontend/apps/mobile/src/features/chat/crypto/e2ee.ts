@@ -102,7 +102,10 @@ async function register(store: DeviceStore, identity: LocalIdentity, prekeys: { 
 }
 
 async function createIdentity(userId: string): Promise<{ store: DeviceStore; approved: boolean }> {
+  // Keys of another account on this phone: its sealed chats go with them.
+  const previous = await readIdentity();
   await forgetIdentity();
+  if (previous && previous.userId !== userId) await wipeVault();
   await yieldToUi();
   const keys = await KeyHelper.generateIdentityKeyPair();
   const random = new Uint32Array(1);
@@ -290,10 +293,23 @@ export function identityChangedAt(peerId: string): number | null {
   return current?.store.changedAt(peerId) ?? null;
 }
 
-/** Sign-out on this phone: remove its keys from the directory and wipe local secrets. */
-export async function retireDevice(): Promise<void> {
+/**
+ * Normal sign-out: this phone stays registered (and approved) for the member,
+ * and its keys stay sealed on the phone, so signing back in is the same device
+ * again: no new phone, no waiting. Only the copy held in memory is dropped.
+ */
+export function parkDevice(): void {
+  current = null;
+  starting = null;
+}
+
+/**
+ * Account deletion, or another account on this phone: remove its keys from the
+ * directory (when the session still allows it) and wipe every local secret.
+ */
+export async function retireDevice(options: { server?: boolean } = {}): Promise<void> {
   const identity = await readIdentity();
-  if (identity) await supabase().rpc("e2ee_device_retire", { p_device_id: identity.deviceId }).then(() => undefined, () => undefined);
+  if (identity && options.server !== false) await supabase().rpc("e2ee_device_retire", { p_device_id: identity.deviceId }).then(() => undefined, () => undefined);
   current = null;
   await forgetIdentity();
   await wipeVault();

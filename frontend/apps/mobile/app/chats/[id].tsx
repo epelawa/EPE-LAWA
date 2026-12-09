@@ -454,7 +454,8 @@ function ChatScreen({ id }: { id: string }) {
   }, []);
 
   // Messages that came before this phone was set up: ask the senders' phones to
-  // seal them again (once per message); they show "Waiting for this message" meanwhile.
+  // seal them again (once per message). The cloud copy usually answers first (engine.ts);
+  // meanwhile they're left out of the list.
   const lockedIds = useMemo(
     () => messages.filter((m) => m.state === "locked" && !m.deleted && m.sender_id && m.sender_id !== userId).map((m) => m.id).join(","),
     [messages, userId],
@@ -778,11 +779,13 @@ function ChatScreen({ id }: { id: string }) {
     // A message the server already has (the live update can beat the send reply) shows once.
     const arrived = new Set(messages.map((m) => m.client_id).filter(Boolean));
     const waiting = arrived.size ? pending.filter((m) => !m.localId || !arrived.has(clientUuid(m.localId))) : pending;
-    const all = [...waiting, ...messages.filter((m) => !m.deleted)];
+    // A message this phone can't read yet (sent from an old app with no cloud copy) is left out
+    // quietly: it appears by itself once it arrives, never as a "waiting" bubble (T135).
+    const all = [...waiting, ...messages.filter((m) => !m.deleted && !(m.state === "locked" && chat?.e2ee))];
     if (!searching || needle.trim().length < 2) return all;
     const q = needle.trim().toLowerCase();
     return all.filter((m) => [m.content?.body, m.content?.media?.name, m.content?.poll?.question].filter(Boolean).join(" ").toLowerCase().includes(q));
-  }, [messages, pending, searching, needle]);
+  }, [messages, pending, searching, needle, chat?.e2ee]);
 
   const rows = useMemo(() => {
     const out: Row[] = [];
@@ -1180,7 +1183,7 @@ function Bubble({ message: m, own, showSender, avatar, tick, e2ee, replyGone = f
             <View style={styles.lockedRow} accessibilityLiveRegion="polite">
               <Ionicons name={e2ee ? "hourglass-outline" : "alert-circle-outline"} size={14} color={own ? colors.iceBlue : colors.inkMuted} />
               <AppText variant="small" tone={own ? "inverseMuted" : "muted"} style={[styles.italic, styles.flexShrink]}>
-                {e2ee ? `Waiting for this message. It appears once ${own ? "your other phone" : m.sender?.display_name?.split(" ")[0] ?? "the sender"} is online.` : "Message not available"}
+                {e2ee ? "Loading this message…" : "Message not available"}
               </AppText>
             </View>
           ) : c ? (

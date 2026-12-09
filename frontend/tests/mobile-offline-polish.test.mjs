@@ -64,11 +64,12 @@ test("app lock stores only a salted hash and checks only a complete PIN", () => 
   assert.match(gate, /checkPin\(next, next\.length >= full\)/);
 });
 
-test("the sensitive cache is encrypted and wiped on sign-out", () => {
+test("the sensitive cache is encrypted; wiped for another account or a deleted one (T135: kept sealed on sign-out)", () => {
   assert.match(mobile("src/lib/private-cache.ts"), /vault|seal/i);
-  // Sign-out wipes the vault (and with it the private cache document).
+  // Another account or account deletion wipes the vault (and with it the private cache document).
   assert.match(mobile("src/features/chat/crypto/e2ee.ts"), /await wipeVault\(\);/);
-  assert.match(mobile("src/stores/auth.ts"), /wipeChatsOnDevice\(\)/);
+  assert.match(mobile("src/stores/auth.ts"), /claimChatsFor\(userId\)/);
+  assert.match(mobile("src/features/auth/account.ts"), /wipeChatsOnDevice\(\{ retire: false \}\)/);
 });
 
 test("chat drafts, unread divider, upload and download progress with cancel", () => {

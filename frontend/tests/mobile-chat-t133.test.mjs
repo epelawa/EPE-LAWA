@@ -41,7 +41,8 @@ test("a phone asks once for messages it can't read, and the sender seals each on
     { messageId: "m2", conversationId: "c1", targets: [{ u: "u1", d: 2 }] },
   ]);
   const screen = mobile("app/chats/[id].tsx");
-  assert.match(screen, /Waiting for this message\. It appears once/);
+  // T135: no "waiting" bubble; an unreadable message is left out until it arrives (cloud copy or re-send).
+  assert.match(screen, /!\(m\.state === "locked" && chat\?\.e2ee\)/);
   // The fix arrives as an "edit": the bubble refreshes itself.
   assert.match(screen, /event === "edit" \|\| event === "reaction"/);
 });

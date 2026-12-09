@@ -42,3 +42,26 @@ test("section swipes are on for every phone once (v3 prefs keep tabs and haptics
   assert.match(store, /v2 && typeof v2\.subTabs === "boolean"/);
   assert.doesNotMatch(store, /v2\.sections/);
 });
+
+test("same phone after sign-out; history from the cloud copy; no 'waiting for this message' bubble", () => {
+  const auth = mobile("src/stores/auth.ts");
+  assert.match(auth, /parkChatsOnDevice\(\)/, "sign-out keeps this phone's chat keys");
+  assert.doesNotMatch(auth, /wipeChatsOnDevice\(\)/);
+  assert.match(auth, /claimChatsFor\(userId\)/, "another account wipes them first");
+  const e2ee = mobile("src/features/chat/crypto/e2ee.ts");
+  assert.match(e2ee, /export function parkDevice\(\): void \{\n  current = null;/);
+  assert.match(e2ee, /if \(previous && previous\.userId !== userId\) await wipeVault\(\)/);
+  assert.match(mobile("src/features/auth/account.ts"), /wipeChatsOnDevice\(\{ retire: false \}\)/, "deleting the account wipes everything");
+  const engine = mobile("src/features/chat/engine.ts");
+  assert.match(engine, /fetchCloudCopies\(info\.id, unread\)/);
+  assert.match(engine, /void putCloudCopy\(info\.id, result\.id, content\)/);
+  assert.match(engine, /void putCloudCopy\(info\.id, messageId, content\)/, "edits replace the copy");
+  assert.match(engine, /backfillCloudCopies\(/);
+  const screen = mobile("app/chats/[id].tsx");
+  assert.doesNotMatch(screen, /Waiting for this message\. It appears once/);
+  assert.match(screen, /!\(m\.state === "locked" && chat\?\.e2ee\)/);
+  const sql = read("backend/supabase/migrations/20270129091000_chat_cloud_history_tools.sql");
+  assert.match(sql, /replace\(v_def, 'case when v_has_approved then null else now\(\) end', 'now\(\)'\)/, "new phones never wait for approval");
+  assert.match(sql, /x\.created_at >= v_joined - interval '1 minute' or x\.sender_id = v_uid/, "newcomers don't get older history");
+  assert.match(read("frontend/apps/main/app/privacy/page.tsx"), /we also keep an encrypted copy of each message whose key we hold/);
+});

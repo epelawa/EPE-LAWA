@@ -77,6 +77,8 @@ export async function deleteAccount(password: string, confirm: string): Promise<
   if (!session) return { ok: false, message: "Your session has ended. Sign in again to delete your account." };
   const result = await call("delete_account", { password, confirm }, session.access_token);
   if (!result.ok) return result;
+  // A deleted account leaves nothing on this phone: chat keys, saved chats and media go for good.
+  await import("../chat/engine").then((m) => m.wipeChatsOnDevice({ retire: false })).catch(() => undefined);
   await supabase().auth.signOut({ scope: "local" }).catch(() => undefined);
   clearLibrary();
   return result;
