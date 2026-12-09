@@ -2,6 +2,7 @@ import "server-only";
 
 import { cronDatabase } from "../../main/lib/cron-database";
 import { listBucket, removeObject, type BucketName } from "./storage-r2";
+import { drainNewsMedia } from "./news-media";
 
 /**
  * The owner's danger zone. Four bulk deletes, each behind a phrase the owner
@@ -11,7 +12,8 @@ import { listBucket, removeObject, type BucketName } from "./storage-r2";
  *   Delete all files    every uploaded photo and file (Cloudflare R2 and
  *                       Supabase Storage). Database backups are left alone.
  *   Delete all backups  every database backup in R2.
- *   Delete all news     every article, with its comments, likes and views.
+ *   Delete all news     every article, with its comments, likes and views,
+ *                       and the pictures uploaded for them.
  *   Delete all data     all content and activity. Accounts, staff, roles and
  *                       every setting stay exactly as they are.
  */
@@ -127,7 +129,11 @@ export async function deleteAllBackups(): Promise<DangerResult> {
 export async function deleteAllNews(db: Db): Promise<DangerResult> {
   const { error } = await db.rpc("admin_danger_delete_all_news", { p_confirm: DANGER_PHRASES.news });
   if (error) return { ok: false, message: "The news could not be deleted. Nothing was changed. Try again in a moment." };
-  return { ok: true, message: "Done. Every news article, with its comments, likes and views, is gone." };
+  // The database queued the stories' pictures; remove them from storage now.
+  const pictures = await drainNewsMedia().catch(() => null);
+  if (!pictures) return { ok: true, message: "Every news article, with its comments, likes and views, is gone. Its pictures will be removed from storage tonight." };
+  if (pictures.left || pictures.failed) return { ok: true, message: `Every news article is gone. Removed ${count(pictures.removed, "picture")}; the rest are removed tonight, or press again.` };
+  return { ok: true, message: `Done. Every news article, with its comments, likes, views${pictures.removed ? ` and ${count(pictures.removed, "picture")}` : ""}, is gone.` };
 }
 
 export async function wipeContent(db: Db): Promise<DangerResult> {

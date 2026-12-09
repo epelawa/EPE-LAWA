@@ -13,6 +13,7 @@ import { sendTicketEmail } from "../../../../lib/support/tickets";
 import { SUPPORT_STATUSES } from "../../../../lib/support/rules";
 import { MOBILE_ADMIN_ACTIONS, capabilityFor, cleanAppLink, type MobileAdminAction } from "../../../../lib/mobile-admin";
 import { runDanger, type DangerAction } from "../../../../../admin/lib/danger";
+import { drainNewsMedia } from "../../../../../admin/lib/news-media";
 import { WEB_ACTIONS, formFromFields, isWebAction } from "../../../../lib/mobile-web-actions";
 import { outcomeFromError, outcomeFromResult, redirectTarget } from "../../../../lib/web-action-outcome";
 import { relayStagedUpload, requestStagedUpload } from "../../../../../admin/lib/staged-upload-action";
@@ -358,6 +359,17 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "view.storage": return await storageView();
     case "view.ai": return await aiView();
     case "support.reply": return await supportReply(body);
+    case "news.cleanup": {
+      const db = await createStaffClient();
+      const { data, error } = await db.rpc("staff_news_retention_run_now");
+      if (error) return { ok: false, message: "The clean-up could not run. Nothing was changed. Try again in a moment." };
+      const pictures = await drainNewsMedia().catch(() => null);
+      const articles = Number((data as { articles?: number } | null)?.articles ?? 0);
+      if (articles) refreshPublic("everything");
+      return { ok: true, message: articles
+        ? `Deleted ${articles} older ${articles === 1 ? "story" : "stories"}${pictures?.removed ? ` and ${pictures.removed} ${pictures.removed === 1 ? "picture" : "pictures"}` : ""}.${pictures?.left ? " More pictures are removed tonight." : ""}`
+        : pictures?.removed ? `No older stories. Removed ${pictures.removed} leftover ${pictures.removed === 1 ? "picture" : "pictures"}.` : "Nothing to clean up: every story is from this month." };
+    }
     case "danger.files":
     case "danger.backups":
     case "danger.news":

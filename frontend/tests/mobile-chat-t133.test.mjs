@@ -150,8 +150,8 @@ test("Update automatically: off by default, Wi-Fi only, once per version", () =>
   assert.match(mobile("app/account.tsx"), /<AutoUpdateRow/);
 });
 
-test("swiping between sections is off until turned on", () => {
-  assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: false, subTabs: false, haptics: true \}/);
+test("swiping between sections is on by default (T135); tabs inside a section stay tap-only", () => {
+  assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true, subTabs: false, haptics: true \}/);
 });
 
 test("dark mode: white labels sit on fills made for them", () => {
