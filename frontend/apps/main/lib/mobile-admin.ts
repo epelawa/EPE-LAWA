@@ -26,6 +26,8 @@ export const MOBILE_ADMIN_ACTIONS = [
   "danger.backups",
   "danger.news",
   "danger.data",
+  // News clean-up now: last month's news and its pictures (the database checks for a full admin).
+  "news.cleanup",
   // Website admin actions run on the website's own code (lib/mobile-web-actions.ts).
   "web.run",
   // A signed address for one shrunk photo (WebP) sent straight to storage.

@@ -36,19 +36,34 @@ type AuthStore = {
 
 let subscription: Subscription | null = null;
 
-/** Loaded on demand so the crypto code stays out of the launch path. */
+/**
+ * Sign-out (loaded on demand so the crypto code stays out of the launch path).
+ * The phone stays the same chat device: keys and saved chats stay sealed on it,
+ * so signing back in shows every chat at once (T135). Another account signing
+ * in wipes them first (claimChats); deleting the account wipes them for good.
+ */
 async function wipeChats(): Promise<void> {
   try {
     const { clearOutbox } = await import("../features/chat/outbox");
     clearOutbox();
     await import("../features/chat/resend").then((m) => m.clearResendState()).catch(() => undefined);
-    const { wipeChatsOnDevice } = await import("../features/chat/engine");
-    await wipeChatsOnDevice();
+    const { parkChatsOnDevice } = await import("../features/chat/engine");
+    await parkChatsOnDevice();
     // The saved chat-backup key, the app lock PIN and the personal offline cache belong to this sign-in too.
     await import("../features/chat/backup").then((m) => m.forgetBackupKey()).catch(() => undefined);
     await import("../features/security/app-lock").then((m) => m.disableAppLock()).catch(() => undefined);
   } catch {
     /* nothing stored, or already wiped */
+  }
+}
+
+/** A member signed in: chats left on this phone by a different account are wiped before anything opens. */
+async function claimChats(userId: string): Promise<void> {
+  try {
+    const { claimChatsFor } = await import("../features/chat/engine");
+    await claimChatsFor(userId);
+  } catch {
+    /* nothing stored */
   }
 }
 
@@ -67,9 +82,10 @@ export const useAuth = create<AuthStore>((set, get) => ({
         // previous person (admin lists, drafts, inbox) so the next account on
         // this phone never sees it. Public screens simply load again.
         if (changed && previous) void import("../lib/query-client").then(({ queryClient }) => queryClient.clear()).catch(() => undefined);
-        // Signed out in any way (here, "sign out everywhere", account deletion, an ended session) or a
-        // different account: chat keys and messages never outlive the sign-in on this phone.
+        // Signed out in any way (here, "sign out everywhere", an ended session) or a different account:
+        // nothing stays in memory; the sealed chats stay for this member only (claimChats checks).
         if (changed && previous) void wipeChats();
+        if (session && changed) void claimChats(session.user.id);
         set({ session, ready: true, ...(changed ? { profile: null } : {}) });
         if (session && changed) void get().refreshProfile();
       }).data.subscription;
@@ -89,6 +105,7 @@ export const useAuth = create<AuthStore>((set, get) => ({
       return;
     }
     set({ session: result, ready: true });
+    if (result) void claimChats(result.user.id);
     if (result) void get().refreshProfile();
   },
   refreshProfile: async () => {
@@ -108,8 +125,7 @@ export const useAuth = create<AuthStore>((set, get) => ({
     try {
       // Personal alerts must stop reaching this phone once the member signs out.
       await releaseMemberDevice(get().session);
-      // Chat keys, decrypted messages and downloaded chat media leave this phone with the sign-in
-      // (also covers account deletion, which signs out afterwards).
+      // Chats leave memory; their sealed copy stays for this member (same phone next time).
       await wipeChats();
       // Admin mode step-up ends with the sign-in (the server ties it to this session too).
       await useStepUp.getState().clear();

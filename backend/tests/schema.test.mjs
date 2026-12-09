@@ -1448,7 +1448,7 @@ test('Square chats: General Group for everyone, DM rules, E2EE envelopes only, r
   assert.equal((await rows('select count(*)::int n from public.chat_pins where message_id = $1', [posted]))[0].n, 1);
 });
 
-test('E2EE keys: the first device is approved, later ones wait for an approved device; prekeys are handed out once', async () => {
+test('E2EE keys: every device is approved at once (T135, the other phones are told); prekeys are handed out once', async () => {
   const key = (n) => Buffer.alloc(33, n).toString('base64');
   const sig = Buffer.alloc(64, 9).toString('base64');
   const first = await as(U.m1, async () => (await rows(
@@ -1459,8 +1459,8 @@ test('E2EE keys: the first device is approved, later ones wait for an approved d
   const second = await as(U.m1, async () => (await rows(
     `select public.e2ee_device_register(12, 102, $1, 1, $2, $3, 'Tablet', '[]'::jsonb) as j`, [key(5), key(6), sig],
   ))[0].j);
-  assert.equal(second.approved, false, 'a new device waits for approval');
-  assert.match(await asFails(U.m1, 'select public.e2ee_device_decide(12, 12, true)') ?? '', /not_allowed/, 'a device cannot approve itself');
+  assert.equal(second.approved, true, 'a new phone never waits for approval (T135)');
+  assert.match((await rows("select pg_get_functiondef('public.e2ee_device_register(integer,integer,text,integer,text,text,text,jsonb)'::regprocedure) d"))[0].d, /New phone added to your chats/, 'the other phones are told');
   assert.equal(await asFails(U.m1, 'select public.e2ee_device_decide(11, 12, true)'), null);
   const bundles = await as(U.m2, async () => (await rows(`select public.e2ee_bundles('[{"u":"${U.m1}","d":11}]'::jsonb) as j`))[0].j);
   assert.equal(bundles[0].prekey.id, 1);
@@ -1891,8 +1891,8 @@ test('20270128090000: a resent message posts once, newcomers are welcomed, every
 });
 
 test('20270128091000: a newcomer gets one welcome, not a "joined" line as well', async () => {
-  const owner = 'eeeeeeee-0001-4eee-8eee-eeeeeeeeeeee';
-  const joiner = 'eeeeeeee-0002-4eee-8eee-eeeeeeeeeeee';
+  const owner = 'abcd1350-0001-4abc-8abc-abcdefabcdef';
+  const joiner = 'abcd1350-0002-4abc-8abc-abcdefabcdef';
   const asker = 'eeeeeeee-0003-4eee-8eee-eeeeeeeeeeee';
   await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now()), ($3, now())', [owner, joiner, asker]);
   await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'one_a', 'One A'), ($2, 'one_b', 'One B'), ($3, 'one_c', 'One C') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [owner, joiner, asker]);
@@ -1910,4 +1910,62 @@ test('20270128091000: a newcomer gets one welcome, not a "joined" line as well',
   await as(owner, () => db.query(`select public.chat_join_decide('${gated.id}', '${asker}', true)`));
   assert.equal(await count(gated.id, "payload->>'welcome' = '" + asker + "'"), 1, 'approved members are welcomed once');
   assert.equal(await count(gated.id, "body like '% joined'"), 0);
+});
+
+test('20270129091000: cloud history copies for new phones, clear chat, bulk delete, mark unread, remove friend', async () => {
+  const a = 'f1350135-0001-4f13-8f13-f13501350135';
+  const stranger = 'f1350135-0002-4f13-8f13-f13501350135';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now()), ($2, now())', [a, stranger]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'hist_a', 'History A'), ($2, 'hist_b', 'History B') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [a, stranger]);
+  const saved = await as(a, async () => (await rows('select public.chat_saved_id() as id'))[0].id);
+  const send = async () => (await as(a, async () => (await rows(`select public.chat_send('${saved}', 'e2ee', null, null, null, null, false, null, '[]'::jsonb, 3) as j`))[0].j)).id;
+  const one = await send();
+  const two = await send();
+
+  // The history key: members only, the same key every time.
+  const key = await as(a, async () => (await rows(`select public.chat_history_key('${saved}') as k`))[0].k);
+  assert.equal(Buffer.from(key, 'base64').length, 32);
+  assert.equal(await as(a, async () => (await rows(`select public.chat_history_key('${saved}') as k`))[0].k), key);
+  assert.match(await asFails(stranger, `select public.chat_history_key('${saved}')`) ?? '', /not_member/);
+
+  // Only the sender stores a copy; a new phone reads it back.
+  assert.match(await asFails(stranger, `select public.chat_history_put('${one}', 'c2VhbGVkLWNvcHktb25l')`) ?? '', /not_found/);
+  await as(a, () => db.query(`select public.chat_history_put('${one}', 'c2VhbGVkLWNvcHktb25l')`));
+  await as(a, () => db.query(`select public.chat_history_put('${two}', 'c2VhbGVkLWNvcHktdHdv')`));
+  const copies = await as(a, async () => rows(`select message_id::text id, sealed from public.chat_history_get('${saved}', array['${one}', '${two}']::uuid[]) order by sealed`));
+  assert.deepEqual(copies.map((c) => c.id), [one, two]);
+  assert.match(await asFails(stranger, `select * from public.chat_history_get('${saved}', array['${one}']::uuid[])`) ?? '', /not_member/);
+
+  // Deleted for everyone: the copy goes with it. Bulk delete checks each message.
+  assert.equal(await as(a, async () => (await rows(`select public.chat_messages_delete(array['${one}']::uuid[], true) as n`))[0].n), 1);
+  assert.equal((await rows('select count(*)::int n from public.chat_history_copies where message_id = $1', [one]))[0].n, 0);
+
+  // Clear chat hides everything so far, on every phone, and its copies are no longer handed out.
+  assert.equal(await as(a, async () => (await rows(`select public.chat_clear('${saved}') as n`))[0].n), 1);
+  assert.equal((await as(a, async () => rows(`select * from public.chat_history_get('${saved}', array['${two}']::uuid[])`))).length, 0);
+  assert.match(await asFails(stranger, `select public.chat_clear('${saved}')`) ?? '', /not_member/);
+  await as(a, () => db.query(`select public.chat_mark_unread('${saved}')`));
+
+  // Remove friend: both follows go.
+  await db.query('insert into public.member_follows (follower_id, followee_id) values ($1, $2), ($2, $1) on conflict do nothing', [a, stranger]);
+  await as(a, () => db.query(`select public.friend_remove('${stranger}')`));
+  assert.equal((await rows('select count(*)::int n from public.member_follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)', [a, stranger]))[0].n, 0);
+});
+
+test('20270129090000: news clean-up deletes last month\'s news and queues only unused pictures', async () => {
+  const fns = (await rows("select string_agg(proname, ',' order by proname) s from pg_proc where proname in ('news_retention_run', 'news_retention_dispatch', 'staff_news_retention_status', 'media_delete_queue_take')"))[0].s;
+  assert.equal(fns, 'media_delete_queue_take,news_retention_dispatch,news_retention_run,staff_news_retention_status');
+  assert.equal((await rows("select value->>'enabled' v from public.app_settings where key = 'news.retention'"))[0].v, 'true');
+  const start = (await rows('select public.news_month_start() s'))[0].s;
+  assert.equal(new Date(start).getUTCHours(), 23, 'a month starts at midnight in Lagos (23:00 UTC)');
+  assert.match(await asFails(U.m1, 'select public.staff_news_retention_status()') ?? '', /forbidden/);
+  assert.match(await asFails(U.m1, 'select public.staff_news_retention_run_now()') ?? '', /forbidden/);
+  const run = await as(U.admin, async () => (await rows('select public.staff_news_retention_run_now() as j'))[0].j);
+  assert.equal(typeof run.articles, 'number');
+  const status = await as(U.admin, async () => (await rows('select public.staff_news_retention_status() as j'))[0].j);
+  assert.equal(status.enabled, true);
+  assert.equal(status.older, 0, 'nothing older than this month is left');
+  await as(U.admin, () => db.query('select public.staff_news_retention_set(false)'));
+  assert.equal((await rows("select value->>'enabled' v from public.app_settings where key = 'news.retention'"))[0].v, 'false');
+  assert.match((await rows("select pg_get_functiondef('public.admin_danger_delete_all_news(text)'::regprocedure) d"))[0].d, /media_delete_queue/, 'Delete all news queues pictures too');
 });

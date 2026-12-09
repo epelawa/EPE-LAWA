@@ -559,7 +559,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
             <Row icon="finger-print-outline" label="Forget saved sign-in" note="Stop filling in your email and password on this phone" onPress={() => void confirmForgetLogin()} />
             <Row icon="ban-outline" label="Blocked members" note="People you blocked in the Village Square" onPress={() => router.push("/security/blocked-members")} />
             <Row icon="phone-portrait-outline" label="Active devices" note="Phones signed in to your account — sign one out remotely" onPress={() => router.push("/security/devices" as Href)} />
-            <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats — by another phone or an email code" onPress={() => router.push("/chat-devices" as Href)} />
+            <Row icon="key-outline" label="Chat devices" note="Phones that can open your chats. Remove one you don't know" onPress={() => router.push("/chat-devices" as Href)} />
             <Row icon="log-out-outline" label="Sign out everywhere" note="Every phone and browser, including this one" onPress={confirmSignOutEverywhere} />
           </Group>
         ) : null}

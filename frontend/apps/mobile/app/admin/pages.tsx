@@ -1,6 +1,7 @@
 /**
  * Admin mode → Site and legal pages. The About page (text and anchor/pioneer
- * photos) and the notes shown on Privacy, Terms and Community guidelines.
+ * photos) and the whole Privacy, Terms and Community guidelines pages: a saved
+ * legal edit becomes the page itself, never a separate note.
  */
 import { useEffect, useState } from "react";
 import { Image, View } from "react-native";
@@ -13,16 +14,26 @@ import { AdminGate, AdminScreen, Card, DraftRestored, Failed, Loading, Meta, Sec
 import { useFormDraft } from "../../src/lib/form-drafts";
 import { Field, PhotoField, photoFields, useWebAction, YesNo } from "../../src/features/admin/form";
 import type { PickedPhoto } from "../../src/features/admin/web";
+import { isFullPageText } from "../../src/features/legal/page-text";
+import { DEFAULT_PAGE_TEXT } from "../../src/features/legal/page-text-defaults";
+import { confirmDialog } from "../../src/components/ui/dialog";
+
+function initialText(page: PageKey, row: PageRow | null): string {
+  if (page === "about") return row?.body ?? "";
+  return isFullPageText(row?.body) ? row!.body : DEFAULT_PAGE_TEXT[page];
+}
 
 type Photo = { url?: string; alt?: string; credit?: string };
 type PageRow = { page: string; body: string; photos: Photo[] | null; revision: number; updated_at: string };
 type PageKey = "about" | "privacy" | "terms" | "guidelines";
+/** Legal pages are edited whole: the saved text becomes the page (website and app), never a note. */
+const LEGAL_HINT = "This is the whole page as people see it; what you save replaces it. Keep the ## section headings. Use - for bullets, **bold**, and [text](/privacy) for links. Update the \"Last updated\" line when you change the wording.";
 const KEY = ["admin", "site-pages"] as const;
 const PAGES: Array<{ value: PageKey; label: string; hint: string }> = [
-  { value: "about", label: "About", hint: "Shown on the About page. Short paragraphs separated by a blank line." },
-  { value: "privacy", label: "Privacy", hint: "A short note shown above the full privacy policy." },
-  { value: "terms", label: "Terms", hint: "A short note shown above the full terms." },
-  { value: "guidelines", label: "Guidelines", hint: "A short note shown above the community guidelines." },
+  { value: "about", label: "About", hint: "The \"Our story\" section of the About page (it replaces the built-in wording). Short paragraphs separated by a blank line." },
+  { value: "privacy", label: "Privacy", hint: LEGAL_HINT },
+  { value: "terms", label: "Terms", hint: LEGAL_HINT },
+  { value: "guidelines", label: "Guidelines", hint: LEGAL_HINT },
 ];
 const NEW_SLOTS = 3;
 
@@ -55,20 +66,24 @@ function Pages() {
 
 function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null; onDirty: (dirty: boolean) => void }) {
   const info = PAGES.find((p) => p.value === page)!;
-  const [body, setBody] = useState(row?.body ?? "");
+  const initial = initialText(page, row);
+  const [body, setBody] = useState(initial);
+  const legal = page !== "about";
+  const edited = legal && isFullPageText(row?.body);
   const existing = Array.isArray(row?.photos) ? row!.photos : [];
   const [keep, setKeep] = useState<boolean[]>(existing.map(() => true));
   const [uploads, setUploads] = useState<Array<{ photo: PickedPhoto | null; alt: string; credit: string }>>(Array.from({ length: NEW_SLOTS }, () => ({ photo: null, alt: "", credit: "" })));
   useEffect(() => { setKeep(existing.map(() => true)); }, [existing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const { run, busy } = useWebAction([KEY]);
   // Unsaved page text survives leaving the app (photos are picked again).
-  const draft = useFormDraft(`admin-page:${page}`, { body }, (saved) => setBody(saved.body ?? ""));
-  const dirty = body !== (row?.body ?? "") || uploads.some((u) => u.photo) || keep.some((k) => !k);
+  const draft = useFormDraft(`admin-page:${page}`, { body }, (saved) => setBody(saved.body ?? initial));
+  const dirty = body !== initial || uploads.some((u) => u.photo) || keep.some((k) => !k);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const missingAlt = uploads.some((u) => u.photo && u.alt.trim().length < 3);
+  const fragment = legal && !isFullPageText(body);
 
   const save = async () => {
-    if (page !== "about") {
+    if (legal) {
       if (await run("pages.legal-save", { page, body, revision: String(row?.revision ?? 0) }, { tag: "save", success: "Page saved" })) draft.clear();
       return;
     }
@@ -89,12 +104,18 @@ function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null
     if (saved) draft.clear();
   };
 
+  const resetToWritten = async () => {
+    const ok = await confirmDialog({ title: "Go back to the written page?", message: "Your edited text is removed and the page shows the written version again, on the website and in the app.", confirmLabel: "Go back", cancelLabel: "Keep my edit" });
+    if (!ok) return;
+    if (await run("pages.legal-save", { page, body: "", reset: "1", revision: String(row?.revision ?? 0) }, { tag: "reset", success: "Written page restored" })) draft.clear();
+  };
+
   return (
     <>
-      <Section title={info.label} note={row ? `Last saved ${when(row.updated_at)}` : "Not written yet"}>
+      <Section title={info.label} note={legal ? (edited ? `Edited · saved ${when(row!.updated_at)}` : "Showing the written page") : row ? `Last saved ${when(row.updated_at)}` : "Not written yet"}>
         <Card>
           {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
-          <Field label="Text" hint={info.hint} value={body} onChangeText={setBody} multiline maxLength={50000} style={{ minHeight: 200 }} />
+          <Field label={legal ? "Whole page" : "Text"} hint={info.hint} value={body} onChangeText={setBody} multiline maxLength={50000} style={{ minHeight: legal ? 420 : 200 }} />
         </Card>
       </Section>
       {page === "about" ? (
@@ -122,7 +143,9 @@ function PageEditor({ page, row, onDirty }: { page: PageKey; row: PageRow | null
         </Section>
       ) : null}
       {missingAlt ? <AppText variant="small" tone="muted">Describe each new photo (3+ characters).</AppText> : null}
-      <Button label="Save page" icon="save-outline" fullWidth loading={busy === "save"} disabled={missingAlt || Boolean(busy)} onPress={() => void save()} />
+      {fragment ? <AppText variant="small" tone="muted">Keep the whole page with its ## section headings; a short note can't replace a legal page.</AppText> : null}
+      <Button label="Save page" icon="save-outline" fullWidth loading={busy === "save"} disabled={missingAlt || fragment || Boolean(busy)} onPress={() => void save()} />
+      {edited ? <Button label="Go back to the written page" icon="refresh-outline" variant="ghost" fullWidth loading={busy === "reset"} disabled={Boolean(busy)} onPress={() => void resetToWritten()} /> : null}
     </>
   );
 }

@@ -35,7 +35,7 @@ const ITEMS: Array<{ key: Danger; title: string; what: string; keeps: string; ph
   {
     key: "news",
     title: "Delete all news",
-    what: "Every news story, with its comments, likes and views.",
+    what: "Every news story, with its comments, likes and views, and the pictures uploaded for it.",
     keeps: "Everything else stays: chats, businesses, events, accounts.",
     phrase: "DELETE ALL NEWS",
   },

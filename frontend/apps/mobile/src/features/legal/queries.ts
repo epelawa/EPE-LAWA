@@ -12,21 +12,29 @@ import { siteLink } from "../../lib/config";
 import { run, supabase } from "../../lib/supabase";
 import { parseLegalHtml, type LegalBlock } from "./html";
 import { BUNDLED_LEGAL } from "./bundled";
+import { isFullPageText, pageTextToBlocks } from "./page-text";
 
 /** The copy built into the app (scripts/build-legal.ts): shown instantly and offline, never a browser. */
 export function bundledLegal(page: LegalPageKey) {
   return BUNDLED_LEGAL[page];
 }
 
-/** The staff note edited in Admin → Site pages (empty string when there is none). */
-export async function fetchLegalNote(page: LegalPageKey): Promise<string> {
-  const row = await run<{ body: string | null }>("site_page_note", supabase().from("site_pages").select("body").eq("page", page).maybeSingle());
-  return (row?.body ?? "").trim().slice(0, 20_000);
+/**
+ * The page as edited in Admin (site_pages), or null when staff have not edited it.
+ * An edit is the whole page and replaces the built-in copy; it is never a separate note.
+ */
+export async function fetchLegalEdit(page: LegalPageKey): Promise<{ updated: string | null; blocks: LegalBlock[] } | null> {
+  if (page === "about") return null;
+  const row = await run<{ body: string | null }>("site_page_edit", supabase().from("site_pages").select("body").eq("page", page).maybeSingle());
+  const body = (row?.body ?? "").slice(0, 60_000);
+  if (!isFullPageText(body)) return null;
+  const parsed = pageTextToBlocks(body);
+  return parsed.blocks.length ? parsed : null;
 }
 
 export const LEGAL_PAGES = {
   terms: { title: "Terms of use", path: "/terms" },
-  privacy: { title: "Privacy notice", path: "/privacy" },
+  privacy: { title: "Privacy policy", path: "/privacy" },
   guidelines: { title: "Community guidelines", path: "/guidelines" },
   about: { title: "About EPE LAWA", path: "/about" },
 } as const;

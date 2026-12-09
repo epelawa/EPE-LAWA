@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { NewsCleanup } from "../../src/features/admin/news-cleanup";
 import { supabase } from "../../src/lib/supabase";
 import { Button } from "../../src/components/ui/button";
 import { SearchBar } from "../../src/components/ui/search-bar";
@@ -74,6 +75,7 @@ function Newsroom() {
       onRefresh={() => stories.refetch()}
       right={can(capabilities, "article.create") ? <Button label="New story" size="sm" variant="inverse" icon="add" onPress={() => router.push("/admin/story" as never)} /> : undefined}
     >
+      {can(capabilities, "article.publish") ? <NewsCleanup fullAdmin={capabilities["admin.access"] === true} onDone={() => void stories.refetch()} /> : null}
       <SearchBar value={search} onChangeText={setSearch} placeholder="Search headlines" />
       <Segmented swipe value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "live", label: "Live" }, { value: "drafts", label: "Drafts & changes" }]} />
       {stories.isLoading ? <Loading /> : stories.error ? <Failed error={stories.error} onRetry={() => void stories.refetch()} /> : (

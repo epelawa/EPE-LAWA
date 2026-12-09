@@ -41,7 +41,8 @@ test("a phone asks once for messages it can't read, and the sender seals each on
     { messageId: "m2", conversationId: "c1", targets: [{ u: "u1", d: 2 }] },
   ]);
   const screen = mobile("app/chats/[id].tsx");
-  assert.match(screen, /Waiting for this message\. It appears once/);
+  // T135: no "waiting" bubble; an unreadable message is left out until it arrives (cloud copy or re-send).
+  assert.match(screen, /!\(m\.state === "locked" && chat\?\.e2ee\)/);
   // The fix arrives as an "edit": the bubble refreshes itself.
   assert.match(screen, /event === "edit" \|\| event === "reaction"/);
 });
@@ -150,8 +151,8 @@ test("Update automatically: off by default, Wi-Fi only, once per version", () =>
   assert.match(mobile("app/account.tsx"), /<AutoUpdateRow/);
 });
 
-test("swiping between sections is off until turned on", () => {
-  assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: false, subTabs: false, haptics: true \}/);
+test("swiping between sections is on by default (T135); tabs inside a section stay tap-only", () => {
+  assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true, subTabs: false, haptics: true \}/);
 });
 
 test("dark mode: white labels sit on fills made for them", () => {

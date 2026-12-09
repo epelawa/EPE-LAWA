@@ -7,7 +7,8 @@ import { publicMediaUrl } from "../../../../main/lib/media";
 import { mediaExtensionFor, putMediaObject } from "../../../lib/media-r2";
 import { uploadedFile } from "../../../lib/staged-upload";
 
-const PAGES = new Set(["about", "privacy", "terms", "guidelines"]);
+// Legal pages are edited as whole pages in Legal pages (legal-pages/actions.ts).
+const PAGES = new Set(["about"]);
 const PHOTO_MAX_BYTES = 10_485_760;
 const PHOTO_SLOTS = 3;
 const ERRORS: Record<string, string> = {

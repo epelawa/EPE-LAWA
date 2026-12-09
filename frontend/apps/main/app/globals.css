@@ -352,6 +352,40 @@ body:has(.focused-error-shell) .site-main { display: grid; min-height: calc(100d
 .app-features dt { color: var(--palette-navy); font-weight: 750; }
 .app-features dd { margin: 6px 0 0; color: #3b4a66; font-size: 15px; line-height: 1.5; }
 .info-content .ui-prose h2 { scroll-margin-top: 120px; font-size: clamp(1.375rem, 1.2rem + .6vw, 1.75rem); }
+/* Legal and policy pages (T136): date badge, summary box, numbered sections with dividers. */
+.info-content { box-shadow: 0 1px 2px rgba(23,38,74,.04), 0 12px 32px -18px rgba(23,38,74,.18); }
+.info-content .ui-prose { max-width: none; color: #2b3a57; }
+.info-content .ui-prose > h2 { margin-top: 44px; padding-top: 28px; border-top: 1px solid hsl(var(--border)); color: var(--palette-navy); letter-spacing: -.01em; line-height: 1.25; }
+.info-content .ui-prose > h2:first-child, .info-content .ui-prose > .legal-date + h2, .info-content .ui-prose > .legal-glance + h2 { margin-top: 8px; padding-top: 0; border-top: 0; }
+.info-content .ui-prose > h3 { margin: 26px 0 10px; color: var(--palette-royal-steel); font-size: 1.0625rem; font-weight: 750; letter-spacing: .005em; }
+.info-content .ui-prose ul { list-style: none; padding-left: 0; }
+.info-content .ui-prose ul > li { position: relative; padding-left: 22px; margin-bottom: 10px; }
+.info-content .ui-prose ul > li::before { content: ""; position: absolute; left: 4px; top: .72em; width: 7px; height: 7px; border-radius: 50%; background: var(--palette-cobalt); }
+.info-content .ui-prose ol > li { margin-bottom: 10px; padding-left: 4px; }
+.info-content .ui-prose ol > li::marker { color: var(--palette-royal-steel); font-weight: 750; }
+.info-content .ui-prose strong { color: var(--palette-navy); }
+.info-content .ui-prose a { color: var(--palette-royal-steel); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.info-content .ui-prose a:hover { color: var(--palette-cobalt); }
+.legal-date { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 24px !important; padding: 6px 14px; border-radius: 999px; background: var(--palette-cloud); color: var(--palette-royal-steel); font-size: 14px; line-height: 1.4; }
+.legal-date::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2e9d6a; box-shadow: 0 0 0 3px rgba(46,157,106,.18); }
+.legal-date strong { color: inherit !important; font-weight: 750; }
+.legal-glance { margin: 0 0 36px; padding: clamp(20px,3vw,28px); border-radius: 14px; background: linear-gradient(135deg, var(--palette-cloud) 0%, #fff 100%); border: 1px solid hsl(var(--border)); border-left: 4px solid var(--palette-royal-steel); }
+.legal-glance h2 { margin: 0 0 14px !important; padding: 0 !important; border: 0 !important; font-size: var(--type-kicker) !important; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--palette-royal-steel) !important; }
+.legal-glance ul { margin: 0 !important; display: grid; gap: 4px; }
+.legal-glance li { margin-bottom: 4px !important; font-size: 16px; }
+.legal-glance li::before { background: var(--palette-royal-steel) !important; }
+@media (max-width: 600px) {
+  .info-content { padding: 22px 18px; border-radius: 12px; }
+  .info-content .ui-prose { font-size: 16px; }
+  .info-content .ui-prose > h2 { margin-top: 34px; padding-top: 22px; }
+}
+@media print {
+  .site-header, .site-footer, .info-aside, .storage-notice, .toast-region { display: none !important; }
+  .info-layout { display: block; }
+  .info-content { border: 0; box-shadow: none; padding: 0; max-width: none; }
+  .legal-glance { break-inside: avoid; }
+  .info-content .ui-prose > h2 { break-after: avoid; }
+}
 .storage-notice { position: fixed; bottom: 16px; left: 16px; z-index: 45; width: min(370px,calc(100% - 32px)); padding: 20px; border: 1px solid hsl(var(--border)); border-radius: var(--ep-radius-md, 12px); background: hsl(var(--card)); box-shadow: var(--shadow-2); }
 .storage-notice__title { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
 .storage-notice__copy { font-size: 12px; line-height: 1.7; color: hsl(var(--muted-foreground)); }

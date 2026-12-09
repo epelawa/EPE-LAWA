@@ -27,6 +27,9 @@ import { useTour } from "../tour/store";
 type Icon = keyof typeof Ionicons.glyphMap;
 
 export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
+  { icon: "phone-portrait", title: "Your chats on every phone", note: "Sign in on a new or replacement phone and your messages are there straight away, even if your old phone is lost. Signing out and back in on the same phone keeps everything." },
+  { icon: "swap-horizontal", title: "Swipe between sections", note: "Swipe left or right to move between Home, News, Square and the other sections. You can turn it off in Settings." },
+  { icon: "shield-checkmark", title: "Clearer privacy and terms", note: "Our Privacy policy, Terms of use and Community guidelines are rewritten in plain words, and the app now explains why it needs your contacts or location before it asks." },
   { icon: "checkmark-done", title: "Messages that never go missing", note: "A message you send shows straight away and is sent once, even if you were offline. Chat lists and alerts show the real text, and a message that came before your phone was ready arrives as soon as the sender is online." },
   { icon: "cloud-download", title: "Chats without signal", note: "Your recent chats are saved on your phone in the background (not with Data Saver or a low battery), so you can open and read them with no network, like on Telegram." },
   { icon: "happy", title: "Big, lively emoji", note: "Send one to three emoji on their own and they show large and animated. Tap to play again." },

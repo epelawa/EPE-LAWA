@@ -3,8 +3,9 @@
  * notifications inbox and profile. Unlike the public snapshot (offline-cache.ts,
  * news and businesses), this is sealed with AES-256-GCM in the same on-phone
  * vault as the chat keys (key in the Keychain / Keystore) and belongs to one
- * member: it is only restored for the same account, and signing out deletes the
- * vault and with it this file.
+ * member: it is only restored for the same account. Signing out keeps it sealed
+ * for that member (the same phone next time, T135); another account signing in
+ * or deleting the account deletes the vault and with it this file.
  *
  * After it is restored the Village Square opens on your chats at once and the
  * last-seen chats are read into memory, so opening one shows its messages on the

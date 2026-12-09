@@ -6,11 +6,16 @@
  * plaintext is kept in a sealed per-chat document on this phone. Messages this
  * phone sent are stored the same way at send time (there's no envelope for
  * the sending device).
+ *
+ * Every message is also kept as a sealed cloud copy (cloud-history.ts), so a
+ * phone with no envelope for a message (new, reinstalled, signed out and back
+ * in) shows it straight away instead of waiting for another phone.
  */
 import {
   editRaw, fetchMessage, plainContent, sendRaw, type ChatContent, type ChatInfo, type MediaRef, type ServerMessage,
 } from "./api";
-import { cachedDeviceId, decryptEnvelope, encryptFor, retireDevice } from "./crypto/e2ee";
+import { cachedDeviceId, decryptEnvelope, encryptFor, parkDevice, retireDevice } from "./crypto/e2ee";
+import { backfillCloudCopies, clearCloudKeys, fetchCloudCopies, putCloudCopy } from "./cloud-history";
 import { readSealed, removeSealed, writeSealed } from "./crypto/vault";
 import { clearMediaCache, serverMedia } from "./media";
 import { clearDrafts } from "./drafts";
@@ -32,6 +37,8 @@ const docName = (conversationId: string) => `msgs-${conversationId}`;
 const CACHE_DEADLINE_MS = 8_000;
 /** One envelope; a slow one must not hold up the whole page. */
 const DECRYPT_DEADLINE_MS = 6_000;
+/** The cloud copies of a page of messages. */
+const CLOUD_DEADLINE_MS = 8_000;
 
 /**
  * The readable copy of one encrypted chat. A failed or stuck read is forgotten,
@@ -95,6 +102,7 @@ export async function resolveMessages(userId: string, info: Pick<ChatInfo, "id" 
   const cache = await cacheFor(info.id);
   let changed = false;
   const out = new Map<string, UiMessage>();
+  const missing: string[] = [];
   // Oldest first: ratchet order.
   for (const row of [...rows].reverse()) {
     if (row.deleted) {
@@ -136,8 +144,24 @@ export async function resolveMessages(userId: string, info: Pick<ChatInfo, "id" 
       }
     }
     out.set(row.id, { ...row, content: cached?.c ?? null, state: cached ? "sent" : "locked" });
+    if (!cached || !fresh) missing.push(row.id);
+  }
+  // No envelope for this phone (or it couldn't be opened): the cloud copy instead.
+  const unread = missing.filter((mid) => out.get(mid)?.state === "locked" || (cache[mid] && (cache[mid].e ?? null) !== (out.get(mid)?.edited_at ?? null)));
+  if (unread.length) {
+    const copies = await withDeadline(fetchCloudCopies(info.id, unread), CLOUD_DEADLINE_MS, "chat_cloud_history").catch(() => null);
+    for (const [mid, copy] of copies ?? []) {
+      const row = out.get(mid);
+      if (!row) continue;
+      cache[mid] = { c: copy.content, e: row.edited_at ?? null };
+      out.set(mid, { ...row, content: copy.content, state: "sent" });
+      changed = true;
+    }
   }
   if (changed) scheduleSave(info.id);
+  // Messages this phone sent before cloud copies existed: uploaded once, quietly.
+  const own = rows.filter((row) => row.sender_id === userId && !row.deleted && row.kind !== "system" && out.get(row.id)?.content);
+  if (own.length) void backfillCloudCopies(info.id, own.map((row) => ({ id: row.id, content: out.get(row.id)!.content! })));
   return rows.map((row) => out.get(row.id)!).filter(Boolean);
 }
 
@@ -176,6 +200,7 @@ export async function sendContent(userId: string, info: ChatInfo, content: ChatC
     envelopes, device: await cachedDeviceId(), clientId: options.clientId,
   });
   await remember(info.id, result.id, content);
+  if (!result.duplicate) void putCloudCopy(info.id, result.id, content);
   return result;
 }
 
@@ -187,6 +212,7 @@ export async function editContent(userId: string, info: ChatInfo, messageId: str
   const envelopes = await encryptFor(userId, memberIds(info), content);
   await editRaw(messageId, null, envelopes);
   await remember(info.id, messageId, content, "local");
+  void putCloudCopy(info.id, messageId, content);
 }
 
 /** Local search over decrypted messages of every E2EE chat this phone has opened. */
@@ -236,8 +262,38 @@ export function dropConversation(conversationId: string): void {
   dropSnapshot(conversationId);
 }
 
-/** Sign-out and account deletion: remove keys, plaintext and downloaded media from this phone. */
-export async function wipeChatsOnDevice(): Promise<void> {
+/**
+ * Normal sign-out: this phone stays the same chat device. Its keys and saved
+ * chats stay sealed on the phone (unreadable without the phone's Keychain /
+ * Keystore key), so signing back in shows every chat at once with no new
+ * device to set up. Another account signing in, or deleting the account,
+ * wipes everything (claimChatsFor / wipeChatsOnDevice).
+ */
+export async function parkChatsOnDevice(): Promise<void> {
+  // Write pending changes first, then forget everything held in memory.
+  for (const [conversationId, timer] of saveTimers) {
+    clearTimeout(timer);
+    const cache = caches.get(conversationId);
+    if (cache) await writeSealed(docName(conversationId), cache).catch(() => undefined);
+  }
+  saveTimers.clear();
+  caches.clear();
+  loading.clear();
+  clearDrafts();
+  clearFormDrafts();
+  clearCloudKeys();
+  parkDevice();
+}
+
+/** A member signed in: if this phone's chats belong to another account, wipe them first. */
+export async function claimChatsFor(userId: string): Promise<void> {
+  const { readIdentity } = await import("./crypto/signal-store");
+  const identity = await readIdentity().catch(() => null);
+  if (identity && identity.userId !== userId) await wipeChatsOnDevice({ retire: false });
+}
+
+/** Account deletion or another account: remove keys, plaintext and downloaded media from this phone. */
+export async function wipeChatsOnDevice(options: { retire?: boolean } = {}): Promise<void> {
   for (const timer of saveTimers.values()) clearTimeout(timer);
   saveTimers.clear();
   caches.clear();
@@ -245,6 +301,7 @@ export async function wipeChatsOnDevice(): Promise<void> {
   clearSnapshots();
   clearDrafts();
   clearFormDrafts();
-  await retireDevice().catch(() => undefined);
+  clearCloudKeys();
+  await retireDevice({ server: options.retire !== false }).catch(() => undefined);
   clearMediaCache();
 }

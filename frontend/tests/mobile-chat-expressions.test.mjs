@@ -43,7 +43,7 @@ test("reactions open as a floating pill above the message, with + for every emoj
 test("delete for everyone leaves no trace", () => {
   const screen = mobile("app/chats/[id].tsx");
   assert.doesNotMatch(screen, /Message deleted/);
-  assert.match(screen, /messages\.filter\(\(m\) => !m\.deleted\)/);
+  assert.match(screen, /messages\.filter\(\(m\) => !m\.deleted/);
   assert.doesNotMatch(mobile("src/features/chat/components/inbox-item.tsx"), /Message deleted/);
 });
 

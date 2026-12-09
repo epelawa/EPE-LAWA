@@ -1,42 +1,108 @@
 .page {
   --about-ink: #122033;
+  --about-steel: var(--palette-royal-steel, #294b91);
+  --about-cobalt: var(--palette-cobalt, #477fe0);
+  --about-line: color-mix(in srgb, var(--about-ink) 12%, transparent);
+  --facebook: #1877f2;
+  --youtube: #ff0000;
 }
 
+/* Hero actions: "Explore the latest" plus round social buttons. */
+.heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+.socialPills { display: flex; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.socialPill {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  color: #fff; text-decoration: none; box-shadow: 0 6px 16px -8px rgba(18, 32, 51, 0.45);
+  transition: transform 220ms ease-out, box-shadow 220ms ease-out, filter 220ms ease-out;
+}
+.socialPill.facebook { background: var(--facebook); }
+.socialPill.youtube { background: var(--youtube); }
+.socialPill:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 10px 20px -10px rgba(18, 32, 51, 0.55); }
+.socialPill:focus-visible { outline: 3px solid var(--about-cobalt); outline-offset: 3px; }
+
+/* Our story */
 .mission {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: clamp(2rem, 7vw, 7rem);
   padding: clamp(2.25rem, 6vw, 5.5rem) 0;
-  border-top: 1px solid color-mix(in srgb, var(--about-ink) 14%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--about-ink) 14%, transparent);
+  border-bottom: 1px solid var(--about-line);
 }
-
+.eyebrow { margin: 0; color: var(--about-steel); font-size: 0.78rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; }
 .missionLead h2 {
   max-width: 14ch;
-  margin: 0.55rem 0 0;
+  margin: 0.7rem 0 0;
   color: var(--about-ink);
   font-size: clamp(1.8rem, 4vw, 3.45rem);
-  line-height: 0.98;
-  letter-spacing: -0.055em;
+  line-height: 1;
+  letter-spacing: -0.05em;
 }
+.missionCopy { align-self: end; max-width: 38rem; font-size: 1.06rem; }
+.gallery { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.photo { margin: 0; overflow: hidden; border-radius: 1rem; border: 1px solid var(--about-line); background: #fff; }
+.photo img { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; }
+.photo figcaption { padding: 0.6rem 0.85rem 0.75rem; color: var(--text-muted, #586678); font-size: 0.85rem; line-height: 1.4; }
 
-.missionCopy { align-self: end; max-width: 38rem; }
-.destinationSection { padding: clamp(2.5rem, 7vw, 6rem) 0; }
+/* Values strip */
+.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: clamp(1.75rem, 4vw, 3rem) 0; border-bottom: 1px solid var(--about-line); }
+.value { padding: 0.25rem clamp(1rem, 3vw, 2.25rem); border-left: 1px solid var(--about-line); }
+.value:first-child { padding-left: 0; border-left: 0; }
+.value h3 { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.5rem; color: var(--about-ink); font-size: 1.08rem; letter-spacing: -0.01em; }
+.value h3::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, var(--about-cobalt), var(--about-steel)); }
+.value p { margin: 0; color: var(--text-muted, #586678); font-size: 0.95rem; line-height: 1.55; }
+
+/* Destinations */
+.destinationSection { padding: clamp(2.5rem, 7vw, 6rem) 0 clamp(2rem, 5vw, 4rem); }
 .destinationGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
-.destinationCard { position: relative; display: flex; min-height: 10rem; flex-direction: column; justify-content: space-between; gap: 1rem; padding: 1.25rem; color: inherit; text-decoration: none; border: 1px solid color-mix(in srgb, var(--about-ink) 14%, transparent); border-radius: 1.2rem; background: color-mix(in srgb, var(--about-ink) 3%, transparent); transition: transform 180ms ease, border-color 180ms ease, background 180ms ease; }
+.destinationCard { position: relative; display: flex; min-height: 10rem; flex-direction: column; justify-content: space-between; gap: 1rem; padding: 1.25rem; color: inherit; text-decoration: none; border: 1px solid var(--about-line); border-radius: 1.2rem; background: color-mix(in srgb, var(--about-ink) 3%, transparent); transition: transform 220ms ease-out, border-color 220ms ease-out, background 220ms ease-out; }
 .destinationCard:hover, .destinationCard:focus-visible { transform: translateY(-3px); border-color: var(--color-primary, #2364d2); background: color-mix(in srgb, var(--color-primary, #2364d2) 7%, transparent); }
 .destinationCard:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-primary, #2364d2) 36%, transparent); outline-offset: 3px; }
 .destinationLabel { color: var(--about-ink); font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
-.destinationDescription { max-width: 24ch; color: var(--text-muted, #586678); font-size: 0.92rem; line-height: 1.45; }
+.destinationDescription { max-width: 26ch; color: var(--text-muted, #586678); font-size: 0.92rem; line-height: 1.45; }
 .destinationArrow { position: absolute; top: 1.1rem; right: 1.2rem; color: var(--color-primary, #2364d2); font-size: 1.2rem; }
 
+/* Follow EPE LAWA: a navy band that blends with the footer palette. */
+.follow {
+  display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: center;
+  margin: 0 0 clamp(2.5rem, 6vw, 4.5rem); padding: clamp(1.75rem, 4vw, 3rem);
+  border-radius: 1.5rem; color: #fff;
+  background: radial-gradient(120% 140% at 0% 0%, #2a4a8f 0%, var(--palette-navy, #17264a) 55%, #101b36 100%);
+}
+.followLead h2 { margin: 0 0 0.5rem; color: #fff; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.03em; }
+.followLead p { margin: 0; color: rgba(241, 244, 250, 0.82); line-height: 1.55; }
+.followGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+.followCard {
+  position: relative; display: flex; gap: 0.9rem; align-items: flex-start; padding: 1.1rem 1.2rem; border-radius: 1.1rem;
+  color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 220ms ease-out, background 220ms ease-out, border-color 220ms ease-out;
+}
+.followCard:hover { transform: translateY(-3px); background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); }
+.followCard:focus-visible { outline: 3px solid #a9c4ff; outline-offset: 3px; }
+.followIcon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: #fff; }
+.followCard.facebook .followIcon { background: var(--facebook); }
+.followCard.youtube .followIcon { background: var(--youtube); }
+.followText { display: grid; gap: 0.15rem; padding-right: 1.25rem; }
+.followName { font-weight: 750; font-size: 1.05rem; }
+.followHandle { color: rgba(241, 244, 250, 0.75); font-size: 0.88rem; }
+.followBlurb { margin-top: 0.35rem; color: rgba(241, 244, 250, 0.88); font-size: 0.9rem; line-height: 1.45; }
+.followArrow { position: absolute; top: 0.95rem; right: 1rem; color: rgba(241, 244, 250, 0.8); }
+
+@media (max-width: 900px) {
+  .follow { grid-template-columns: 1fr; }
+}
 @media (max-width: 760px) {
   .mission { grid-template-columns: 1fr; gap: 1.5rem; }
   .missionLead h2 { max-width: 16ch; }
+  .values { grid-template-columns: 1fr; gap: 1.25rem; }
+  .value, .value:first-child { padding: 0 0 0 1rem; border-left: 2px solid var(--about-line); }
   .destinationGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 480px) { .destinationGrid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .destinationGrid { grid-template-columns: 1fr; }
+  .followGrid { grid-template-columns: 1fr; }
+  .follow { border-radius: 1.1rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .destinationCard { transition: none; }
-  .destinationCard:hover, .destinationCard:focus-visible { transform: none; }
+  .destinationCard, .followCard, .socialPill { transition: none; }
+  .destinationCard:hover, .destinationCard:focus-visible, .followCard:hover, .socialPill:hover { transform: none; }
 }

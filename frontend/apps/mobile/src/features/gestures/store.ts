@@ -5,10 +5,13 @@
  * - `subTabs`: swipe between tabs and chips inside a section.
  * - `haptics`: a light tick when a swipe snaps to a new page.
  *
- * Saved per device (members and staff alike). Swiping between sections and
- * tabs is OFF by default (taps only); members can turn it on in Settings.
- * The v1 file (when swipes were on by default) is not trusted for the swipe
- * switches: only the haptics choice carries over to v2.
+ * Saved per device (members and staff alike). Swiping between sections is ON
+ * by default; swiping between tabs inside a section is off (taps only). Both
+ * can be changed in Me → Navigation and gestures. A choice the member made
+ * themselves (saved in the v3 file) is always kept.
+ * Older files: v2 (when section swipes were off by default) carries over the
+ * tabs and haptics choices, so every phone gets section swipes back once;
+ * v1 carries over only haptics.
  *
  * Locks: anything that owns horizontal gestures (map, carousels, full-screen
  * viewers, Live, video, seek bars, row swipe actions, an active journey) takes a
@@ -19,11 +22,11 @@ import { create } from "zustand";
 import { readJson, writeJson } from "../../lib/storage";
 import { haptic } from "../../lib/haptics";
 
-const FILE = "gesture-prefs.v2";
-const LEGACY_FILE = "gesture-prefs.v1";
+const FILE = "gesture-prefs.v3";
+const LEGACY_FILES = ["gesture-prefs.v2", "gesture-prefs.v1"] as const;
 
 export type GesturePrefs = { sections: boolean; subTabs: boolean; haptics: boolean };
-export const GESTURE_DEFAULTS: GesturePrefs = { sections: false, subTabs: false, haptics: true };
+export const GESTURE_DEFAULTS: GesturePrefs = { sections: true, subTabs: false, haptics: true };
 
 type Navigator = (direction: -1 | 1) => boolean;
 
@@ -48,8 +51,13 @@ export const useGestures = create<GestureStore>((set, get) => ({
     if (get().loaded) return;
     let saved = await readJson<Partial<GesturePrefs> | null>(FILE, null);
     if (!saved) {
-      const legacy = await readJson<Partial<GesturePrefs>>(LEGACY_FILE, {});
-      saved = typeof legacy.haptics === "boolean" ? { haptics: legacy.haptics } : {};
+      const v2 = await readJson<Partial<GesturePrefs> | null>(LEGACY_FILES[0], null);
+      const v1 = v2 ? null : await readJson<Partial<GesturePrefs>>(LEGACY_FILES[1], {});
+      const legacy = v2 ?? v1 ?? {};
+      saved = {
+        ...(typeof legacy.haptics === "boolean" ? { haptics: legacy.haptics } : {}),
+        ...(v2 && typeof v2.subTabs === "boolean" ? { subTabs: v2.subTabs } : {}),
+      };
     }
     set({
       loaded: true,
