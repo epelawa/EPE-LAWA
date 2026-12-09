@@ -49,7 +49,7 @@ export default function RichTextEditor({ name, defaultValue = "", rows = 12, max
     const end = endIndex === -1 ? area.value.length : endIndex;
     let counter = 1;
     const nextChunk = area.value.slice(start, end).split("\n").map((line, index) => {
-      const stripped = line.replace(/^([-•]\s+|\d{1,2}[.)]\s+|>\s?)/, "");
+      const stripped = line.replace(/^(#{2,3}\s+|[-•]\s+|\d{1,2}[.)]\s+|>\s?)/, "");
       return stripped.trim() || index === 0 ? prefixFor(stripped, counter++) : line;
     }).join("\n");
     const next = `${area.value.slice(0, start)}${nextChunk}${area.value.slice(end)}`;
@@ -65,8 +65,8 @@ export default function RichTextEditor({ name, defaultValue = "", rows = 12, max
     const start = area.selectionStart;
     const end = area.selectionEnd;
     const label = area.value.slice(start, end).trim() || "link text";
-    const url = window.prompt("Full HTTPS address to link to, for example https://example.com");
-    if (!url || !/^https:\/\//.test(url)) return;
+    const url = window.prompt("Link address: a full https:// address, or a page on this site such as /privacy");
+    if (!url || !(/^https:\/\//.test(url) || /^\/(?!\/)\S*$/.test(url))) return;
     const token = `[${label}](${url})`;
     const next = `${area.value.slice(0, start)}${token}${area.value.slice(end)}`;
     area.value = next;
@@ -83,6 +83,8 @@ export default function RichTextEditor({ name, defaultValue = "", rows = 12, max
       <div className={styles.toolbar} role="toolbar" aria-label="Text formatting">
         <button type="button" className={styles.tool} onClick={() => replaceSelection("**", "**")} title="Bold (wraps the selected text in **)"><span aria-hidden="true">B</span><span className="sr-only">Bold</span></button>
         <button type="button" className={styles.tool} onClick={() => replaceSelection("*", "*")} title="Italic (wraps the selected text in *)"><span aria-hidden="true"><em>I</em></span><span className="sr-only">Italic</span></button>
+        <button type="button" className={styles.tool} onClick={() => prefixLines(() => "## ")} title="Section heading (## at the start of the line)"><span aria-hidden="true">H</span><span className="sr-only">Section heading</span></button>
+        <button type="button" className={styles.tool} onClick={() => prefixLines(() => "### ")} title="Sub-heading (### at the start of the line)"><span aria-hidden="true">h</span><span className="sr-only">Sub-heading</span></button>
         <button type="button" className={styles.tool} onClick={() => prefixLines(() => "- ")} title="Bullet list"><span aria-hidden="true">&#8226;&#8867;</span><span className="sr-only">Bullet list</span></button>
         <button type="button" className={styles.tool} onClick={() => prefixLines((_line, index) => `${index}. `)} title="Numbered list"><span aria-hidden="true">1.&#8867;</span><span className="sr-only">Numbered list</span></button>
         <button type="button" className={styles.tool} onClick={insertLink} title="Add a link to the selected text"><span aria-hidden="true">&#128279;</span><span className="sr-only">Add link</span></button>

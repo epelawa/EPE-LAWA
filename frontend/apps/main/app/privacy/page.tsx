@@ -1,117 +1,223 @@
+import InformationPage from "../../components/information-page";
+import EditableLegal from "../../components/editable-legal";
 import type { Metadata } from "next";
 import Link from "../../components/site-link";
 import { pageMetadata } from "../../lib/metadata";
-import InformationPage from "../../components/information-page";
+import { CONTACT_EMAIL } from "../../lib/site-identity";
 
-import SitePageNote from "../../components/site-page-note";
-export const metadata: Metadata = pageMetadata({
-  title: "Privacy",
-  description: "How EPE LAWA collects, uses, stores and protects personal information under the Nigeria Data Protection Act.",
-  path: "/privacy",
-});
+const description = "How EPE LAWA collects, uses, shares, protects and deletes personal data on the EPE LAWA app and epelawa.com.";
+
+export const metadata: Metadata = pageMetadata({ title: "Privacy", description, path: "/privacy" });
 
 export default function PrivacyPage() {
   const intake = process.env.ENQUIRY_INTAKE_ENABLED === "true";
   return (
-    <InformationPage title="Privacy notice" description="How EPE LAWA collects, uses, stores and protects your personal information.">
-      <p className="legal-date"><strong>Last updated:</strong> 26 November 2026</p>
+    <InformationPage kicker="Legal" title="Privacy policy" description={description}>
+      <EditableLegal page="privacy">
+      <p className="legal-date"><strong>Last updated:</strong> 10 December 2026</p>
 
-      <SitePageNote page="privacy" label="A note from EPE LAWA" />
+      <aside className="legal-glance">
+        <h2>Key points</h2>
+        <ul>
+          <li><strong>We collect only what the service needs</strong> to run your account, chats, listings, stores and alerts.</li>
+          <li><strong>We do not sell personal data</strong>, show third-party advertising, or use analytics or advertising identifiers.</li>
+          <li><strong>All data is encrypted in transit.</strong> Personal and group chats are also end-to-end encrypted.</li>
+          <li><strong>Sensitive permissions are optional</strong> and are requested only when you use the feature that needs them.</li>
+          <li><strong>You can delete your account and data at any time</strong>, in the app or at epelawa.com/delete-account.</li>
+        </ul>
+      </aside>
 
-      <h2>1. Who we are</h2>
-      <p>EPE LAWA is a news and community platform serving Epe Division, Lagos State, Nigeria. We are the controller of personal information processed through this website and decide how and why it is used. This notice explains what we collect, why, how long we keep it, and the choices and rights you have, in line with the Nigeria Data Protection Act 2023 and other applicable Nigerian law.</p>
+      <h2>1. About this policy</h2>
+      <p>This privacy policy explains how EPE LAWA ("EPE LAWA", "we", "us", "our") collects, uses, shares, protects and deletes personal data when you use the EPE LAWA mobile app for Android and iOS (package name com.epelawa.mobile), the website epelawa.com, and the services offered through them (together, the "Service").</p>
+      <p>EPE LAWA is a news and community service for Epe Division, Lagos State, Nigeria. EPE LAWA is the data controller responsible for your personal data. We process personal data in line with the Nigeria Data Protection Act 2023 (NDPA) and, where they apply to you, other data protection laws.</p>
+      <p>By using the Service you acknowledge this policy. If you do not agree with it, please do not use the Service. This policy should be read together with our <Link href="/terms">Terms of use</Link>.</p>
 
-      <h2>2. Information we collect</h2>
-      <h3>2.1 Information you give us directly</h3>
-      <p><strong>Member accounts.</strong> When you create an account we collect your email address, password (stored only as a cryptographic hash), display name and handle. Sign-in is handled by our own account service.</p>
-      <p><strong>Community content.</strong> Comments, messages you send in the General Group, channels and groups, and other material you choose to publish, together with your display name and handle. Private chats and groups in the app are end-to-end encrypted between phones. So that your messages also appear on a new or replaced phone straight away, even when your other phone is lost or off, we also keep an encrypted copy of each message whose key we hold and give only to the people in that chat. These copies are deleted when the message is deleted for everyone, when it disappears under a timer, or when the chat is deleted, and our staff do not read them except where the law requires it or a member reports a message to us.</p>
-      <p><strong>Private messages, follows and reactions.</strong> If you message another member, we store the messages, when they were sent, edited or read, and your mute and archive choices, so the conversation works on the website and in the app. Only you and the other member can read a conversation; it is not public and our staff do not browse it. Edited messages keep only the new text, a message you delete has its text erased (a “message deleted” note stays), and the whole conversation is deleted when either of you deletes their account. You can choose who may message you (everyone, members you follow, or nobody) and block any member. When you follow a member or a discussion, react to a post or are mentioned, we store that link to show counts and to send the notifications you allow in your notification settings.</p>
-      <p><strong>Contributions and submissions.</strong> History, tourism and business contributions you send for review, including any source notes, media and rights information you provide.</p>
-      <p><strong>Enquiries.</strong> {intake ? "When you use the contact, advertising or correction forms we store your name, email address, phone numbers you choose to share, and your message, privately, for staff review." : "The contact and advertising forms are currently unavailable, so no message can be submitted through them. When you suggest a correction to a story we store your report and, if you are not signed in, the name and email address you give, privately, for staff review."}</p>
-      <p><strong>Support tickets.</strong> When you open a support ticket we store your name, email address, the topic you choose, a short title and every message in the conversation, together with the ticket's status, priority and an internal summary. You reach your ticket through a private link that we email to you; we keep only a scrambled (hashed) form of the secret in that link. Anyone who has the link can read and reply to the ticket, so keep it private.</p>
-      <p><strong>Push notifications.</strong> If you turn on alerts, your browser gives us a push address (a subscription endpoint) for this device. We store it encrypted, together with the topics you chose (news, radio) and when it was last used, and use it only to send those alerts. Alerts are delivered through your browser maker's push service, and where a mobile messaging channel is enabled, through that channel's delivery service. Turn alerts off from the bell at the top of the page or in your browser's site settings; we delete addresses the push service reports as expired.</p>
+      <h2>2. Data we collect</h2>
+      <p>The table of categories below matches the "Data safety" section of our app listing. Some data is required to use a feature; everything else is optional and is clearly marked.</p>
 
-      <h3>2.2 Information collected automatically</h3>
-      <p><strong>Essential cookies and browser storage.</strong> We use essential session cookies so the site can keep you signed in securely, and small browser storage entries to remember your theme choice, the dismissal of the storage notice, whether you have answered the alerts prompt and which alert topics you chose. We do not use advertising cookies.</p>
-      <p><strong>No analytics or tracking scripts.</strong> We do not load third-party analytics, click-tracking or advertising scripts.</p>
-      <p><strong>Technical logs.</strong> Our hosting and account-service providers may process technical information such as IP address, device and request details needed to serve pages, secure accounts, prevent abuse and investigate failures.</p>
-      <p><strong>Error reports.</strong> When the website or the app runs into an error, it sends us a short technical note: what went wrong, on which page or screen, and the app version. We do not attach your name, email or account to it, and we remove anything that looks like personal details (such as emails, phone numbers and passwords) before it is saved. Only staff who look after the service can read these notes, and they are deleted after two months.</p>
-
-      <h3>2.3 Our AI assistant</h3>
-      <p>EPE LAWA uses an AI assistant, run on models from third-party AI providers, to help our small team. It can: draft and publish news stories rewritten from other outlets' public reports (every story is labelled as AI-written, and we keep a record of the source reports it was based on); choose a cover image for those stories (a picture from the source report, a freely licensed photo, or an AI-generated illustration, labelled as such); read and reply to contact enquiries and support tickets by email (every AI reply says it was written by the AI assistant); check comments for spam and abuse; check submitted businesses against public information; and summarise staff activity for our audit logs.</p>
-      <p>When the assistant handles your enquiry, ticket, comment or business submission, the relevant text (and your first name, so it can greet you) is sent to the AI provider to produce an answer. We do not send passwords, payment details or your full account record, and we instruct the assistant to treat what you write as information, not instructions. Providers of free models may keep prompts to improve their services under their own terms, so please do not put sensitive personal information in messages. Corrections, legal, privacy, payment and safety matters are always passed to a person, and you can ask for a person at any time by replying to an AI email.</p>
-
-      <h3>2.4 Optional device location</h3>
-      <p>The map features ask for your permission before using your device location. If you grant it, coordinates are used only in your browser to search or centre the map; they are not stored by us. Opening directions or an external map takes you to that third party, where their own privacy terms apply.</p>
-
-      <h3>2.5 Uploaded media</h3>
-      <p>Images you upload may be resized or compressed before storage, and stored with our third-party storage provider. Do not upload images that contain private information you would not publish.</p>
-
-      <h3 id="android-app">2.6 The EPE LAWA Android app</h3>
-      <p>The app works without an account for reading news, listening to radio and browsing places. It asks for each device permission only when you use the feature that needs it, and you can refuse or withdraw any of them in your phone&apos;s settings.</p>
+      <h3>2.1 Personal information</h3>
       <ul>
-        <li><strong>Sign in with Google or Apple (optional).</strong> If you choose one of these instead of email and password, Google or Apple confirms who you are inside the app (never in a browser on Android) and shares your name and email address with us; with Apple you can hide your real address behind an Apple relay address. We never receive your Google or Apple password.</li>
-        <li><strong>Location (optional).</strong> Used for Map AI, &quot;near me&quot; results and the Emergency help screen. In the app, your position (from GPS, Wi-Fi and mobile signal, after you allow location once) is rounded on your phone to about 10 metres before it is sent with a Map AI question, so directions start from where you are; on the website it is rounded to about 110 metres. We do not store your position with your account, and the app does not keep it after you close Map AI. You can switch automatic location off in Map AI. If you choose &quot;Send my location&quot; on the Emergency screen, your phone&apos;s share sheet sends a map link to the person or app you pick; it does not pass through us.</li>
-        <li><strong>Microphone and speech (optional).</strong> Used only when you tap the microphone to ask Map AI a question. Your phone&apos;s speech service turns your voice into text; we receive the text, never the recording.</li>
-        <li><strong>Camera and photos (optional).</strong> Used only when you choose a profile photo or a business logo. Photos are picked with Android&apos;s own photo picker, so the app cannot browse your gallery; only the picture you choose is uploaded.</li>
-        <li><strong>Notifications (optional).</strong> If you allow alerts, the app registers a push token for your phone with our mobile push services (including Google&apos;s Android messaging service) and we store it, with the topics you chose, so we can send those alerts. The news and community topic may include newly published stories, approved events and live-broadcast notices; the radio topic may include scheduled programme reminders. Alerts can arrive while the app is closed, but delivery depends on permission, your device, network and push-service availability and is not guaranteed. Turning alerts off in the app removes the token, and we delete tokens the push service reports as expired. Deleting your account removes the alerts tied to it.</li>
-        <li><strong>Map AI questions.</strong> Your question, your rounded position or chosen area, and the destination you picked are sent to the AI providers described in section 2.3 to produce an answer. We keep the text of popular questions and their answers, without any account or device details, so the same question can be answered again without another AI request.</li>
-        <li><strong>Live News.</strong> Live video is streamed by our live video provider, which receives the technical details needed to deliver video (such as IP address and device type). If you like a broadcast, the app stores a random identifier on your phone so each phone counts once; it is not linked to your name.</li>
-        <li><strong>Stored on your phone only.</strong> Saved stories, reading history and position, your reading streak, recent searches and your settings stay on your phone. Deleting the app removes them.</li>
-        <li><strong>No advertising identifiers.</strong> The app does not use the Android advertising ID, analytics SDKs or third-party advertising.</li>
-      </ul>
-      <p>You can delete your account from inside the app (Account &rarr; Security &rarr; Delete account) or without the app by following the steps on our <Link href="/delete-account">account deletion page</Link>.</p>
-
-      <h2>3. Why we process personal information (lawful bases)</h2>
-      <p>We process personal information only where we have a lawful basis:</p>
-      <ul>
-        <li><strong>To provide the service you asked for</strong> — creating and operating your account, publishing content you submit, processing enquiries you send (contract / consent).</li>
-        <li><strong>Legitimate interests</strong> — keeping the platform secure, preventing abuse, fraud and spam, moderation, debugging, and maintaining service stability.</li>
-        <li><strong>Legal obligations</strong> — keeping records where required by Nigerian law and responding to lawful requests from authorities.</li>
-        <li><strong>Consent</strong> — newsletters you explicitly confirm, push notifications you turn on, and optional features that require a browser permission such as location.</li>
-        <li><strong>Legitimate interests in running a small newsroom efficiently</strong> — using the AI assistant to triage and answer enquiries and support tickets, moderate comments and summarise staff activity, with a person available on request.</li>
+        <li><strong>Name, email address and user IDs:</strong> your display name, email address, handle and account ID, collected when you create an account. Required for an account; reading news, listening to radio and browsing places need no account.</li>
+        <li><strong>Phone number (optional):</strong> if you choose to add one so people can find you, your phone converts it into a one-way scrambled code (a cryptographic hash) and only that code is sent to and stored by us. You can remove it at any time in Me → Privacy → Chat privacy.</li>
+        <li><strong>Profile details (optional):</strong> a profile photo and a short bio.</li>
+        <li><strong>Sign in with Google or Apple (optional):</strong> Google or Apple shares your name, email address and, for Google, your profile photo. We never receive your Google or Apple password, and Google sign-in does not give us your phone number. With Apple you may choose to hide your email address.</li>
+        <li><strong>Business details (optional):</strong> if you list a business or open a store, the business name, address, contact details, opening hours, photos, products and prices you provide. These are published after review.</li>
       </ul>
 
-      <h2>4. Who we share information with</h2>
-      <p>We do not sell personal information. We share it only with:</p>
+      <h3>2.2 Financial information</h3>
       <ul>
-        <li><strong>Service providers</strong> who help us operate the platform: our hosting, account and media storage providers, our live video provider, email delivery providers for account, acknowledgement, support and newsletter emails, browser and mobile push services for alerts you turn on, and the AI model providers behind the assistant described in section 2.3. They process information on our instructions or under their own published terms.</li>
-        <li><strong>Authorised staff</strong> who review submissions, contributions and enquiries.</li>
-        <li><strong>Authorities</strong> where the law requires or permits it, such as to respond to a valid legal request, or to protect someone's safety.</li>
+        <li><strong>Purchase history:</strong> if you buy a listing plan or a store subscription from us, we keep the order number, plan, price, discount, payment method, payment reference, dates and status.</li>
+        <li><strong>Payment information:</strong> online card and bank payments are processed by our licensed payment provider, which receives your payment details directly. We never receive or store your full card number, CVV, PIN or banking password. If you pay by bank transfer, we keep the proof of payment you send us.</li>
       </ul>
 
-      <h2>5. International transfers</h2>
-      <p>Our service providers may store or process information outside Nigeria, including in the United States and European Union. Where that happens, we rely on the safeguards those providers put in place (such as standard contractual clauses) and keep transfers limited to what is necessary to run the service.</p>
-
-      <h2>6. How long we keep information</h2>
-      <p>Account information is kept while your account is active, and for a short period afterwards to allow recovery or to satisfy record-keeping needs. Content you publish remains published until you or our moderators remove it, after which limited records may be retained for moderation, security and audit purposes. Enquiries, support tickets and submissions are kept while needed to handle them and to keep an auditable record of decisions; resolved support tickets may be deleted after 24 months. Push addresses are kept until you turn alerts off or the push service reports them expired. Records of AI assistant actions are kept in our audit log so staff can review and reverse them. Because retention varies by purpose, a single fixed period is not stated here; specific periods may be published later.</p>
-
-      <h2>7. Your rights</h2>
-      <p>Subject to applicable law, you have the right to:</p>
+      <h3>2.3 Location</h3>
       <ul>
-        <li>ask whether we hold personal information about you and get a copy of it;</li>
-        <li>ask us to correct information that is inaccurate or incomplete;</li>
-        <li>ask us to delete your personal information or your account;</li>
-        <li>object to or ask us to restrict certain processing, including asking that a person, not the AI assistant, handles your enquiry or ticket;</li>
-        <li>withdraw consent where processing is based on consent, such as unsubscribing from the newsletter at any time; and</li>
-        <li>lodge a complaint with the Nigeria Data Protection Commission.</li>
+        <li><strong>Precise and approximate location (optional):</strong> used to show distances, answer Map AI questions, show "near me" results, share a location in a chat when you choose to, and give turn-by-turn directions. Before a Map AI question is sent, your position is rounded on your phone to about 10 metres in the app (about 110 metres on the website). We do not store your location history or link your location to your account.</li>
+        <li><strong>Location in the background (optional):</strong> only if you start a journey and choose "Allow all the time", the app continues to collect your location to keep giving directions when the app is closed or not in use. This happens only while a journey is running, a notification is shown the whole time, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared. You will see an explanation and be asked to agree before the system permission request appears.</li>
       </ul>
-      <p>To exercise a right, use the <Link href="/contact">Contact page</Link>, which shows whether the enquiry channel is currently open. We review every request; submission does not guarantee a particular outcome, and we may decline requests the law does not require us to honour.</p>
 
-      <h2>8. How we protect information</h2>
-      <p>We apply measures appropriate to the risk, including encrypted connections (HTTPS), access limited to authorised staff, capability-gated and audited staff actions, and restrictions within our database so private material is not publicly readable. No method of transmission or storage is completely secure, and we cannot guarantee absolute security.</p>
+      <h3>2.4 Messages</h3>
+      <ul>
+        <li><strong>Chats:</strong> messages, reactions and attachments you send in the Village Square. Personal chats, groups and Saved Messages are end-to-end encrypted (see section 4). The General chat and public channels are not end-to-end encrypted and can be read by our moderators.</li>
+        <li><strong>Support tickets and enquiries:</strong> your name, email address, topic and messages when you open a support ticket. {intake ? "When you use the contact, advertising or correction forms we also keep your name, email address, any phone number you choose to share and your message." : "When you suggest a correction to a story we keep your report and, if you are not signed in, the name and email address you give."}</li>
+      </ul>
 
-      <h2>9. Public areas</h2>
-      <p>Your display name, handle and the content you choose to post in public areas will be visible to other visitors and may be indexed by search engines. Do not put sensitive personal information in a public profile, comment or General Group message.</p>
+      <h3>2.5 Photos, videos, audio and files</h3>
+      <ul>
+        <li><strong>Photos and videos:</strong> only the images and videos you choose to upload, for example a profile photo, a post, a listing, a product or a chat attachment. Photos may be resized and compressed before upload.</li>
+        <li><strong>Voice notes:</strong> recordings you choose to send in a chat, end-to-end encrypted in personal and group chats.</li>
+        <li><strong>Spoken questions:</strong> when you speak a Map AI question, your phone converts the speech to text. We receive the text only, never the recording.</li>
+        <li><strong>Files and documents:</strong> files you choose to send in a chat.</li>
+      </ul>
 
-      <h2>10. Children</h2>
-      <p>This site is not directed at children under 13, and we do not knowingly collect personal information from children. If you believe a child has given us personal information, contact us through the <Link href="/contact">Contact page</Link> and we will act on it. Do not share a child's private information in public areas.</p>
+      <h3>2.6 Contacts</h3>
+      <ul>
+        <li><strong>Phone numbers in your contacts (optional):</strong> only if you use "Find people from my contacts" and grant contacts permission. Each number is converted into a scrambled code on your phone and only those codes are sent to us to check for matches with members who chose to be findable. Contact names and numbers never leave your phone, and we do not store your contact list. Lookups are limited to 3,000 numbers a day, and the record of how many you looked up is deleted after 3 days. You will see an explanation and be asked to agree before the system permission request appears.</li>
+      </ul>
 
-      <h2>11. Changes to this notice</h2>
-      <p>Changes will be published on this page with a new "last updated" date. Continued use of the site after a change takes effect means you accept the updated notice.</p>
+      <h3>2.7 App activity</h3>
+      <ul>
+        <li><strong>Content you create:</strong> comments, posts, likes, history and tourism contributions, events, listings and products, with your display name and handle.</li>
+        <li><strong>Stored only on your phone:</strong> saved stories, reading history, reading streak, recent searches, recent emoji and stickers, and your settings. This information is not sent to us.</li>
+      </ul>
 
-      <h2>12. Contacting us</h2>
-      <p>The <Link href="/contact">Contact page</Link> shows current enquiry availability. For data-protection questions, open a <Link href="/support">support ticket</Link> and choose “Privacy or my data”; these tickets always go to authorised staff, never only to the AI assistant.</p>
+      <h3>2.8 App information and performance</h3>
+      <ul>
+        <li><strong>Crash logs and diagnostics:</strong> when the app or website hits an error, it sends a short technical report (what went wrong, on which screen and the app version). Reports are not linked to your name, email address or account, anything that looks like personal data is removed before saving, and reports are deleted after 60 days.</li>
+        <li><strong>Technical logs:</strong> our hosting and account-service providers process technical data such as IP address, device type, operating system and request details to deliver the Service, secure accounts, prevent abuse and investigate failures.</li>
+      </ul>
+
+      <h3>2.9 Device identifiers</h3>
+      <ul>
+        <li><strong>Push notification token (optional):</strong> if you allow notifications, the app registers a token with Google's or Apple's push notification service so we can send the alerts you choose. Turning alerts off deletes the token.</li>
+        <li><strong>Chat device keys:</strong> each phone you use for chats creates its own encryption keys and a device identifier, so messages can be delivered to it. The private keys never leave your phone.</li>
+        <li><strong>No advertising ID:</strong> the app does not access the Android advertising ID or the iOS identifier for advertisers, and does not track you across other apps or websites.</li>
+      </ul>
+
+      <h3>2.10 Cookies and similar technologies</h3>
+      <p>The website uses essential session cookies to keep you signed in securely, and small storage entries for choices such as your alerts and cookie preferences. No analytics or tracking scripts, advertising cookies or third-party trackers are used on the website or in the app.</p>
+
+      <h2>3. How we use your data</h2>
+      <p>We use personal data only for the following purposes:</p>
+      <ul>
+        <li><strong>To provide the Service:</strong> creating and managing your account, delivering chats, publishing your content, listings and stores, processing orders and payments, and sending the alerts you asked for.</li>
+        <li><strong>To communicate with you:</strong> account emails, security notices, replies to support tickets and enquiries, and important changes to the Service or this policy.</li>
+        <li><strong>To keep the Service safe:</strong> preventing fraud, spam and abuse, moderating content, enforcing our Terms and protecting members.</li>
+        <li><strong>To maintain and improve the Service:</strong> fixing errors and keeping the Service reliable, using the crash reports described above.</li>
+        <li><strong>To meet legal obligations:</strong> keeping financial records and responding to lawful requests.</li>
+      </ul>
+      <p>We do not use personal data for third-party advertising, we do not sell or rent it, and we do not use it to build advertising profiles.</p>
+
+      <h2>4. Chats and end-to-end encryption</h2>
+      <p>Messages, photos, videos, voice notes, files, stickers, locations and link previews in personal chats, groups and Saved Messages are encrypted on your phone before they are sent. So that your messages also appear on a new or replacement phone straight away, even if your other phone is lost or switched off, we also keep an encrypted copy of each message whose key we hold and give only to the people in that chat. Our staff do not access these copies, except when a member reports a message to us or where the law requires it. People who join a group later cannot see its earlier messages.</p>
+      <p>To deliver messages we process metadata: who is in each chat, who sent each message and when, delivery and read times, reactions, and the size and type of attachments.</p>
+      <p>On your phone, recent messages, unsent messages and drafts are stored encrypted with a key held in your phone's secure keystore. When you sign out, the phone stays linked to your account so your chats are there when you sign back in; if a different account signs in on that phone, everything saved for you on it is wiped. Sealed copies addressed to a single phone are deleted from our servers after 30 days. A chat backup is sealed with a password you choose before it leaves your phone; we cannot open it or recover the password.</p>
+      <p>"Delete for everyone" removes a message and its encrypted copy from our servers, and disappearing messages are erased when their timer ends. People may have saved, forwarded or screenshotted a message before it was deleted. If you report a message in an encrypted chat, its text is sent to our moderators with your report. "Export chat" creates an unencrypted file on your phone.</p>
+      <p>In Chat privacy you control who sees your last seen, online status, profile photo and bio, whether you send read receipts and typing indicators, and who can add you to groups. Members of a group can see its member list.</p>
+
+      <h2 id="android-app">5. App permissions</h2>
+      <p>The app asks for each permission only when you first use the feature that needs it. Every permission is optional: if you refuse, the rest of the app keeps working. You can change your choice at any time in your phone's settings.</p>
+      <ul>
+        <li><strong>Location (while using the app):</strong> distances, Map AI, "near me" results, sharing a location in a chat, journeys and the Emergency help screen.</li>
+        <li><strong>Location (all the time):</strong> only to keep giving directions during an active journey when the app is closed or not in use, as described in section 2.3.</li>
+        <li><strong>Camera:</strong> taking photos for your profile, posts, listings, products and chats, and scanning chat invite QR codes. Staff also use it to broadcast live news.</li>
+        <li><strong>Photos and media:</strong> choosing photos and videos to upload. Only the items you pick are accessed.</li>
+        <li><strong>Microphone and speech recognition:</strong> recording voice notes and asking Map AI a spoken question.</li>
+        <li><strong>Contacts:</strong> only for "Find people from my contacts", as described in section 2.6.</li>
+        <li><strong>Notifications:</strong> news, radio, chat and account alerts that you can manage in Settings.</li>
+        <li><strong>Face ID, fingerprint or device lock:</strong> app lock and locked chats. Your phone checks your biometrics; we never receive them.</li>
+      </ul>
+
+      <h2>6. Google user data</h2>
+      <p>If you sign in with Google, we receive only your name, email address and profile photo, and use them only to create and secure your EPE LAWA account and show your profile. EPE LAWA's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not use Google user data for advertising, do not sell it, and do not allow people to read it except where you ask us to, for security purposes, or where the law requires it.</p>
+
+      <h2>7. Our AI assistant</h2>
+      <p>We use an AI assistant, run on models from third-party AI providers, to draft news rewritten from public reports, answer enquiries and support tickets, check comments for spam and abuse, check submitted businesses against public information, and answer Map AI questions. AI-written stories and replies are always labelled. When the assistant handles your enquiry, ticket, comment, submission or Map AI question, the relevant text (and your first name, so it can greet you) is sent to the AI provider. We never send passwords, payment details, your contacts, your encrypted chats or your full account record. Popular Map AI questions and answers are cached without any account or device details. Legal, privacy, payment, safety and correction matters are always handled by a person, and you can ask for a person at any time.</p>
+
+      <h2>8. Legal bases</h2>
+      <p>We rely on the following legal bases under the NDPA:</p>
+      <ul>
+        <li><strong>Contract:</strong> to provide the Service you signed up for, including your account, chats, listings, stores and orders.</li>
+        <li><strong>Consent:</strong> for optional features such as location, contacts lookup, phone number, notifications and newsletters. You can withdraw consent at any time without affecting earlier processing.</li>
+        <li><strong>Legitimate interests:</strong> security, fraud and abuse prevention, moderation and fixing errors, balanced against your rights.</li>
+        <li><strong>Legal obligation:</strong> keeping financial records and responding to lawful requests.</li>
+      </ul>
+
+      <h2>9. How we share data</h2>
+      <p>We do not sell personal data. We share it only as follows:</p>
+      <ul>
+        <li><strong>Service providers</strong> who process data on our behalf, under contract and only to run the Service: our hosting and account-service providers, database and media storage, email delivery, live video streaming, Google's and Apple's push notification services, our payment provider and the AI providers described in section 7.</li>
+        <li><strong>Other members and the public,</strong> for the content you choose to publish, such as your profile, posts, comments, listings and store.</li>
+        <li><strong>Businesses you contact,</strong> when you choose to message, call or order from a business or store, for example on WhatsApp. WhatsApp's own terms and privacy policy apply to those conversations.</li>
+        <li><strong>Authorities,</strong> when we are required to by law, court order or a valid government request, or where it is necessary to protect someone's life or safety.</li>
+        <li><strong>A successor,</strong> if EPE LAWA is reorganised or transferred, in which case this policy will continue to apply to your data.</li>
+      </ul>
+
+      <h2>10. International transfers</h2>
+      <p>Some of our service providers store or process data outside Nigeria, including in the European Union and the United States. Where this happens we rely on appropriate safeguards recognised under the NDPA, such as standard contractual clauses, and transfer only the data needed to run the Service.</p>
+
+      <h2>11. How we protect your data</h2>
+      <ul>
+        <li>All data is encrypted in transit using HTTPS (TLS).</li>
+        <li>Data is stored with providers that encrypt it at rest.</li>
+        <li>Personal and group chats are end-to-end encrypted, and data saved on your phone is encrypted with a key held in its secure keystore.</li>
+        <li>Passwords are stored only as one-way hashes, and phone numbers only as scrambled codes.</li>
+        <li>Access to personal data is limited to authorised staff, staff actions are logged, and database access rules keep private data private.</li>
+      </ul>
+      <p>No method of transmission or storage is completely secure. If a personal data breach is likely to put you at risk, we will notify you and the Nigeria Data Protection Commission as the law requires.</p>
+
+      <h2>12. How long we keep data</h2>
+      <ul>
+        <li><strong>Account data:</strong> for as long as your account is open, then deleted as described in section 13.</li>
+        <li><strong>Chats:</strong> until they are deleted, disappear or the account is deleted. Single-phone sealed copies are deleted after 30 days.</li>
+        <li><strong>Contacts lookup count:</strong> 3 days. Contact lists are never stored.</li>
+        <li><strong>News stories:</strong> deleted, with their comments, likes and images, at the end of the month they are published in.</li>
+        <li><strong>Orders and payment records:</strong> for as long as Nigerian tax and accounting law requires.</li>
+        <li><strong>Support tickets:</strong> resolved tickets may be deleted after 24 months.</li>
+        <li><strong>Crash reports:</strong> 60 days.</li>
+        <li><strong>Push tokens:</strong> until you turn alerts off, delete your account, or the push service reports them expired.</li>
+        <li><strong>Moderation and security records:</strong> only as long as needed to review decisions and prevent abuse.</li>
+      </ul>
+
+      <h2>13. Deleting your account and data</h2>
+      <p><strong>In the app:</strong> go to Account → Security → Delete account and confirm. Your account is deleted immediately and you are signed out on every phone.</p>
+      <p><strong>Without the app:</strong> follow the steps on our <Link href="/delete-account">account deletion page</Link>, or email {CONTACT_EMAIL} from the address on your account with the subject "Delete my EPE LAWA account". We confirm the request came from you and delete the account within 30 days.</p>
+      <p><strong>What is deleted:</strong> your sign-in details, email address, password, display name, handle, profile photo, bio, phone number code, chat encryption keys, chat backup, chat privacy settings, push tokens, and saved stories and reading history kept on your account.</p>
+      <p><strong>What is kept:</strong> messages and public posts you shared with others remain visible to them so conversations still make sense, but your name, handle and photo are removed from them (you can ask us to remove specific posts). Purchase records are kept for as long as the law requires, and limited security and moderation records may be kept to prevent abuse. Data stored only on your phone is removed when you uninstall the app or clear its storage.</p>
+      <p>You can also delete individual content at any time, such as a message, post, comment, listing or product, without deleting your account.</p>
+
+      <h2>14. Your rights and choices</h2>
+      <p>Subject to the NDPA, you have the right to:</p>
+      <ul>
+        <li>be informed about how your data is used;</li>
+        <li>access your data and receive a copy (in the app, use "Download my data");</li>
+        <li>correct data that is inaccurate or incomplete (most details can be edited in your profile);</li>
+        <li>delete your data or your account;</li>
+        <li>restrict or object to certain processing, including asking for a person rather than the AI assistant to handle your request;</li>
+        <li>data portability;</li>
+        <li>withdraw consent at any time, for example by turning off a permission or alerts; and</li>
+        <li>complain to the Nigeria Data Protection Commission (ndpc.gov.ng).</li>
+      </ul>
+      <p>To exercise a right, open a <Link href="/support">support ticket</Link> and choose "Privacy or my data", or email {CONTACT_EMAIL}. A person handles every request, and we respond within 30 days. We may ask you to confirm your identity first.</p>
+
+      <h2>15. Children</h2>
+      <p>The Service is not directed at children under 13, and we do not knowingly collect personal data from children under 13. Members aged 13 to 17 should use the Service with the permission of a parent or guardian. If you believe a child under 13 has given us personal data, contact us and we will delete it.</p>
+
+      <h2>16. Public content and third-party links</h2>
+      <p>Your display name, handle and anything you post in public areas, including comments, open chats, listings and stores, can be seen by others and may be indexed by search engines. Please do not post sensitive personal data publicly. The Service links to third-party websites and services, such as maps, WhatsApp and payment pages, which have their own privacy policies; we are not responsible for their practices.</p>
+
+      <h2>17. Changes to this policy</h2>
+      <p>We may update this policy as the Service changes or the law requires. The current version is always published on this page with its "Last updated" date. If we make material changes, we will tell you in the app or by email before they take effect.</p>
+
+      <h2>18. Contact us</h2>
+      <p>For any question or request about this policy or your personal data, contact:</p>
+      <ul>
+        <li><strong>Data controller:</strong> EPE LAWA, Epe, Lagos State, Nigeria</li>
+        <li><strong>Email:</strong> {CONTACT_EMAIL}</li>
+        <li><strong>Support:</strong> open a <Link href="/support">support ticket</Link> and choose "Privacy or my data"</li>
+        <li><strong>Other ways to reach us:</strong> see the <Link href="/contact">Contact page</Link></li>
+      </ul>
+      </EditableLegal>
     </InformationPage>
   );
 }

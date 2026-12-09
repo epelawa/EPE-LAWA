@@ -21,6 +21,7 @@ import * as TaskManager from "expo-task-manager";
 import * as Speech from "expo-speech";
 import * as Notifications from "expo-notifications";
 import { readJson, writeJson } from "../../lib/storage";
+import { confirmDialog } from "../../components/ui/dialog";
 import {
   ARRIVAL_METERS, OFF_ROUTE_METERS, awayLine, formatDistance, haversine, parseOsrm, progressOn, routeCacheKey, routerUrl, spokenNext, straightRoute, travelSeconds,
   type JourneyRoute, type LatLng, type RouteStep, type TravelMode,
@@ -147,6 +148,26 @@ async function startWatch(): Promise<void> {
   );
 }
 
+let backgroundDeclined = false;
+
+/** The prominent disclosure shown before asking for location "all the time". */
+export const BACKGROUND_LOCATION_DISCLOSURE =
+  "EPE LAWA collects your location to keep giving turn-by-turn directions for this journey even when the app is closed or not in use. " +
+  "It is used only while a journey is running, stops when you arrive or tap Stop, and is not stored with your account or shared. " +
+  "On the next screen, choose \"Allow all the time\" to turn this on.";
+
+async function backgroundDisclosure(): Promise<boolean> {
+  const ok = await confirmDialog({
+    title: "Keep guiding when the app is closed?",
+    message: BACKGROUND_LOCATION_DISCLOSURE,
+    confirmLabel: "Continue",
+    cancelLabel: "Not now",
+    icon: "navigate-outline",
+  });
+  if (!ok) backgroundDeclined = true;
+  return ok;
+}
+
 async function startBackground(destination: Destination): Promise<boolean> {
   try {
     const bg = await Location.getBackgroundPermissionsAsync();
@@ -231,11 +252,13 @@ export const useJourney = create<JourneyState>((set, get) => ({
     if (get().destination !== destination) return;
     lastRouteAt = Date.now();
     set({ route, offline, phase: "active" });
-    // Background guidance needs "Allow all the time"; ask once, carry on without it.
+    // Background guidance needs "Allow all the time". Google Play requires a prominent
+    // disclosure, accepted by the member, before the system request: shown each time we
+    // would ask, and a "Not now" is respected for the rest of the session.
     let background = false;
     try {
       const bg = await Location.getBackgroundPermissionsAsync();
-      if (!bg.granted && bg.canAskAgain) await Location.requestBackgroundPermissionsAsync();
+      if (!bg.granted && bg.canAskAgain && !backgroundDeclined && (await backgroundDisclosure())) await Location.requestBackgroundPermissionsAsync();
       background = await startBackground(destination);
     } catch {
       background = false;

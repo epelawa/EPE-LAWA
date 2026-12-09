@@ -13,7 +13,7 @@ import { AppText } from "../../src/components/ui/text";
 import { DETAIL_BAR_HEIGHT, DetailHeader, goBack } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
 import { openInApp, openSite } from "../../src/lib/browser";
-import { bundledLegal, fetchLegalNote, fetchLegalPage, isLegalPage, LEGAL_PAGES, LEGAL_STALE_MS } from "../../src/features/legal/queries";
+import { bundledLegal, fetchLegalEdit, fetchLegalPage, isLegalPage, LEGAL_PAGES, LEGAL_STALE_MS } from "../../src/features/legal/queries";
 import type { LegalBlock, LegalInline } from "../../src/features/legal/html";
 
 function openLink(href: string) {
@@ -94,8 +94,10 @@ export default function LegalPage() {
     initialDataUpdatedAt: 0,
     retry: 1,
   });
-  const note = useQuery({ queryKey: ["legal", "note", page], queryFn: () => fetchLegalNote(page!), enabled: Boolean(page), staleTime: LEGAL_STALE_MS, retry: 1 });
-  const updated = page ? bundledLegal(page).updated : null;
+  // A page edited in Admin replaces the built-in copy straight away (it is the page, not a note).
+  const edit = useQuery({ queryKey: ["legal", "edit", page], queryFn: () => fetchLegalEdit(page!), enabled: Boolean(page), staleTime: 30 * 60 * 1000, retry: 1 });
+  const blocks = edit.data?.blocks ?? query.data;
+  const updated = edit.data?.updated ?? (page ? bundledLegal(page).updated : null);
 
   if (!page) {
     return (
@@ -121,32 +123,15 @@ export default function LegalPage() {
             Last updated {updated}
           </AppText>
         ) : null}
-        {note.data ? (
-          <View style={[styles.card, styles.note]}>
-            <AppText variant="label" tone="accent">
-              A note from EPE LAWA
-            </AppText>
-            {note.data
-              .split(/\n\s*\n/)
-              .map((text) => text.trim())
-              .filter(Boolean)
-              .slice(0, 20)
-              .map((text, index) => (
-                <AppText key={index} variant="body" tone="soft">
-                  {text}
-                </AppText>
-              ))}
-          </View>
-        ) : null}
-        {query.isPending && !query.data ? (
+        {query.isPending && !blocks ? (
           <View style={styles.card}>
             {[0, 1, 2, 3, 4, 5].map((index) => (
               <Skeleton key={index} height={14} width={index % 3 === 2 ? "60%" : "100%"} />
             ))}
           </View>
-        ) : query.data ? (
+        ) : blocks ? (
           <View style={styles.card}>
-            {query.data.map((block, index) => (
+            {blocks.map((block, index) => (
               <Block key={index} block={block} />
             ))}
             <AppText variant="caption" tone="muted" style={styles.sourceNote}>
@@ -174,7 +159,6 @@ const styles = StyleSheet.create({
   link: { color: colors.royalSteel, textDecorationLine: "underline" },
   strong: { fontWeight: "700", color: colors.ink },
   sourceNote: { marginTop: spacing.sm },
-  note: { borderLeftWidth: 3, borderLeftColor: colors.royalSteel },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

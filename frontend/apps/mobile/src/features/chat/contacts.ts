@@ -22,6 +22,20 @@ export type ContactInvite = { name: string; number: string };
 
 const MAX_NUMBERS = 3000;
 
+/** The prominent disclosure shown before the system contacts permission request. */
+export const CONTACTS_DISCLOSURE =
+  "EPE LAWA reads the phone numbers in your contacts to show which of them are on EPE LAWA. " +
+  "Each number is turned into a scrambled code on your phone and only those codes are sent to EPE LAWA to look for matches. " +
+  "Names and numbers never leave your phone, and your contact list is not stored. You can turn contacts access off at any time in your phone's settings.";
+
+export async function contactsPermissionGranted(): Promise<boolean> {
+  try {
+    return (await Contacts.getPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
 export async function matchContacts(): Promise<{ granted: boolean; matches: ContactMatch[]; invites: ContactInvite[] }> {
   const permission = await Contacts.requestPermissionsAsync();
   if (!permission.granted) return { granted: false, matches: [], invites: [] };

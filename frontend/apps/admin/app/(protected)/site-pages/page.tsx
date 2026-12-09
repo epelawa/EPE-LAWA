@@ -11,10 +11,7 @@ type PhotoEntry = { url?: string; alt?: string; credit?: string };
 type SitePageRow = { page: string; body: string; photos: PhotoEntry[]; revision: number; updated_at: string; updated_by: string | null };
 
 const EDITABLE = [
-  { key: "about", label: "About page", hint: "Shown to everyone on the About page. Use short paragraphs separated by a blank line, and upload the anchor/pioneer photos below." },
-  { key: "privacy", label: "Privacy page notes", hint: "A short note shown above the full privacy policy." },
-  { key: "terms", label: "Terms page notes", hint: "A short note shown above the full terms." },
-  { key: "guidelines", label: "Community guidelines notes", hint: "A short note shown above the community guidelines." },
+  { key: "about", label: "About page", hint: "This text is the \"Our story\" section of the About page (it replaces the built-in wording; it is not shown as a note). Use short paragraphs separated by a blank line, **bold**, *italic* and links. Upload the anchor/pioneer photos below; they appear in the same section." },
 ];
 
 const STATUS: Record<string, { tone: "success" | "danger"; text: string }> = {
@@ -48,7 +45,8 @@ export default async function SitePagesPage({ searchParams }: { searchParams: Pr
   const reasonText = params.status === "error" && params.reason ? REASONS[params.reason] ?? REASONS.failed : null;
 
   return <PageFrame className="ui-stack">
-    <PageIntro title="Site pages" description="Edit the About page and add notes to the public pages. Text saves straight to the live page." />
+    <PageIntro title="Site pages" description="Edit the About page. Text and photos save straight into the live page." />
+    <Notice tone="neutral">The Privacy policy, Terms of use and Community guidelines are edited as whole pages in <a href="/legal-pages">Legal pages</a>.</Notice>
     {status ? <Notice role="status" tone={status.tone}>{status.tone === "success" ? STATUS.saved.text : reasonText ?? STATUS.error.text}</Notice> : null}
     {failed ? <Notice role="alert" tone="danger">Site pages could not be loaded. Refresh the page to try again.</Notice> : EDITABLE.map((editable) => {
       const row = rows.find((r) => r.page === editable.key) ?? null;

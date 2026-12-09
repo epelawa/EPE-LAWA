@@ -13,7 +13,7 @@ import { SearchBar } from "../src/components/ui/search-bar";
 import { TextField } from "../src/components/ui/text-field";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../src/components/ui/detail-header";
 import { EmptyState, SkeletonRow } from "../src/components/ui/state-views";
-import { showDialog, showToast } from "../src/components/ui/dialog";
+import { confirmDialog, showDialog, showToast } from "../src/components/ui/dialog";
 import { useAuth } from "../src/stores/auth";
 import { publicMediaUrl } from "../src/lib/media";
 import { errorMessage } from "../src/lib/errors";
@@ -21,7 +21,7 @@ import { resolveDeepLink } from "../src/lib/deep-links";
 import { siteRequest } from "../src/lib/http";
 import { compressPhoto } from "../src/features/listings/api";
 import { createGroup, openDm, savedId, searchPeople, type PersonHit } from "../src/features/chat/api";
-import { inviteText, matchContacts, type ContactInvite, type ContactMatch } from "../src/features/chat/contacts";
+import { CONTACTS_DISCLOSURE, contactsPermissionGranted, inviteText, matchContacts, type ContactInvite, type ContactMatch } from "../src/features/chat/contacts";
 import { Sheet } from "../src/components/ui/sheet";
 import { siteLink } from "../src/lib/config";
 import { QrScanner } from "../src/features/chat/components/qr-scanner";
@@ -78,6 +78,11 @@ export default function NewChatScreen() {
     if (finding) return;
     setFinding(true);
     try {
+      // Google Play prominent disclosure: shown, and accepted, before the system contacts request.
+      if (!(await contactsPermissionGranted())) {
+        const ok = await confirmDialog({ title: "Find people from your contacts?", message: CONTACTS_DISCLOSURE, confirmLabel: "Continue", cancelLabel: "Not now", icon: "people-outline" });
+        if (!ok) return;
+      }
       const result = await matchContacts();
       if (!result.granted) {
         const pick = await showDialog({ title: "Allow contacts", message: "EPE LAWA needs contacts access to find people you know. Numbers are checked as scrambled codes and never uploaded.", actions: [{ id: "settings", label: "Open Settings" }, { id: "cancel", label: "Not now", style: "cancel" }] });

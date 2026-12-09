@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const TOKEN = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]{1,300})\]\((https:\/\/[^)\s]{1,600})\)/g;
+const TOKEN = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]{1,300})\]\((https:\/\/[^)\s]{1,600}|\/(?!\/)[^)\s]{0,600})\)/g;
 
 function renderInline(text: string, keyBase: string, depth = 0): ReactNode[] {
   if (depth > 3 || text.length > 20000) return [text];
@@ -14,10 +14,15 @@ function renderInline(text: string, keyBase: string, depth = 0): ReactNode[] {
     else if (match[2] !== undefined) nodes.push(<em key={key}>{match[2]}</em>);
     else if (match[3] !== undefined && match[4] !== undefined) {
       const safeLabel = match[3].replace(/https?:\/\//g, "").replace(/[*[\]()<>]/g, "").trim();
+      // Site links (/privacy) stay in the tab; outside links open a new one.
       nodes.push(
-        <a key={key} href={match[4]} target="_blank" rel="noopener noreferrer nofollow">
-          {safeLabel || "link"}
-        </a>,
+        match[4].startsWith("/") ? (
+          <a key={key} href={match[4]}>{safeLabel || "link"}</a>
+        ) : (
+          <a key={key} href={match[4]} target="_blank" rel="noopener noreferrer nofollow">
+            {safeLabel || "link"}
+          </a>
+        ),
       );
     }
     last = index + match[0].length;

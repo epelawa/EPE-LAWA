@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "../../components/site-link";
 import { pageMetadata } from "../../lib/metadata";
 import { CONTACT_EMAIL } from "../../lib/site-identity";
+import { SOCIAL_LINKS } from "../../lib/social";
 import { PageFrame, PageIntro, Panel, SectionHeading, TextLink } from "../../components/design-system";
 import EnquiryForm from "../../components/enquiry-form";
 import { publicDb } from "../../lib/supabase-public";
@@ -10,17 +11,23 @@ import styles from "./about.module.css";
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
-  description: "About EPE LAWA, a shared web home for news, history, conversation, discovery and local life in Epe Division.",
+  description: "About EPE LAWA, a shared home for news, history, conversation, discovery and local life in Epe Division.",
   path: "/about",
 });
 
 const destinations = [
-  { href: "/news", label: "News", description: "Published local stories when they are available." },
+  { href: "/news", label: "News", description: "Local stories from Epe Division, updated through the day." },
   { href: "/itan-ilu-mi", label: "Community history", description: "Sourced memories and records, carefully reviewed." },
-  { href: "/tourism", label: "Tourism", description: "Places and visitor information from approved sources." },
-  { href: "/business-directory", label: "Local businesses", description: "A directory for useful local discovery." },
-  { href: "/forum", label: "Village Square", description: "Chats and community groups in the EPE LAWA app." },
-  { href: "/radio", label: "EPE LAWA Radio", description: "Listening access with honest stream and programme states." },
+  { href: "/tourism", label: "Tourism", description: "Places to visit and visitor information from approved sources." },
+  { href: "/business-directory", label: "Local businesses", description: "Find, compare and contact businesses and stores near you." },
+  { href: "/forum", label: "Village Square", description: "Private chats, groups and community rooms in the EPE LAWA app." },
+  { href: "/radio", label: "EPE LAWA Radio", description: "Live local radio and programmes, wherever you are." },
+];
+
+const values = [
+  { title: "Clear sources", text: "Every story names where it comes from, and corrections are dated and visible." },
+  { title: "Community first", text: "Built for the people of Epe Division and everyone connected to it, at home or abroad." },
+  { title: "Private by design", text: "Personal chats are end-to-end encrypted, and we never sell personal data." },
 ];
 
 type PhotoEntry = { url?: string; alt?: string; credit?: string };
@@ -39,46 +46,64 @@ function paragraphs(body: string) {
   return body.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean).slice(0, 40);
 }
 
+function SocialIcon({ path }: { path: string }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={path} fill="currentColor" /></svg>;
+}
+
 export default async function AboutPage() {
   const editable = await editablePage("about");
-  const bodyBlocks = editable ? paragraphs(editable.body) : [];
+  // Text edited in Admin → Site pages is the "Our story" copy itself (it replaces the built-in wording).
+  const story = editable ? paragraphs(editable.body) : [];
   const photos = (editable?.photos ?? []).filter((photo) => typeof photo.url === "string" && photo.url.startsWith("https://") && (photo.alt ?? "").length >= 3);
   return (
     <PageFrame className={styles.page}>
       <PageIntro kicker="About EPE LAWA"
         title={<>Our place.<br />A shared perspective.</>}
         description="A web home for people in Epe Division, Lagos State, and everyone connected to the community."
-        actions={<TextLink href="/news">Explore the latest</TextLink>}
+        actions={<div className={styles.heroActions}>
+          <TextLink href="/news">Explore the latest</TextLink>
+          <ul className={styles.socialPills} aria-label="Follow EPE LAWA">
+            {SOCIAL_LINKS.map((social) => (
+              <li key={social.id}>
+                <a className={`${styles.socialPill} ${styles[social.id]}`} href={social.href} target="_blank" rel="noopener noreferrer" aria-label={social.label}>
+                  <SocialIcon path={social.path} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>}
       />
-
-      {bodyBlocks.length > 0 || photos.length > 0 ? (
-        <section className={`${styles.mission} ui-stack`} aria-label="From the EPE LAWA team">
-          {bodyBlocks.length > 0 ? (
-            <div className={`${styles.missionCopy} ui-prose`}>
-              {bodyBlocks.map((text, index) => <p key={index}>{renderInlineText(text, `about-${index}`)}</p>)}
-            </div>
-          ) : null}
-          {photos.length > 0 ? (
-            <div className={`${styles.missionCopy} ui-prose`} style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-              {photos.map((photo, index) => (
-                <figure key={`${photo.url}-${index}`} className="ui-stack-sm" style={{ maxWidth: 260, margin: 0 }}>
-                  <img src={photo.url} alt={photo.alt ?? ""} width={260} height={195} style={{ borderRadius: 10, objectFit: "cover", width: "100%", height: "auto" }} loading="lazy" />
-                  <figcaption className="ui-meta">{photo.alt}{photo.credit ? <> · {photo.credit}</> : null}</figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
 
       <section className={styles.mission} aria-labelledby="mission-title">
         <div className={styles.missionLead}>
+          <p className={styles.eyebrow}>Our story</p>
           <h2 id="mission-title">Useful local knowledge should feel close, clear and considered.</h2>
         </div>
         <div className={`${styles.missionCopy} ui-prose`}>
-          <p>EPE LAWA brings together local news, Ìtàn Ilú Mi community history, the Digital Village Square, map and navigation, local businesses, tourism, radio, and Who is Who in Epe.</p>
-          <p>We make room for discovery and participation without filling gaps with guesses. Information and listings appear when they are approved; private contributions stay private while they are reviewed.</p>
+          {story.length > 0 ? story.map((text, index) => <p key={index}>{renderInlineText(text, `about-${index}`)}</p>) : <>
+            <p>EPE LAWA brings together local news, Ìtàn Ilú Mi community history, the Digital Village Square, map and navigation, local businesses and stores, tourism, radio, and Who is Who in Epe.</p>
+            <p>We make room for discovery and participation without filling gaps with guesses. Information and listings appear when they are approved; private contributions stay private while they are reviewed.</p>
+          </>}
         </div>
+        {photos.length > 0 ? (
+          <div className={styles.gallery}>
+            {photos.map((photo, index) => (
+              <figure key={`${photo.url}-${index}`} className={styles.photo}>
+                <img src={photo.url} alt={photo.alt ?? ""} width={320} height={240} loading="lazy" />
+                <figcaption>{photo.alt}{photo.credit ? <> · {photo.credit}</> : null}</figcaption>
+              </figure>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      <section className={styles.values} aria-label="What we stand for">
+        {values.map((value) => (
+          <div className={styles.value} key={value.title}>
+            <h3>{value.title}</h3>
+            <p>{value.text}</p>
+          </div>
+        ))}
       </section>
 
       <section className={styles.destinationSection} aria-labelledby="destination-title">
@@ -94,6 +119,26 @@ export default async function AboutPage() {
               <span className={styles.destinationDescription}>{destination.description}</span>
               <span className={styles.destinationArrow} aria-hidden="true">↗</span>
             </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.follow} aria-labelledby="follow-title">
+        <div className={styles.followLead}>
+          <h2 id="follow-title">Follow EPE LAWA</h2>
+          <p>Stories, videos and community moments, wherever you spend your time online.</p>
+        </div>
+        <div className={styles.followGrid}>
+          {SOCIAL_LINKS.map((social) => (
+            <a key={social.id} className={`${styles.followCard} ${styles[social.id]}`} href={social.href} target="_blank" rel="noopener noreferrer" aria-label={social.label}>
+              <span className={styles.followIcon}><SocialIcon path={social.path} /></span>
+              <span className={styles.followText}>
+                <span className={styles.followName}>{social.name}</span>
+                <span className={styles.followHandle}>{social.handle}</span>
+                <span className={styles.followBlurb}>{social.blurb}</span>
+              </span>
+              <span className={styles.followArrow} aria-hidden="true">↗</span>
+            </a>
           ))}
         </div>
       </section>
