@@ -12,7 +12,8 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 const ALL = [
   "admin.access", "advertising.manage", "article.create", "article.publish", "article.review", "article.unpublish", "audit.read",
   "backup.create", "backup.read", "backup.restore", "business.review", "careers.manage", "events.review", "history.review",
-  "map.review", "moderation.review", "order.manage", "people.manage", "radio.manage", "site.content", "staff.manage", "tourism.review",
+  "map.places.import", "map.places.manage", "map.review", "moderation.review", "order.manage", "people.manage", "radio.manage", "site.content",
+  "staff.manage", "tourism.review",
 ];
 const ROLES = {
   Owner: [...ALL, "staff.roles.manage"],
@@ -21,13 +22,13 @@ const ROLES = {
   "News reviewer": ["article.review", "article.unpublish"],
   Support: ["moderation.review"],
   "Business admin": ["business.review", "advertising.manage"],
-  "Community manager": ["events.review", "map.review", "history.review", "tourism.review", "people.manage"],
+  "Community manager": ["events.review", "map.review", "map.places.manage", "history.review", "tourism.review", "people.manage"],
   "Radio manager": ["radio.manage"],
 };
 const menu = (role) => filterNavigationByCapabilities(staffNavigation(role === "Owner"), ROLES[role]).map((item) => item.href).sort();
 
 test("each role's menu lists only the pages that role can open", () => {
-  assert.deepEqual(menu("Community manager"), ["/", "/events", "/itan-ilu-mi/review", "/map-corrections", "/people", "/tourism"]);
+  assert.deepEqual(menu("Community manager"), ["/", "/events", "/itan-ilu-mi/review", "/map-corrections", "/map-places", "/people", "/tourism"]);
   assert.deepEqual(menu("Support"), ["/", "/analytics", "/appeals", "/moderation/chats", "/moderation/comments", "/support"]);
   assert.deepEqual(menu("Radio manager"), ["/", "/broadcasters", "/radio"]);
   assert.deepEqual(menu("Business admin"), ["/", "/ads", "/analytics", "/business-review", "/business-review/moderation"]);

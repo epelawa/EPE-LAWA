@@ -28,6 +28,8 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
       { key: "history.review", label: "Review community history contributions" },
       { key: "tourism.review", label: "Review tourism suggestions" },
       { key: "map.review", label: "Review and verify map corrections" },
+      { key: "map.places.manage", label: "Map places: correct, merge, confirm locations and publish" },
+      { key: "map.places.import", label: "Map places: import GIS, GRID3, GeoJSON and CSV data, and export" },
       { key: "events.review", label: "Review community event submissions" },
       { key: "people.manage", label: "Who is Who profiles" },
     ],

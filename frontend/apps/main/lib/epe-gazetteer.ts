@@ -13,22 +13,32 @@
  *   and live in the system prompt instead.
  *
  * Only the records a question names are sent to the model (the bank asks for
- * retrieval, never the whole gazetteer in the prompt). Nothing here creates map
- * pins: positions still come from verified records and map searches.
+ * retrieval, never the whole gazetteer in the prompt).
+ *
+ * T145: the same matcher also runs over the database gazetteer
+ * (gazetteer_places: the bank's settlements plus staff-added and imported
+ * places, facilities and the points staff confirmed or the Map AI found), via
+ * createGazetteerIndex. The bundled bank stays the fallback when the database
+ * can't be reached. Misspellings are matched with lib/place-spelling.
  *
  * Pure data and matching, no server-only imports, testable in Node.
  */
 import bank from "./data/epe-knowledge-bank.json";
 import { plainText } from "./map-aliases";
+import { closeKeys, EVERYDAY, nameGrams, soundKey } from "./place-spelling";
 
 type RawSettlement = (typeof bank.settlements)[number];
 type RawAnswer = (typeof bank.question_answers)[number];
+
+/** Where a place's point came from (gazetteer_places.location_source). */
+export type LocationSource = "knowledge_bank" | "staff" | "openstreetmap" | "import";
 
 export type Settlement = {
   id: string;
   name: string;
   aliases: string[];
-  district: string;
+  /** Traditional district ("Eredo District"); null for places outside the directory. */
+  district: string | null;
   lga: string;
   latitude: number | null;
   longitude: number | null;
@@ -38,6 +48,17 @@ export type Settlement = {
   note: string | null;
   /** EPE LAWA's warning about a look-alike place elsewhere. */
   caution: string | null;
+  /** settlement | facility | landmark | road | admin_area (database places); settlement when absent. */
+  kind?: string;
+  /** health, police, fire, school, market, government, worship, transport, bank, tourism, other. */
+  category?: string | null;
+  location?: LocationSource | null;
+  /** Staff checked the point. */
+  locationConfirmed?: boolean;
+  locationNote?: string | null;
+  address?: string | null;
+  description?: string | null;
+  phone?: string | null;
 };
 
 export type SettlementMatch = { settlement: Settlement; said: string; spelling: boolean };
@@ -80,7 +101,11 @@ const LOOKALIKES: Readonly<Record<string, string>> = {
   Olorunsogo: "A very common place name across Lagos and Ogun; make sure the visitor means the one in Epe LGA.",
   "Iraye Oke": "Iraye Oke is the directory name; do not assume every \"Iraye\" means Iraye Oke. Ask a short question if it is unclear.",
   Naforija: "The directory lists Naforija (Epe District) and Odo Noforija (Eredo District, also spelled Naforija); they may be the same place.",
-  "Odo Mola": "The bank's summary answer puts Odomola in Ejinrin District, but its settlement list has it under Epe District; treat the district as unconfirmed.",
+};
+
+/** Corrections the owner made to the bank (T145). */
+const OWNER_NOTES: Readonly<Record<string, string>> = {
+  "Odo Mola": "Odomola is in the Epe traditional district (confirmed by EPE LAWA), on the Epe–Ijebu-Ode road between Temu and Mojoda.",
 };
 
 /**
@@ -103,9 +128,20 @@ function toSettlement(raw: RawSettlement): Settlement {
     longitude: typeof raw.longitude === "number" ? raw.longitude : null,
     status: raw.verification_status,
     sources: raw.source_ids,
-    note: BOILERPLATE.test(raw.notes) ? null : raw.notes,
+    note: OWNER_NOTES[raw.canonical_name] ?? (BOILERPLATE.test(raw.notes) ? null : raw.notes),
     caution: LOOKALIKES[raw.canonical_name] ?? null,
+    kind: "settlement",
+    location: typeof raw.latitude === "number" ? "knowledge_bank" : null,
+    locationConfirmed: false,
   };
+}
+
+/** EPE LAWA's look-alike warning and owner corrections for a name (database places get them too). */
+export function cautionFor(name: string): string | null {
+  return LOOKALIKES[name] ?? null;
+}
+export function ownerNoteFor(name: string): string | null {
+  return OWNER_NOTES[name] ?? null;
 }
 
 export const SETTLEMENTS: readonly Settlement[] = bank.settlements.map(toSettlement);
@@ -114,37 +150,74 @@ export const BANK_VERSION = `${bank.version} (${bank.generated_date})`;
 
 const squash = (text: string) => plainText(text).replace(/\s+/g, "");
 
-/** squashed spelling → settlements ("odomola" → Odo Mola). */
-const INDEX = new Map<string, { settlement: Settlement; said: string }[]>();
-for (const settlement of SETTLEMENTS) {
-  for (const name of [settlement.name, ...settlement.aliases]) {
-    const key = squash(name);
-    if (key.length < 3) continue;
-    const list = INDEX.get(key) ?? [];
-    if (!list.some((hit) => hit.settlement.id === settlement.id)) list.push({ settlement, said: name });
-    INDEX.set(key, list);
-  }
-}
-/** "Epe" itself is described in EPE_KNOWLEDGE; matching it here would add the same thin record to almost every question. */
-INDEX.delete("epe");
-const KEYS = [...INDEX.keys()];
+type IndexHit = { settlement: Settlement; said: string };
+/** A searchable set of places: exact spellings plus sound keys for misspellings. */
+export type GazetteerIndex = {
+  places: readonly Settlement[];
+  exact: Map<string, IndexHit[]>;
+  /** Every indexed spelling with its sound key, for near misses. */
+  keys: { key: string; sound: string; hits: IndexHit[] }[];
+};
 
-/** Edit distance with an early exit once it passes `max`. */
-function editDistance(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const row = [i];
-    let best = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const value = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row.push(value);
-      best = Math.min(best, value);
+/** Index a list of places by every name and alias (spaces, hyphens and accents ignored). */
+export function createGazetteerIndex(places: readonly Settlement[]): GazetteerIndex {
+  const exact = new Map<string, IndexHit[]>();
+  for (const settlement of places) {
+    for (const name of [settlement.name, ...settlement.aliases]) {
+      const key = squash(name);
+      if (key.length < 3) continue;
+      const list = exact.get(key) ?? [];
+      if (!list.some((hit) => hit.settlement.id === settlement.id)) list.push({ settlement, said: name });
+      exact.set(key, list);
     }
-    if (best > max) return max + 1;
-    prev = row;
   }
-  return prev[b.length]!;
+  /** "Epe" itself is described in EPE_KNOWLEDGE; matching it here would add the same thin record to almost every question. */
+  exact.delete("epe");
+  const keys = [...exact.entries()].map(([key, hits]) => ({ key, sound: soundKey(key), hits }));
+  return { places, exact, keys };
+}
+
+const BANK_INDEX = createGazetteerIndex(SETTLEMENTS);
+
+/**
+ * Settlements (and, with a database index, any place) named in the text.
+ * Exact spellings (spaces, hyphens and joins ignored: "Odo Mola" = "odomola")
+ * come first; a near miss ("Norforija", "Agbowah", "Itamaru", "Ibowon") is
+ * returned with `spelling: true`.
+ */
+export function settlementsIn(text: string, limit = 6, index: GazetteerIndex = BANK_INDEX): SettlementMatch[] {
+  const words = plainText(text).split(" ").filter(Boolean);
+  const found = new Map<string, SettlementMatch>();
+  const add = (match: SettlementMatch) => {
+    const before = found.get(match.settlement.id);
+    if (!before || (before.spelling && !match.spelling) || (before.spelling === match.spelling && match.said.length > before.said.length)) found.set(match.settlement.id, match);
+  };
+  // Words already explained by an exact name are not re-read as misspellings of another.
+  const covered = new Set<number>();
+  for (let size = 3; size >= 1; size -= 1) {
+    for (let start = 0; start + size <= words.length; start += 1) {
+      const gram = words.slice(start, start + size);
+      const key = gram.join("");
+      const exact = index.exact.get(key);
+      if (!exact) continue;
+      if (size === 1 && EVERYDAY_WORDS.has(key) && !PLACE_CUE.test(` ${words.slice(0, start).join(" ")} `)) continue;
+      for (const hit of exact) add({ settlement: hit.settlement, said: gram.join(" "), spelling: false });
+      for (let i = start; i < start + size; i += 1) covered.add(i);
+    }
+  }
+  for (const gram of nameGrams(words)) {
+    if (gram.words.some((_, i) => covered.has(gram.start + i))) continue;
+    const key = gram.words.join("");
+    if (key.length < 5 || (gram.words.length === 1 && (COMMON.has(key) || EVERYDAY.has(key) || EVERYDAY_WORDS.has(key)))) continue;
+    const sound = soundKey(key);
+    for (const candidate of index.keys) {
+      if (candidate.key.length < 5 || !closeKeys(key, sound, candidate.key, candidate.sound)) continue;
+      for (const hit of candidate.hits) add({ settlement: hit.settlement, said: gram.text, spelling: true });
+    }
+  }
+  return [...found.values()]
+    .sort((a, b) => Number(a.spelling) - Number(b.spelling) || b.said.length - a.said.length)
+    .slice(0, limit);
 }
 
 /** Words that are never a misspelt village ("where", "market", "nearest"…). */
@@ -153,49 +226,16 @@ const COMMON = new Set(("where what which when how near nearest around about the
   "directions direction going travel route routes local government office secretariat lagos ogun state division please thanks thank " +
   "today tomorrow morning evening price prices fare fares taxi okada keke danfo boat bus buses would could should might").split(" "));
 
-/**
- * Settlements named in the text. Exact spellings (spaces, hyphens and joins
- * ignored: "Odo Mola" = "odomola") come first; a near miss on a longer name
- * ("Norforija", "Agbowah") is returned with `spelling: true`.
- */
-export function settlementsIn(text: string, limit = 6): SettlementMatch[] {
-  const words = plainText(text).split(" ").filter(Boolean);
-  const found = new Map<string, SettlementMatch>();
-  const add = (match: SettlementMatch) => {
-    const before = found.get(match.settlement.id);
-    if (!before || (before.spelling && !match.spelling) || (before.spelling === match.spelling && match.said.length > before.said.length)) found.set(match.settlement.id, match);
-  };
-  for (let size = 3; size >= 1; size -= 1) {
-    for (let start = 0; start + size <= words.length; start += 1) {
-      const gram = words.slice(start, start + size);
-      const key = gram.join("");
-      const exact = INDEX.get(key);
-      if (exact) {
-        if (size === 1 && EVERYDAY_WORDS.has(key) && !PLACE_CUE.test(` ${words.slice(0, start).join(" ")} `)) continue;
-        for (const hit of exact) add({ settlement: hit.settlement, said: gram.join(" "), spelling: false });
-        continue;
-      }
-      // Misspellings: only for longer words that aren't everyday ones.
-      if (key.length < 6 || (size === 1 && COMMON.has(key))) continue;
-      const max = key.length >= 9 ? 2 : 1;
-      for (const candidate of KEYS) {
-        if (candidate.length < 6 || editDistance(key, candidate, max) > max) continue;
-        for (const hit of INDEX.get(candidate)!) add({ settlement: hit.settlement, said: gram.join(" "), spelling: true });
-      }
-    }
-  }
-  return [...found.values()]
-    .sort((a, b) => Number(a.spelling) - Number(b.spelling) || b.said.length - a.said.length)
-    .slice(0, limit);
-}
-
 // ---------- answers ----------
 
 /** Answers about how the AI must behave; their rules are in the system prompt, not retrieved as facts. */
 const POLICY_ANSWERS = new Set(["qa-031", "qa-032", "qa-033", "qa-034", "qa-039", "qa-040", "qa-041", "qa-042"]);
-/** EPE LAWA's notes where the bank disagrees with itself or with the owner's earlier research. */
+/** Answers the owner corrected (T145): Odomola is in the Epe traditional district, not Ejinrin. */
+const ANSWER_OVERRIDES: Readonly<Record<string, string>> = {
+  "qa-017": "Odomola (Odo Mola) is listed as a settlement in the Epe traditional district of Epe LGA, on the Epe–Ijebu-Ode road between Temu and Mojoda. The published directory identifies it separately from Ejinrin and other settlements. [S3]",
+};
+/** EPE LAWA's notes where the bank disagrees with the owner's earlier research. */
 const ANSWER_NOTES: Readonly<Record<string, string>> = {
-  "qa-017": "Note: the bank's settlement list puts Odo Mola (Odomola) under Epe District, not Ejinrin; the district is unconfirmed.",
   "qa-035": "Note: the owner's earlier research describes the council seat as Itamarun, Epe; the street address and entrance point are still unverified.",
 };
 
@@ -207,7 +247,10 @@ const tokens = (text: string) => plainText(text).split(" ").filter((word) => wor
 
 export const BANK_ANSWERS: readonly BankAnswer[] = bank.question_answers
   .filter((qa: RawAnswer) => !POLICY_ANSWERS.has(qa.id))
-  .map((qa: RawAnswer) => ({ id: qa.id, question: qa.question, answer: ANSWER_NOTES[qa.id] ? `${qa.answer} ${ANSWER_NOTES[qa.id]}` : qa.answer }));
+  .map((qa: RawAnswer) => {
+    const answer = ANSWER_OVERRIDES[qa.id] ?? qa.answer;
+    return { id: qa.id, question: qa.question, answer: ANSWER_NOTES[qa.id] ? `${answer} ${ANSWER_NOTES[qa.id]}` : answer };
+  });
 
 const ANSWER_TOKENS = BANK_ANSWERS.map((qa) => new Set(tokens(qa.question)));
 const DOC_FREQ = new Map<string, number>();
@@ -240,21 +283,48 @@ function readableSources(answer: string): string {
   return ids.length ? `${text} (sources: ${sourceText(ids)})` : text;
 }
 
-function settlementLine(match: SettlementMatch): string {
-  const s = match.settlement;
-  const where = s.latitude !== null && s.longitude !== null ? `approximate point ${s.latitude.toFixed(4)} N, ${s.longitude.toFixed(4)} E (map aggregator; confirm before precise navigation)` : "no verified coordinates yet";
-  const spelling = match.spelling ? ` [spelling match: the visitor wrote "${match.said}"]` : "";
-  const aliases = s.aliases.length ? ` Also written: ${s.aliases.join(", ")}.` : "";
-  return `- ${s.name}${spelling}: settlement in ${s.district} (traditional district), ${s.lga} LGA, Lagos State; listed in a secondary directory, not yet independently confirmed; ${where}.${aliases}${s.note ? ` ${s.note}` : ""}${s.caution ? ` CAUTION: ${s.caution}` : ""} Sources: ${sourceText(s.sources)}.`;
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  VERIFIED_OFFICIAL: "confirmed by an official source",
+  VERIFIED_MULTIPLE: "confirmed by several independent sources",
+  MAPPED_SECONDARY: "listed in a secondary directory or map, not yet independently confirmed",
+  COMMUNITY_SUBMITTED: "sent in by a resident, not yet checked",
+  UNVERIFIED: "a candidate record, not yet checked",
+  DISPUTED: "sources disagree about it",
+};
+
+/** How sure EPE LAWA is about a place's point, in words the model can pass on. */
+export function locationWords(s: Settlement): string {
+  if (s.latitude === null || s.longitude === null) return "no coordinates yet";
+  const point = `${s.latitude.toFixed(4)} N, ${s.longitude.toFixed(4)} E`;
+  if (s.locationConfirmed) return `map point ${point}, confirmed by EPE LAWA staff`;
+  if (s.location === "openstreetmap") return `map point ${point}, found by EPE LAWA's map search on OpenStreetMap (not yet checked by staff; fine for directions, say the exact spot should be confirmed locally)`;
+  if (s.location === "import") return `map point ${point} from ${s.locationNote || "an imported map dataset"} (not yet checked by staff)`;
+  if (s.location === "staff") return `map point ${point}, entered by EPE LAWA staff`;
+  return `approximate point ${point} (map aggregator; confirm before precise navigation)`;
 }
 
-/** Block for the model: the settlements and bank answers this question needs, or "" when none fit. */
-export function gazetteerForModel(text: string, maxChars = 2600): string {
-  const matches = settlementsIn(text);
+function settlementLine(match: SettlementMatch): string {
+  const s = match.settlement;
+  const spelling = match.spelling ? ` [spelling match: the visitor wrote "${match.said}"]` : "";
+  const aliases = s.aliases.length ? ` Also written: ${s.aliases.slice(0, 8).join(", ")}.` : "";
+  const kind = s.kind && s.kind !== "settlement" ? `${s.category ? `${s.category} ` : ""}${s.kind.replace("_", " ")}` : "settlement";
+  const where = s.district ? `${kind} in ${s.district} (traditional district), ${s.lga} LGA, Lagos State` : `${kind} in ${s.lga}${/lga$/i.test(s.lga) ? "" : " LGA"}, Lagos State`;
+  const extra = [s.address ? `Address: ${s.address}.` : "", s.description ? s.description.slice(0, 200) : "", s.phone ? `Phone (from the record): ${s.phone}.` : ""].filter(Boolean).join(" ");
+  const sources = s.sources.length ? ` Sources: ${sourceText(s.sources)}.` : "";
+  return `- ${s.name}${spelling}: ${where}; ${STATUS_WORDS[s.status] ?? "not yet checked"}; ${locationWords(s)}.${aliases}${extra ? ` ${extra}` : ""}${s.note ? ` ${s.note}` : ""}${s.caution ? ` CAUTION: ${s.caution}` : ""}${sources}`;
+}
+
+/**
+ * Block for the model: the places and bank answers this question needs, or ""
+ * when none fit. Pass a database index (createGazetteerIndex) to search the
+ * live gazetteer; `matches` lets the caller reuse a match it already made.
+ */
+export function gazetteerForModel(text: string, maxChars = 2600, index: GazetteerIndex = BANK_INDEX, given?: SettlementMatch[]): string {
+  const matches = given ?? settlementsIn(text, 6, index);
   const answers = answersFor(text, 3, matches.map((m) => m.settlement));
   if (!matches.length && !answers.length) return "";
   const parts = [
-    ...(matches.length ? ["SETTLEMENTS (Epe LGA directory; Epe, Ejinrin, Eredo and Agbowa are traditional districts, not wards or LCDAs):", ...matches.map(settlementLine)] : []),
+    ...(matches.length ? ["PLACES (EPE LAWA gazetteer; Epe, Ejinrin, Eredo and Agbowa are traditional districts, not wards or LCDAs):", ...matches.map(settlementLine)] : []),
     ...(answers.length ? ["ANSWERS FROM THE KNOWLEDGE BANK:", ...answers.map((qa) => `- Q: ${qa.question} A: ${readableSources(qa.answer)}`)] : []),
   ];
   let out = "";

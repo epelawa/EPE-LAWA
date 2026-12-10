@@ -28,6 +28,7 @@ const careers = () => import("../../admin/app/(protected)/careers/actions");
 const ads = () => import("../../admin/app/(protected)/ads/actions");
 const roles = () => import("../../admin/app/(protected)/roles/actions");
 const business = () => import("../../admin/app/(protected)/business-review/actions");
+const mapPlaces = () => import("../../admin/app/(protected)/map-places/actions");
 const aiDesk = () => import("../../admin/lib/ai-actions");
 
 const NEWS_EDIT = ["article.create", "article.review", "article.publish"] as const;
@@ -45,6 +46,11 @@ export const WEB_ACTIONS = {
   // Reader reports
   "corrections.resolve": { load: async () => (await import("../../admin/app/(protected)/corrections/actions")).resolveCorrection, caps: ["article.review"], call: "form" },
   "map.decide": { load: async () => (await import("../../admin/app/(protected)/map-corrections/actions")).decideMapCorrection, caps: ["map.review"], call: "form" },
+  // Map places (gazetteer, T145): the same review, edit, lookup and GIS import as the website
+  "map-places.save": { load: async () => (await mapPlaces()).savePlace, caps: ["map.places.manage"], call: "form" },
+  "map-places.review": { load: async () => (await mapPlaces()).reviewPlace, caps: ["map.places.manage"], call: "form" },
+  "map-places.locate": { load: async () => (await mapPlaces()).locateMissingPlaces, caps: ["map.places.manage"], call: "none" },
+  "map-places.arcgis": { load: async () => (await mapPlaces()).importArcgisLayer, caps: ["map.places.import"], call: "form" },
   // Businesses (editor)
   "business.update": { load: async () => (await business()).staffUpdateBusiness, caps: ["business.review"], call: "state" },
   "business.create": { load: async () => (await business()).staffCreateBusiness, caps: ["business.review"], call: "state" },

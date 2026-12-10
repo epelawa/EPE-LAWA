@@ -12,7 +12,7 @@ export type AssistantPlace = {
   query: string;
   latitude?: number;
   longitude?: number;
-  pinSource?: "verified" | "openstreetmap";
+  pinSource?: "verified" | "openstreetmap" | "dataset";
 };
 
 export type AssistantOption = { mode: string; cost: string; time: string; note: string };

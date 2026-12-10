@@ -2072,3 +2072,90 @@ test('20270129090000: news clean-up deletes last month\'s news and queues only u
   assert.equal((await rows("select value->>'enabled' v from public.app_settings where key = 'news.retention'"))[0].v, 'false');
   assert.match((await rows("select pg_get_functiondef('public.admin_danger_delete_all_news(text)'::regprocedure) d"))[0].d, /media_delete_queue/, 'Delete all news queues pictures too');
 });
+
+// --------------------------------------------------------------------------- 20270131090000 + 20270131091000
+test('20270131090000: the gazetteer is seeded from the knowledge bank, staff-only to read and change, and imports keep staff edits', async () => {
+  const seeded = (await rows("select count(*)::int n, count(*) filter (where published)::int p, count(*) filter (where latitude is not null)::int located from public.gazetteer_places"))[0];
+  assert.deepEqual(seeded, { n: 142, p: 142, located: 1 }, '142 MAPPED_SECONDARY settlements, only Odo Noforija has a point');
+  assert.equal((await rows("select traditional_district d from public.gazetteer_places where slug = 'epe-odo-mola'"))[0].d, 'Epe District', 'Odomola is in Epe District (owner)');
+  assert.deepEqual((await rows("select aliases from public.gazetteer_places where slug = 'epe-odo-mola'"))[0].aliases, ['Odomola']);
+  // Role-based access: members and staff without the capability see and change nothing.
+  assert.equal((await as(U.m1, () => rows('select count(*)::int n from public.gazetteer_places')))[0].n, 0);
+  assert.equal((await as(U.editor, () => rows('select count(*)::int n from public.gazetteer_places')))[0].n, 0);
+  assert.match(await asFails(U.editor, `select public.gazetteer_place_save(null, '{"name":"Test Clinic"}'::jsonb)`) ?? '', /map_places_permission_required/);
+  assert.match(await asFails(U.m1, 'select public.gazetteer_stats()') ?? '', /map_places_permission_required/);
+  assert.match(await asFails(U.admin, "select public.gazetteer_ai_location('epe-imokun', 6.6, 3.9, 'x')") ?? '', /permission denied/);
+  assert.match(await asFails(U.admin, 'select * from public.gazetteer_nearby(6.6, 3.98)') ?? '', /permission denied/);
+  const caps = (await rows("select string_agg(rc.capability, ',' order by rc.capability) c from public.staff_role_capabilities rc join public.staff_roles r on r.id = rc.role_id where lower(r.name) = 'community manager' and rc.capability like 'map.%'"))[0].c;
+  if (caps !== null) assert.equal(caps, 'map.places.manage,map.review', 'Community manager reviews places but does not import');
+
+  // Staff create a facility with a typed point: a staff-confirmed location.
+  const clinic = await as(U.admin, async () => (await rows(`select public.gazetteer_place_save(null, '{"name":"Epe General Hospital","kind":"facility","category":"health","latitude":6.5861,"longitude":3.9812,"verification_status":"VERIFIED_OFFICIAL","published":true,"aliases":["General Hospital Epe","Epe General Hospital"]}'::jsonb) id`))[0].id);
+  const saved = (await rows('select slug, location_source, location_confirmed, aliases, verified_by from public.gazetteer_places where id = $1', [clinic]))[0];
+  assert.equal(saved.slug, 'epe-general-hospital');
+  assert.equal(saved.location_source, 'staff');
+  assert.equal(saved.location_confirmed, true);
+  assert.deepEqual(saved.aliases, ['General Hospital Epe'], 'the name itself is not kept as an alias');
+  assert.equal(saved.verified_by, U.admin);
+  assert.match(await asFails(U.admin, `select public.gazetteer_place_save(null, '{"name":"Lekki Mall","latitude":6.43,"longitude":3.47}'::jsonb)`) ?? '', /gazetteer_epe_bounds/, 'points outside Epe Division are refused');
+
+  // Import: duplicates fill gaps only, outside points are skipped, new places wait for review.
+  const imported = await as(U.admin, async () => (await rows(`select public.gazetteer_import(
+    '{"source_kind":"geojson","provider":"GRID3 Nigeria","dataset_title":"Health facilities","source_url":"https://grid3.org/","licence":"CC BY 4.0","kind":"facility","category":"health"}'::jsonb,
+    '[{"name":"Epe General Hospital","latitude":6.59,"longitude":3.99,"external_id":"grid3:1"},
+      {"name":"Imokun","kind":"settlement","category":null,"latitude":6.64,"longitude":3.99,"aliases":["Imokun Town"]},
+      {"name":"Ikeja Clinic","latitude":6.6,"longitude":3.35},
+      {"name":"Poka Health Centre","latitude":6.65,"longitude":3.97,"phone":"0803 000 0000","external_id":"grid3:2"}]'::jsonb, false) j`))[0].j);
+  assert.deepEqual({ ...imported, batch_id: undefined }, { batch_id: undefined, added: 1, updated: 2, skipped: 0, outside: 1, published: false });
+  const hospital = (await rows('select latitude::float8 lat, location_source, external_id from public.gazetteer_places where id = $1', [clinic]))[0];
+  assert.deepEqual(hospital, { lat: 6.5861, location_source: 'staff', external_id: 'grid3:1' }, 'an import never moves a staff point');
+  const imokun = (await rows("select latitude::float8 lat, location_source, location_confirmed, aliases from public.gazetteer_places where slug = 'epe-imokun'"))[0];
+  assert.deepEqual(imokun, { lat: 6.64, location_source: 'import', location_confirmed: false, aliases: ['Imokun Town'] });
+  const poka = (await rows("select published, verification_status, batch_id is not null b, phone from public.gazetteer_places where external_id = 'grid3:2'"))[0];
+  assert.deepEqual(poka, { published: false, verification_status: 'MAPPED_SECONDARY', b: true, phone: '0803 000 0000' });
+  const again = await as(U.admin, async () => (await rows(`select public.gazetteer_import('{"source_kind":"geojson","provider":"GRID3 Nigeria","dataset_title":"Health facilities","kind":"facility","category":"health"}'::jsonb,
+    '[{"name":"Poka Health Centre","latitude":6.65,"longitude":3.97,"external_id":"grid3:2"}]'::jsonb) j`))[0].j);
+  assert.equal(again.skipped, 1, 're-importing the same record changes nothing');
+
+  // The Map AI (service role) saves a point it found, once, unconfirmed; nearest search sees published points only.
+  await db.exec('set role service_role');
+  try {
+    assert.equal((await rows("select public.gazetteer_ai_location('epe-agbowa', 6.68, 3.72, 'OpenStreetMap: Agbowa') ok"))[0].ok, true);
+    assert.equal((await rows("select public.gazetteer_ai_location('epe-agbowa', 6.70, 3.73, 'again') ok"))[0].ok, false, 'an existing point is never replaced');
+    assert.equal((await rows("select public.gazetteer_ai_location('epe-araga', 6.2, 3.1, 'outside') ok"))[0].ok, false);
+    const near = await rows("select name, round(distance_km::numeric, 1)::float8 km from public.gazetteer_nearby(6.5833, 3.9833, 'health', null, 10, 5)");
+    assert.deepEqual(near, [{ name: 'Epe General Hospital', km: 0.4 }], 'the unpublished import is not offered');
+  } finally {
+    await db.exec('reset role');
+  }
+  const agbowa = (await rows("select location_source, location_confirmed from public.gazetteer_places where slug = 'epe-agbowa'"))[0];
+  assert.deepEqual(agbowa, { location_source: 'openstreetmap', location_confirmed: false });
+
+  // Review: confirm the found point, publish the import, merge a duplicate into the kept place.
+  const id = async (slug) => (await rows('select id from public.gazetteer_places where slug = $1', [slug]))[0].id;
+  await as(U.admin, async () => {
+    await db.query("select public.gazetteer_place_review($1, 'confirm_location')", [await id('epe-agbowa')]);
+    await db.query("select public.gazetteer_place_review(id, 'publish') from public.gazetteer_places where external_id = 'grid3:2'");
+  });
+  assert.equal((await rows("select location_confirmed c from public.gazetteer_places where slug = 'epe-agbowa'"))[0].c, true);
+  const dup = await as(U.admin, async () => (await rows(`select public.gazetteer_place_save(null, '{"name":"General Hospital, Epe","kind":"facility","category":"health","published":true}'::jsonb) id`))[0].id);
+  await as(U.admin, () => db.query("select public.gazetteer_place_review($1, 'merge', $2)", [dup, clinic]));
+  const kept = (await rows('select aliases from public.gazetteer_places where id = $1', [clinic]))[0].aliases;
+  assert.ok(kept.includes('General Hospital, Epe'), 'the duplicate name becomes an alias');
+  const gone = (await rows('select published, merged_into, verification_status from public.gazetteer_places where id = $1', [dup]))[0];
+  assert.deepEqual(gone, { published: false, merged_into: clinic, verification_status: 'RETIRED' });
+  assert.match(await asFails(U.admin, `select public.gazetteer_place_review('${dup}', 'publish')`) ?? '', /place_merged/);
+  const stats = await as(U.admin, async () => (await rows('select public.gazetteer_stats() j'))[0].j);
+  assert.equal(stats.by_status.MAPPED_SECONDARY >= 142, true);
+  assert.equal(stats.spatial, false, 'PGlite has no PostGIS: the haversine path is used here');
+  assert.ok((await rows("select count(*)::int n from public.audit_events where action like 'map.place%'"))[0].n >= 4, 'every change is audited');
+  // "Find missing locations": a miss is noted once, so the next run tries other places; a place with a point is untouched.
+  const ilara = await id('epe-ilara');
+  assert.match(await asFails(U.editor, `select public.gazetteer_place_locate_miss('${ilara}')`) ?? '', /map_places_permission_required/);
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [ilara]))[0].ok)), true);
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [ilara]))[0].ok)), false);
+  assert.equal((await rows('select location_note from public.gazetteer_places where id = $1', [ilara]))[0].location_note, 'Not found on OpenStreetMap search');
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [clinic]))[0].ok)), false);
+  await as(U.admin, () => db.query("select public.gazetteer_place_locate($1, 6.61, 3.95, 'staff search')", [ilara]));
+  assert.equal((await rows('select location_source from public.gazetteer_places where id = $1', [ilara]))[0].location_source, 'openstreetmap');
+});

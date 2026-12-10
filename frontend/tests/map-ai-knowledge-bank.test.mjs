@@ -59,20 +59,23 @@ test("the right bank answers reach the model, with readable sources and no inter
   assert.doesNotMatch(block, /\[S\d+\]/);
   assert.ok(gazetteerForModel("Imokun Noforija Poka Ilara Ejinrin Itoikin Agbowa Ibonwon Temu Odomola").length <= 2600);
   assert.equal(gazetteerForModel("how are you"), "");
-  // Where the bank disagrees with itself, the model is told.
-  assert.match(gazetteerForModel("where is odomola"), /district is unconfirmed/);
+  // T145: the owner settled the bank's Odomola conflict: Epe traditional district.
+  const odomola = gazetteerForModel("where is odomola");
+  assert.match(odomola, /Odo Mola: settlement in Epe District \(traditional district\)/);
+  assert.match(odomola, /Odomola \(Odo Mola\) is listed as a settlement in the Epe traditional district/);
+  assert.doesNotMatch(odomola, /Ejinrin traditional district|unconfirmed/);
 });
 
 test("the Map AI reads the bank and follows its rules; old saved answers retire", () => {
   const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
-  assert.match(ai, /import \{ gazetteerForModel \} from "\.\.\/epe-gazetteer";/);
+  assert.match(ai, /import \{ gazetteerForModel, settlementsIn \} from "\.\.\/epe-gazetteer";/);
   assert.match(ai, /EPE_GAZETTEER \(knowledge bank records for this question\)/);
   assert.match(ai, /Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs/);
   assert.match(ai, /never show codes such as MAPPED_SECONDARY/);
   assert.match(ai, /never place an Ibeju-Lekki settlement inside Epe LGA\. Iraye Oke is not automatically the same as Iraye/);
   assert.match(ai, /name only facilities found in DATA/);
   assert.match(ai, /never say a place does not exist just because it is not listed/);
-  assert.match(ai, /export const KNOWLEDGE_VERSION = 2;/);
+  assert.match(ai, /export const KNOWLEDGE_VERSION = 3;/);
   // Current LASIEC wards sit beside the older names.
   assert.equal(LASIEC_WARDS.epe.length, 10);
   const core = knowledgeForModel("hello");

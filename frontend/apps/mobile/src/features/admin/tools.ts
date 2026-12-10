@@ -14,6 +14,7 @@ export const ADMIN_TOOLS: Array<{ label: string; href: string; screen: string; h
   { label: "Who is Who", href: "/people", screen: "/admin/people", hint: "People records", icon: "person-outline" , capability: "people.manage" },
   { label: "Ìtàn Ìlú Mi", href: "/itan-ilu-mi/review", screen: "/admin/history", hint: "History contributions", icon: "book-outline" , capability: "history.review" },
   { label: "Tourism", href: "/tourism", screen: "/admin/tourism", hint: "Tourism submissions", icon: "map-outline" , capability: "tourism.review" },
+  { label: "Map places", href: "/map-places", screen: "/admin/map-places", hint: "Epe places the Map AI uses: review, locate, import", icon: "location-outline" , capability: ["map.places.manage", "map.places.import"] },
   { label: "Radio", href: "/radio", screen: "/admin/radio", hint: "Programmes and schedule", icon: "radio-outline" , capability: "radio.manage" },
   { label: "Broadcasters", href: "/broadcasters", screen: "/admin/broadcasters", hint: "DJs and presenters on the public roster", icon: "mic-outline" , capability: "radio.manage" },
   { label: "Media library", href: "/media", screen: "/admin/media", hint: "Photo archive", icon: "images-outline" , capability: "site.content" },

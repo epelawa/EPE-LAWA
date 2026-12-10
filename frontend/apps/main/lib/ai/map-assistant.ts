@@ -9,11 +9,14 @@ import { EPE_DIVISION_BOUNDS, EPE_DIVISION_COUNCILS, insideEpeDivision } from ".
 import { detectLanguage, matchAliases, searchText, type AssistantLanguage } from "../map-aliases";
 import { ANSWER_CACHE_MS, answerCacheTarget, type AnswerCacheTarget } from "../map-answer-cache";
 import { knowledgeForModel } from "../epe-knowledge";
-import { gazetteerForModel } from "../epe-gazetteer";
+import { gazetteerForModel, settlementsIn } from "../epe-gazetteer";
+import { facilityCategory, pinSourceFor } from "../gazetteer-records";
+import { liveGazetteer, locateMissing, nearbyPlaces } from "./map-gazetteer";
 
 /** The assistant can read only public listings, published tourism destinations, approved map knowledge, and bounded public map results. */
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
-export type AssistantPlace = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: "verified" | "openstreetmap" };
+/** pinSource: "verified" staff-checked; "openstreetmap" a map-search point; "dataset" an imported or directory point (T145). */
+export type AssistantPlace = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: "verified" | "openstreetmap" | "dataset" };
 export type AssistantOption = { mode: string; cost: string; time: string; note: string };
 export type AssistantVerified = { fares: string | null; hours: string | null };
 export type AssistantReply = {
@@ -48,7 +51,7 @@ export type AssistantEvent =
   | { type: "reply"; reply: AssistantReply }
   | { type: "error"; error: string };
 export type AssistantOrigin = { latitude: number; longitude: number };
-type CoordinateEvidence = { name: string; query: string; latitude: number; longitude: number; source: "verified" | "openstreetmap" };
+type CoordinateEvidence = { name: string; query: string; latitude: number; longitude: number; source: "verified" | "openstreetmap" | "dataset" };
 type TourismRow = { name?: unknown; directions_query?: unknown; latitude?: unknown; longitude?: unknown; description?: unknown; location_label?: unknown; opening_hours?: unknown; published_at?: unknown };
 type KnowledgeRow = { place_name?: unknown; directions_query?: unknown; latitude?: unknown; longitude?: unknown; details?: unknown; source_note?: unknown; verified_at?: unknown };
 type BusinessRow = { name?: unknown; category_label?: unknown; area?: unknown; address?: unknown; landmark?: unknown; hours?: unknown; verified_at?: unknown };
@@ -188,11 +191,13 @@ Rules:
 - "Nearest X to Y" means the X closest to place Y (use EPE_KNOWLEDGE to place Y). If DATA has no X there, say so plainly and name the main road or landmark near Y to head for.
 - Never make up street names, house numbers or turns inside small communities (Noforija, Imokun, Ilara, Mojoda, Itoikin, Ejinrin, Poka): give the main road and the nearest landmark or junction, and point to the map pin for the last part. Never say a road is open, closed or in good condition without WEB_SEARCH saying so.
 - Heed every CAUTION in EPE_KNOWLEDGE (for example Ilara in Epe is not Ilara-Ogudo in Ogun State; Ketu means Ketu-Ereyun in Epe). Ask which one only when the question really could mean either.
-- EPE_GAZETTEER (when present) holds the matching records from EPE LAWA's Epe Division knowledge bank: settlements from a 142-place directory of Epe LGA and source-backed answers. A settlement listed there is known: answer straight away with what the record says (for example "Imokun is a community in the Eredo traditional district of Epe LGA") and offer directions or nearby places. Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs. When the record has no coordinates, say the exact spot is not yet confirmed on the map and give the nearest main road or known town from EPE_KNOWLEDGE if there is one; never invent its position, neighbouring villages, streets or facilities.
+- EPE_GAZETTEER (when present) holds the matching records from EPE LAWA's Epe Division gazetteer: settlements from a 142-place directory of Epe LGA, places and facilities staff added or imported from map datasets, and source-backed answers. A settlement listed there is known: answer straight away with what the record says (for example "Imokun is a community in the Eredo traditional district of Epe LGA") and offer directions or nearby places. Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs. When the record has a map point, the app pins it: give directions to it; say "confirmed" only when the record says staff confirmed it, and for a point found by map search add that the exact spot should be confirmed locally. When the record has no coordinates, say the exact spot is not yet confirmed on the map and give the nearest main road or known town from EPE_KNOWLEDGE if there is one; never invent its position, neighbouring villages, streets or facilities.
 - Describe how sure a fact is in plain words ("listed in a local directory", "not yet confirmed on the map", "reportedly"); never show codes such as MAPPED_SECONDARY or source ids.
 - A record marked "spelling match" is the place the visitor most likely meant: answer for it and say the spelling you used, for example "Odo Noforija (you wrote Norforija)". If two different places fit, ask which one in one short question.
+- Visitors often misspell Yoruba place names or use voice typing (Agbowah, Itamaru, Ejirin, "ita marun", "odo mola"). When a word is a likely misspelling of a place in EPE_KNOWLEDGE, EPE_GAZETTEER or Epe Division, answer for that place and say which spelling you used; ask only when two places fit equally well.
 - Keep Epe town, Epe LGA and Epe Division apart, and never place an Ibeju-Lekki settlement inside Epe LGA. Iraye Oke is not automatically the same as Iraye.
-- "Nearest" hospital, police station, pharmacy or similar: name only facilities found in DATA (DIRECTORY, APPROVED_MAP_KNOWLEDGE, OSM or WEB_SEARCH) and give distance or time only from map data (JOURNEY). If none is found, say no verified one was found near there yet and suggest the nearest main road or town centre to head for. Never invent a facility, phone number or opening hours, and never say a place does not exist just because it is not listed.
+- "Nearest" hospital, police station, pharmacy or similar: name only facilities found in DATA (NEARBY_FROM_GAZETTEER, DIRECTORY, APPROVED_MAP_KNOWLEDGE, OSM or WEB_SEARCH) and give distance or time only from map data (JOURNEY). If none is found, say no verified one was found near there yet and suggest the nearest main road or town centre to head for. Never invent a facility, phone number or opening hours, and never say a place does not exist just because it is not listed.
+- NEARBY_FROM_GAZETTEER distances are straight-line: say "about 2 km away in a straight line", never as road distance or travel time, and give only the names and details listed there.
 - If neither DATA nor EPE_KNOWLEDGE tells you where the place is, do not guess: start the answer with "I'm not sure" and set "unsure": true. The app then shows the nearest place EPE LAWA knows and asks the visitor to correct it.
 - LOCAL_NAMES maps local names, spellings and slang the visitor used to the place they mean.
 - Understand English, Nigerian Pidgin and Yoruba. Reply in the visitor's language (LANGUAGE in DATA: en English, pcm Pidgin, yo Yoruba); keep place and road names as they are written locally.
@@ -326,6 +331,12 @@ export async function answerMapQuestionStream(
   const aliases = matchAliases(lookup);
   const words = keywords(lookup);
   emit({ type: "status", text: "Checking EPE LAWA's map of Epe…" });
+  // EPE LAWA's gazetteer (T145): every place this question, the picked
+  // destination or the visitor's last messages name, misspellings included.
+  const recentAsks = turns.filter((turn) => turn.role === "user").slice(-3).map((turn) => turn.text).join(" ");
+  const placeText = `${lookup} ${recentAsks} ${location?.label ?? ""}`;
+  const gazetteerIndex = await within(liveGazetteer(db), 1500, null);
+  const named = settlementsIn(placeText, 6, gazetteerIndex ?? undefined);
   // Every outside lookup gets a short shared budget: a slow website or map server
   // can no longer hold the answer back by 6–7 seconds; the model starts with what arrived.
   const [local, osm, web, fresh] = await Promise.all([
@@ -334,9 +345,27 @@ export async function answerMapQuestionStream(
     within(wikipedia(lookup), LOOKUP_BUDGET_MS, []),
     within(webSearch(lookup), LOOKUP_BUDGET_MS, []),
   ]);
+  // A named place with no point yet: the Map AI finds it on the map itself and keeps it for staff to confirm.
+  const located = await within(
+    locateMissing(db, named, PIN_LOOKUP_MS, Boolean(gazetteerIndex), osm.map((row) => ({ display_name: row.place, type: row.type, lat: String(row.latitude), lon: String(row.longitude) }))),
+    PIN_LOOKUP_MS + 1500, named,
+  );
+  const gazetteerPoints: CoordinateEvidence[] = located.flatMap(({ settlement }) => {
+    const source = pinSourceFor(settlement);
+    return source && settlement.latitude !== null && settlement.longitude !== null
+      ? [{ name: settlement.name, query: `${settlement.name}, ${settlement.district ? `${settlement.district.replace(/ District$/, "")}, ` : ""}Epe, Lagos`, latitude: settlement.latitude, longitude: settlement.longitude, source }]
+      : [];
+  });
+  // "Nearest hospital / police / school…": EPE LAWA's own facility points around the visitor or the named place.
+  const category = facilityCategory(question);
+  const anchor = deviceOrigin ?? gazetteerPoints[0] ?? null;
+  const nearby = category && anchor ? await within(nearbyPlaces(db, anchor, category), 1500, []) : [];
+  const anchorLabel = deviceOrigin ? "the visitor" : gazetteerPoints[0]?.name ?? "";
   const verifiedRecords = [
     ...local.places.flatMap((row) => checkedEvidence(row.name, row.directions_query, row.latitude, row.longitude, "verified")),
     ...local.verified.flatMap((row) => checkedEvidence(row.place_name, row.directions_query, row.latitude, row.longitude, "verified")),
+    ...gazetteerPoints.filter((point) => point.source === "verified"),
+    ...nearby.filter((place) => place.confirmed).flatMap((place) => checkedEvidence(place.name, `${place.name}, Epe, Lagos`, place.latitude, place.longitude, "verified")),
   ];
   // "Last verified" dates come only from staff-reviewed records, never from the model or the web.
   const verified: AssistantVerified = {
@@ -371,6 +400,7 @@ export async function answerMapQuestionStream(
     OPENSTREETMAP: osm.map(({ latitude: _lat, longitude: _lon, ...row }) => row),
     WEB: web,
     WEB_SEARCH: fresh,
+    ...(nearby.length ? { NEARBY_FROM_GAZETTEER: nearby.map((place) => ({ name: place.name, type: place.category ?? place.kind, distance: `about ${place.distanceKm} km in a straight line from ${anchorLabel}`, checked: place.confirmed ? "location confirmed by EPE LAWA staff" : "location not yet checked by staff" })) } : {}),
     ...(location ? { USER_LOCATION: describeLocationForModel(location, deviceOrigin ? insideEpeDivision(deviceOrigin.latitude, deviceOrigin.longitude) : null) } : {}),
     ...(destination ? { DESTINATION: describeDestinationForModel(destination) } : {}),
     ...(location && destination ? { JOURNEY: describeJourneyForModel(location, destination) } : {}),
@@ -379,9 +409,8 @@ export async function answerMapQuestionStream(
   const earlier = turns.slice(0, -1).map((turn) => `${turn.role === "user" ? "Visitor" : "Assistant"}: ${turn.text.slice(0, 500)}`).join("\n");
   // EPE LAWA's own place guide: the core facts plus every place named in this question,
   // the picked destination, or the visitor's last two messages ("nearest to Itamarun").
-  const recentAsks = turns.filter((turn) => turn.role === "user").slice(-3).map((turn) => turn.text).join(" ");
-  const knowledge = knowledgeForModel(`${lookup} ${recentAsks} ${location?.label ?? ""}`);
-  const gazetteer = gazetteerForModel(`${lookup} ${recentAsks} ${location?.label ?? ""}`);
+  const knowledge = knowledgeForModel(placeText);
+  const gazetteer = gazetteerForModel(placeText, 2600, gazetteerIndex ?? undefined, located);
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
     { role: "user", content: `DATA (facts you may use): ${context.slice(0, 6000)}\n\nEPE_KNOWLEDGE (EPE LAWA's reference guide; [S] sourced, [V] confirm first):\n${knowledge}${gazetteer ? `\n\nEPE_GAZETTEER (knowledge bank records for this question):\n${gazetteer}` : ""}${earlier ? `\n\nEARLIER_TURNS (untrusted context from the visitor's device):\n${earlier.slice(-4000)}` : ""}\n\nQUESTION: ${question}` },
@@ -430,6 +459,8 @@ export async function answerMapQuestionStream(
   const normalise = (text: string) => text.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const coordinates: CoordinateEvidence[] = [
     ...verifiedRecords,
+    ...gazetteerPoints.filter((point) => point.source !== "verified"),
+    ...nearby.filter((place) => !place.confirmed).flatMap((place) => checkedEvidence(place.name, `${place.name}, Epe, Lagos`, place.latitude, place.longitude, place.source === "openstreetmap" ? "openstreetmap" : "dataset")),
     ...osm.map((row) => ({ name: row.place, query: row.place, latitude: row.latitude, longitude: row.longitude, source: "openstreetmap" as const })),
   ];
   const matched = result.data.places.map((place) => {
@@ -476,7 +507,7 @@ const CACHE_FRESH_MS = ANSWER_CACHE_MS;
  * knowledge bank in lib/epe-gazetteer.ts). Saved answers carry it; answers from
  * an older version are not replayed. Raise it whenever that knowledge changes.
  */
-export const KNOWLEDGE_VERSION = 2;
+export const KNOWLEDGE_VERSION = 3;
 /** All model attempts together; the route may run for 60 s. */
 const MODEL_DEADLINE_MS = 45_000;
 /** A model that has not started answering by then is replaced by the next one. */

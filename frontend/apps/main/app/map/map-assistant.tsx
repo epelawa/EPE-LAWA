@@ -15,7 +15,7 @@ import styles from "./map-assistant.module.css";
 // Leaflet (~40 KB) loads only in the browser, after the chat is on screen.
 const LiveMap = dynamic(() => import("./live-map"), { ssr: false, loading: () => null });
 
-type CoordinateSource = "verified" | "openstreetmap";
+type CoordinateSource = "verified" | "openstreetmap" | "dataset";
 type Place = { name: string; query: string; latitude?: number; longitude?: number; pinSource?: CoordinateSource };
 type Option = { mode: string; cost: string; time: string; note: string };
 type Verified = { fares: string | null; hours: string | null };
@@ -282,7 +282,9 @@ function pinStatusLabel(place: Place) {
     ? "Human-verified EPE LAWA location"
     : place.pinSource === "openstreetmap"
       ? "Map search pin · not staff-verified"
-      : "Unverified · opens a Google Maps search";
+      : place.pinSource === "dataset"
+        ? "Map data pin · not staff-verified"
+        : "Unverified · opens a Google Maps search";
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
