@@ -10,7 +10,7 @@
  * after the first-launch notifications popup and never over the update popup
  * or What's New.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSegments } from "expo-router";
@@ -24,7 +24,11 @@ import { useNavChrome } from "../navigation/nav-layout";
 import { useAppUpdate } from "../app-update/store";
 import { useLaunch } from "../../lib/launch";
 import { arrowLeft, bubblePlacement, stepOrder, TOURS, usableRect, type Rect, type TourPreview, type TourTarget } from "./steps";
-import { TourPreviewView } from "./previews";
+// The animated previews load only when the guide runs (most launches never show it).
+const loadPreviews = () => import("./previews");
+const TourPreviewView = lazy(() => loadPreviews().then((m) => ({ default: m.TourPreviewView })));
+/** Same height as previews.tsx PREVIEW_HEIGHT, so the card doesn't jump while it loads. */
+const PREVIEW_SPACE = 200;
 import { hasTarget, measureTarget, useTour } from "./store";
 
 const START_DELAY_MS = 900;
@@ -71,6 +75,11 @@ export function CoachTour() {
   const [bubbleHeight, setBubbleHeight] = useState(150);
   const fade = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
+
+  // The guide is starting: fetch the previews now so the first one is ready in time.
+  useEffect(() => {
+    if (active) void loadPreviews().catch(() => undefined);
+  }, [active]);
 
   // A required update always wins: the tour steps aside.
   useEffect(() => {
@@ -161,7 +170,9 @@ export function CoachTour() {
         <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade }]}>
           <Pressable style={[StyleSheet.absoluteFill, styles.dimFull]} onPress={next} accessible={false} />
           <View style={[styles.bubble, styles.previewCard, { width: cardWidth, maxHeight: screen.height - spacing.xl * 2 }]} accessibilityViewIsModal>
-            <TourPreviewView key={shown.preview.kind} kind={shown.preview.kind} width={previewWidth} reduce={reduce} />
+            <Suspense fallback={<View style={{ height: PREVIEW_SPACE }} />}>
+              <TourPreviewView key={shown.preview.kind} kind={shown.preview.kind} width={previewWidth} reduce={reduce} />
+            </Suspense>
             <AppText variant="caption" tone="accent" style={styles.previewCount}>{`${index + 1} of ${total}`}</AppText>
             <AppText variant="subtitle" accessibilityRole="header">{shown.preview.title}</AppText>
             <AppText variant="small" tone="muted">{shown.preview.body}</AppText>

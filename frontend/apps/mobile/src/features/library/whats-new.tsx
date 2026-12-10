@@ -28,7 +28,10 @@ type Icon = keyof typeof Ionicons.glyphMap;
 
 /** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
 export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
-  { icon: "bag-handle", title: "Stores", note: "Shop from businesses across Epe Division: see products and prices, fill a basket and check out with the seller on WhatsApp, by email or by phone. Own a listed business? Open your store in Account → Your store." },
+  { icon: "flash", title: "Chats open instantly", note: "Your recent chats are made ready before you tap them, so their messages show straight away while anything new loads in." },
+  { icon: "leaf", title: "A lighter app", note: "Profile photos and small pictures download at a smaller size, the app has less to load when it starts, and its storage stays inside the limit you choose in Me → Data and storage." },
+  { icon: "hand-left", title: "A fuller app tour", note: "The guide now also shows chats, stores, everyday help and settings. Take it again any time from Me → Take the app tour." },
+  { icon: "bag-handle", title: "Stores", note: "Shop from businesses across Epe Division: see products and prices, fill a basket and check out with the seller on WhatsApp, by email or by phone. Own a listed business? Open your store in Me → Your store." },
   { icon: "checkbox", title: "More chat tools", note: "Select several messages to copy, star, forward or delete them at once. Clear or delete a chat, mark it unread, jump to a date and remove a friend from the ⋮ menu." },
   { icon: "tablet-landscape", title: "Made for tablets", note: "On a tablet or a wide screen, pages sit in a comfortable centred column and pictures size themselves to fit." },
   { icon: "phone-portrait", title: "Your chats on every phone", note: "Sign in on a new or replacement phone and your messages are there straight away, even if your old phone is lost. Signing out and back in on the same phone keeps everything." },
@@ -45,10 +48,10 @@ export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: tru
   { icon: "people-circle", title: "Who's in the group", note: "Every member can see and search a group's members, including the General chat. New members get a friendly welcome with their name tagged." },
   { icon: "contrast", title: "Easier to read in dark mode", note: "Clearer text, buttons and badges across the whole app at night." },
   { icon: "sync", title: "Update automatically", note: "Me → Update automatically opens Google Play for each new version when you're on Wi-Fi.", android: true },
-  { icon: "refresh", title: "Refresh at the top", note: "In a chat, the refresh button now sits at the top, away from where you type. Swiping between sections is off unless you turn it on in Me → Navigation and gestures." },
+  { icon: "refresh", title: "Refresh at the top", note: "In a chat, the refresh button now sits at the top, away from where you type." },
   { icon: "cloud-offline", title: "Calmer when the signal drops", note: "A small pill at the bottom says you're offline or reconnecting, instead of a banner over the screen. Chats stay steady and show “Waiting for network…” at the top." },
   { icon: "chatbubbles", title: "Unread count on Square", note: "The Square button shows how many messages you haven't read yet. Muted chats don't count." },
-  { icon: "swap-horizontal", title: "Instant swipes", note: "Turn on swiping between sections in Settings and the next one is already there, with no blank screen first." },
+  { icon: "swap-horizontal", title: "Instant swipes", note: "When you swipe between sections, the next one is already there, with no blank screen first." },
   { icon: "image", title: "Full story photos", note: "The photo at the top of a story now shows whole, never stretched or cut off." },
   { icon: "people", title: "Faces in group chats", note: "See each member's photo beside their messages in groups, including people who joined with Google." },
   { icon: "location", title: "More Epe Division towns", note: "Weather and Map AI now know Iraye, Odomola, Poka, Noforija, Eredo, Lakowe, Awoyaya and many more." },

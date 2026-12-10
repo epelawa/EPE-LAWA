@@ -15,6 +15,7 @@
  */
 import { Directory, File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
+import { AppState, type AppStateStatus } from "react-native";
 import { offlineCacheBytes } from "./offline-cache";
 import { readJson, writeJson } from "./storage";
 import { usePrefs } from "../features/library/prefs";
@@ -93,7 +94,13 @@ export async function cacheUsage(): Promise<CacheUsage> {
 export async function enforceCacheLimit(): Promise<void> {
   const limit = usePrefs.getState().cacheLimitMb * 1_048_576;
   const usage = await cacheUsage();
-  if (usage.total <= limit) return;
+  if (usage.total <= limit) {
+    // Under the limit: nothing to delete, but stamps of files that are gone still go.
+    const before = Object.keys(lastUsed).length;
+    pruneUsed(new Set(walk(new Directory(Paths.cache, MEDIA_DIR), false).map((e) => e.file.name)));
+    if (Object.keys(lastUsed).length !== before) void writeJson(USE_FILE, lastUsed);
+    return;
+  }
   const target = limit * 0.8;
   let total = usage.total;
   const files = walk(new Directory(Paths.cache, MEDIA_DIR), false).sort((a, b) => a.usedAt - b.usedAt);
@@ -108,7 +115,47 @@ export async function enforceCacheLimit(): Promise<void> {
     }
   }
   if (total > target) await Image.clearDiskCache().catch(() => undefined);
+  pruneUsed(new Set(walk(new Directory(Paths.cache, MEDIA_DIR), false).map((e) => e.file.name)));
   void writeJson(USE_FILE, lastUsed);
+}
+
+/** At most this many "last used" stamps are kept (newest first); files that are gone lose theirs. */
+export const MAX_USED_ENTRIES = 2_000;
+
+/** Drops stamps for deleted files and keeps the list bounded (pure, for tests). */
+export function prunedUsed(used: Record<string, number>, present: ReadonlySet<string>, max = MAX_USED_ENTRIES): Record<string, number> {
+  const kept = Object.entries(used).filter(([name]) => present.has(name)).sort((a, b) => b[1] - a[1]).slice(0, max);
+  return Object.fromEntries(kept);
+}
+
+function pruneUsed(present: ReadonlySet<string>): void {
+  lastUsed = prunedUsed(lastUsed, present);
+}
+
+/** The size limit is checked again when the app goes to the background, at most this often. */
+export const ENFORCE_EVERY_MS = 30 * 60 * 1000;
+let lastEnforced = 0;
+let watching = false;
+
+/**
+ * Keeps the app light during long sessions: the cache limit is checked again each
+ * time the app is put away (throttled), and when the phone runs low on memory the
+ * pictures held in memory and the chat copies kept in memory are let go (both come
+ * back from disk when needed).
+ */
+export function watchCache(onLowMemory?: () => void): void {
+  if (watching) return;
+  watching = true;
+  lastEnforced = Date.now();
+  AppState.addEventListener("change", (status: AppStateStatus) => {
+    if (status !== "background" || Date.now() - lastEnforced < ENFORCE_EVERY_MS) return;
+    lastEnforced = Date.now();
+    void enforceCacheLimit().catch(() => undefined);
+  });
+  AppState.addEventListener("memoryWarning", () => {
+    try { void Image.clearMemoryCache(); } catch { /* nothing held */ }
+    onLowMemory?.();
+  });
 }
 
 /** Pictures in memory and downloaded chat files (the offline snapshot is cleared by clearOfflineData). */

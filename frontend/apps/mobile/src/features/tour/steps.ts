@@ -10,7 +10,7 @@
 export type TourId = "app";
 export type TourTarget = { id: string; title: string; body: string };
 /** Animated previews: a small picture of a screen with a hand that scrolls, swipes and taps. */
-export type PreviewKind = "news" | "swipe" | "radio" | "business";
+export type PreviewKind = "news" | "swipe" | "radio" | "business" | "chat" | "stores" | "help" | "settings";
 export type TourPreview = { kind: PreviewKind; title: string; body: string };
 /**
  * A step points at a real part of the screen (`targets`, first one on screen
@@ -20,7 +20,7 @@ export type TourPreview = { kind: PreviewKind; title: string; body: string };
 export type TourStep = { targets: TourTarget[]; preview?: TourPreview };
 
 /** Bump when the tour changes enough that everyone should see it again. */
-export const TOUR_VERSION: Record<TourId, number> = { app: 2 };
+export const TOUR_VERSION: Record<TourId, number> = { app: 3 };
 
 /** Each tip is one short sentence (owner brief, turn 114). */
 export const TOURS: Record<TourId, TourStep[]> = {
@@ -32,8 +32,10 @@ export const TOURS: Record<TourId, TourStep[]> = {
       ],
     },
     { targets: [], preview: { kind: "swipe", title: "Swipe between sections", body: "Swipe left or right anywhere on a page to move to the next section." } },
+    { targets: [{ id: "home.shortcuts", title: "Shortcuts", body: "Jump straight to Live, Map AI, Radio, Square, Discover or Stores." }] },
     { targets: [], preview: { kind: "news", title: "News", body: "Scroll through the latest stories from Epe Division and tap one to read it." } },
     { targets: [{ id: "nav.square", title: "Square", body: "Chats and groups, including the General Group that everyone in EPE LAWA is in." }] },
+    { targets: [], preview: { kind: "chat", title: "Chat", body: "Send messages, photos and voice notes, and long-press a message to react." } },
     { targets: [{ id: "nav.itan", title: "Itan Ilu Mi", body: "Stories of Epe’s towns, people and history, to read and share." }] },
     { targets: [], preview: { kind: "radio", title: "Radio", body: "Tap a station to listen, and tap another to switch." } },
     {
@@ -43,9 +45,12 @@ export const TOURS: Record<TourId, TourStep[]> = {
       ],
     },
     { targets: [], preview: { kind: "business", title: "Business pages", body: "On a business page, tap Message to chat with the owner or Directions to get there." } },
+    { targets: [], preview: { kind: "stores", title: "Stores", body: "Fill a basket and send your order to the seller on WhatsApp or by email." } },
+    { targets: [], preview: { kind: "help", title: "Everyday help", body: "Check Epe’s weather on Home, watch Live, and call 112 or 767 from Emergency help in Me." } },
     { targets: [{ id: "home.mapai", title: "Map AI", body: "Ask how to get anywhere in Epe, with routes, fares and places, in English, Yorùbá or Pidgin." }] },
     { targets: [{ id: "home.bell", title: "Notifications", body: "Your inbox, where you also choose which alerts reach this phone." }] },
-    { targets: [{ id: "nav.me", title: "Me", body: "Your account, settings and badges, and where you can take this tour again." }] },
+    { targets: [{ id: "nav.me", title: "Me", body: "Your account, saved stories, store and settings, and where you can take this tour again." }] },
+    { targets: [], preview: { kind: "settings", title: "Make it yours", body: "In Me, turn on dark mode, Data Saver or the app lock whenever you like." } },
   ],
 };
 

@@ -30,7 +30,7 @@ import { siteLink } from "../../src/lib/config";
 import { haptic } from "../../src/lib/haptics";
 import { errorMessage } from "../../src/lib/errors";
 import { useContentWidth } from "../../src/lib/content-frame";
-import { savedImageUrl } from "../../src/features/data/images";
+import { savedImageUrl, smallImageUrl } from "../../src/features/data/images";
 import { useDataSaverEnabled } from "../../src/features/data/saver";
 import { can, useAdminMode } from "../../src/features/admin/mode";
 import { telHref } from "../../src/features/discover/queries";
@@ -187,7 +187,7 @@ function open(url: string | null) {
 
 function ProductCard({ product, width, qty, staff, onOpen, onAdd, onToggleHidden }: { product: StoreProduct; width: number; qty: number; staff: boolean; onOpen: () => void; onAdd: () => void; onToggleHidden: () => void }) {
   const saver = useDataSaverEnabled();
-  const photo = savedImageUrl(publicMediaUrl(product.photo_key), width > 300 ? 480 : 320, saver);
+  const photo = smallImageUrl(publicMediaUrl(product.photo_key), width > 300 ? 720 : 480, saver);
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${product.name}, ${nairaText(product.price_kobo)}${product.available ? "" : ", out of stock"}`} style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed]}>
       {photo ? <Image source={{ uri: photo }} style={[styles.photo, { height: width }]} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : (

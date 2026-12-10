@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
+// Touch-down starts reading the chat's saved copy, so it is in memory by the time the screen opens.
+import { readSnapshot } from "../snapshot";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "../../../theme";
 import { AppText } from "../../../components/ui/text";
@@ -27,7 +29,7 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
   const label = `${row.title}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
   const hit = highlight ? matchRange(row.title, highlight) : null;
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={onLongPress ? "Long-press for options" : undefined}>
+    <Pressable onPressIn={() => { void readSnapshot(row.id).catch(() => null); }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={onLongPress ? "Long-press for options" : undefined}>
       <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} online={online} />
       <View style={styles.flex}>
         <View style={styles.rowTop}>

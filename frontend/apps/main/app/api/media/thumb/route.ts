@@ -2,7 +2,10 @@ import { compressImageToMaximum } from "@epelawa/image-optimizer/optimize";
 import { publicMediaUrl } from "../../../../lib/media";
 
 /**
- * Data Saver pictures for the app: GET /api/media/thumb?key=<R2 key>&w=320|480|720
+ * Data Saver pictures for the app: GET /api/media/thumb?key=<R2 key>&w=320|480|720[&q=70]
+ *
+ * q=70 is for small pictures the app always resizes (avatars, list thumbnails, product
+ * tiles) so they look sharp without the full-size original; Data Saver uses the default 45.
  *
  * Fetches one of OUR stored images (only R2 keys under NEXT_PUBLIC_R2_PUBLIC_BASE_URL —
  * never an arbitrary URL, so this is not an open proxy), shrinks it to phone width
@@ -15,14 +18,17 @@ export const maxDuration = 15;
 
 const WIDTHS = new Set([320, 480, 720]);
 const QUALITY = 45;
+/** Allowed qualities: 45 (Data Saver, default) and 70 (everyday small thumbnails). */
+const QUALITIES = new Set([45, 70]);
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const key = params.get("key") ?? "";
   const width = Number(params.get("w"));
+  const quality = params.has("q") ? Number(params.get("q")) : QUALITY;
   const source = key.length <= 400 ? publicMediaUrl(key) : null;
-  if (!source || !WIDTHS.has(width)) return Response.json({ error: "invalid" }, { status: 400, headers: { "Cache-Control": "public, max-age=3600" } });
+  if (!source || !WIDTHS.has(width) || !QUALITIES.has(quality)) return Response.json({ error: "invalid" }, { status: 400, headers: { "Cache-Control": "public, max-age=3600" } });
   const fallback = () => Response.redirect(source, 302);
   try {
     const upstream = await fetch(source, { signal: AbortSignal.timeout(8_000), cache: "no-store" });
@@ -31,7 +37,7 @@ export async function GET(request: Request) {
     if (!upstream.ok || !type.startsWith("image/") || /svg|gif/.test(type) || length > MAX_SOURCE_BYTES) return fallback();
     const input = new Uint8Array(await upstream.arrayBuffer());
     if (input.byteLength > MAX_SOURCE_BYTES) return fallback();
-    const small = await compressImageToMaximum(input, { maxSide: width, quality: QUALITY });
+    const small = await compressImageToMaximum(input, { maxSide: width, quality });
     // Never send something bigger than the original.
     if (!small || small.bytes.byteLength >= input.byteLength) return fallback();
     return new Response(new Uint8Array(small.bytes), {

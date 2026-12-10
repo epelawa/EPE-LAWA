@@ -20,7 +20,7 @@ import { SearchBar } from "../../src/components/ui/search-bar";
 import { DETAIL_BAR_HEIGHT, DetailHeader } from "../../src/components/ui/detail-header";
 import { EmptyState, ErrorState, Skeleton } from "../../src/components/ui/state-views";
 import { publicMediaUrl } from "../../src/lib/media";
-import { savedImageUrl } from "../../src/features/data/images";
+import { smallImageUrl } from "../../src/features/data/images";
 import { useDataSaverEnabled } from "../../src/features/data/saver";
 import { useAuth } from "../../src/stores/auth";
 import { haptic } from "../../src/lib/haptics";
@@ -90,7 +90,7 @@ export default function StoresScreen() {
 
 function StoreRow({ item, onPress }: { item: StoreListItem; onPress: () => void }) {
   const saver = useDataSaverEnabled();
-  const cover = savedImageUrl(publicMediaUrl(item.cover_key), 320, saver);
+  const cover = smallImageUrl(publicMediaUrl(item.cover_key), 320, saver);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name}, ${item.products} products`} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {cover ? <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : (

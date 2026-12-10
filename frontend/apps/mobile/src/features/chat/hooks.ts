@@ -2,15 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../stores/auth";
 import { fetchInbox, fetchUnread, INBOX_KEY, presencePing, previewOf, UNREAD_KEY, type InboxRow } from "./api";
-import { cachedPreview, previewByFetch } from "./engine";
+// The chat engine (encryption library, media) loads on first use, not at app start:
+// the tab bar and Home use these hooks for unread counts.
+const engine = () => import("./engine");
 import { useChatTopic } from "./live";
+import { warmSnapshots } from "./snapshot";
 import { sortInbox } from "./format";
 
 async function fillPreviews(userId: string, rows: InboxRow[]): Promise<number> {
   let filled = 0;
   for (const row of rows) {
     if (!row.last) continue;
-    const content = await previewByFetch(userId, row.id, row.last.id).catch(() => null);
+    const content = await engine().then((e) => e.previewByFetch(userId, row.id, row.last!.id)).catch(() => null);
     if (content) filled += 1;
   }
   return filled;
@@ -36,7 +39,7 @@ export function useInbox() {
       const misses: InboxRow[] = [];
       const out = await Promise.all(sortInbox(rows).map(async (row) => {
         if (!row.e2ee || !row.last || row.last.deleted || row.last.kind === "system") return row;
-        const content = await cachedPreview(row.id, row.last.id);
+        const content = await engine().then((e) => e.cachedPreview(row.id, row.last!.id));
         if (!content && userId) misses.push(row);
         return { ...row, last: { ...row.last, body: content ? previewOf(content) : null } };
       }));
@@ -57,6 +60,14 @@ export function useInbox() {
     void client.invalidateQueries({ queryKey: UNREAD_KEY });
   }, [client]);
   useChatTopic(userId ? `chat-user:${userId}` : null, ["inbox"], refresh, 60_000);
+  // The inbox is restored from the phone at launch: read the top chats' saved messages into
+  // memory now, so tapping one shows its messages on the first frame (no blank, no skeleton).
+  const warmKey = (query.data ?? []).slice(0, 20).map((row) => row.id).join(",");
+  useEffect(() => {
+    if (!warmKey) return;
+    const timer = setTimeout(() => void warmSnapshots(warmKey.split(",")), 600);
+    return () => clearTimeout(timer);
+  }, [warmKey]);
   return { ...query, rows: (query.data ?? []) as InboxRow[], refresh };
 }
 

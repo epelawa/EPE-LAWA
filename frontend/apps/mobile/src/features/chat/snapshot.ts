@@ -43,14 +43,46 @@ export async function readSnapshot(conversationId: string): Promise<ChatSnapshot
   // A newer copy may have been saved while this one was being read.
   const latest = memory.get(conversationId);
   if (latest) return latest;
-  memory.set(conversationId, saved);
+  remember(conversationId, saved);
   return saved;
+}
+
+/** How many chats from the top of the inbox are read into memory ahead of a tap. */
+export const WARM_CHATS = 20;
+/** At most this many snapshots are kept in memory (each is ≤ SNAPSHOT_SIZE messages). */
+export const MEMORY_CHATS = 60;
+let warming: Promise<void> | null = null;
+
+/**
+ * Reads the saved copies of the top chats into memory ahead of time (launch, inbox
+ * shown), one after another so the phone stays smooth. A chat tapped afterwards
+ * opens with its messages on the very first frame instead of a blank moment.
+ */
+export function warmSnapshots(conversationIds: readonly string[], limit = WARM_CHATS): Promise<void> {
+  if (warming) return warming;
+  const todo = conversationIds.slice(0, limit).filter((id) => !memory.has(id));
+  if (!todo.length) return Promise.resolve();
+  warming = (async () => {
+    for (const id of todo) await readSnapshot(id).catch(() => null);
+  })().finally(() => { warming = null; });
+  return warming;
+}
+
+/** Keeps memory bounded: the least recently used chats leave memory (their sealed copy stays). */
+function remember(conversationId: string, snapshot: ChatSnapshot): void {
+  memory.delete(conversationId);
+  memory.set(conversationId, snapshot);
+  while (memory.size > MEMORY_CHATS) {
+    const oldest = memory.keys().next().value;
+    if (oldest === undefined || timers.has(oldest)) break;
+    memory.delete(oldest);
+  }
 }
 
 export function saveSnapshot(conversationId: string, info: ChatInfo | null, messages: UiMessage[]): void {
   const snapshot = snapshotOf(info, messages);
   if (!snapshot.messages.length && !info) return;
-  memory.set(conversationId, snapshot);
+  remember(conversationId, snapshot);
   const previous = timers.get(conversationId);
   if (previous) clearTimeout(previous);
   timers.set(conversationId, setTimeout(() => {
@@ -66,6 +98,13 @@ export function dropSnapshot(conversationId: string): void {
   if (timer) clearTimeout(timer);
   timers.delete(conversationId);
   removeSealed(docName(conversationId));
+}
+
+/** Low memory: keep only the chat on screen (and any unsaved copy); the rest reload from disk. */
+export function trimSnapshots(keep: string | null): void {
+  for (const id of [...memory.keys()]) {
+    if (id !== keep && !timers.has(id)) memory.delete(id);
+  }
 }
 
 /** Sign-out: the sealed files go with the vault; this clears what's in memory. */

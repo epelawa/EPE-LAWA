@@ -9,7 +9,7 @@
  *  - Data Saver on → lowest quality; staff "paused" → no video at all.
  */
 import { railTouch } from "../gestures/store";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,7 +19,11 @@ import { openShare } from "../../components/ui/share-sheet";
 import { haptic } from "../../lib/haptics";
 import { siteLink } from "../../lib/config";
 import { isOverdue, playableAs, useLiveNews } from "./live";
-import { CameraPlayer, LivePlayer } from "./live-player";
+
+// The video player (expo-video, WebView) loads only when a broadcast is actually on —
+// not with Home on every launch.
+const LivePlayer = lazy(() => import("./live-player").then((m) => ({ default: m.LivePlayer })));
+const CameraPlayer = lazy(() => import("./live-player").then((m) => ({ default: m.CameraPlayer })));
 
 const pausedBroadcasts = new Set<string>();
 
@@ -96,6 +100,7 @@ export function HomeLive() {
     <View style={styles.card} accessibilityLabel={`${status === "live" ? "Live now" : "Live broadcast paused"}: ${broadcast.title}`}>
       {/* Touches on the live picture belong to the player, never to the section swipe. */}
       <View style={styles.stage} onTouchStart={() => railTouch(true)} onTouchEnd={() => railTouch(false)} onTouchCancel={() => railTouch(false)}>
+        <Suspense fallback={<View style={styles.poster} />}>
         {mounted && playable === "hls" && broadcast.hls ? (
           <LivePlayer hls={broadcast.hls} muted={muted} paused={userPaused} nativeControls={false} style={styles.video} onQuality={setLowest} />
         ) : mounted && playable === "webrtc" && broadcast.iframe ? (
@@ -106,6 +111,7 @@ export function HomeLive() {
             <AppText variant="caption" tone="inverseMuted">{status === "paused" ? "We’ll be right back" : "Live video"}</AppText>
           </View>
         )}
+        </Suspense>
         <View style={styles.topRow} pointerEvents="box-none">
           <View style={[styles.badge, status === "paused" && styles.badgePaused]}>
             <View style={[styles.dot, status === "paused" && styles.dotPaused]} />

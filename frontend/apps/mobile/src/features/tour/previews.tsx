@@ -350,6 +350,288 @@ function BusinessPreview({ width, reduce }: { width: number; reduce: boolean }) 
   );
 }
 
+// ---- Chat: messages arrive, a hand sends, then long-presses to react -------
+
+const COMPOSER = 34;
+const REACTIONS = ["👍", "❤️", "😂", "🙏"];
+const REACTION_W = 28;
+const INCOMING_Y = BAR + 8 + 11;
+
+function ChatPreview({ width, reduce }: { width: number; reduce: boolean }) {
+  const [sent, setSent] = useState(reduce ? 2 : 0);
+  const [reaction, setReaction] = useState<string | null>(reduce ? "❤️" : null);
+  const picker = useRef(new Animated.Value(0)).current;
+  const sendX = width - spacing.md - 13;
+  const sendY = PREVIEW_HEIGHT - COMPOSER / 2;
+  const heartX = spacing.md + 6 + REACTION_W * 1.5;
+  const pickerY = INCOMING_Y + 30;
+  const hand = useHand(reduce ? spacing.md + 60 : width * 0.5, reduce ? INCOMING_Y : PREVIEW_HEIGHT + 20, true);
+  useLoop(async (alive) => {
+    setSent(0);
+    setReaction(null);
+    await moveHand(hand, sendX, sendY, 650);
+    if (!alive()) return;
+    await tap(hand);
+    setSent(1);
+    await wait(650);
+    await tap(hand);
+    setSent(2);
+    await wait(700);
+    if (!alive()) return;
+    await moveHand(hand, spacing.md + 60, INCOMING_Y, 600);
+    // A long press: the finger stays down, then the reactions appear.
+    await play(to(hand.press, 1, 160));
+    await wait(420);
+    await play(Animated.parallel([to(hand.press, 0, 160), to(picker, 1, 200)]));
+    if (!alive()) return;
+    await moveHand(hand, heartX, pickerY, 420);
+    await tap(hand);
+    setReaction("❤️");
+    await play(to(picker, 0, 180));
+    await wait(1500);
+    if (!alive()) return;
+    await moveHand(hand, width * 0.5, PREVIEW_HEIGHT + 20, 500);
+  }, reduce);
+  return (
+    <Frame width={width} title="General Group" label="Animation: in a chat a hand sends a message and a photo, then long-presses a message and reacts with a heart.">
+      <View style={[styles.chatList, { top: BAR + 8, bottom: COMPOSER + 6 }]}>
+        <View style={styles.bubbleIn}>
+          <Mini>Good morning, everyone!</Mini>
+        </View>
+        {reaction ? (
+          <View style={styles.reactionChip}>
+            <Mini>{`${reaction} 1`}</Mini>
+          </View>
+        ) : null}
+        {sent >= 1 ? (
+          <View style={styles.bubbleOut}>
+            <Mini color={colors.white}>Morning! See you at the market.</Mini>
+          </View>
+        ) : null}
+        {sent >= 2 ? (
+          <View style={styles.photoOut}>
+            <Ionicons name="image" size={18} color={colors.white} />
+          </View>
+        ) : null}
+      </View>
+      <Animated.View pointerEvents="none" style={[styles.reactionBar, { top: pickerY - 14, opacity: picker }]}>
+        {REACTIONS.map((emoji) => (
+          <Text key={emoji} allowFontScaling={false} style={styles.reactionGlyph}>{emoji}</Text>
+        ))}
+      </Animated.View>
+      <View style={styles.composer}>
+        <Ionicons name="happy-outline" size={15} color={colors.inkMuted} />
+        <View style={styles.composerField}>
+          <Mini color={colors.inkMuted}>Message</Mini>
+        </View>
+        <View style={styles.sendButton}>
+          <Ionicons name="send" size={12} color={colors.white} />
+        </View>
+      </View>
+      <Hand hand={hand} />
+    </Frame>
+  );
+}
+
+// ---- Stores: a hand fills a basket, then checks out on WhatsApp ------------
+
+const PRODUCTS = [
+  { price: 1500, tint: tileGradients.orange[0] },
+  { price: 4000, tint: tileGradients.teal[0] },
+  { price: 2500, tint: tileGradients.purple[0] },
+  { price: 3000, tint: tileGradients.green[0] },
+];
+const TILE_H = 58;
+const BASKET = 38;
+const naira = (amount: number) => `₦${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+
+function StoresPreview({ width, reduce }: { width: number; reduce: boolean }) {
+  const [picked, setPicked] = useState<number[]>(reduce ? [0, 3] : []);
+  const [sent, setSent] = useState(false);
+  const done = useRef(new Animated.Value(0)).current;
+  const tileW = (width - spacing.md * 2 - spacing.sm) / 2;
+  const tileX = (index: number) => spacing.md + (index % 2) * (tileW + spacing.sm);
+  const tileY = (index: number) => BAR + 6 + Math.floor(index / 2) * (TILE_H + 6);
+  const plus = (index: number) => ({ x: tileX(index) + tileW - 14, y: tileY(index) + TILE_H - 14 });
+  const checkout = { x: width - spacing.md - 44, y: PREVIEW_HEIGHT - BASKET / 2 - 4 };
+  const hand = useHand(reduce ? checkout.x : width * 0.5, reduce ? checkout.y : PREVIEW_HEIGHT + 20, true);
+  useLoop(async (alive) => {
+    setPicked([]);
+    setSent(false);
+    for (const index of [0, 3]) {
+      const point = plus(index);
+      await moveHand(hand, point.x, point.y, 600);
+      if (!alive()) return;
+      await tap(hand);
+      setPicked((current) => [...current, index]);
+      await wait(350);
+    }
+    await moveHand(hand, checkout.x, checkout.y, 600);
+    if (!alive()) return;
+    await tap(hand);
+    setSent(true);
+    await play(to(done, 1, 220));
+    await wait(1500);
+    if (!alive()) return;
+    await Promise.all([play(to(done, 0, 200)), moveHand(hand, width * 0.5, PREVIEW_HEIGHT + 20, 500)]);
+  }, reduce);
+  const total = picked.reduce((sum, index) => sum + PRODUCTS[index].price, 0);
+  return (
+    <Frame width={width} title="Store" label="Animation: in a store a hand adds two products to the basket, then taps WhatsApp to send the order to the seller.">
+      {PRODUCTS.map((product, index) => {
+        const chosen = picked.includes(index);
+        return (
+          <View key={index} style={[styles.tile, { left: tileX(index), top: tileY(index), width: tileW, height: TILE_H }, chosen ? styles.tileOn : null]}>
+            <View style={[styles.tilePhoto, { backgroundColor: product.tint }]} />
+            <View style={styles.flex}>
+              <Line w="80%" dark />
+              <Mini bold style={styles.tilePrice}>{naira(product.price)}</Mini>
+            </View>
+            <View style={[styles.plus, chosen ? styles.plusOn : null]}>
+              <Ionicons name={chosen ? "checkmark" : "add"} size={12} color={colors.white} />
+            </View>
+          </View>
+        );
+      })}
+      <View style={styles.basket}>
+        <Ionicons name="basket-outline" size={15} color={colors.white} />
+        <Mini bold color={colors.white} style={styles.flex}>{picked.length ? `${picked.length} · ${naira(total)}` : "Basket"}</Mini>
+        <View style={styles.whatsapp}>
+          <Ionicons name="logo-whatsapp" size={12} color={colors.white} />
+          <Mini bold color={colors.white}>WhatsApp</Mini>
+        </View>
+      </View>
+      <Animated.View pointerEvents="none" style={[styles.toast, { opacity: done }]}>
+        <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+        <Mini bold>{sent ? "Order sent to the seller" : " "}</Mini>
+      </Animated.View>
+      <Hand hand={hand} />
+    </Frame>
+  );
+}
+
+// ---- Everyday help: weather, emergency numbers and Live --------------------
+
+const HELP = [
+  { key: "weather", label: "Weather", icon: "partly-sunny" as const, tint: tileGradients.blue[0] },
+  { key: "emergency", label: "Emergency", icon: "medkit" as const, tint: colors.danger },
+  { key: "live", label: "Live", icon: "videocam" as const, tint: tileGradients.purple[0] },
+];
+const HELP_TOP = BAR + 10;
+const HELP_H = 54;
+
+function HelpPreview({ width, reduce }: { width: number; reduce: boolean }) {
+  const [open, setOpen] = useState(reduce ? 1 : 0);
+  const panel = useRef(new Animated.Value(1)).current;
+  const tileW = (width - spacing.md * 2 - spacing.sm * 2) / 3;
+  const centre = (index: number) => spacing.md + index * (tileW + spacing.sm) + tileW / 2;
+  const hand = useHand(reduce ? centre(1) : width * 0.5, reduce ? HELP_TOP + HELP_H / 2 : PREVIEW_HEIGHT + 20, true);
+  useLoop(async (alive) => {
+    for (const index of [0, 1, 2]) {
+      await moveHand(hand, centre(index), HELP_TOP + HELP_H / 2, 600);
+      if (!alive()) return;
+      await tap(hand);
+      await play(to(panel, 0, 140));
+      setOpen(index);
+      await play(to(panel, 1, 220));
+      await wait(1300);
+      if (!alive()) return;
+    }
+    await moveHand(hand, width * 0.5, PREVIEW_HEIGHT + 20, 500);
+  }, reduce);
+  const shown = HELP[open]?.key ?? "weather";
+  return (
+    <Frame width={width} title="Everyday help" label="Animation: a hand taps Weather to see the forecast, Emergency to call 112 or 767, and Live to watch broadcasts.">
+      {HELP.map((item, index) => (
+        <View key={item.key} style={[styles.helpTile, { left: spacing.md + index * (tileW + spacing.sm), width: tileW }, open === index ? styles.helpTileOn : null]}>
+          <View style={[styles.helpIcon, { backgroundColor: item.tint }]}>
+            <Ionicons name={item.icon} size={14} color={colors.white} />
+          </View>
+          <Mini bold>{item.label}</Mini>
+        </View>
+      ))}
+      <Animated.View style={[styles.panel, { top: HELP_TOP + HELP_H + 10, opacity: panel }]}>
+        {shown === "weather" ? (
+          <View style={styles.hours}>
+            {["9am", "12pm", "3pm", "6pm"].map((hour, index) => (
+              <View key={hour} style={styles.hour}>
+                <Mini color={colors.inkMuted}>{hour}</Mini>
+                <Ionicons name={index === 3 ? "rainy-outline" : "sunny-outline"} size={15} color={index === 3 ? colors.royalSteel : colors.warning} />
+                <Mini bold>{`${29 + (index % 3)}°`}</Mini>
+              </View>
+            ))}
+          </View>
+        ) : shown === "emergency" ? (
+          <View style={styles.calls}>
+            {["112", "767"].map((number) => (
+              <View key={number} style={styles.callButton}>
+                <Ionicons name="call" size={12} color={colors.white} />
+                <Mini bold color={colors.white}>{`Call ${number}`}</Mini>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.liveRow}>
+            <View style={styles.liveBadge}>
+              <Mini bold color={colors.white}>LIVE</Mini>
+            </View>
+            <View style={styles.flex}>
+              <Line w="85%" dark />
+              <Line w="55%" />
+            </View>
+          </View>
+        )}
+      </Animated.View>
+      <Hand hand={hand} />
+    </Frame>
+  );
+}
+
+// ---- Settings: a hand turns on dark mode, Data Saver and the app lock --------
+
+const SETTINGS = [
+  { label: "Dark mode", icon: "moon-outline" as const },
+  { label: "Data Saver", icon: "leaf-outline" as const },
+  { label: "App lock", icon: "lock-closed-outline" as const },
+];
+const SETTING_ROW = 44;
+const TRACK_W = 32;
+const KNOB = 14;
+
+function SettingsPreview({ width, reduce }: { width: number; reduce: boolean }) {
+  const switches = useRef(SETTINGS.map(() => new Animated.Value(reduce ? 1 : 0))).current;
+  const rowY = (index: number) => BAR + 10 + index * SETTING_ROW + SETTING_ROW / 2 - 4;
+  const switchX = width - spacing.md - spacing.sm - TRACK_W / 2;
+  const hand = useHand(reduce ? switchX : width * 0.5, reduce ? rowY(0) : PREVIEW_HEIGHT + 20, true);
+  useLoop(async (alive) => {
+    for (const [index, value] of switches.entries()) {
+      await moveHand(hand, switchX, rowY(index), 550);
+      if (!alive()) return;
+      await tap(hand);
+      await play(to(value, 1, 240));
+      await wait(380);
+    }
+    await wait(1000);
+    if (!alive()) return;
+    await Promise.all([play(Animated.parallel(switches.map((value) => to(value, 0, 300)))), moveHand(hand, width * 0.5, PREVIEW_HEIGHT + 20, 500)]);
+  }, reduce);
+  return (
+    <Frame width={width} title="Settings" label="Animation: in Settings a hand turns on dark mode, Data Saver and the app lock.">
+      {SETTINGS.map((item, index) => (
+        <View key={item.label} style={[styles.settingRow, { top: BAR + 10 + index * SETTING_ROW }]}>
+          <Ionicons name={item.icon} size={15} color={colors.royalSteel} />
+          <Mini bold style={styles.flex}>{item.label}</Mini>
+          <View style={styles.track}>
+            <Animated.View style={[styles.trackOn, { opacity: switches[index] }]} />
+            <Animated.View style={[styles.knob, { transform: [{ translateX: switches[index].interpolate({ inputRange: [0, 1], outputRange: [2, TRACK_W - KNOB - 2] }) }] }]} />
+          </View>
+        </View>
+      ))}
+      <Hand hand={hand} />
+    </Frame>
+  );
+}
+
 export function TourPreviewView({ kind, width, reduce }: { kind: PreviewKind; width: number; reduce: boolean }) {
   switch (kind) {
     case "news":
@@ -360,6 +642,14 @@ export function TourPreviewView({ kind, width, reduce }: { kind: PreviewKind; wi
       return <RadioPreview width={width} reduce={reduce} />;
     case "business":
       return <BusinessPreview width={width} reduce={reduce} />;
+    case "chat":
+      return <ChatPreview width={width} reduce={reduce} />;
+    case "stores":
+      return <StoresPreview width={width} reduce={reduce} />;
+    case "help":
+      return <HelpPreview width={width} reduce={reduce} />;
+    case "settings":
+      return <SettingsPreview width={width} reduce={reduce} />;
   }
 }
 
@@ -408,4 +698,35 @@ const styles = StyleSheet.create({
   youDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.badgeFill, borderWidth: 2, borderColor: colors.white },
   routeDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accentFill },
   routeText: { width: "100%" },
+  chatList: { position: "absolute", left: spacing.md, right: spacing.md, gap: 6 },
+  bubbleIn: { alignSelf: "flex-start", backgroundColor: colors.surface, borderRadius: 12, borderBottomLeftRadius: 4, paddingHorizontal: 10, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  reactionChip: { alignSelf: "flex-start", marginTop: -4, backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 6, borderWidth: 1, borderColor: colors.iceBlue },
+  photoOut: { alignSelf: "flex-end", width: 70, height: 36, borderRadius: 10, backgroundColor: tileGradients.teal[0], alignItems: "center", justifyContent: "center" },
+  reactionBar: { position: "absolute", left: spacing.md, flexDirection: "row", paddingHorizontal: 6, height: 28, alignItems: "center", borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  reactionGlyph: { width: REACTION_W, textAlign: "center", fontSize: 16, lineHeight: 22 },
+  composer: { position: "absolute", left: 0, right: 0, bottom: 0, height: COMPOSER, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  composerField: { flex: 1, height: 22, borderRadius: 11, backgroundColor: colors.cloud, justifyContent: "center", paddingHorizontal: 10 },
+  sendButton: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
+  tile: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 6, padding: 6, borderRadius: radius.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  tileOn: { borderColor: colors.iceBlue },
+  tilePhoto: { width: 34, height: 34, borderRadius: 8, opacity: 0.8 },
+  tilePrice: { marginTop: 6 },
+  plus: { position: "absolute", right: 4, bottom: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.accentFill, alignItems: "center", justifyContent: "center" },
+  plusOn: { backgroundColor: colors.success },
+  basket: { position: "absolute", left: spacing.md, right: spacing.md, bottom: 4, height: BASKET - 6, borderRadius: radius.sm, backgroundColor: colors.navy, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.sm, paddingRight: 4 },
+  whatsapp: { flexDirection: "row", alignItems: "center", gap: 3, height: 24, borderRadius: 8, paddingHorizontal: 8, backgroundColor: colors.success },
+  toast: { position: "absolute", alignSelf: "center", top: BAR + 54, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: colors.hairline },
+  helpTile: { position: "absolute", top: HELP_TOP, height: HELP_H, borderRadius: radius.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", gap: 4 },
+  helpTileOn: { borderColor: colors.iceBlue },
+  helpIcon: { width: 24, height: 24, borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  hours: { flexDirection: "row", justifyContent: "space-between" },
+  hour: { alignItems: "center", gap: 2 },
+  calls: { flexDirection: "row", gap: spacing.sm },
+  callButton: { flex: 1, height: 30, borderRadius: radius.sm, backgroundColor: colors.danger, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  liveRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  liveBadge: { backgroundColor: colors.danger, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  settingRow: { position: "absolute", left: spacing.md, right: spacing.md, height: SETTING_ROW - 6, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surface },
+  track: { width: TRACK_W, height: 18, borderRadius: 9, backgroundColor: colors.silver, justifyContent: "center", overflow: "hidden" },
+  trackOn: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.success },
+  knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: colors.white },
 });

@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { colors } from "../../theme";
 import { AppText } from "./text";
-import { savedImageUrl } from "../../features/data/images";
+import { smallImageUrl } from "../../features/data/images";
 import { useDataSaverEnabled } from "../../features/data/saver";
 
 const BACKGROUNDS = [colors.navy, colors.royalSteel, "#258052", "#7956AD", "#167C93", "#B9582B"];
@@ -25,7 +25,7 @@ export function Avatar({ name, uri, size = 40, square = false }: { name: string 
   if (uri && !failed) {
     return (
       <Image
-        source={{ uri: savedImageUrl(uri, 320, saver) ?? uri }}
+        source={{ uri: smallImageUrl(uri, 320, saver) ?? uri }}
         style={[shape, styles.image, square && styles.logo]}
         // Business logos are shown whole on white (never cropped); portraits fill the circle.
         contentFit={square ? "contain" : "cover"}
