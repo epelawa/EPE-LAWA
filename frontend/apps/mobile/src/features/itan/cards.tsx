@@ -12,6 +12,8 @@ import { colors, gradients, radius, shadow, spacing } from "../../theme";
 import { AppText } from "../../components/ui/text";
 import { haptic } from "../../lib/haptics";
 import { itanDate, itanMediaUrl, useItanBookmarks, type ItanStory } from "./api";
+import { savedImageUrl, smallImageUrl } from "../data/images";
+import { useDataSaverEnabled } from "../data/saver";
 
 function meta(story: ItanStory): string {
   return [story.town?.name, story.credit ? `by ${story.credit}` : null, itanDate(story.published_at)].filter(Boolean).join(" · ");
@@ -19,7 +21,8 @@ function meta(story: ItanStory): string {
 
 export function ItanCard({ story, width }: { story: ItanStory; width?: number }) {
   const router = useRouter();
-  const cover = itanMediaUrl(story.cover_key);
+  const saver = useDataSaverEnabled();
+  const cover = savedImageUrl(itanMediaUrl(story.cover_key), 720, saver);
   const saved = useItanBookmarks((s) => s.ids.includes(story.id));
   return (
     <Pressable
@@ -49,7 +52,9 @@ export function ItanCard({ story, width }: { story: ItanStory; width?: number })
 
 export function ItanRow({ story }: { story: ItanStory }) {
   const router = useRouter();
-  const cover = itanMediaUrl(story.cover_key);
+  // A small square thumbnail: always the resized picture, never the full cover.
+  const saver = useDataSaverEnabled();
+  const cover = smallImageUrl(itanMediaUrl(story.cover_key), 320, saver);
   const saved = useItanBookmarks((s) => s.ids.includes(story.id));
   return (
     <Pressable

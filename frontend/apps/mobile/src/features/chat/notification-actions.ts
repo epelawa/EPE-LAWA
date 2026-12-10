@@ -6,7 +6,6 @@
 import * as Notifications from "expo-notifications";
 import { supabase } from "../../lib/supabase";
 import { fetchInfo, markRead } from "./api";
-import { sendContent } from "./engine";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +32,8 @@ export async function handleChatAction(response: Notifications.NotificationRespo
       if (!text) return true;
       const info = await fetchInfo(conversationId);
       if (!info || !info.member) throw new Error("not a member");
+      // The chat engine (encryption library) loads only when a reply is actually sent.
+      const { sendContent } = await import("./engine");
       await sendContent(userId, info, { t: "text", body: text });
     }
     await Notifications.dismissNotificationAsync(response.notification.request.identifier).catch(() => undefined);

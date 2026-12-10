@@ -25,7 +25,7 @@ import { useSessionBootstrap } from "../src/hooks/use-session-bootstrap";
 import { usePushRegistration } from "../src/hooks/use-push-registration";
 import { usePrivateCache } from "../src/hooks/use-private-cache";
 import { watchBattery } from "../src/lib/battery";
-import { enforceCacheLimit } from "../src/lib/cache-manager";
+import { enforceCacheLimit, watchCache } from "../src/lib/cache-manager";
 import { useLocale } from "../src/lib/i18n";
 import { AppLockGate } from "../src/features/security/app-lock-gate";
 import { useAppLock } from "../src/features/security/app-lock";
@@ -163,6 +163,11 @@ function AppShell({ children }: { children: ReactNode }) {
       watchBattery();
       // Keep the cache under the Storage & Data limit (oldest unused first), well after launch.
       setTimeout(() => void enforceCacheLimit().catch(() => undefined), 30_000);
+      // …and again when the app is put away; low memory lets go of pictures and chat copies held in memory.
+      watchCache(() => void import("../src/features/chat/snapshot").then(async ({ trimSnapshots }) => {
+        const { activeChat } = await import("../src/features/chat/active-chat");
+        trimSnapshots(activeChat());
+      }).catch(() => undefined));
     });
     void useLocale.getState().load();
     void startDataMeter();
