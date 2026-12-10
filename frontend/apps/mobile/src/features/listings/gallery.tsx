@@ -261,7 +261,7 @@ function ReportSheet({ photo, onClose }: { photo: GalleryPhoto | null; onClose: 
     }
   };
   return (
-    <Sheet visible={Boolean(photo)} onClose={onClose} title="Report this photo" subtitle="The EPE LAWA team reviews every report.">
+    <Sheet visible={Boolean(photo)} onClose={onClose} title="Report this photo" subtitle="The EPE LAWA team reviews every report." scroll footer={<Button label="Send report" icon="flag" loading={busy} disabled={busy} onPress={() => void send()} fullWidth />}>
       <View style={styles.reasons}>
         {REASONS.map((entry) => (
           <Pressable key={entry.id} onPress={() => setReason(entry.id)} accessibilityRole="radio" accessibilityState={{ selected: reason === entry.id }} style={[styles.reason, reason === entry.id && styles.reasonActive]}>
@@ -271,7 +271,6 @@ function ReportSheet({ photo, onClose }: { photo: GalleryPhoto | null; onClose: 
         ))}
       </View>
       <TextField label="Details (optional)" value={details} onChangeText={(value) => setDetails(value.slice(0, 500))} multiline />
-      <Button label="Send report" icon="flag" loading={busy} disabled={busy} onPress={() => void send()} fullWidth />
     </Sheet>
   );
 }

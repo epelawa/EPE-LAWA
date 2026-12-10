@@ -359,7 +359,7 @@ function EditGroup({ chat, visible, onClose, accessToken, onSaved }: { chat: Cha
     } catch (error) { showToast(errorMessage(error)); } finally { setBusy(false); }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Edit group">
+    <Sheet visible={visible} onClose={onClose} title="Edit group" scroll footer={<Button label="Save" loading={busy} disabled={!title.trim() || busy} onPress={() => void save()} fullWidth />}>
       <View style={styles.form}>
         <Pressable onPress={() => void pick()} style={styles.photo} accessibilityRole="button" accessibilityLabel="Change group photo">
           <Avatar name={title || "Group"} uri={publicMediaUrl(photoKey)} size={80} />
@@ -367,7 +367,6 @@ function EditGroup({ chat, visible, onClose, accessToken, onSaved }: { chat: Cha
         <TextField label="Name" value={title} onChangeText={setTitle} maxLength={80} />
         <TextField label="Description" value={about} onChangeText={setAbout} maxLength={500} multiline />
         <TextField label="Rules (optional)" value={rules} onChangeText={setRules} maxLength={2000} multiline />
-        <Button label="Save" loading={busy} disabled={!title.trim() || busy} onPress={() => void save()} fullWidth />
       </View>
     </Sheet>
   );
@@ -378,7 +377,7 @@ function AddMembers({ visible, onClose, existing, onAdd }: { visible: boolean; o
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const people = useQuery({ queryKey: ["chat", "people", term], queryFn: () => searchPeople(term), enabled: visible && term.length >= 2 });
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add members">
+    <Sheet visible={visible} onClose={onClose} title="Add members" scroll footer={<Button label={picked.size ? `Add ${picked.size}` : "Add"} disabled={!picked.size} onPress={() => onAdd([...picked])} fullWidth />}>
       <View style={styles.form}>
         <TextField label="Search by name or @username" value={term} onChangeText={setTerm} autoFocus />
         {(people.data ?? []).filter((p) => !existing.has(p.user_id)).map((p) => {
@@ -391,7 +390,6 @@ function AddMembers({ visible, onClose, existing, onAdd }: { visible: boolean; o
             </Pressable>
           );
         })}
-        <Button label={picked.size ? `Add ${picked.size}` : "Add"} disabled={!picked.size} onPress={() => onAdd([...picked])} fullWidth />
       </View>
     </Sheet>
   );
@@ -403,7 +401,7 @@ function JoinRequests({ id, visible, onClose }: { id: string; visible: boolean; 
     try { await decideJoin(id, user, approve); void list.refetch(); } catch (error) { showToast(errorMessage(error)); }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Join requests">
+    <Sheet visible={visible} onClose={onClose} title="Join requests" scroll>
       <View style={styles.form}>
         {(list.data ?? []).map((r) => (
           <View key={r.user_id} style={styles.row}>

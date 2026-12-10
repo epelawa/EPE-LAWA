@@ -402,7 +402,18 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
           {allowPolls ? <AttachTile icon="stats-chart" label="Poll" onPress={() => { setAttachOpen(false); setPollOpen(true); }} /> : null}
         </View>
       </Sheet>
-      <Sheet visible={Boolean(staged)} onClose={() => setStaged(null)} title={staged?.video ? "Send video" : "Send photo"}>
+      <Sheet
+        visible={Boolean(staged)}
+        onClose={() => setStaged(null)}
+        title={staged?.video ? "Send video" : "Send photo"}
+        scroll
+        footer={staged ? (
+          <View style={styles.stageButtons}>
+            <Button label="Cancel" variant="secondary" onPress={() => setStaged(null)} style={styles.flex} />
+            <Button label="Send" icon="send" onPress={() => void sendStaged()} style={styles.flex} />
+          </View>
+        ) : null}
+      >
         {staged ? (
           <View style={styles.stage}>
             <Image source={{ uri: staged.uri }} style={[styles.stageImage, { aspectRatio: staged.width && staged.height ? Math.max(0.6, Math.min(1.8, staged.width / staged.height)) : 1 }]} contentFit="contain" accessibilityLabel={staged.video ? "Video to send" : "Photo to send"} />
@@ -417,10 +428,6 @@ export function Composer({ disabledReason, replyLabel, editing, initialText, mem
                 <Switch value={original} onValueChange={(v) => { haptic.select(); setOriginal(v); }} accessibilityLabel="Original quality" trackColor={{ true: colors.cobalt, false: colors.hairline }} thumbColor={colors.white} />
               </View>
             ) : null}
-            <View style={styles.stageButtons}>
-              <Button label="Cancel" variant="secondary" onPress={() => setStaged(null)} style={styles.flex} />
-              <Button label="Send" icon="send" onPress={() => void sendStaged()} style={styles.flex} />
-            </View>
           </View>
         ) : null}
       </Sheet>
@@ -446,7 +453,7 @@ function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: 
   const clean = options.map((o) => o.trim()).filter(Boolean);
   const valid = question.trim().length > 0 && clean.length >= 2;
   return (
-    <Sheet visible={visible} onClose={onClose} title="New poll">
+    <Sheet visible={visible} onClose={onClose} title="New poll" scroll footer={<Button label="Send poll" disabled={!valid} onPress={() => onCreate({ question: question.trim(), options: clean, multi })} fullWidth />}>
       <View style={styles.pollForm}>
         <TextField label="Question" value={question} onChangeText={setQuestion} maxLength={300} />
         {options.map((option, index) => (
@@ -457,7 +464,6 @@ function PollSheet({ visible, onClose, onCreate }: { visible: boolean; onClose: 
           <Ionicons name={multi ? "checkbox" : "square-outline"} size={22} color={colors.royalSteel} />
           <AppText variant="body">Allow more than one answer</AppText>
         </Pressable>
-        <Button label="Send poll" disabled={!valid} onPress={() => onCreate({ question: question.trim(), options: clean, multi })} fullWidth />
       </View>
     </Sheet>
   );

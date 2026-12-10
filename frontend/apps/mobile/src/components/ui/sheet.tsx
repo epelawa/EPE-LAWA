@@ -5,10 +5,16 @@
  * Every picker in the app (search filters, share targets, map areas, reports)
  * uses it, so they all look and move the same way. The status bar stays
  * visible above it, and it lifts above the keyboard when a field is focused.
+ *
+ * Long content never pushes the actions off screen (T143): the body shrinks and
+ * scrolls inside the sheet's height cap (pass `scroll` for plain content; lists
+ * that bring their own ScrollView/FlatList just shrink), and `footer` holds the
+ * buttons, pinned under the body where they are always visible — also on a
+ * phone turned sideways. Forms with many fields use StepSheet (step-sheet.tsx).
  */
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../../theme";
@@ -22,12 +28,18 @@ export function Sheet({
   title,
   subtitle,
   children,
+  footer,
+  scroll = false,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
   subtitle?: string;
   children: ReactNode;
+  /** Actions pinned to the bottom of the sheet, always visible however long the body is. */
+  footer?: ReactNode;
+  /** Wrap the body in a ScrollView (for forms and text; lists with their own scroller leave this off). */
+  scroll?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
@@ -103,7 +115,14 @@ export function Sheet({
             </View>
           ) : null}
         </View>
-        {children}
+        {scroll ? (
+          <ScrollView style={styles.body} contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={styles.body}>{children}</View>
+        )}
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </Animated.View>
     </Modal>
   );
@@ -130,4 +149,8 @@ const styles = StyleSheet.create({
   handleArea: { paddingTop: spacing.sm, paddingBottom: spacing.md },
   handle: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.hairline, marginBottom: spacing.md },
   head: { gap: 2, paddingHorizontal: spacing.xs },
+  // The body gives way first, so the handle, title and footer always fit in the sheet.
+  body: { flexShrink: 1, minHeight: 0 },
+  scrollBody: { paddingBottom: spacing.sm },
+  footer: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, backgroundColor: colors.surface },
 });

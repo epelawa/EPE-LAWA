@@ -55,7 +55,7 @@ export function CorrectionPrompt({ articleId, slug }: { articleId: string; slug:
           {sent ? "Thanks — your correction reached the newsroom desk." : "Spotted an error in this story? Suggest a correction"}
         </AppText>
       </Pressable>
-      <Sheet visible={open} onClose={() => setOpen(false)} title="Suggest a correction" subtitle="Tell us what is wrong and, if you can, where the correct account can be checked.">
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Suggest a correction" subtitle="Tell us what is wrong and, if you can, where the correct account can be checked." scroll footer={<Button label="Send correction report" icon="send" loading={busy} disabled={busy || trimmed.length < 10} onPress={() => void send()} />}>
         <View style={styles.sheet}>
           <TextField
             label="What needs correcting?"
@@ -66,7 +66,6 @@ export function CorrectionPrompt({ articleId, slug }: { articleId: string; slug:
             maxLength={2000}
             hint={trimmed.length < 10 ? "At least 10 characters." : `${trimmed.length} / 2,000`}
           />
-          <Button label="Send correction report" icon="send" loading={busy} disabled={busy || trimmed.length < 10} onPress={() => void send()} />
         </View>
       </Sheet>
     </>

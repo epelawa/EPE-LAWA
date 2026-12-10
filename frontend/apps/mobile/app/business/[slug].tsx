@@ -395,7 +395,7 @@ function ClaimCard({ businessId, slug, claimed, verified }: { businessId: string
           : "Owners can claim a listing to keep it accurate. The desk verifies every claim before linking an account; nothing changes until then."}
       </AppText>
       {!sent ? <Button label={session ? "Claim this listing" : "Sign in to claim it"} icon="key-outline" variant="secondary" onPress={start} /> : null}
-      <Sheet visible={open} onClose={() => setOpen(false)} title="Claim this business" subtitle="Tell the desk how you’re connected. They’ll check before linking it to your account.">
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Claim this business" subtitle="Tell the desk how you’re connected. They’ll check before linking it to your account." scroll footer={<Button label={busy ? "Sending…" : "Send claim"} onPress={() => void submit()} disabled={busy || message.trim().length < 10} fullWidth />}>
         <TextField
           label="Your connection"
           value={message}
@@ -408,7 +408,6 @@ function ClaimCard({ businessId, slug, claimed, verified }: { businessId: string
           hint={`${message.trim().length}/1000 · at least 10 characters`}
           placeholder="e.g. I manage this shop and can confirm the listed phone number…"
         />
-        <Button label={busy ? "Sending…" : "Send claim"} onPress={() => void submit()} disabled={busy || message.trim().length < 10} fullWidth />
       </Sheet>
     </View>
   );
