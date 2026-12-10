@@ -22,7 +22,8 @@ import { chatsToPrefetch } from "./rules";
 
 export { chatsToPrefetch } from "./rules";
 
-export const PREFETCH_CHATS = 6;
+/** Top chats kept fresh on the phone in the background (a small page read each, only when something is new). */
+export const PREFETCH_CHATS = 10;
 const EVERY_MS = 10 * 60 * 1000;
 let lastRun = 0;
 let running = false;
@@ -45,7 +46,7 @@ export async function prefetchChats(userId: string, rows: InboxRow[]): Promise<n
     }
     const device = await cachedDeviceId();
     let done = 0;
-    for (const row of chatsToPrefetch(top, kept)) {
+    for (const row of chatsToPrefetch(top, kept, PREFETCH_CHATS)) {
       if (row.id === activeChat()) continue; // The open chat keeps itself up to date.
       if (row.e2ee && device == null) continue;
       try {
