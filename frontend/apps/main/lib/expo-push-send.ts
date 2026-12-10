@@ -59,7 +59,33 @@ export function isExpoPushToken(value: unknown): value is string {
   return typeof value === "string" && TOKEN.test(value);
 }
 
-type MessageResponse = { data?: { id?: string; error?: string }[] };
+type MessageResponse = {
+  data?: { id?: string; error?: string }[];
+  errors?: { code?: string; details?: Record<string, unknown> }[];
+};
+
+/**
+ * Expo refuses a request whose tokens belong to more than one Expo project
+ * (PUSH_TOO_MANY_EXPERIENCE_IDS) and names which tokens belong to which. That
+ * happens while phones on an older build still hold tokens from the previous
+ * project, so the batch is split per project and each part is sent alone.
+ */
+export function splitByExperience(body: MessageResponse | null, batch: string[]): string[][] | null {
+  const error = body?.errors?.find((e) => e?.code === "PUSH_TOO_MANY_EXPERIENCE_IDS");
+  if (!error?.details || typeof error.details !== "object") return null;
+  const wanted = new Set(batch);
+  const seen = new Set<string>();
+  const groups: string[][] = [];
+  for (const value of Object.values(error.details)) {
+    if (!Array.isArray(value)) continue;
+    const group = value.filter((token): token is string => typeof token === "string" && wanted.has(token) && !seen.has(token));
+    group.forEach((token) => seen.add(token));
+    if (group.length) groups.push(group);
+  }
+  const rest = batch.filter((token) => !seen.has(token));
+  if (rest.length) groups.push(rest);
+  return groups.length > 1 ? groups : null;
+}
 type ReceiptResponse = { data?: Record<string, { status?: string; details?: { error?: string } }> };
 
 /**
@@ -70,8 +96,10 @@ type ReceiptResponse = { data?: Record<string, { status?: string; details?: { er
  */
 export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload): Promise<Map<string, ExpoDeliveryState>> {
   const states = new Map<string, ExpoDeliveryState>();
-  for (let start = 0; start < tokens.length; start += MAX_BATCH) {
-    const batch = tokens.slice(start, start + MAX_BATCH);
+  const queue: { batch: string[]; split: boolean }[] = [];
+  for (let start = 0; start < tokens.length; start += MAX_BATCH) queue.push({ batch: tokens.slice(start, start + MAX_BATCH), split: false });
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { batch } = next;
     const ticketToToken = new Map<string, string>();
     const image = pushImage(payload.image);
     const thread = payload.thread && payload.thread.length <= 64 ? payload.thread : undefined;
@@ -97,11 +125,16 @@ export async function expoPushDeliver(tokens: string[], payload: ExpoPushPayload
           })),
         ),
       });
-      if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as MessageResponse | null;
+      if (!response.ok || body?.errors?.length) {
+        const groups = next.split ? null : splitByExperience(body, batch);
+        if (groups) {
+          for (const group of groups) queue.push({ batch: group, split: true });
+          continue;
+        }
         for (const token of batch) states.set(token, "failed");
         continue;
       }
-      const body = (await response.json().catch(() => null)) as MessageResponse | null;
       const entries = body?.data ?? [];
       batch.forEach((token, index) => {
         const entry = entries[index];
