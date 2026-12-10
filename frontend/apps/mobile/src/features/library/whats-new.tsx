@@ -28,6 +28,10 @@ type Icon = keyof typeof Ionicons.glyphMap;
 
 /** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
 export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
+  { icon: "navigate", title: "Map AI knows Epe better", note: "Ask for Itamarun, Epe local government, the Fish junction, Noforija or any ward and Map AI answers straight away with where it is and the way there, without asking you to explain." },
+  { icon: "storefront", title: "Richer shopping", note: "Every shop now has a big photo, its price range and quick WhatsApp and call buttons. Search inside a shop, sort by price, show only what's in stock, and check out in two easy steps." },
+  { icon: "footsteps", title: "Forms in easy steps", note: "Long forms, like adding a product, now go step by step with Back and Next, so the main button is always on screen." },
+  { icon: "phone-landscape", title: "Full screen sideways", note: "Turn your phone sideways and pages fill the whole screen again." },
   { icon: "flash", title: "Chats open instantly", note: "Your recent chats are made ready before you tap them, so their messages show straight away while anything new loads in." },
   { icon: "leaf", title: "A lighter app", note: "Profile photos and small pictures download at a smaller size, the app has less to load when it starts, and its storage stays inside the limit you choose in Me → Data and storage." },
   { icon: "hand-left", title: "A fuller app tour", note: "The guide now also shows chats, stores, everyday help and settings. Take it again any time from Me → Take the app tour." },

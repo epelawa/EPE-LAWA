@@ -20,7 +20,7 @@ import { AppText } from "../src/components/ui/text";
 import { Badge } from "../src/components/ui/badge";
 import { Button } from "../src/components/ui/button";
 import { Chip } from "../src/components/ui/chip";
-import { Sheet } from "../src/components/ui/sheet";
+import { StepSheet } from "../src/components/ui/step-sheet";
 import { TextField } from "../src/components/ui/text-field";
 import { toggleColors } from "../src/components/ui/settings-rows";
 import { confirmDialog, showToast } from "../src/components/ui/dialog";
@@ -39,6 +39,9 @@ import {
   type FeeOrder, type MyBusinessStore, type PendingFee, type StoreConfig, type StoreProduct,
 } from "../src/features/stores/api";
 import { bankLines, emailLink, FEE_METHOD_LABELS, feeMessage, nairaText, parseNaira, storeStatusText, whatsappLink, type FeeMethod } from "../src/features/stores/checkout";
+import { inStock, priceRange, stockNote } from "../src/features/stores/browse";
+import { openShare } from "../src/components/ui/share-sheet";
+import { siteLink } from "../src/lib/config";
 
 const MONTHS = [1, 3, 6, 12];
 
@@ -133,6 +136,22 @@ function StoreManager({ business, config, products, productsError, onChanged }: 
   const prices = useListingPrices();
   const status = storeStatusText(store, Date.now(), prices);
   const [editing, setEditing] = useState<StoreProduct | "new" | null>(null);
+  const [show, setShow] = useState<"all" | "in" | "out">("all");
+  const list = products ?? [];
+  const inCount = list.filter(inStock).length;
+  const range = priceRange(list);
+  const visible = show === "all" ? list : list.filter((p) => (show === "in" ? inStock(p) : !inStock(p)));
+  const share = () => openShare({ title: business.name, url: siteLink(`/stores/${business.slug}`), text: "Shop my store on EPE LAWA", imageUrl: publicMediaUrl(business.logo_key) });
+  const toggle = async (product: StoreProduct) => {
+    try {
+      await saveProduct(business.business_id, product.id, { name: product.name, description: product.description ?? "", price_kobo: product.price_kobo, stock: product.stock, category: product.category ?? "", is_available: !product.is_available, photo_key: product.photo_key });
+      haptic.tap();
+      showToast(product.is_available ? `${product.name} marked not available` : `${product.name} is available again`);
+      onChanged();
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
   const categories = useMemo(() => {
     const set = new Set<string>(store.categories);
     for (const p of products ?? []) if (p.category) set.add(p.category);
@@ -147,7 +166,17 @@ function StoreManager({ business, config, products, productsError, onChanged }: 
         </View>
         <AppText variant="body" tone="soft">{status.note}</AppText>
         {store.suspended_reason ? <AppText variant="small" tone="danger">Reason: {store.suspended_reason}</AppText> : null}
-        <Button label="View my store" icon="eye-outline" variant="secondary" onPress={() => router.push(`/stores/${business.slug}` as Href)} fullWidth />
+        <View style={styles.statRow}>
+          <OwnerStat value={String(list.length)} label="products" />
+          <OwnerStat value={String(inCount)} label="in stock" />
+          <OwnerStat value={String(list.length - inCount)} label="sold out or off" />
+          <OwnerStat value={range ? nairaText(range.low) : "—"} label="lowest price" />
+        </View>
+        <View style={styles.chips}>
+          <Button label="View my store" icon="eye-outline" variant="secondary" onPress={() => router.push(`/stores/${business.slug}` as Href)} style={styles.flex} />
+          <Button label="Share" icon="share-social-outline" variant="secondary" onPress={share} disabled={!store.live} style={styles.flex} />
+        </View>
+        {!store.live ? <AppText variant="small" tone="muted">You can share your store once it is live.</AppText> : null}
       </View>
 
       {store.status !== "suspended" ? <FeeCard business={business} config={config} onChanged={onChanged} /> : null}
@@ -156,9 +185,18 @@ function StoreManager({ business, config, products, productsError, onChanged }: 
         <AppText variant="title" style={styles.flex}>Products{products ? ` · ${products.length}` : ""}</AppText>
         <Button label="Add product" size="sm" icon="add" onPress={() => setEditing("new")} disabled={store.status === "suspended"} />
       </View>
+      {list.length > 5 ? (
+        <View style={styles.chips}>
+          <Chip label={`All · ${list.length}`} selected={show === "all"} onPress={() => setShow("all")} />
+          <Chip label={`In stock · ${inCount}`} selected={show === "in"} onPress={() => setShow("in")} />
+          <Chip label={`Sold out or off · ${list.length - inCount}`} selected={show === "out"} onPress={() => setShow("out")} />
+        </View>
+      ) : null}
       {products === null ? (productsError ? <ErrorState error={productsError} /> : <Skeleton height={80} />) : !products.length ? (
         <EmptyState icon="pricetags-outline" title="No products yet" note="Add what you sell with a clear photo and price." actionLabel="Add product" onAction={() => setEditing("new")} />
-      ) : products.map((product) => <OwnerProductRow key={product.id} product={product} onPress={() => setEditing(product)} />)}
+      ) : !visible.length ? (
+        <AppText variant="small" tone="muted">No products here.</AppText>
+      ) : visible.map((product) => <OwnerProductRow key={product.id} product={product} onPress={() => setEditing(product)} onToggle={store.status === "suspended" ? undefined : () => void toggle(product)} />)}
 
       <AboutCard business={business} onSaved={onChanged} />
 
@@ -167,7 +205,16 @@ function StoreManager({ business, config, products, productsError, onChanged }: 
   );
 }
 
-function OwnerProductRow({ product, onPress }: { product: StoreProduct; onPress: () => void }) {
+function OwnerStat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <AppText variant="subtitle" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{value}</AppText>
+      <AppText variant="caption" numberOfLines={2}>{label}</AppText>
+    </View>
+  );
+}
+
+function OwnerProductRow({ product, onPress, onToggle }: { product: StoreProduct; onPress: () => void; onToggle?: () => void }) {
   const saver = useDataSaverEnabled();
   const photo = savedImageUrl(publicMediaUrl(product.photo_key), 320, saver);
   return (
@@ -177,8 +224,11 @@ function OwnerProductRow({ product, onPress }: { product: StoreProduct; onPress:
         <AppText variant="subtitle" numberOfLines={1}>{product.name}</AppText>
         <AppText variant="small" tone="accent">{nairaText(product.price_kobo)}</AppText>
         <AppText variant="caption" numberOfLines={1}>{[product.category, product.stock !== null ? `${product.stock} in stock` : null].filter(Boolean).join(" · ") || " "}</AppText>
+        {product.hidden ? <Badge label="Hidden by staff" tone="danger" /> : stockNote(product) ? <Badge label={product.is_available ? stockNote(product)! : "Not available"} tone="warning" /> : null}
       </View>
-      {product.hidden ? <Badge label="Hidden by staff" tone="danger" /> : !product.available ? <Badge label="Not available" tone="warning" /> : null}
+      {onToggle && !product.hidden ? (
+        <Switch value={product.is_available} onValueChange={onToggle} {...toggleColors} accessibilityLabel={`${product.name} available to order`} />
+      ) : null}
       <Ionicons name="chevron-forward" size={18} color={colors.silver} />
     </Pressable>
   );
@@ -416,42 +466,75 @@ function ProductEditor({ businessId, product, categories, onClose, onSaved }: { 
     }
   };
   const photoUrl = publicMediaUrl(photoKey);
+  // Three short steps with Back / Next pinned at the bottom, so "Add product" is always on screen (T143).
+  const nameProblem = !name.trim() ? "Give the product a name." : null;
+  const priceProblem = priceKobo === null ? "Enter a price in naira, for example 4500." : Number.isNaN(stockValue) ? "Stock must be a whole number, or leave it empty." : null;
   return (
-    <Sheet visible={product !== null} onClose={onClose} title={existing ? "Edit product" : "Add product"}>
-      <View style={styles.editor}>
-        <Pressable onPress={() => void pick()} accessibilityRole="button" accessibilityLabel={photoKey ? "Change photo" : "Add photo"} style={styles.photoPick} disabled={uploading}>
-          {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photoPreview} contentFit="cover" accessibilityIgnoresInvertColors /> : (
-            <View style={styles.photoEmpty}>
-              <Ionicons name={uploading ? "cloud-upload-outline" : "camera-outline"} size={28} color={colors.royalSteel} />
-              <AppText variant="small" tone="accent">{uploading ? "Uploading…" : "Add a photo"}</AppText>
-            </View>
-          )}
-        </Pressable>
-        {photoKey ? (
-          <View style={styles.chips}>
-            <Button label={uploading ? "Uploading…" : "Change photo"} size="sm" variant="secondary" icon="image-outline" onPress={() => void pick()} disabled={uploading} />
-            <Button label="Remove photo" size="sm" variant="ghost" icon="trash-outline" onPress={() => setPhotoKey(null)} />
-          </View>
-        ) : null}
-        <TextField label="Name" value={name} onChangeText={setName} maxLength={160} placeholder="Croaker fish (1 kg)" />
-        <TextField label="Price (₦)" value={price} onChangeText={(v) => setPrice(v.replace(/[^\d.,]/g, ""))} keyboardType="decimal-pad" placeholder="4500" hint={priceKobo !== null ? nairaText(priceKobo) : undefined} />
-        <TextField label="Stock (optional)" value={stock} onChangeText={(v) => setStock(v.replace(/\D/g, ""))} keyboardType="number-pad" placeholder="Leave empty if you don't count" hint="At 0 the product shows as out of stock." />
-        <TextField label="Category (optional)" value={category} onChangeText={setCategory} maxLength={60} placeholder="Fish" />
-        {categories.length ? (
-          <View style={styles.chips}>{categories.slice(0, 12).map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(category === c ? "" : c)} />)}</View>
-        ) : null}
-        <TextField label="Description (optional)" value={description} onChangeText={setDescription} maxLength={4000} multiline placeholder="Size, colour, freshness, delivery…" />
-        <View style={styles.rowBetween}>
-          <View style={styles.flex}>
-            <AppText variant="subtitle">Available to order</AppText>
-            <AppText variant="small" tone="muted">Turn off to keep it listed as out of stock.</AppText>
-          </View>
-          <Switch value={available} onValueChange={setAvailable} {...toggleColors} accessibilityLabel="Available to order" />
-        </View>
-        <Button label={existing ? "Save product" : "Add product"} icon="checkmark" onPress={() => void save()} loading={busy} disabled={uploading} fullWidth />
-        {existing ? <Button label="Delete product" icon="trash-outline" variant="danger" onPress={() => void remove()} disabled={busy} fullWidth /> : null}
-      </View>
-    </Sheet>
+    <StepSheet
+      visible={product !== null}
+      onClose={onClose}
+      title={existing ? "Edit product" : "Add product"}
+      finishLabel={existing ? "Save product" : "Add product"}
+      onFinish={() => void save()}
+      busy={busy}
+      disabled={uploading}
+      extra={existing ? <Button label="Delete product" icon="trash-outline" variant="ghost" onPress={() => void remove()} disabled={busy} fullWidth /> : null}
+      steps={[
+        {
+          label: "Photo and name",
+          problem: nameProblem,
+          content: (
+            <>
+              <Pressable onPress={() => void pick()} accessibilityRole="button" accessibilityLabel={photoKey ? "Change photo" : "Add photo"} style={styles.photoPick} disabled={uploading}>
+                {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photoPreview} contentFit="cover" accessibilityIgnoresInvertColors /> : (
+                  <View style={styles.photoEmpty}>
+                    <Ionicons name={uploading ? "cloud-upload-outline" : "camera-outline"} size={28} color={colors.royalSteel} />
+                    <AppText variant="small" tone="accent">{uploading ? "Uploading…" : "Add a photo"}</AppText>
+                  </View>
+                )}
+              </Pressable>
+              {photoKey ? (
+                <View style={styles.chips}>
+                  <Button label={uploading ? "Uploading…" : "Change photo"} size="sm" variant="secondary" icon="image-outline" onPress={() => void pick()} disabled={uploading} />
+                  <Button label="Remove photo" size="sm" variant="ghost" icon="trash-outline" onPress={() => setPhotoKey(null)} />
+                </View>
+              ) : null}
+              <TextField label="Name" value={name} onChangeText={setName} maxLength={160} placeholder="Croaker fish (1 kg)" />
+            </>
+          ),
+        },
+        {
+          label: "Price and stock",
+          problem: priceProblem,
+          content: (
+            <>
+              <TextField label="Price (₦)" value={price} onChangeText={(v) => setPrice(v.replace(/[^\d.,]/g, ""))} keyboardType="decimal-pad" placeholder="4500" hint={priceKobo !== null ? nairaText(priceKobo) : undefined} />
+              <TextField label="Stock (optional)" value={stock} onChangeText={(v) => setStock(v.replace(/\D/g, ""))} keyboardType="number-pad" placeholder="Leave empty if you don't count" hint="At 0 the product shows as out of stock." />
+              <View style={styles.rowBetween}>
+                <View style={styles.flex}>
+                  <AppText variant="subtitle">Available to order</AppText>
+                  <AppText variant="small" tone="muted">Turn off to keep it listed as out of stock.</AppText>
+                </View>
+                <Switch value={available} onValueChange={setAvailable} {...toggleColors} accessibilityLabel="Available to order" />
+              </View>
+            </>
+          ),
+        },
+        {
+          label: "Category and description",
+          problem: problem,
+          content: (
+            <>
+              <TextField label="Category (optional)" value={category} onChangeText={setCategory} maxLength={60} placeholder="Fish" />
+              {categories.length ? (
+                <View style={styles.chips}>{categories.slice(0, 12).map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(category === c ? "" : c)} />)}</View>
+              ) : null}
+              <TextField label="Description (optional)" value={description} onChangeText={setDescription} maxLength={4000} multiline placeholder="Size, colour, freshness, delivery…" />
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -463,6 +546,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   card: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.surface, ...shadow.card },
   rowBetween: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  statRow: { flexDirection: "row", gap: spacing.sm },
+  stat: { flex: 1, minWidth: 0, gap: 2, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.mist },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.sm },
   productRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
   pressed: { opacity: 0.9 },
@@ -472,7 +557,6 @@ const styles = StyleSheet.create({
   methodOn: { borderColor: colors.royalSteel, backgroundColor: colors.mist },
   refBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.mist },
   bank: { gap: 2, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline },
-  editor: { gap: spacing.md },
   photoPick: { borderRadius: radius.lg, overflow: "hidden" },
   photoPreview: { width: "100%", aspectRatio: 1.5, backgroundColor: colors.mist },
   photoEmpty: { width: "100%", aspectRatio: 2.2, alignItems: "center", justifyContent: "center", gap: spacing.xs, backgroundColor: colors.mist, borderRadius: radius.lg },
