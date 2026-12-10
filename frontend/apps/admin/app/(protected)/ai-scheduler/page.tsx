@@ -18,6 +18,7 @@ import { describeJobSchedule, JOB_INTERVAL_LIMITS, SCHEDULED_JOBS } from "../../
 import { NEWS_LIMITS, nextNewsSlot } from "../../../../main/lib/ai/news-schedule";
 import { formAdminClient } from "../../../../main/lib/form-server";
 import { to12h } from "../../../../main/lib/clock12";
+import { AI_DESK_RESULTS } from "../../../../main/lib/ai/desk-results";
 
 export const metadata: Metadata = { title: "AI Scheduler", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -25,31 +26,7 @@ export const fetchCache = "force-no-store";
 
 type Run = { id: string; job: string; trigger: string; started_at: string; finished_at: string | null; status: string; summary: string | null; stats: Record<string, unknown>; progress?: string | null; progress_at?: string | null };
 
-const messages: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
-  saved: { tone: "success", text: "AI settings saved and recorded in AI processes." },
-  failed: { tone: "danger", text: "The settings could not be saved. Check the values and try again." },
-  denied: { tone: "danger", text: "Only the owner and Super admins can change the AI." },
-  "past-time": { tone: "warning", text: "Scheduled switch-on and shutdown times must be in the future." },
-  window: { tone: "warning", text: "Daily working hours need a start and an end time that differ." },
-  custom: { tone: "warning", text: "A custom value is outside its limits, so nothing was saved. The allowed range is shown under each field." },
-  times: { tone: "warning", text: "Add at least one news time, or switch the news schedule back to “Every …”." },
-  "schedules-saved": { tone: "success", text: "Job schedules saved. Each job now runs on its own schedule while autopilot is on." },
-  "schedules-invalid": { tone: "warning", text: "A job schedule is incomplete (a custom interval outside 5 minutes to 7 days, or “At set times” with no time), so nothing was saved." },
-  "schedules-failed": { tone: "danger", text: "The job schedules could not be saved. Try again." },
-  "models-saved": { tone: "success", text: "Model choices saved. Each job now tries its models in the order you set." },
-  "models-failed": { tone: "danger", text: "The model choices could not be saved. Only free models can be chosen." },
-  "models-unknown": { tone: "warning", text: "One of the chosen models is not in the providers' free lists any more, so nothing was saved. The list below is live — choose again." },
-  "key-saved": { tone: "success", text: "Key checked with the provider, encrypted and saved. It is never shown again; its free models now appear below." },
-  "key-saved-unverified": { tone: "warning", text: "Key encrypted and saved, but the provider could not be reached to check it. If its models do not appear below, save the key again." },
-  "key-rejected": { tone: "danger", text: "The provider rejected that key, so it was not saved. Copy the key again from the provider's console." },
-  "key-invalid": { tone: "warning", text: "That does not look like an API key for this provider. Nothing was saved." },
-  "key-vault": { tone: "danger", text: "Keys cannot be saved yet: the server's encryption secret (AI_KEYS_SECRET) is missing in the hosting environment." },
-  "key-failed": { tone: "danger", text: "The key could not be saved. Try again." },
-  "key-removed": { tone: "success", text: "Key removed. The provider is no longer used unless its environment variable is set." },
-  "providers-saved": { tone: "success", text: "Gateway switch saved. The AI loads and calls only the gateways that are switched on." },
-  "providers-failed": { tone: "danger", text: "The gateway switch could not be saved. Try again." },
-  "providers-last": { tone: "warning", text: "That is the only gateway with a key that is still switched on, so it stays on. Add another provider key first." },
-};
+const messages = AI_DESK_RESULTS;
 
 function statusTone(status: string): "success" | "warning" | "danger" | "neutral" {
   return status === "success" ? "success" : status === "failed" ? "danger" : status === "partial" || status === "running" ? "warning" : "neutral";

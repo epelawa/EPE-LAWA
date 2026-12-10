@@ -24,8 +24,8 @@ export async function webRun(name: string, fields: WebFields = {}, timeoutMs = 5
 }
 
 /** Server-side read-only views (backups list, storage use). */
-export async function webView<T>(name: "view.backups" | "view.storage" | "view.ai"): Promise<T> {
-  const result = await adminAction<{ ok: boolean; message?: string } & Record<string, unknown>>(name, {}, 45_000);
+export async function webView<T>(name: "view.backups" | "view.storage" | "view.ai" | "view.ai-desk" | "view.ai-run" | "view.settings", body: Record<string, unknown> = {}): Promise<T> {
+  const result = await adminAction<{ ok: boolean; message?: string } & Record<string, unknown>>(name, body, 45_000);
   if (!result.ok) throw new AdminError(result.message ?? "This could not be loaded. Try again in a moment.");
   return result as unknown as T;
 }

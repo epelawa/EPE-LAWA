@@ -28,6 +28,7 @@ const careers = () => import("../../admin/app/(protected)/careers/actions");
 const ads = () => import("../../admin/app/(protected)/ads/actions");
 const roles = () => import("../../admin/app/(protected)/roles/actions");
 const business = () => import("../../admin/app/(protected)/business-review/actions");
+const aiDesk = () => import("../../admin/lib/ai-actions");
 
 const NEWS_EDIT = ["article.create", "article.review", "article.publish"] as const;
 
@@ -54,6 +55,9 @@ export const WEB_ACTIONS = {
   "events.decide": { load: async () => (await import("../../admin/lib/event-actions")).decideEvent, caps: ["events.review", "article.publish"], call: "form" },
   // Who is Who
   "people.save": { load: async () => (await people()).savePerson, caps: ["people.manage"], call: "form" },
+  // Broadcasters: the public on-air roster (the website's /broadcasters page).
+  "broadcasters.save": { load: async () => (await import("../../admin/app/(protected)/broadcasters/actions")).saveBroadcaster, caps: ["radio.manage"], call: "form" },
+  "broadcasters.status": { load: async () => (await import("../../admin/app/(protected)/broadcasters/actions")).setBroadcasterStatus, caps: ["radio.manage"], call: "form" },
   "people.source": { load: async () => (await people()).addSource, caps: ["people.manage"], call: "form" },
   "people.source-visibility": { load: async () => (await people()).sourceVisibility, caps: ["people.manage"], call: "form" },
   "people.office": { load: async () => (await people()).addOffice, caps: ["people.manage"], call: "form" },
@@ -109,6 +113,20 @@ export const WEB_ACTIONS = {
   "ai.cancel": { load: async () => (await import("../../admin/lib/ai-chat-actions")).cancelAdminChatAction, caps: "full", call: "form" },
   "ai.clear": { load: async () => (await import("../../admin/lib/ai-chat-actions")).clearAdminChat, caps: "full", call: "none" },
   "ai.auto-confirm": { load: async () => (await import("../../admin/lib/ai-chat-actions")).toggleAdminChatAutoConfirm, caps: "full", call: "none" },
+  // AI Scheduler and AI processes (the actions themselves allow only the owner and Super admins)
+  "ai.run-now": { load: async () => (await aiDesk()).runAiJobNow, caps: "full", call: "form" },
+  "ai.settings-save": { load: async () => (await aiDesk()).saveAiSettings, caps: "full", call: "form" },
+  "ai.schedules-save": { load: async () => (await aiDesk()).saveAiJobSchedules, caps: "full", call: "form" },
+  "ai.models-save": { load: async () => (await aiDesk()).saveAiModels, caps: "full", call: "form" },
+  "ai.key-save": { load: async () => (await aiDesk()).saveProviderKey, caps: "full", call: "form" },
+  "ai.key-remove": { load: async () => (await aiDesk()).removeProviderKey, caps: "full", call: "form" },
+  "ai.provider-toggle": { load: async () => (await aiDesk()).toggleProvider, caps: "full", call: "form" },
+  "ai.escalation-resolve": { load: async () => (await aiDesk()).resolveAiEscalation, caps: "full", call: "form" },
+  "ai.reply-approve": { load: async () => (await aiDesk()).sendApprovedAiReply, caps: "full", call: "form" },
+  "ai.logs-explain": { load: async () => (await aiDesk()).explainAdminLogsNow, caps: "full", call: "none" },
+  // Website settings
+  "settings.maintenance": { load: async () => (await import("../../admin/app/(protected)/settings/maintenance-actions")).setMaintenance, caps: "full", call: "form" },
+  "settings.owner-authority": { load: async () => (await import("../../admin/app/(protected)/settings/owner-authority-actions")).restoreOwnerAuthority, caps: "full", call: "none" },
 } satisfies Record<string, WebActionSpec>;
 
 export type WebActionName = keyof typeof WEB_ACTIONS;

@@ -28,7 +28,9 @@ test("offline mode keeps only successful public reads, throttled and size-capped
 
 test("maintenance is website-only: the app keeps working and users get a push alert", () => {
   assert.throws(() => mobile("src/features/maintenance/maintenance.tsx"));
-  assert.throws(() => mobile("app/admin/settings.tsx"));
+  // Staff may flip the website's switch from the app (website admin parity), but it only ever pauses the website.
+  const settings = mobile("app/admin/settings.tsx");
+  assert.ok(settings.includes('run("settings.maintenance"') && settings.includes("Staff pages and the app keep working"), "the app screen only controls the website pause");
   const gate = repo("frontend/apps/main/lib/maintenance.ts");
   assert.ok(gate.includes('headers.get("x-epelawa-app") === "mobile"'), "app API calls skip the website pause");
   assert.ok(repo("frontend/apps/main/proxy.ts").includes("isAppRequest(pathname, request.headers)"));

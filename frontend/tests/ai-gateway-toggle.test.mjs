@@ -17,7 +17,8 @@ test("the owner can switch each model gateway off and back on from the AI Schedu
   assert.match(scheduler, /Stop using this gateway/);
   assert.match(scheduler, /Use this gateway/);
   assert.match(scheduler, /settings\.disabled_providers/);
-  assert.match(scheduler, /"providers-saved"/);
+  assert.match(scheduler, /const messages = AI_DESK_RESULTS;/);
+  assert.match(readFileSync(new URL("../apps/main/lib/ai/desk-results.ts", import.meta.url), "utf8"), /"providers-saved"/, "the website and the app share the result wording");
 });
 
 test("a switched-off gateway is never loaded, offered or called", () => {

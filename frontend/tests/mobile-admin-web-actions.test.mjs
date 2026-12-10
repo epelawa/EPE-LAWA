@@ -66,7 +66,7 @@ test("every app screen calls only registered actions, and the route gates web.ru
 });
 
 test("cookie-reading website actions accept the app's verified user", () => {
-  for (const rel of ["frontend/apps/admin/lib/storage-actions.ts", "frontend/apps/admin/lib/ai-chat-actions.ts"]) {
+  for (const rel of ["frontend/apps/admin/lib/storage-actions.ts", "frontend/apps/admin/lib/ai-chat-actions.ts", "frontend/apps/admin/lib/ai-actions.ts"]) {
     assert.match(read(rel), /const appUser = scopedStaffUserId\(\);\n\s+const session = appUser \? \{ user: \{ id: appUser \} \} : readAdminSessionFromCookies/, rel);
   }
   assert.match(read("frontend/apps/admin/lib/supabase.ts"), /export function scopedStaffUserId\(\): string \| null/);
