@@ -85,3 +85,43 @@ test("chats open instantly: top chats are read into memory ahead of a tap", () =
   assert.match(prefetch, /export const PREFETCH_CHATS = 10;/, "more chats kept fresh in the background");
   assert.match(prefetch, /chatsToPrefetch\(top, kept, PREFETCH_CHATS\)/);
 });
+
+// ---- F: a guide that covers almost all of the app ------------------------------
+
+const { TOURS, TOUR_VERSION } = await import("../apps/mobile/src/features/tour/steps.ts");
+
+test("the guide covers the whole app and is shown again once", () => {
+  assert.equal(TOUR_VERSION.app, 3, "everyone sees the new guide once");
+  const steps = TOURS.app;
+  assert.equal(steps.length, 16);
+  const covered = steps.flatMap((step) => (step.preview ? [`preview.${step.preview.kind}`] : step.targets.map((t) => t.id)));
+  for (const part of ["nav.pill", "nav.rail", "preview.swipe", "home.shortcuts", "preview.news", "nav.square", "preview.chat", "nav.itan", "preview.radio", "nav.discover", "nav.more", "preview.business", "preview.stores", "preview.help", "home.mapai", "home.bell", "nav.me", "preview.settings"]) {
+    assert.ok(covered.includes(part), part);
+  }
+  for (const step of steps) {
+    for (const tip of step.preview ? [step.preview] : step.targets) {
+      assert.equal(tip.body.split(/[.!?](\s|$)/).filter((p) => p && p.trim()).length, 1, `one sentence: ${tip.body}`);
+      assert.ok(tip.body.length <= 110, tip.body);
+    }
+  }
+  // Only real, reachable features are promised.
+  assert.match(mobile("app/account.tsx"), /label="Emergency help" note="Call 112 or 767/);
+  assert.match(mobile("app/account.tsx"), /<Group label="App lock">/);
+  assert.match(mobile("app/account.tsx"), /label="Data saver"/);
+  assert.match(mobile("app/stores/[slug].tsx"), /label="Checkout on WhatsApp"/);
+  assert.match(mobile("app/(tabs)/home/index.tsx"), /<TourSpot id="home\.shortcuts">\s*<View style=\{styles\.shortcuts\}>/);
+});
+
+test("the new previews follow the guide's rules: hand, loops, native driver, still with reduce motion", () => {
+  const src = mobile("src/features/tour/previews.tsx");
+  for (const name of ["ChatPreview", "StoresPreview", "HelpPreview", "SettingsPreview"]) {
+    assert.ok(src.includes(`function ${name}(`), name);
+    const kind = name.replace("Preview", "").toLowerCase();
+    assert.ok(src.includes(`case "${kind}":\n      return <${name} `), `${kind} is dispatched`);
+  }
+  assert.ok(!/useNativeDriver: false/.test(src), "native-driver animations only");
+  assert.ok(!/toLocaleString/.test(src), "no Intl dependence in the guide");
+  assert.match(src, /useState<string \| null>\(reduce \? "❤️" : null\)/, "reduce motion: the finished picture");
+  assert.match(src, /new Animated\.Value\(reduce \? 1 : 0\)/);
+  assert.match(src, /accessibilityLabel=\{label\}/, "each preview is described for screen readers");
+});

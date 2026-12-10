@@ -174,6 +174,7 @@ export default function HomeScreen() {
           </AppText>
         </View>
 
+        <TourSpot id="home.shortcuts">
         <View style={styles.shortcuts}>
           {SHORTCUTS.map((item) => (
             <Pressable
@@ -192,6 +193,7 @@ export default function HomeScreen() {
             </Pressable>
           ))}
         </View>
+        </TourSpot>
       </LinearGradient>
 
       <View style={styles.body}>

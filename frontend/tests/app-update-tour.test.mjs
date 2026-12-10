@@ -96,8 +96,8 @@ test("admins set it on the phone and on the website", () => {
 
 test("the pointing tour: real targets, fallbacks, shown once, placement", () => {
   const ids = TOURS.app.flatMap((step) => step.targets.map((target) => target.id));
-  assert.deepEqual(ids, ["nav.pill", "nav.rail", "nav.square", "nav.itan", "nav.discover", "nav.more", "home.mapai", "home.bell", "nav.me"]);
-  assert.equal(TOUR_VERSION.app, 2, "the expanded guide (turn 114) is shown again once");
+  assert.deepEqual(ids, ["nav.pill", "nav.rail", "home.shortcuts", "nav.square", "nav.itan", "nav.discover", "nav.more", "home.mapai", "home.bell", "nav.me"]);
+  assert.equal(TOUR_VERSION.app, 3, "the full-app guide (T142) is shown again once");
   const tabBar = read("frontend/apps/mobile/src/components/ui/tab-bar.tsx");
   for (const id of ['useTourTarget("nav.pill")', 'useTourTarget("nav.rail")', "id={`nav.${item.key}`}", 'id="nav.me"', 'id="nav.more"']) assert.ok(tabBar.includes(id), id);
   const home = read("frontend/apps/mobile/app/(tabs)/home/index.tsx");
@@ -148,7 +148,7 @@ test("app versions are automatic (semantic versioning) and app.json stays at the
 // pages with a moving hand; one sentence per tip; skip or go back; smooth loops.
 test("the guide: animated hand previews, one sentence per tip, Back and Skip", () => {
   const previews = TOURS.app.filter((step) => step.preview).map((step) => step.preview.kind);
-  assert.deepEqual(previews, ["swipe", "news", "radio", "business"]);
+  assert.deepEqual(previews, ["swipe", "news", "chat", "radio", "business", "stores", "help", "settings"]);
   for (const step of TOURS.app) {
     for (const tip of step.preview ? [step.preview] : step.targets) {
       const sentences = tip.body.split(/[.!?](\s|$)/).filter((part) => part && part.trim()).length;
