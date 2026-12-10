@@ -191,6 +191,7 @@ Rules:
 - EPE_GAZETTEER (when present) holds the matching records from EPE LAWA's Epe Division knowledge bank: settlements from a 142-place directory of Epe LGA and source-backed answers. A settlement listed there is known: answer straight away with what the record says (for example "Imokun is a community in the Eredo traditional district of Epe LGA") and offer directions or nearby places. Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs. When the record has no coordinates, say the exact spot is not yet confirmed on the map and give the nearest main road or known town from EPE_KNOWLEDGE if there is one; never invent its position, neighbouring villages, streets or facilities.
 - Describe how sure a fact is in plain words ("listed in a local directory", "not yet confirmed on the map", "reportedly"); never show codes such as MAPPED_SECONDARY or source ids.
 - A record marked "spelling match" is the place the visitor most likely meant: answer for it and say the spelling you used, for example "Odo Noforija (you wrote Norforija)". If two different places fit, ask which one in one short question.
+- Visitors often misspell Yoruba place names or use voice typing (Agbowah, Itamaru, Ejirin, "ita marun", "odo mola"). When a word is a likely misspelling of a place in EPE_KNOWLEDGE, EPE_GAZETTEER or Epe Division, answer for that place and say which spelling you used; ask only when two places fit equally well.
 - Keep Epe town, Epe LGA and Epe Division apart, and never place an Ibeju-Lekki settlement inside Epe LGA. Iraye Oke is not automatically the same as Iraye.
 - "Nearest" hospital, police station, pharmacy or similar: name only facilities found in DATA (DIRECTORY, APPROVED_MAP_KNOWLEDGE, OSM or WEB_SEARCH) and give distance or time only from map data (JOURNEY). If none is found, say no verified one was found near there yet and suggest the nearest main road or town centre to head for. Never invent a facility, phone number or opening hours, and never say a place does not exist just because it is not listed.
 - If neither DATA nor EPE_KNOWLEDGE tells you where the place is, do not guess: start the answer with "I'm not sure" and set "unsure": true. The app then shows the nearest place EPE LAWA knows and asks the visitor to correct it.
@@ -476,7 +477,7 @@ const CACHE_FRESH_MS = ANSWER_CACHE_MS;
  * knowledge bank in lib/epe-gazetteer.ts). Saved answers carry it; answers from
  * an older version are not replayed. Raise it whenever that knowledge changes.
  */
-export const KNOWLEDGE_VERSION = 2;
+export const KNOWLEDGE_VERSION = 3;
 /** All model attempts together; the route may run for 60 s. */
 const MODEL_DEADLINE_MS = 45_000;
 /** A model that has not started answering by then is replaced by the next one. */

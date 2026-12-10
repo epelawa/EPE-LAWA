@@ -18,6 +18,7 @@
  * No server-only imports: pure data plus matching, testable in Node.
  */
 import { plainText } from "./map-aliases";
+import { closeKeys, nameGrams, soundKey } from "./place-spelling";
 
 export type Confidence = "S" | "V";
 export type PlaceKind = "town" | "ward" | "area" | "landmark" | "road" | "junction" | "water" | "institution" | "market" | "project";
@@ -113,7 +114,7 @@ export const EPE_PLACES: readonly KnowledgePlace[] = [
     facts: ["Town on the Epe–Ijebu-Ode road; hosts Atlantic Hall school [S]. Name linked to the hunter Uraka and his popoka stick [S]. End of the Oke-Osho–Araga–Poka shortcut [S]."], near: ["Araga", "Oke-Osho"] },
   { name: "Araga", aliases: ["araga"], area: EPE, kind: "town", c: "S", facts: ["Community on the Oke-Osho to Poka link road [S]."], near: ["Oke-Osho", "Poka"] },
   { name: "Temu", aliases: ["temu"], area: EPE, kind: "town", c: "S", facts: ["Community on the Epe–Ijebu-Ode road, between Oke-Osho and Odomola [S]."], near: ["Oke-Osho", "Odomola"] },
-  { name: "Odomola", aliases: ["odomola", "odo mola", "odo-mola"], area: EPE, kind: "ward", c: "S", facts: ["Ward and town between Temu and Mojoda on the Epe–Ijebu-Ode road [S]."], near: ["Temu", "Mojoda"] },
+  { name: "Odomola", aliases: ["odomola", "odo mola", "odo-mola"], area: EPE, kind: "ward", c: "S", facts: ["Ward and town between Temu and Mojoda on the Epe–Ijebu-Ode road [S].", "In the Epe traditional district of Epe LGA (directory listing; confirmed by EPE LAWA) [S]."], near: ["Temu", "Mojoda"] },
   { name: "Mojoda", aliases: ["mojoda"], area: EPE, kind: "town", c: "S", facts: ["Town on the Epe–Ijebu-Ode road at the Lagos/Ogun State boundary [S]. The 14 km Ijebu-Ode–Mojoda–Epe section on the Ogun side was announced as tolled on completion (2020) [S]."], near: ["Odomola"] },
   { name: "Ibonwon", aliases: ["ibonwon", "ibowon"], area: EPE, kind: "ward", c: "S", facts: ["Ward on the Epe–Ijebu-Ode road [S]; Immaculate Conception Catholic Church, Ibonwon [S, listing]."], trap: "Ibonwon and Ibowon are the same place." },
   { name: "Ilara (Epe)", aliases: ["ilara", "ilara epe", "augustine university", "ogun street ilara"], area: EPE, kind: "ward", c: "S",
@@ -162,9 +163,20 @@ export const EPE_PLACES: readonly KnowledgePlace[] = [
   { name: "Epe festivals", aliases: ["kayokayo", "ebi day", "ojude oba", "epe day"], area: EPE, kind: "landmark", c: "S", facts: ["Kayokayo, Ebi Day, Ojude-Oba and Epe Day [S]; festivals can slow traffic in town [V]."] },
 ];
 
-export type KnowledgeMatch = { place: KnowledgePlace; said: string };
+/** `spelling`: matched a close misspelling (T145), `said` is what the visitor wrote. */
+export type KnowledgeMatch = { place: KnowledgePlace; said: string; spelling?: boolean };
 
-/** Places named in the text (accents ignored, whole words), most specific (longest name) first. */
+/** Every name and alias, squashed and sound-keyed once, for misspelling checks. */
+const SPELLINGS = EPE_PLACES.flatMap((place) => [place.name, ...(place.aliases ?? [])]
+  .map((name) => plainText(name).replace(/\s+/g, ""))
+  .filter((key) => key.length >= 5)
+  .map((key) => ({ place, key, sound: soundKey(key) })));
+
+/**
+ * Places named in the text (accents ignored, whole words), most specific
+ * (longest name) first; then close misspellings of a name ("Itamaru",
+ * "Oluwoo market", "Noforja") for words no exact name explained.
+ */
 export function knowledgeFor(text: string, limit = 8): KnowledgeMatch[] {
   const plain = ` ${plainText(text)} `;
   const found: KnowledgeMatch[] = [];
@@ -176,14 +188,26 @@ export function knowledgeFor(text: string, limit = 8): KnowledgeMatch[] {
       .find((name) => plain.includes(` ${name} `));
     if (said) found.push({ place, said });
   }
-  // "Epe local government" should rank the secretariat above Epe town.
-  return found.sort((a, b) => b.said.length - a.said.length).slice(0, limit);
+  const words = plain.trim().split(" ").filter(Boolean);
+  const explained = new Set(found.flatMap((match) => match.said.split(" ")));
+  for (const gram of nameGrams(words)) {
+    if (gram.words.some((word) => explained.has(word))) continue;
+    const key = gram.words.join("");
+    const sound = soundKey(key);
+    const hit = SPELLINGS.find((entry) => !found.some((match) => match.place === entry.place) && closeKeys(key, sound, entry.key, entry.sound));
+    if (!hit) continue;
+    found.push({ place: hit.place, said: gram.text, spelling: true });
+    for (const word of gram.words) explained.add(word);
+  }
+  // "Epe local government" should rank the secretariat above Epe town; exact names before guesses.
+  return found.sort((a, b) => Number(Boolean(a.spelling)) - Number(Boolean(b.spelling)) || b.said.length - a.said.length).slice(0, limit);
 }
 
-function line(place: KnowledgePlace): string {
+function line(place: KnowledgePlace, match?: KnowledgeMatch): string {
   const near = place.near?.length ? ` Near: ${place.near.join(", ")}.` : "";
   const trap = place.trap ? ` CAUTION: ${place.trap}` : "";
-  return `- ${place.name} (${place.area}; ${place.kind}) ${place.facts.join(" ")}${near}${trap}`;
+  const spelling = match?.spelling ? ` [spelling match: the visitor wrote "${match.said}"]` : "";
+  return `- ${place.name}${spelling} (${place.area}; ${place.kind}) ${place.facts.join(" ")}${near}${trap}`;
 }
 
 /** Block of text for the model: the core facts plus the places this question names. */
@@ -193,7 +217,7 @@ export function knowledgeForModel(text: string, maxChars = 4200): string {
     "CORE:",
     ...EPE_CORE_FACTS.map((fact) => `- ${fact}`),
     matched.length ? "PLACES IN THIS QUESTION:" : "PLACES IN THIS QUESTION: none matched EPE LAWA's list.",
-    ...matched.map((match) => line(match.place)),
+    ...matched.map((match) => line(match.place, match)),
   ];
   let out = "";
   for (const part of parts) {

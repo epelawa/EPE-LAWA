@@ -8,6 +8,8 @@
  * about. Anything else the assistant learns comes from reviewed map knowledge.
  */
 
+import { closeKeys, nameGrams, soundKey } from "./place-spelling";
+
 export type PlaceAlias = { canonical: string; aliases: readonly string[] };
 export type AssistantLanguage = "en" | "pcm" | "yo";
 
@@ -98,6 +100,11 @@ export function detectLanguage(text: string): AssistantLanguage {
   return "en";
 }
 
+const ALIAS_SPELLINGS = EPE_PLACE_ALIASES.flatMap((entry) => entry.aliases
+  .map((alias) => plainText(alias).replace(/\s+/g, ""))
+  .filter((key) => key.length >= 5)
+  .map((key) => ({ canonical: entry.canonical, key, sound: soundKey(key) })));
+
 /** Local names found in the text, with the canonical place each one means. */
 export function matchAliases(text: string): { said: string; means: string }[] {
   const plain = ` ${plainText(text)} `;
@@ -123,6 +130,18 @@ export function matchAliases(text: string): { said: string; means: string }[] {
     })
     .sort((a, b) => a.index - b.index)
     .map(({ match }) => match);
+  // Close misspellings of a local name (T145): "itamaru", "oluwoo", "agbowah".
+  const explained = new Set(kept.flatMap((match) => plainText(match.said).split(" ")));
+  const words = plain.trim().split(" ").filter(Boolean);
+  for (const gram of nameGrams(words)) {
+    if (kept.length >= 6) break;
+    if (gram.words.some((word) => explained.has(word))) continue;
+    const key = gram.words.join(""), sound = soundKey(key);
+    const entry = ALIAS_SPELLINGS.find((candidate) => !kept.some((match) => match.means === candidate.canonical) && closeKeys(key, sound, candidate.key, candidate.sound));
+    if (!entry) continue;
+    kept.push({ said: gram.text, means: entry.canonical });
+    for (const word of gram.words) explained.add(word);
+  }
   return kept.slice(0, 6);
 }
 

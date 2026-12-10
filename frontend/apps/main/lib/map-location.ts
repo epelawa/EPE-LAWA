@@ -95,7 +95,40 @@ export function searchAreas(query: string, limit = 8): Area[] {
     if (area.context === EPE_DIVISION) score -= 0.5;
     scored.push({ area, score });
   }
+  // Nothing spelt that way: offer names that sound the same ("Agbowah", "Itamaru", "Ibowon").
+  if (!scored.length && q.replace(/ /g, "").length >= 4) {
+    for (const area of AREAS) {
+      const name = fold(area.name).replace(/ (lga|state)$/, "");
+      if (soundsLike(q, name) || name.split(" ").some((word) => soundsLike(q, word))) scored.push({ area, score: area.context === EPE_DIVISION ? 4 : 5 });
+    }
+  }
   return scored.sort((a, b) => a.score - b.score || a.area.name.localeCompare(b.area.name)).slice(0, limit).map((entry) => entry.area);
+}
+
+/** Same spelling rules as the Map AI (lib/place-spelling): sound key, then one or two slips. */
+function soundKey(text: string): string {
+  return text.replace(/[^a-z]/g, "").replace(/ph/g, "f").replace(/ck/g, "k").replace(/c/g, "k").replace(/sh/g, "s").replace(/h/g, "")
+    .replace(/y/g, "i").replace(/n(?=[^aeiou])/g, "").replace(/n$/, "").replace(/(.)\1+/g, "$1");
+}
+
+function slips(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) row.push(Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    if (Math.min(...row) > max) return max + 1;
+    prev = row;
+  }
+  return prev[b.length]!;
+}
+
+function soundsLike(typed: string, name: string): boolean {
+  const a = typed.replace(/ /g, ""), b = name.replace(/ /g, "");
+  if (b.length < 4 || a[0] !== b[0]) return false;
+  if (soundKey(a) === soundKey(b)) return true;
+  const max = Math.min(a.length, b.length) >= 9 ? 2 : 1;
+  return Math.min(a.length, b.length) >= 5 && slips(a, b, max) <= max;
 }
 
 export function findArea(name: string): Area | null {
