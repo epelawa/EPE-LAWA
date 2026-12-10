@@ -78,7 +78,7 @@ export function AnswerBody({
                 <AppText variant="title" style={styles.placeName}>{place.name}</AppText>
                 {place.pinSource ? (
                   <AppText variant="caption" style={styles.pinSource}>
-                    {place.pinSource === "verified" ? "Verified by EPE LAWA" : "OpenStreetMap"}
+                    {place.pinSource === "verified" ? "Verified by EPE LAWA" : place.pinSource === "dataset" ? "Map data" : "OpenStreetMap"}
                   </AppText>
                 ) : null}
               </View>

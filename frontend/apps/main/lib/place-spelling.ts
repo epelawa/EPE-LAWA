@@ -104,7 +104,8 @@ export function nameGrams(plainWords: readonly string[], maxWords = 3): Gram[] {
   for (let size = maxWords; size >= 1; size -= 1) {
     for (let start = 0; start + size <= plainWords.length; start += 1) {
       const words = plainWords.slice(start, start + size);
-      if (size > 1 && words.some((word) => JOINERS.has(word) || EVERYDAY.has(word))) continue;
+      // A name may hold an everyday word ("Epe General Hospital"), never only everyday words or a joiner.
+      if (size > 1 && (words.some((word) => JOINERS.has(word)) || words.every((word) => EVERYDAY.has(word)))) continue;
       grams.push({ text: words.join(" "), words, start });
     }
   }

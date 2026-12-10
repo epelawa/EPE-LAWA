@@ -83,7 +83,7 @@ export function clarifyingReply(record: ReplyRecord): { answer: string; followUp
   }
   // A settlement from the knowledge bank's Epe LGA directory: say what the directory says, never invent the spot.
   const listed = place ? settlementsIn(place, 1).find((match) => !match.spelling)?.settlement : undefined;
-  if (listed) {
+  if (listed?.district) {
     return {
       answer: `${listed.name} is listed as a community in the ${listed.district.replace(/ District$/, "")} traditional district of ${listed.lga} LGA, Lagos State. Its exact spot is not confirmed on the map yet, so tell me a nearby landmark or where you are starting from and I'll guide you as far as the known roads go.`,
       followUps: ["Nearest main road?", "Directions from here", "What's near it?"],

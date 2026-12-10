@@ -68,3 +68,66 @@ test("Odomola is in the Epe traditional district everywhere (owner, T145)", () =
   assert.match(read("backend/supabase/migrations/20270131091000_map_gazetteer_seed.sql"), /\('epe-odo-mola','Odo Mola',array\['Odomola'\]::text\[\],'Epe District'/);
   assert.match(read("frontend/apps/main/lib/ai/map-assistant.ts"), /misspell/);
 });
+
+import { createGazetteerIndex, locationWords } from "../apps/main/lib/epe-gazetteer.ts";
+import { facilityCategory, pickMapResult, pinSourceFor, placeFromRow } from "../apps/main/lib/gazetteer-records.ts";
+
+const row = (over) => ({
+  slug: "epe-imokun", name: "Imokun", aliases: [], kind: "settlement", category: null, traditional_district: "Eredo District", lga: "Epe",
+  latitude: null, longitude: null, location_source: null, location_confirmed: false, location_note: null, verification_status: "MAPPED_SECONDARY",
+  source_ids: ["S3"], address: null, description: null, phone: null, notes: null, ...over,
+});
+
+test("the Map AI reads the database gazetteer: facilities, found points and confirmed points, misspellings included", () => {
+  const index = createGazetteerIndex([
+    placeFromRow(row({})),
+    placeFromRow(row({ slug: "epe-general-hospital", name: "Epe General Hospital", aliases: ["General Hospital Epe"], kind: "facility", category: "health", traditional_district: null, latitude: "6.586100", longitude: "3.981200", location_source: "staff", location_confirmed: true, verification_status: "VERIFIED_OFFICIAL" })),
+    placeFromRow(row({ slug: "epe-agbowa", name: "Agbowa", traditional_district: "Agbowa District", latitude: 6.68, longitude: 3.72, location_source: "openstreetmap", location_note: "OpenStreetMap: Agbowa, Epe" })),
+    placeFromRow(row({ slug: "outside", name: "Ikeja Clinic", latitude: 6.6, longitude: 3.35, location_source: "import" })),
+  ]);
+  const block = gazetteerForModel("where is epe genral hospital", 2600, index);
+  assert.match(block, /Epe General Hospital \[spelling match: the visitor wrote "epe genral hospital"\]: health facility in Epe LGA/);
+  assert.match(block, /confirmed by an official source; map point 6\.5861 N, 3\.9812 E, confirmed by EPE LAWA staff/);
+  assert.match(gazetteerForModel("how do I get to agbowah", 2600, index), /found by EPE LAWA's map search on OpenStreetMap \(not yet checked by staff/);
+  assert.match(gazetteerForModel("where is imokun", 2600, index), /Imokun: settlement in Eredo District .*no coordinates yet/);
+  const outside = placeFromRow(row({ name: "Ikeja Clinic", latitude: 6.6, longitude: 3.35, location_source: "import" }));
+  assert.equal(outside.latitude, null, "a point outside Epe Division is never used");
+  assert.equal(locationWords(outside), "no coordinates yet");
+  assert.equal(pinSourceFor(index.places[1]), "verified");
+  assert.equal(pinSourceFor(index.places[2]), "openstreetmap");
+  assert.equal(pinSourceFor(placeFromRow(row({ latitude: 6.64, longitude: 3.99, location_source: "import" }))), "dataset");
+  assert.equal(pinSourceFor(index.places[0]), null);
+  assert.match(placeFromRow(row({ slug: "epe-odo-mola", name: "Odo Mola", traditional_district: "Epe District" })).note, /Epe traditional district/);
+});
+
+test("the Map AI finds a missing village on the map itself, only when the result really is that place", () => {
+  const rows = [
+    { display_name: "Agbowa Road, Ikorodu, Lagos", name: "Agbowa Road", type: "secondary", category: "highway", lat: "6.65", lon: "3.55" },
+    { display_name: "Lekki, Lagos", name: "Lekki", type: "suburb", category: "place", lat: "6.45", lon: "3.6" },
+    { display_name: "Agbowa, Epe, Lagos State, Nigeria", name: "Agbowa", type: "village", addresstype: "village", category: "place", lat: "6.6812345", lon: "3.7212345" },
+  ];
+  assert.deepEqual(pickMapResult("Agbowah", rows), { latitude: 6.681235, longitude: 3.721235, label: "Agbowa, Epe, Lagos State, Nigeria" });
+  assert.equal(pickMapResult("Imokun", rows), null, "a different place is never taken");
+  assert.equal(pickMapResult("Agbowa", [{ name: "Agbowa", type: "village", lat: "7.2", lon: "3.4" }]), null, "outside Epe Division");
+  assert.equal(pickMapResult("Agbowa", [{ name: "Agbowa", type: "restaurant", category: "amenity", lat: "6.68", lon: "3.72" }]), null, "a shop named after the village is not the village");
+  const ai = read("frontend/apps/main/lib/ai/map-gazetteer.ts");
+  assert.match(ai, /db\.rpc\("gazetteer_ai_location", \{ p_slug: place\.id/);
+  assert.match(ai, /url\.searchParams\.set\("bounded", "1"\)/);
+  assert.match(ai, /The question's own map search often already found it: no second request\./);
+  const assistant = read("frontend/apps/main/lib/ai/map-assistant.ts");
+  assert.match(assistant, /locateMissing\(db, named, PIN_LOOKUP_MS, Boolean\(gazetteerIndex\)/);
+  assert.match(assistant, /gazetteerForModel\(placeText, 2600, gazetteerIndex \?\? undefined, located\)/);
+  assert.match(assistant, /NEARBY_FROM_GAZETTEER distances are straight-line/);
+  assert.match(assistant, /export const KNOWLEDGE_VERSION = 3;/);
+});
+
+test("nearest-facility questions use EPE LAWA's own facility points", () => {
+  assert.equal(facilityCategory("nearest hospital to Imokun"), "health");
+  assert.equal(facilityCategory("find a police station around Poka"), "police");
+  assert.equal(facilityCategory("is there a secondary school in Ejinrin"), "school");
+  assert.equal(facilityCategory("where is the nearest pharmacy"), "health");
+  assert.equal(facilityCategory("how do I get to Itamarun"), null);
+  assert.match(read("frontend/apps/main/lib/ai/map-gazetteer.ts"), /db\.rpc\("gazetteer_nearby"/);
+  assert.match(read("frontend/apps/mobile/src/features/map-ai/answer.tsx"), /place\.pinSource === "dataset" \? "Map data"/);
+  assert.match(read("frontend/apps/main/app/map/map-assistant.tsx"), /Map data pin · not staff-verified/);
+});

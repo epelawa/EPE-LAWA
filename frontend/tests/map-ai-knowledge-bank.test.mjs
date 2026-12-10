@@ -68,7 +68,7 @@ test("the right bank answers reach the model, with readable sources and no inter
 
 test("the Map AI reads the bank and follows its rules; old saved answers retire", () => {
   const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
-  assert.match(ai, /import \{ gazetteerForModel \} from "\.\.\/epe-gazetteer";/);
+  assert.match(ai, /import \{ gazetteerForModel, settlementsIn \} from "\.\.\/epe-gazetteer";/);
   assert.match(ai, /EPE_GAZETTEER \(knowledge bank records for this question\)/);
   assert.match(ai, /Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs/);
   assert.match(ai, /never show codes such as MAPPED_SECONDARY/);
