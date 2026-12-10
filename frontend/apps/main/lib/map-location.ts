@@ -37,6 +37,9 @@ const EPE_TOWNS = [
   // Ibeju-Lekki and the Lekki LCDA (south, along the expressway and the coast)
   "Lakowe", "Awoyaya", "Abijo", "Eleko", "Akodo", "Bogije", "Ibeju", "Orimedu", "Idaso", "Magbon-Alade", "Igando-Oloja",
   "Arapagi", "Okunraye", "Iwerekun", "Siriwon", "Igbekodo", "Lekki Free Trade Zone",
+  // Areas of Epe town, wards and communities from the Epe Division knowledge base (T143)
+  "Itamarun", "Oke-Osho", "Araga", "Ayetoro", "Lagbade", "Popo-Oba", "Oke-Balogun", "Ajaganabe", "Etita", "Ebode",
+  "Ketu-Ereyun", "Ebute-Afuye", "Museyo", "Odo-Ayandelu", "Ota-Ikosi", "Okun-Ajah", "Okun-Mopo", "Lekki Town",
 ];
 
 /** Lagos State's 20 local government areas. */

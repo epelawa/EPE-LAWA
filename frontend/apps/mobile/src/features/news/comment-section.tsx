@@ -313,13 +313,12 @@ function ReportSheet({ visible, busy, onClose, onSend }: { visible: boolean; bus
   const [reason, setReason] = useState<string>("");
   const [note, setNote] = useState("");
   return (
-    <Sheet visible={visible} onClose={() => { setReason(""); setNote(""); onClose(); }} title="Report this comment" subtitle="Only the moderators see your report.">
+    <Sheet visible={visible} onClose={() => { setReason(""); setNote(""); onClose(); }} title="Report this comment" subtitle="Only the moderators see your report." scroll footer={<Button label="Send private report" icon="flag" loading={busy} disabled={!reason || busy} onPress={() => void onSend(reason, note).then(() => { setReason(""); setNote(""); })} />}>
       <View style={styles.sheet}>
         <View style={styles.chips}>
           {REPORT_REASONS.map((item) => <Chip key={item.value} label={item.label} selected={reason === item.value} onPress={() => setReason(item.value)} />)}
         </View>
         <TextField label="Anything else (optional)" value={note} onChangeText={setNote} multiline maxLength={1000} />
-        <Button label="Send private report" icon="flag" loading={busy} disabled={!reason || busy} onPress={() => void onSend(reason, note).then(() => { setReason(""); setNote(""); })} />
       </View>
     </Sheet>
   );

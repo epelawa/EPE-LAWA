@@ -52,8 +52,8 @@ export default function TabsLayout() {
   // Side rail (tablets, tight landscape): content starts to the right of it.
   const railPadding = layout.mode === "rail" ? NAV.railWidth + insets.left : 0;
   // Tablets / wide landscape: sections sit in a centred reading column beside the rail.
-  const { width: windowWidth } = useWindowDimensions();
-  const { gutter } = contentFrame(windowWidth, railPadding);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { gutter } = contentFrame(windowWidth, railPadding, windowHeight);
   return (
     <ContentInsetContext.Provider value={railPadding}>
     <TopTabs

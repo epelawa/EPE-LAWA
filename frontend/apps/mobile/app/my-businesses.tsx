@@ -172,7 +172,7 @@ function RenewSheet({ business, onClose }: { business: MyBusiness; onClose: () =
     onError: (error) => { haptic.error(); showToast(errorMessage(error), { icon: "alert-circle" }); },
   });
   return (
-    <Sheet visible onClose={onClose} title={`Renew ${business.name}`} subtitle={prices ? "New time is added on top of what is left. Today’s prices apply." : "New time is added on top of what is left."}>
+    <Sheet visible onClose={onClose} title={`Renew ${business.name}`} subtitle={prices ? "New time is added on top of what is left. Today’s prices apply." : "New time is added on top of what is left."} scroll footer={<Button label="Start renewal" icon="refresh" loading={renew.isPending} disabled={!planId && custom.trim().length < 5} onPress={() => renew.mutate()} />}>
       <View style={styles.chips}>
         {(plans.data ?? []).map((plan) => (
           <Chip key={plan.id} label={`${plan.name} · ${durationLabel(plan.duration_hours)}${prices && plan.price_kobo > 0 ? ` · ${naira(plan.price_kobo)}` : ""}`} selected={planId === plan.id} onPress={() => setPlanId(plan.id)} />
@@ -184,7 +184,6 @@ function RenewSheet({ business, onClose }: { business: MyBusiness; onClose: () =
       ) : planId ? null : (
         <TextField label="What do you need?" value={custom} onChangeText={(v) => setCustom(v.slice(0, 1000))} multiline />
       )}
-      <Button label="Start renewal" icon="refresh" loading={renew.isPending} disabled={!planId && custom.trim().length < 5} onPress={() => renew.mutate()} />
     </Sheet>
   );
 }
@@ -235,8 +234,9 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
       onClose={onClose}
       title={declined ? "Edit and send again" : "Edit listing"}
       subtitle={declined ? (business.review_note ? `Reviewer: ${business.review_note}` : "Fix the details, then send it back for review.") : live ? "Changes to a live listing are approved automatically and show straight away." : "Update the details while it waits for review."}
+      footer={<Button label={declined ? "Send for review" : "Save changes"} icon={declined ? "send" : "checkmark"} loading={send.isPending} onPress={submit} fullWidth />}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetFill}>
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
           {FIELDS.slice(0, 1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
           <AppText variant="caption">Category *</AppText>
@@ -249,7 +249,6 @@ function ResubmitSheet({ business, accessToken, onClose }: { business: MyBusines
           {errors.category_id ? <AppText variant="caption" tone="danger">{errors.category_id}</AppText> : null}
           {FIELDS.slice(1).map((field) => <Field key={field.key} field={field} value={draft[field.key]} error={errors[field.key]} onChange={(v) => set(field.key, v)} />)}
           <AppText variant="caption">{declined ? "Opening hours and the logo stay as they were. Sending it again puts the listing back in the review queue." : "Opening hours and the logo stay as they were."}</AppText>
-          <Button label={declined ? "Send for review" : "Save changes"} icon={declined ? "send" : "checkmark"} loading={send.isPending} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Sheet>
@@ -282,7 +281,9 @@ const styles = StyleSheet.create({
   cardDeclined: { borderLeftWidth: 4, borderLeftColor: colors.danger },
   note: { gap: 2, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  sheetScroll: { maxHeight: 560 },
+  // Shrinks to the space the sheet has left above its pinned footer (also on a phone turned sideways).
+  sheetFill: { flexShrink: 1, minHeight: 0 },
+  sheetScroll: { flexShrink: 1 },
   sheetBody: { gap: spacing.md, paddingBottom: spacing.xl },
 });
 

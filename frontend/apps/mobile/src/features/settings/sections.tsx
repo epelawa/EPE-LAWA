@@ -208,7 +208,7 @@ export function ChatBackupGroup() {
       </Block>
       <Row icon="cloud-download-outline" label="Restore chats" note="Bring back your chats from the backup with its password" onPress={() => open("restore")} />
       {last ? <Row icon="trash-outline" label="Delete backup" tone="danger" onPress={() => void remove()} /> : null}
-      <Sheet visible={mode !== null} onClose={() => (busy ? undefined : setMode(null))} title={mode === "restore" ? "Restore chats" : "Back up chats"}>
+      <Sheet visible={mode !== null} onClose={() => (busy ? undefined : setMode(null))} title={mode === "restore" ? "Restore chats" : "Back up chats"} scroll footer={<Button label={mode === "restore" ? "Restore" : "Back up"} loading={busy} disabled={password.length < 8} onPress={() => void submit()} fullWidth />}>
         <View style={styles.form}>
           <AppText variant="small" tone="muted">
             {mode === "restore"
@@ -218,7 +218,6 @@ export function ChatBackupGroup() {
           <TextField label="Backup password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
           {mode === "backup" ? <TextField label="Type it again" value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" autoCorrect={false} /> : null}
           {problem ? <AppText variant="small" tone="danger" accessibilityLiveRegion="polite">{problem}</AppText> : null}
-          <Button label={mode === "restore" ? "Restore" : "Back up"} loading={busy} disabled={password.length < 8} onPress={() => void submit()} fullWidth />
         </View>
       </Sheet>
     </Group>
@@ -271,13 +270,12 @@ export function AppLockRows() {
           right={<Switch value={biometric} onValueChange={(v) => { haptic.select(); void setLockBiometric(v); }} {...toggleColors} accessibilityLabel="Unlock with fingerprint or face" />}
         />
       ) : null}
-      <Sheet visible={setting} onClose={() => setSetting(false)} title="Set a PIN">
+      <Sheet visible={setting} onClose={() => setSetting(false)} title="Set a PIN" scroll footer={<Button label="Turn on app lock" disabled={pin.length < PIN_MIN} onPress={() => void save()} fullWidth />}>
         <View style={styles.form}>
           <AppText variant="small" tone="muted">{`Choose ${PIN_MIN} to ${PIN_MAX} digits.${hasBiometric ? " You can also unlock with your fingerprint or face." : ""} Signing out turns the lock off.`}</AppText>
           <TextField label="PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, PIN_MAX))} keyboardType="number-pad" secureTextEntry maxLength={PIN_MAX} />
           <TextField label="Type it again" value={again} onChangeText={(v) => setAgain(v.replace(/\D/g, "").slice(0, PIN_MAX))} keyboardType="number-pad" secureTextEntry maxLength={PIN_MAX} />
           {problem ? <AppText variant="small" tone="danger" accessibilityLiveRegion="polite">{problem}</AppText> : null}
-          <Button label="Turn on app lock" disabled={pin.length < PIN_MIN} onPress={() => void save()} fullWidth />
         </View>
       </Sheet>
     </>

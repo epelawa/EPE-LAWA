@@ -40,9 +40,14 @@ describe("map assistant never shows raw JSON", () => {
   });
 
   it("turns structured-only output into a clarifying question with chips", () => {
-    const reply = clarifyingReply({ unsure: true, places: [{ name: "Epe" }] });
-    expect(reply.answer).toBe("Are you looking for directions within Epe, or are you travelling to Epe from another location?");
+    // A town EPE LAWA doesn't know still gets the clarifying question…
+    const reply = clarifyingReply({ unsure: true, places: [{ name: "Atlantis" }] });
+    expect(reply.answer).toBe("Are you looking for directions within Atlantis, or are you travelling to Atlantis from another location?");
     expect(reply.followUps).toEqual(["From where?", "Best route?", "Estimated travel time?"]);
+    // …but a known place is described, with its main spots as chips (T143: no more needless questions about Epe).
+    const epe = clarifyingReply({ unsure: true, places: [{ name: "Epe" }] });
+    expect(epe.answer).toMatch(/^Epe town \(Epe LGA\)/);
+    expect(epe.followUps).toContain("Epe Marina");
     expect(clarifyingReply({ off_topic: true }).followUps).toEqual([]);
   });
 
