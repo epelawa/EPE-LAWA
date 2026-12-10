@@ -144,6 +144,19 @@ const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; 
   { icon: "clock", label: "When does Epe Fish Market open?", question: "What time does Epe Fish Market open and close?" },
 ];
 
+/** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
+const QUICK_CATEGORIES: ReadonlyArray<{ key: string; label: string; question: string }> = [
+  { key: "hospital", label: "Hospital", question: "Where is the nearest hospital to me?" },
+  { key: "pharmacy", label: "Pharmacy", question: "Find the nearest pharmacy" },
+  { key: "fuel", label: "Fuel", question: "Where is the nearest filling station?" },
+  { key: "atm", label: "Bank & ATM", question: "Where is the nearest bank or ATM?" },
+  { key: "market", label: "Market", question: "Which market is closest to me?" },
+  { key: "food", label: "Food", question: "Where can I eat near me?" },
+  { key: "hotel", label: "Hotel", question: "Find a hotel near me" },
+  { key: "police", label: "Police", question: "Where is the nearest police station?" },
+  { key: "park", label: "Motor park", question: "Where is the nearest motor park or bus stop?" },
+];
+
 /** Conversations wipe themselves after 10 days: every read and write drops expired ones first. */
 function loadHistory(): HistoryEntry[] {
   let entries: HistoryEntry[] = [];
@@ -809,6 +822,26 @@ export default function MapAssistant() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Homepage and app links open /map?ask=… : ask that question once, then tidy the address bar.
+  const askedFromLinkRef = useRef(false);
+  const [linkQuestion, setLinkQuestion] = useState("");
+  useEffect(() => {
+    if (askedFromLinkRef.current) return;
+    askedFromLinkRef.current = true;
+    const url = new URL(window.location.href);
+    const question = (url.searchParams.get("ask") ?? "").trim().slice(0, 500);
+    if (!question) return;
+    url.searchParams.delete("ask");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    setLinkQuestion(question);
+  }, []);
+  // Asked one render later, once the saved location from the mount effect is in state.
+  useEffect(() => {
+    if (!linkQuestion) return;
+    setLinkQuestion("");
+    void ask(linkQuestion);
+  }, [linkQuestion]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ---------- voice input ---------- */
 
   function stopVoice() {
@@ -897,7 +930,7 @@ export default function MapAssistant() {
 
   return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} data-map={showMap ? "true" : "false"} aria-labelledby="map-assistant-title">
     <header className={styles.topbar}>
-      <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><PinPath /></Svg></span>Epe directions</p>
+      <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></Svg></span>Map AI</p>
       <div className={styles.topbarActions}>
         {turns.length ? <button type="button" className={styles.iconButton} onClick={newChat} disabled={busy}>
           <Svg size={17}><path d="M12 5v14M5 12h14" /></Svg><span>New chat</span>
@@ -940,6 +973,18 @@ export default function MapAssistant() {
         onLayerFallback={(to) => setLayer(to)}
         onFailed={() => { setMapFailed(true); setNotice("The map could not load, so answers show as text with Google Maps links."); }}
       />
+      <div className={styles.tripChips}>
+        <button type="button" className={styles.tripChip} onClick={() => { setGoalOpen(false); setLocationOpen((open) => !open); }} aria-expanded={locationOpen}
+          aria-label={location ? `From: ${location.source === "gps" ? "My location" : location.label}. Change` : "Choose where you are"}>
+          <Svg size={15}><PinPath /></Svg>
+          <span data-empty={location ? undefined : "true"}>{location ? (location.source === "gps" ? "My location" : location.label) : "From: set your area"}</span>
+        </button>
+        <button type="button" className={styles.tripChip} onClick={() => { setLocationOpen(false); setGoalOpen((open) => !open); }} aria-expanded={goalOpen}
+          aria-label={goal ? `To: ${goal.label}. Change` : "Choose where you are going"}>
+          <Svg size={15}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></Svg>
+          <span data-empty={goal ? undefined : "true"}>{goal ? goal.label : "To: choose destination"}</span>
+        </button>
+      </div>
       <div className={styles.mapControls}>
         <button type="button" className={styles.mapButton} onClick={nextLayer} aria-label={`Map style: ${MAP_LAYER_NAMES[layer]}. Change`} title="Map style">
           <Svg size={20}><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Svg>
@@ -999,8 +1044,18 @@ export default function MapAssistant() {
     <ol className={styles.log} tabIndex={0} aria-label="Map assistant conversation" aria-live="polite" aria-relevant="additions text">
       {empty ? <li className={styles.greeting}>
         <AssistantMark />
-        <h1 id="map-assistant-title" className={styles.question}>Find your way in Epe</h1>
-        <p className={styles.sub}>Ask about any road, market or landmark in Epe.</p>
+        <h1 id="map-assistant-title" className={styles.question}>Where do you want to go?</h1>
+        <p className={styles.sub}>Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.</p>
+        <div className={styles.categories} role="group" aria-label="Find the nearest">
+          {QUICK_CATEGORIES.map((item) => <button key={item.key} type="button" className={styles.category} onClick={() => void ask(item.question)} aria-label={`Nearest ${item.label.toLowerCase()}`}>
+            <span className={styles.categoryDot} aria-hidden="true" />{item.label}
+          </button>)}
+        </div>
+        {recentQuestions.length ? <div className={styles.recent} role="group" aria-label="Your recent questions">
+          <span className={styles.recentLabel}>Asked recently</span>
+          {recentQuestions.map((question) => <button key={question} type="button" className={styles.chip} onClick={() => void ask(question)}>{question}</button>)}
+        </div> : null}
+        <span className={styles.recentLabel}>Try asking</span>
         <div className={styles.suggestions} role="group" aria-label="Suggested questions">
           {SUGGESTIONS.map((item) => <button key={item.label} type="button" className={styles.suggestion} onClick={() => void ask(item.question)}>
             <span className={styles.suggestionIcon} aria-hidden="true"><SuggestionIcon kind={item.icon} /></span>
@@ -1008,10 +1063,6 @@ export default function MapAssistant() {
           </button>)}
         </div>
         {!location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} /> : null}
-        {recentQuestions.length ? <div className={styles.recent} role="group" aria-label="Your recent questions">
-          <span className={styles.recentLabel}>Recent</span>
-          {recentQuestions.map((question) => <button key={question} type="button" className={styles.chip} onClick={() => void ask(question)}>{question}</button>)}
-        </div> : null}
       </li> : <li className="sr-only"><h1 id="map-assistant-title">Epe directions assistant</h1></li>}
 
       {turns.map((turn, index) => {

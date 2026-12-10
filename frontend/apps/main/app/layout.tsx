@@ -25,6 +25,7 @@ import { mainNavigation } from "../lib/navigation";
 import { isIndexingAllowed, siteUrl, verificationTags } from "../lib/site";
 import { themeScript } from "../lib/theme";
 import ScrollToTop from "../components/scroll-to-top";
+import BackToTop from "../components/back-to-top";
 import AuthCallbackErrorRouter from "../components/auth-callback-error-router";
 import MemberMobileNav from "../components/member-mobile-nav";
 import YorubaTranslator from "../components/yoruba-translator";
@@ -90,7 +91,7 @@ function publicOrigin(raw: string | undefined): string | null {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" style={{ colorScheme: "light" }} suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" style={{ colorScheme: "light" }} suppressHydrationWarning>
       <head>
         {/* The headline face paints the first headline on every page; start it with the document. */}
         <link rel="preload" href="/fonts/newsreader-latin-wght-normal.62981321.woff2" as="font" type="font/woff2" crossOrigin="" />
@@ -122,6 +123,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </main>
         <SiteFooter><Suspense fallback={null}><NewsFooter listing /></Suspense></SiteFooter>
         <Suspense fallback={null}><MemberMobileNav /></Suspense>
+        <BackToTop />
         <Connectivity />
         <VisitPing />
         <FloatingSupport enabled={process.env.ENQUIRY_INTAKE_ENABLED === "true"} />

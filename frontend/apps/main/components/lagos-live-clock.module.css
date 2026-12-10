@@ -19,10 +19,10 @@
   box-shadow: 0 14px 34px rgb(10 16 35 / .18);
   isolation: isolate;
 }
-.clock[data-part="morning"] { --clock-from: #f59e0b; --clock-to: #1e5bb8; }
-.clock[data-part="afternoon"] { --clock-from: #2f80ed; --clock-to: #12396f; }
-.clock[data-part="evening"] { --clock-from: #e8590c; --clock-to: #5b2a86; }
-.clock[data-part="night"] { --clock-from: #1e2a5a; --clock-to: #070b1c; }
+.clock[data-part="morning"] { --clock-from: #294B91; --clock-to: #17264A; }
+.clock[data-part="afternoon"] { --clock-from: #477FE0; --clock-to: #17264A; }
+.clock[data-part="evening"] { --clock-from: #294B91; --clock-to: #0A1023; }
+.clock[data-part="night"] { --clock-from: #17264A; --clock-to: #0A1023; }
 .top { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .icon { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .18); }
 .greeting { min-width: 0; flex: 1; overflow: hidden; margin: 0; font-size: .95rem; font-weight: 750; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }

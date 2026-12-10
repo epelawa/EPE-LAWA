@@ -17,6 +17,14 @@ export const NewsShortcutIcon = ({ size = 24 }: { size?: number }) => (
 export const RoadIcon = ({ size = 24 }: { size?: number }) => (
   <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 3 4 21M14.5 3 20 21"/><path d="M12 4v2.5M12 10v3M12 16.5V20"/></svg>
 );
+/** An open book: Ìtàn Ilú Mi, the written-down history of the towns. */
+export const HistoryBookIcon = ({ size = 24 }: { size?: number }) => (
+  <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5Z"/><path d="M12 6.5V20"/></svg>
+);
+/** A market stall with an awning: local businesses and stores. */
+export const StallIcon = ({ size = 24 }: { size?: number }) => (
+  <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10v10h16V10"/><path d="M3 10 5 4h14l2 6c0 1.4-1.2 2.4-2.5 2.4S16 11.4 16 10c0 1.4-1.2 2.4-2.5 2.4S11 11.4 11 10c0 1.4-1.1 2.4-2.5 2.4S6 11.4 6 10c0 1.4-1.2 2.4-2.5 2.4"/><path d="M10 20v-5h4v5"/></svg>
+);
 export const ListenShortcutIcon = ({ size = 24 }: { size?: number }) => (
   <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="m7 8 10-5M15 12h3M15 16h3"/><circle cx="9" cy="14" r="2.5"/></svg>
 );

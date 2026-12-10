@@ -24,6 +24,10 @@ const FOOTER_LINKS: ReadonlyArray<readonly [string, string]> = [
   ["/map", "Map"],
   ["/itan-ilu-mi", "\u00cct\u00e0n Il\u00fa Mi"],
   ["/events", "Events"],
+  ["/stores", "Stores"],
+  ["/tourism", "Tourism"],
+  ["/who-is-who", "Who is Who"],
+  ["/about", "About us"],
 ];
 
 const SOCIAL = SOCIAL_LINKS;
@@ -47,7 +51,8 @@ export default function NewsFooter(_props: { listing?: boolean }) {
         </a>
       </section>
 
-      <nav className={styles.listingLinks} aria-label="Footer">
+      <nav className={styles.listingLinks} aria-labelledby="footer-explore-heading">
+        <h2 id="footer-explore-heading" className={styles.columnHeading}>Explore Epe</h2>
         <ul>{FOOTER_LINKS.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
       </nav>
 

@@ -10,6 +10,7 @@ import { PART_5 } from "./part-5";
 import { PART_6 } from "./part-6";
 import { PART_7 } from "./part-7";
 import { PART_8 } from "./part-8";
+import { PART_9 } from "./part-9";
 
 const latest = {
   "Advertising opportunities": "Àwọn àǹfààní ìpolówó",
@@ -27,5 +28,5 @@ const latest = {
 };
 
 export const YO: Record<string, string> = {
-  ...yorubaInterfaceLabels(), ...PART_1, ...PART_2, ...PART_3, ...PART_4, ...PART_5, ...PART_6, ...PART_7, ...PART_8, ...latest,
+  ...yorubaInterfaceLabels(), ...PART_1, ...PART_2, ...PART_3, ...PART_4, ...PART_5, ...PART_6, ...PART_7, ...PART_8, ...PART_9, ...latest,
 };

@@ -82,8 +82,8 @@
 }
 
 .badgePaused {
-  background: #ffd24a;
-  color: #0b0b0d;
+  background: #a7c5f5;
+  color: #0a1023;
 }
 
 .dot {
@@ -103,7 +103,7 @@
   border-radius: 999px;
   padding: 0.8rem 1.6rem;
   background: #fff;
-  color: #0b0b0d;
+  color: #0a1023;
   font-weight: 800;
   font-size: 1rem;
   cursor: pointer;
@@ -206,8 +206,8 @@
 }
 
 .tone_update {
-  background: #ffd24a;
-  color: #0b0b0d;
+  background: #a7c5f5;
+  color: #0a1023;
 }
 
 .tone_live {

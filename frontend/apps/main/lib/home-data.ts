@@ -91,7 +91,8 @@ export async function getHomeBreakingStories(now: number): Promise<PublicListRes
 
 /* ---- Front-page sections beyond the newsroom. Each read fails soft to an empty list. ---- */
 
-export type HomeBusiness = { slug: string; name: string; category: string | null; area: string | null; verified: boolean; logoKey: string | null };
+export type HomeBusiness = { slug: string; name: string; category: string | null; area: string | null; verified: boolean; logoKey: string | null; hours: Record<string, unknown> | null };
+export type HomeStore = { slug: string; name: string; area: string | null; logoKey: string | null; coverKey: string | null; products: number; fromKobo: number | null };
 export type HomePlace = { slug: string; name: string; summary: string; location: string | null };
 export type HomeEvent = { slug: string; title: string; venue: string | null; startsAt: string; category: string | null };
 
@@ -99,10 +100,21 @@ export type HomeEvent = { slug: string; title: string; venue: string | null; sta
 export async function getHomeBusinesses(limit = 3): Promise<HomeBusiness[]> {
   try {
     const { data, error } = await publicDb().from("published_businesses")
-      .select("slug,name,category_label,area,is_verified,logo_key")
+      .select("slug,name,category_label,area,is_verified,logo_key,hours")
       .order("is_verified", { ascending: false }).order("published_at", { ascending: false, nullsFirst: false }).limit(limit);
     if (error) return [];
-    return (data ?? []).map((row) => ({ slug: row.slug, name: row.name, category: row.category_label ?? null, area: row.area ?? null, verified: Boolean(row.is_verified), logoKey: row.logo_key ?? null }));
+    return (data ?? []).map((row) => ({ slug: row.slug, name: row.name, category: row.category_label ?? null, area: row.area ?? null, verified: Boolean(row.is_verified), logoKey: row.logo_key ?? null, hours: (row.hours as Record<string, unknown> | null) ?? null }));
+  } catch { return []; }
+}
+
+/** Newest open stores for the homepage "Shop local" band; empty when stores are off or unreachable. */
+export async function getHomeStores(limit = 4): Promise<HomeStore[]> {
+  try {
+    const { data, error } = await publicDb().rpc("stores_list", { p_search: null, p_sort: "recent", p_limit: limit });
+    if (error || !Array.isArray(data)) return [];
+    return (data as Array<{ slug: string; name: string; area: string | null; logo_key: string | null; cover_key: string | null; products: number; from_kobo: number | null }>)
+      .slice(0, limit)
+      .map((row) => ({ slug: row.slug, name: row.name, area: row.area ?? null, logoKey: row.logo_key ?? null, coverKey: row.cover_key ?? null, products: Number(row.products) || 0, fromKobo: typeof row.from_kobo === "number" ? row.from_kobo : null }));
   } catch { return []; }
 }
 

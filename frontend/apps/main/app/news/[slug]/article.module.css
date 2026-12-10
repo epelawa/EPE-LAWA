@@ -94,7 +94,7 @@
 .pillActive { border-color: #F9C5C5; color: #B42318; background: #FFF5F5; }
 
 /* Author box (end matter) */
-.authorBox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px 0; border-top: 2px solid var(--navy); }
+.authorBox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px 0; border-top: 1px solid #dce3ee; }
 .authorBox .authorMark { width: 48px; height: 48px; font-size: .9rem; }
 .authorBox p { margin: 0; }
 .authorName { color: var(--navy); font-family: var(--font-headline); font-size: 1.2rem; font-weight: 600; }
@@ -105,7 +105,7 @@
 
 /* Related */
 .related { display: grid; gap: 14px; padding-top: 8px; }
-.related h2 { margin: 0; padding-top: 12px; border-top: 2px solid var(--navy); color: var(--navy); font-size: 1.6rem; }
+.related h2 { margin: 0; padding-top: 4px; color: var(--navy); font-size: 1.6rem; }
 .relatedGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .relatedLink { display: grid; align-content: start; gap: 8px; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; color: inherit; background: #fff; text-decoration: none; }
 .relatedImage { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--wash); object-fit: cover; }

@@ -68,3 +68,14 @@
 /* Website redesign (declutter): one prompt at a time. The support button steps aside while the
    cookie notice, the open-in-app bar or the push prompt is on screen, and returns once it is closed. */
 :global(body:has(.storage-notice, [data-open-in-app], [data-push-onboarding])) .widget { display:none; }
+
+/* T146: a compact pill on desktop. It sits in the corner gutter and shows the label only on hover or focus, so it never covers page links. */
+@media (min-width:768px) {
+  .widget:not([style]) { right:16px; bottom:20px; }
+  .handle { min-width:32px; }
+  .link { padding:0 6px; gap:0; }
+  .avatar { width:34px; height:34px; }
+  .link .label { max-width:0; overflow:hidden; white-space:nowrap; transition:max-width 220ms cubic-bezier(.165,.84,.44,1), margin 220ms cubic-bezier(.165,.84,.44,1); }
+  .widget:hover .link .label, .link:focus-visible .label { max-width:90px; margin:0 10px 0 8px; }
+}
+@media (min-width:768px) and (prefers-reduced-motion: reduce) { .link .label { transition:none; } }

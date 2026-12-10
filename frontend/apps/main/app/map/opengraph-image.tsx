@@ -21,7 +21,7 @@ export default function MapOpenGraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", fontSize: 30, fontWeight: 700, letterSpacing: 4, color: "#F2B33D" }}>EPE LAWA</div>
+        <div style={{ display: "flex", fontSize: 30, fontWeight: 700, letterSpacing: 4, color: "#A7C5F5" }}>EPE LAWA</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 76, fontWeight: 800, lineHeight: 1.05 }}>Find your way around Epe</div>
           <div style={{ display: "flex", marginTop: 26, fontSize: 34, color: "#D5DEEE", lineHeight: 1.3 }}>

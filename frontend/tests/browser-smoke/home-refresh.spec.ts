@@ -60,8 +60,8 @@ test("home advertising invitation follows the top stories and opens advertising 
     await page.setViewportSize({ width, height: 900 });
     await expect(invite).toBeVisible();
     await expect(invite.getByText("Advertise here", { exact: true })).toBeVisible();
-    await expect(invite.getByText("Put your business in the spotlight.")).toBeVisible();
-    await expect(invite.getByText("Connect with people discovering EPE LAWA.")).toBeVisible();
+    await expect(invite.getByText("Your shop or service, right here.")).toBeVisible();
+    await expect(invite.getByText("Seen by people reading the news and looking for places in Epe.")).toBeVisible();
     await invite.scrollIntoViewIfNeeded();
     const card = await invite.boundingBox();
     const news = await latestNews.boundingBox();

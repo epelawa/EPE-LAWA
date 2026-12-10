@@ -248,7 +248,7 @@ test('homepage hero gallery is sourced, responsive, eager and resource-aware', a
     { slug: 'fish-statue-epe', author: 'Kwadoskii', source: 'https://commons.wikimedia.org/wiki/File:Fish_Statue_Epe.jpg' },
   ]);
   assert.equal(manifest.slice(2).length, 52, 'all existing credited Commons photos must remain');
-  assert.match(layout, /<html lang="en" data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
+  assert.match(layout, /<html lang="en" data-theme="light" data-scroll-behavior="smooth" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
   assert.equal(new Set(manifest.map((slide) => slide.slug)).size, 54);
   assert.equal(new Set(manifest.map((slide) => slide.source)).size, 54);
   const creditsPage = await readProjectFile('frontend/apps/main/app/photo-credits/page.tsx');
