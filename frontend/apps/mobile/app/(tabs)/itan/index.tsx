@@ -6,7 +6,8 @@
  */
 import { useNavScroll } from "../../../src/features/navigation/nav-layout";
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../../src/lib/content-frame";
 import { useQuery } from "@tanstack/react-query";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { SubTabSwipe, SwipeChipRow } from "../../../src/components/ui/sub-tab-swipe";
@@ -23,7 +24,7 @@ export default function ItanScreen() {
   const bottom = useTabContentPadding();
   // Long lists: the bottom bar hides on scroll down and comes back on scroll up.
   const navScroll = useNavScroll();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const columns = width >= 700 ? 2 : 1;
   const [townId, setTownId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);

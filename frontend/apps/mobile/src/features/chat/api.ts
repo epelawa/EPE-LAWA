@@ -113,7 +113,7 @@ export const CHAT_ERROR_COPY: Record<string, string> = {
   cannot_leave_general: "Everyone is in the General Group. You can mute it instead.",
   banned: "You were removed from this group.",
   device_limit: "You have 5 devices. Remove one in Me → Privacy → Devices.",
-  device_pending: "Approve this phone from one of your other devices first (Me → Privacy → Devices).",
+  device_pending: "One more step for this phone: confirm it in Me → Privacy → Chat devices (an email code works, no other phone needed).",
   invalid: "That couldn't be sent. Check it and try again.",
   friend_code_invalid: "That QR code isn't valid any more. Ask them to show it again.",
   self: "That's your own QR code.",
@@ -196,6 +196,16 @@ export const removeMember = (id: string, user: string, ban: boolean, reason?: st
   call<void>("chat_member_remove", { p_conversation: id, p_user: user, p_ban: ban, p_reason: reason ?? null });
 export const unban = (id: string, user: string) => call<void>("chat_unban", { p_conversation: id, p_user: user });
 export const leave = (id: string) => call<void>("chat_leave", { p_conversation: id });
+/** Clear chat (for me): every message so far is hidden on all my phones. Returns how many. */
+export const clearChat = (id: string) => call<number>("chat_clear", { p_conversation: id });
+/** Delete chat (one-to-one / Saved): history cleared and the chat leaves the list until a newer message. */
+export const deleteChat = (id: string) => call<void>("chat_leave", { p_conversation: id });
+/** Several messages at once (select mode, up to 200). Each is checked like a single delete. */
+export const deleteMessages = (ids: string[], forEveryone: boolean) => call<number>("chat_messages_delete", { p_messages: ids.slice(0, 200), p_for_everyone: forEveryone });
+/** Mark as unread: the latest message from someone else counts as new again. */
+export const markUnread = (id: string) => call<void>("chat_mark_unread", { p_conversation: id });
+/** Remove a friend (both follows go; the chat and any block stay as they are). */
+export const removeFriend = (user: string) => call<void>("friend_remove", { p_user: user });
 export const inviteLink = (id: string, reset = false) => call<string>("chat_invite_link", { p_conversation: id, p_reset: reset });
 export const invitePreview = (code: string) => call<{ id: string; kind: ChatKind; title: string; about: string | null; photo_key: string | null; members: number; joined: boolean; join_approval: boolean } | null>("chat_invite_preview", { p_code: code });
 export const join = (id: string | null, code?: string | null, note?: string) =>

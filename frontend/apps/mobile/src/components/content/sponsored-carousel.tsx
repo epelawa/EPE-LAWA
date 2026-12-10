@@ -11,7 +11,8 @@
  */
 import { railTouch } from "../../features/gestures/store";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { AccessibilityInfo, FlatList, Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useContentWidth } from "../../lib/content-frame";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -76,7 +77,7 @@ const SponsorCard = memo(function SponsorCard({ item, width, index, total }: { i
 });
 
 export function SponsoredCarousel({ excludeId, inset = spacing.lg, title = "Sponsored" }: { excludeId?: string; inset?: number; title?: string | null }) {
-  const { width: screen } = useWindowDimensions();
+  const screen = useContentWidth();
   const reduceMotion = useReducedMotion();
   useAdsLive();
   const sponsors = useQuery({ queryKey: SPONSORED_QUERY_KEY, queryFn: () => fetchSponsoredBusinesses(12), staleTime: 10 * 60_000, retry: 1 });

@@ -4,7 +4,8 @@
  * move it earlier or later, replace it or delete it.
  */
 import { useState } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../lib/content-frame";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
@@ -37,7 +38,7 @@ export function PhotoPicker({ photos, coverKey, error, onChange }: {
   error?: string;
   onChange: (photos: DraftPhoto[], coverKey: string | null) => void;
 }) {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const columns = width >= 900 ? 5 : width >= 600 ? 4 : 3;
   const size = Math.floor((Math.min(width, 1100) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns);
   const [selected, setSelected] = useState<string | null>(null);

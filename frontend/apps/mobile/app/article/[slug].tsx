@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../src/lib/content-frame";
 import { ScrollView } from "../../src/components/ui/scroll";
 import { SCROLL_FEEL } from "../../src/lib/scroll-feel";
 import { useQuery } from "@tanstack/react-query";
@@ -40,7 +41,7 @@ export default function ArticleScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug: string }>();
   const slug = typeof rawSlug === "string" ? rawSlug : "";
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   // The cover box takes the photo's own shape, so it shows whole instead of being cropped
   // or stretched. Very tall or very wide photos are capped and shown uncropped ("contain").
   const [coverRatio, setCoverRatio] = useState<number | null>(null);

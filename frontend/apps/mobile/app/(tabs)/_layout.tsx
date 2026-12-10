@@ -1,5 +1,7 @@
 import { useEffect, type ReactElement } from "react";
+import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ContentInsetContext, contentFrame } from "../../src/lib/content-frame";
 import { TopTabs } from "expo-router/js-top-tabs";
 import { colors } from "../../src/theme";
 import { TabBar } from "../../src/components/ui/tab-bar";
@@ -49,7 +51,11 @@ export default function TabsLayout() {
   const swipe = enabled && free && !keyboard && !journey;
   // Side rail (tablets, tight landscape): content starts to the right of it.
   const railPadding = layout.mode === "rail" ? NAV.railWidth + insets.left : 0;
+  // Tablets / wide landscape: sections sit in a centred reading column beside the rail.
+  const { width: windowWidth } = useWindowDimensions();
+  const { gutter } = contentFrame(windowWidth, railPadding);
   return (
+    <ContentInsetContext.Provider value={railPadding}>
     <TopTabs
       tabBarPosition="bottom"
       tabBar={(props) => <TabBar {...props} />}
@@ -64,10 +70,11 @@ export default function TabsLayout() {
         animationEnabled: !reduce,
         lazy: true,
         lazyPreloadDistance: 1,
-        sceneStyle: { backgroundColor: colors.cloud, paddingLeft: railPadding },
+        sceneStyle: { backgroundColor: colors.cloud, paddingLeft: railPadding + gutter, paddingRight: gutter },
       }}
     >
       {layout.order.map((name) => SCREENS[name])}
     </TopTabs>
+    </ContentInsetContext.Provider>
   );
 }

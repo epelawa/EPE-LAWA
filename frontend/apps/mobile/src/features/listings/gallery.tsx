@@ -7,6 +7,7 @@
 import { useSectionSwipeGuard, useSectionSwipeLock } from "../gestures/store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, StatusBar, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useContentWidth } from "../../lib/content-frame";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,7 +34,7 @@ const REASONS = [
 ] as const;
 
 export function PhotoCarousel({ photos, height = 230, canReport = true }: { photos: GalleryPhoto[]; height?: number; canReport?: boolean }) {
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useContentWidth();
   const [width, setWidth] = useState(windowWidth - spacing.lg * 2);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);

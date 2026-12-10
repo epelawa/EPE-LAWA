@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../lib/content-frame";
 import { Highlight } from "../ui/highlight";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -71,7 +72,7 @@ export function StoryHero({ story, height = 300 }: { story: StoryLike; height?: 
 
 /** Horizontal-rail card: image on top, two-line headline. */
 export function StoryTile({ story, width }: { story: StoryLike; width?: number }) {
-  const { width: screen } = useWindowDimensions();
+  const screen = useContentWidth();
   const w = width ?? Math.min(280, screen * 0.68);
   return (
     <Pressable

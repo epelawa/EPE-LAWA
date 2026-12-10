@@ -1,23 +1,48 @@
 name: iOS release build
 
-# Phase F. Manual only (Actions → iOS release build → Run workflow): pull
-# requests, pushes and tags never start an iPhone build.
-# Builds the signed App Store build on Expo's cloud (EAS, profile production)
-# with the SAME version as the newest Android release (the highest mobile-vX.Y.Z
+# Manual only (Actions → iOS release build → Run workflow): pull requests,
+# pushes and tags never start an iPhone build. The iPhone twin of
+# android-production.yml.
+#
+# What it builds: the signed App Store build (EAS profile "production") with
+# the SAME version as the newest Android release (the highest mobile-vX.Y.Z
 # tag), so both stores show one version number. The build number is raised by
-# EAS (appVersionSource remote, autoIncrement). This workflow never creates tags;
-# Android release runs own the version tags.
-# Optional: "testflight" sends the finished build to TestFlight (needs the
-# repository variable ASC_APP_ID, the App Store Connect app's Apple ID).
+# EAS (appVersionSource remote, autoIncrement). This workflow never creates
+# tags; Android production runs own the version tags.
+#
+# Where it builds (input "builder"):
+#   - expo (default): Expo's cloud Macs. The job only starts the build and
+#     links to it on expo.dev.
+#   - github: `eas build --local` on a GitHub macOS runner (free for this
+#     public repository, does not use the Expo plan's build quota). The signed
+#     .ipa is attached to the run as an artifact.
+# Both use the same certificate and provisioning profile from EAS credentials.
+#
+# "testflight": sends the finished build to TestFlight (needs the repository
+# variable ASC_APP_ID — App Store Connect → the app → App Information → Apple ID).
+#
+# Screen sizes: one universal build for every iPhone and iPad
+# (ios.supportsTablet); the app lays out in a centred reading column with a
+# side rail on iPad (src/lib/content-frame.ts).
+#
 # Before the first run (owner, once, on a computer with the Expo CLI):
 #   eas credentials --platform ios   → distribution certificate, provisioning
 #                                      profile, push key (APNs) and an App
 #                                      Store Connect API key, stored in EAS.
+# Optional EAS environment variable (production): EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+# for Google's native sign-in sheet (otherwise iPhones use Apple / email).
 # Requires the EXPO_TOKEN repository secret. No Apple secret lives in this repo.
 
 on:
   workflow_dispatch:
     inputs:
+      builder:
+        description: "expo = build on Expo's Macs (default); github = build on a GitHub macOS runner and attach the .ipa"
+        type: choice
+        options:
+          - expo
+          - github
+        default: expo
       testflight:
         description: "Send the finished build to TestFlight (needs the ASC_APP_ID repository variable)"
         type: boolean
@@ -32,9 +57,12 @@ concurrency:
 
 jobs:
   build:
-    name: iOS release / EAS App Store build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: iOS release / App Store build (EAS)
+    # The cloud build only needs Linux to start it; a local build needs Xcode.
+    runs-on: ${{ github.event.inputs.builder == 'github' && 'macos-15' || 'ubuntu-latest' }}
+    timeout-minutes: ${{ github.event.inputs.builder == 'github' && 120 || 30 }}
+    env:
+      BUILDER: ${{ github.event.inputs.builder || 'expo' }}
     defaults:
       run:
         working-directory: frontend/apps/mobile
@@ -74,14 +102,39 @@ jobs:
           else
             version=$(node -p 'require("./app.json").expo.version')
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice title=iOS version::$version (same as the newest Android release; build number set by EAS)"
 
-      - name: Guard — Expo token required
+      - name: Check the iPhone / iPad configuration
+        run: |
+          node -e '
+            const a = require("./app.json").expo, i = a.ios || {}, p = i.infoPlist || {};
+            const eas = require("./eas.json").build.production || {};
+            const errors = [], warnings = [];
+            if (i.bundleIdentifier !== "com.epelawa.mobile") errors.push("ios.bundleIdentifier must be com.epelawa.mobile");
+            if (eas.distribution === "internal" || eas.developmentClient) errors.push("eas.json production must be a store build");
+            if (!i.supportsTablet) warnings.push("ios.supportsTablet is off: the app would run as a scaled iPhone app on iPad");
+            if (!i.usesAppleSignIn) errors.push("Sign in with Apple is required next to Google sign-in (App Review 4.8)");
+            if (!i.privacyManifests || i.privacyManifests.NSPrivacyTracking !== false) errors.push("ios.privacyManifests with NSPrivacyTracking false is required");
+            const needed = ["NSLocationWhenInUseUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription", "NSCameraUsageDescription",
+              "NSPhotoLibraryUsageDescription", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSFaceIDUsageDescription", "NSContactsUsageDescription"];
+            for (const key of needed) if (!String(p[key] || "").trim()) errors.push(`ios.infoPlist.${key} (permission text) is missing`);
+            if (!(i.associatedDomains || []).includes("applinks:epelawa.com")) warnings.push("applinks:epelawa.com is not set: shared links open Safari instead of the app");
+            if (p.ITSAppUsesNonExemptEncryption === undefined && !(i.config && "usesNonExemptEncryption" in i.config)) {
+              warnings.push("Export compliance (encryption) is not declared: App Store Connect will ask on each build before TestFlight. Answer it there, or set ios.config.usesNonExemptEncryption once decided.");
+            }
+            for (const w of warnings) console.log(`::warning title=iOS config::${w}`);
+            for (const e of errors) console.log(`::error title=iOS config::${e}`);
+            if (errors.length) process.exit(1);
+            console.log(`::notice title=iOS build::${a.name} ${a.version} (${i.bundleIdentifier}), iPhone${i.supportsTablet ? " + iPad" : ""}, channel ${eas.channel}`);
+          '
+
+      - name: Check Expo access token
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::EXPO_TOKEN secret is not set on this repository."
+            echo "::error::EXPO_TOKEN repository secret is not set (Settings → Secrets and variables → Actions)."
             exit 1
           fi
 
@@ -103,18 +156,33 @@ jobs:
       - name: Install EAS CLI
         run: npm install --global eas-cli@latest
 
+      - name: Check the Expo account and project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set +e
+          who=$(eas whoami 2>&1 | tail -n 3 | tr '\n' ' ')
+          echo "::notice title=Expo account::$who"
+          exit 0
+
       - name: Start the iOS build (EAS)
+        if: env.BUILDER == 'expo'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           SUBMIT: ${{ steps.submit.outputs.flag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -uo pipefail
+          slug=$(node -p 'require("./app.json").expo.slug')
+          owner=$(node -p 'require("./app.json").expo.owner')
           if eas build --profile production --platform ios --non-interactive --no-wait $SUBMIT --json > "$RUNNER_TEMP/ios.json" 2> "$RUNNER_TEMP/ios.err"; then
             id=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/ios.json")
-            echo "::notice title=iOS build started::Build $id is running on Expo (expo.dev → Builds)."
+            url="https://expo.dev/accounts/$owner/projects/$slug/builds/$id"
+            echo "::notice title=iOS build started on Expo::$url"
             {
-              echo "### iOS build started"
-              echo "- Build id: \`$id\` (open it from expo.dev → Builds)"
+              echo "### iOS build started — version $VERSION"
+              echo "- Build: $url"
+              echo "- Devices: every iPhone and iPad (one universal build)"
               echo "- TestFlight: ${SUBMIT:+sent automatically when the build finishes}${SUBMIT:-not requested}"
             } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -123,3 +191,59 @@ jobs:
             cat "$RUNNER_TEMP/ios.err"
             exit 1
           fi
+
+      - name: Select Xcode
+        if: env.BUILDER == 'github'
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1)
+          [ -n "$xcode" ] && sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version | head -n 1 | sed 's/^/::notice title=Xcode::/'
+          command -v pod >/dev/null || sudo gem install cocoapods --no-document
+          command -v fastlane >/dev/null || brew install fastlane
+
+      - name: Build on this runner (signed .ipa)
+        id: local
+        if: env.BUILDER == 'github'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/ios"
+          mkdir -p "$out"
+          set +e
+          eas build --local --profile production --platform ios --non-interactive \
+            --output "$out/epe-lawa-$VERSION.ipa" 2>&1 | tee "$RUNNER_TEMP/ios-local.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] || [ ! -s "$out/epe-lawa-$VERSION.ipa" ]; then
+            grep -iE "error|failed|credential|certificate|provision|signing" "$RUNNER_TEMP/ios-local.log" \
+              | tail -n 12 | cut -c1-900 | while IFS= read -r line; do echo "::error title=iOS local build::$line"; done
+            exit 1
+          fi
+          echo "IPA=$out/epe-lawa-$VERSION.ipa" >> "$GITHUB_ENV"
+          echo "::notice title=iOS build ready::epe-lawa-$VERSION.ipa (signed for the App Store)"
+          {
+            echo "### iOS build ready — version $VERSION"
+            echo "- Download: the **epe-lawa-ios** artifact of this run"
+            echo "- Devices: every iPhone and iPad (one universal build)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach the .ipa
+        if: env.BUILDER == 'github' && steps.local.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: epe-lawa-ios
+          path: ${{ env.IPA }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Send to TestFlight
+        if: env.BUILDER == 'github' && steps.local.outcome == 'success' && steps.submit.outputs.flag != ''
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          eas submit --platform ios --profile production --path "$IPA" --non-interactive
+          echo "- TestFlight: uploaded (processing takes 5–30 minutes in App Store Connect)" >> "$GITHUB_STEP_SUMMARY"

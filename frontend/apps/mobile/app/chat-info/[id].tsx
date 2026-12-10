@@ -53,7 +53,7 @@ export default function ChatInfoScreen() {
   };
 
   if (!id || chat === null) return <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}><DetailHeader title="Chat info" /><EmptyState icon="information-circle-outline" title="Not available" /></View>;
-  if (info.isError) return <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}><DetailHeader title="Chat info" /><ErrorState error={info.error} onRetry={() => void info.refetch()} /></View>;
+  if (info.isError && !chat) return <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}><DetailHeader title="Chat info" /><ErrorState error={info.error} onRetry={() => void info.refetch()} /></View>;
   if (!chat) return <View style={[styles.screen, { paddingTop: insets.top + DETAIL_BAR_HEIGHT }]}><DetailHeader title="Chat info" /><View style={styles.pad}><SkeletonRow /><SkeletonRow /></View></View>;
 
   const me = chat.me;

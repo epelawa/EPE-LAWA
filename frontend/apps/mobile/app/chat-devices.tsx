@@ -1,7 +1,9 @@
 /**
  * Me → Privacy → Chat devices. Each phone has its own encryption keys. A new
- * phone can only read new encrypted chats after one of your approved phones
- * approves it, so a stolen password alone can't read your messages.
+ * phone is set up by itself when you sign in (T135): your other phones and
+ * your email are told, and your chat history comes along from the cloud copy.
+ * A phone from an older version that is still unconfirmed can be confirmed
+ * here, from another phone or with an emailed code.
  */
 import { useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
@@ -97,7 +99,7 @@ export default function ChatDevicesScreen() {
             <AppText variant="subtitle" numberOfLines={1}>{d.name ?? "Phone"}</AppText>
             {current ? <Badge label="This phone" /> : null}
           </View>
-          <AppText variant="caption">{d.approved ? "Approved" : "Waiting for approval"} · {d.last_seen_at ? `active ${relativeTime(d.last_seen_at)}` : `added ${relativeTime(d.created_at)}`}</AppText>
+          <AppText variant="caption">{d.approved ? "Active" : "Not confirmed yet"} · {d.last_seen_at ? `active ${relativeTime(d.last_seen_at)}` : `added ${relativeTime(d.created_at)}`}</AppText>
         </View>
         {!current && me?.approved ? (
           d.approved
@@ -116,15 +118,15 @@ export default function ChatDevicesScreen() {
           <>
             {!me.approved ? (
               <View style={styles.notice}>
-                <Ionicons name="time-outline" size={22} color={colors.warning} />
-                <AppText variant="small" style={styles.flex}>This phone is waiting for approval. Open Epe Lawa on a phone you already use, go to Me → Privacy → Chat devices, and approve it. Until then, encrypted chats can't be read here.</AppText>
+                <Ionicons name="shield-checkmark-outline" size={22} color={colors.royalSteel} />
+                <AppText variant="small" style={styles.flex}>One more step for this phone: confirm it with the code below, or tap Approve on another phone you use (Me → Privacy → Chat devices). It takes a moment, and your chats appear as soon as it's done.</AppText>
               </View>
             ) : null}
             {!me.approved ? (
               <View style={styles.codeCard}>
-                <AppText variant="subtitle">No other phone with you?</AppText>
+                <AppText variant="subtitle">Confirm with an email code</AppText>
                 <AppText variant="small" tone="muted">
-                  {codeSent ? "Enter the 6-digit code we emailed you. It works for 10 minutes and only on this phone." : "Get a 6-digit code by email instead. Your other phones and your email are told when this phone is approved."}
+                  {codeSent ? "Enter the 6-digit code we emailed you. It works for 10 minutes and only on this phone." : "We email you a 6-digit code. No other phone is needed. Your other phones and your email are told when this phone is added."}
                 </AppText>
                 {codeSent ? (
                   <CodeInput value={code} onChange={(v) => { setCode(v); setCodeError(null); }} onComplete={(v) => void checkCode(v)} error={codeError} />
@@ -147,7 +149,7 @@ export default function ChatDevicesScreen() {
             ) : null}
             {me.approved && me.pending.length ? (
               <View style={styles.card}>
-                <AppText variant="label" style={styles.subhead}>Waiting for your approval</AppText>
+                <AppText variant="label" style={styles.subhead}>New phones to confirm</AppText>
                 {me.pending.map((p) => (
                   <View key={p.device_id} style={styles.row}>
                     <Ionicons name="alert-circle-outline" size={22} color={colors.warning} />

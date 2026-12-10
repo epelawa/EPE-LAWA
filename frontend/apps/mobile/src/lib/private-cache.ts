@@ -25,11 +25,14 @@ const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 /** Chats read into memory after launch (the top of the list). */
 const WARM_CHATS = 8;
 
-/** This member's chat list and unread counts, and their notifications inbox (keys always end in their id). */
+/** This member's chat list, unread counts and chat info, and their notifications inbox. */
 export function isPrivateKey(queryKey: unknown, userId: string): boolean {
   if (!Array.isArray(queryKey) || !userId) return false;
   const key = queryKey as unknown[];
   if (key.length === 3 && key[0] === "chat" && (key[1] === "inbox" || key[1] === "unread")) return key[2] === userId;
+  // Chat info (title, members count, your role) for chats you opened: shown offline too.
+  // The whole file belongs to one member and is wiped for anyone else, so the chat id is enough.
+  if (key.length === 3 && key[0] === "chat" && key[1] === "info") return typeof key[2] === "string" && /^[0-9a-f-]{36}$/i.test(key[2]);
   if (key.length === 2 && (key[0] === "notifications" || key[0] === "notifications-unread")) return key[1] === userId;
   return false;
 }

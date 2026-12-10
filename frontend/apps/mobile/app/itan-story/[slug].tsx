@@ -5,7 +5,8 @@
  * Wide screens and landscape keep the text at a comfortable reading width.
  */
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../src/lib/content-frame";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
@@ -30,7 +31,7 @@ export default function ItanStoryScreen() {
   const { slug: raw } = useLocalSearchParams<{ slug: string }>();
   const slug = typeof raw === "string" ? raw : "";
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const story = useQuery({ queryKey: ["itan", "story", slug], queryFn: () => fetchItanStory(slug), enabled: Boolean(slug), staleTime: 10 * 60_000 });
   const saved = useItanBookmarks((s) => (story.data ? s.ids.includes(story.data.id) : false));
   const toggle = useItanBookmarks((s) => s.toggle);
