@@ -209,8 +209,8 @@ export default function RootLayout() {
   // The app content is the blur source for the frosted radio player (Android 12+; iOS blurs natively).
   const glassTarget = useRef<ComponentRef<typeof View>>(null);
   // Tablets / wide landscape: pushed screens sit in a centred reading column (phones: full width).
-  const { width: windowWidth } = useWindowDimensions();
-  const { gutter } = contentFrame(windowWidth);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { gutter } = contentFrame(windowWidth, 0, windowHeight);
   return (
     <GestureHandlerRootView style={styles.flex}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
