@@ -19,7 +19,10 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     await page.goto("/dashboard?tab=discover");
     const story = page.getByRole("link", { name: "Read: Test story 1", exact: true });
     await expect(story.locator("img")).toHaveAttribute("src", "https://images.example.com/test-cover.jpg");
-    await expect(page.getByRole("link", { name: "Read: Test story 2", exact: true }).locator("img")).toHaveAttribute("data-news-fallback", "true");
+    // Member feeds show a story without a photo as a text-first card, never a logo stand-in.
+    const textCard = page.getByRole("link", { name: "Read: Test story 2", exact: true });
+    await expect(textCard.locator("img")).toHaveCount(0);
+    await expect(page.locator('li[data-card="text"]').filter({ has: textCard })).toHaveCount(1);
     const sizes = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth }));
     expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   });

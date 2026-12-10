@@ -57,13 +57,15 @@ for (const width of viewportWidths) {
     await expect(page.locator("main#main")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" })).toBeVisible();
     await expect(page.locator(".home-hero__client-art")).toHaveCount(0);
-    await expect(page.locator(".site-head--home .home-brand-tagline")).toBeVisible();
+    // The tagline gives way to the full desktop navigation on narrow desktops (961–1060px).
+    if (width <= 960 || width > 1060) await expect(page.locator(".site-head--home .home-brand-tagline")).toBeVisible();
+    else await expect(page.locator(".site-head--home .home-brand-tagline")).toBeHidden();
     await expect(page.locator(".site-head__menu .menu-lines span")).toHaveCount(2);
     const background = await page.locator("body").evaluate((body) => ({ image: getComputedStyle(body).backgroundImage, size: getComputedStyle(body).backgroundSize }));
     expect(background.image).not.toContain("linear-gradient(90deg");
     expect((background.image.match(/radial-gradient\(circle/g) ?? []).length).toBe(2);
     expect(background.size).toContain("16px 16px");
-    await expect(page.getByRole("heading", { level: 2, name: "Latest News" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Top stories" })).toBeVisible();
     await expect(page.locator(".mobile-bottom-nav")).toHaveCount(0);
     await captureEvidence(page, "home", width);
     await expectNoHorizontalOverflow(page, `homepage at ${width}px`);
@@ -242,7 +244,8 @@ test("desktop grouped navigation is keyboard-operable and Escape restores focus"
   await page.goto("/news");
 
   const mainNavigation = page.getByRole("navigation", { name: mainNavigationName });
-  const discoverButton = mainNavigation.locator("summary").filter({ hasText: "Discover" });
+  // Community, Discover and About are grouped under one "More" disclosure.
+  const discoverButton = mainNavigation.locator("summary").filter({ hasText: "More" });
   await discoverButton.focus();
   await expect(discoverButton).toBeFocused();
   await page.keyboard.press("Enter");
