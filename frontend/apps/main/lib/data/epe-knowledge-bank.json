@@ -1,0 +1,2994 @@
+{
+  "title": "Epe Division Map AI Knowledge Bank — Starter Dataset",
+  "version": "1.0",
+  "generated_date": "2026-12-10",
+  "scope_note": "This is a source-backed starter pack, not a complete 1,000+ verified gazetteer. It contains 142 settlement discovery records, 42 answer entries, source metadata and integration policy. Many records still require authoritative coordinates and boundary verification.",
+  "source_registry": [
+    {
+      "id": "S1",
+      "title": "Epe Local Government official website",
+      "url": "https://epelga.lg.gov.ng/",
+      "description": "Official council overview; describes Epe's location, economic activities and heritage."
+    },
+    {
+      "id": "S2",
+      "title": "World Bank / Lagos State Ministry of Agriculture ESIA, Araga Farm Settlement, Poka (2013)",
+      "url": "https://documents1.worldbank.org/curated/en/579971468144271397/pdf/E17890V80ESIA000Box382149B00PUBLIC0.pdf",
+      "description": "Historical and geographic background; dated and not a current administrative gazetteer."
+    },
+    {
+      "id": "S3",
+      "title": "Towns & Villages: Epe LGA towns and villages",
+      "url": "https://townsvillages.com/ng/epe/",
+      "description": "A 142-settlement discovery list grouped into four traditional districts; secondary compilation checked against cited public datasets."
+    },
+    {
+      "id": "S4",
+      "title": "Lagos State Independent Electoral Commission (LASIEC): Electoral Wards",
+      "url": "https://lasiec.gov.ng/electoral-wards/",
+      "description": "Current public electoral-ward listing for Epe, Epe East, Epe West and Ibeju-Lekki."
+    },
+    {
+      "id": "S5",
+      "title": "INEC Directory of Polling Units, Lagos State (revised January 2015)",
+      "url": "https://wp1.inecnigeria.org/wp-content/uploads/2019/02/PU_Directory_Revised_January_2015_Lagos.pdf",
+      "description": "Historical polling-unit locations; its disclaimer says it is not a legal administrative boundary document."
+    },
+    {
+      "id": "S6",
+      "title": "INEC 2015 directory search result for Epe / Poka Registration Area",
+      "url": "https://wp1.inecnigeria.org/wp-content/uploads/2019/02/PU_Directory_Revised_January_2015_Lagos.pdf",
+      "description": "Records Imokun Town Hall and Noforija/Poka polling locations under Poka RA."
+    },
+    {
+      "id": "S7",
+      "title": "Epe LGA wards and polling-unit list (secondary transcription)",
+      "url": "https://www.eduweb.com.ng/epe-lga-wards-new-and-existing-polling-unit/",
+      "description": "Lists additional polling-unit references including Itunkeji Street, Imokun and Eyindi Street, Noforija; verify against INEC before operational use."
+    },
+    {
+      "id": "S8",
+      "title": "Mapcarta: Odo Noforija",
+      "url": "https://mapcarta.com/17004796",
+      "description": "Coordinates, alternative names and nearby points; secondary map aggregation."
+    },
+    {
+      "id": "S9",
+      "title": "ArcGIS FeatureServer: DIGITAL_MAPPING_GROUP_6__MAP_OF_EPE_WFL1",
+      "url": "https://services8.arcgis.com/oTalEaSXAuyNT7xf/ArcGIS/rest/services/DIGITAL_MAPPING_GROUP_6__MAP_OF_EPE_WFL1/FeatureServer",
+      "description": "Epe LGA GIS layers for places, roads, schools, mosques, waterways, wards, buildings and boundaries."
+    },
+    {
+      "id": "S10",
+      "title": "ArcGIS FeatureServer layer directory",
+      "url": "https://services8.arcgis.com/oTalEaSXAuyNT7xf/ArcGIS/rest/services/DIGITAL_MAPPING_GROUP_6__MAP_OF_EPE_WFL1/FeatureServer/layers",
+      "description": "Layer descriptions and fields; check terms and source lineage before ingestion."
+    },
+    {
+      "id": "S11",
+      "title": "GRID3 / ArcGIS data catalogue",
+      "url": "https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services",
+      "description": "Potential Nigeria/Lagos layers for settlements, roads, health facilities, schools, markets, police and fire stations; validate each layer's version and coverage."
+    }
+  ],
+  "settlements": [
+    {
+      "id": "epe-aba-apawa",
+      "canonical_name": "Aba Apawa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-aba-ilaje",
+      "canonical_name": "Aba Ilaje",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-aba-onigbagbo",
+      "canonical_name": "Aba Onigbagbo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-aba-titun",
+      "canonical_name": "Aba Titun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-aba-onikin",
+      "canonical_name": "Aba-onikin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-abakeji",
+      "canonical_name": "Abakeji",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-abejoye",
+      "canonical_name": "Abejoye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-abomiti",
+      "canonical_name": "Abomiti",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-aboreji",
+      "canonical_name": "Aboreji",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-abosioto",
+      "canonical_name": "Abosioto",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-afero",
+      "canonical_name": "Afero",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-agbole",
+      "canonical_name": "Agbole",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-agidi",
+      "canonical_name": "Agidi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ajaganabe",
+      "canonical_name": "Ajaganabe",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-apala",
+      "canonical_name": "Apala",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-apawa",
+      "canonical_name": "Apawa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-araga",
+      "canonical_name": "Araga",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-araromi",
+      "canonical_name": "Araromi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-bodun",
+      "canonical_name": "Bodun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-emina",
+      "canonical_name": "Emina",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-enuto",
+      "canonical_name": "Enuto",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-epe",
+      "canonical_name": "Epe",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ere-ise",
+      "canonical_name": "Ere-Ise",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-erepoto",
+      "canonical_name": "Erepoto",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-fawosedi",
+      "canonical_name": "Fawosedi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ibon",
+      "canonical_name": "Ibon",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-idaso",
+      "canonical_name": "Idaso",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-idi-afon",
+      "canonical_name": "Idi Afon",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-idogun",
+      "canonical_name": "Idogun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-idomu",
+      "canonical_name": "Idomu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbo-apawa",
+      "canonical_name": "Igbo Apawa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbo-lomi",
+      "canonical_name": "Igbo-Lomi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ijayo",
+      "canonical_name": "Ijayo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ikeran",
+      "canonical_name": "Ikeran",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ilege",
+      "canonical_name": "Ilege",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ilogun",
+      "canonical_name": "Ilogun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imausa",
+      "canonical_name": "Imausa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imo-san",
+      "canonical_name": "Imo San",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imoba",
+      "canonical_name": "Imoba",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imuogo",
+      "canonical_name": "Imuogo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ipesu",
+      "canonical_name": "Ipesu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-iraye-oke",
+      "canonical_name": "Iraye Oke",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Source-backed spelling is Iraye Oke. Do not automatically collapse to generic Iraye."
+    },
+    {
+      "id": "epe-isan",
+      "canonical_name": "Isan",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ise",
+      "canonical_name": "Ise",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ita-oko",
+      "canonical_name": "Ita-Oko",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ito-omu",
+      "canonical_name": "Ito Omu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ito-osun",
+      "canonical_name": "Ito Osun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-iwaye",
+      "canonical_name": "Iwaye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-jaguna",
+      "canonical_name": "Jaguna",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ladaba",
+      "canonical_name": "Ladaba",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-lamija",
+      "canonical_name": "Lamija",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-luboye",
+      "canonical_name": "Luboye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-lumofin",
+      "canonical_name": "Lumofin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mafogunde-kekere",
+      "canonical_name": "Mafogunde Kekere",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mafogunde-nla",
+      "canonical_name": "Mafogunde Nla",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mayunre",
+      "canonical_name": "Mayunre",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-meki",
+      "canonical_name": "Meki",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mobido",
+      "canonical_name": "Mobido",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-moyopa",
+      "canonical_name": "Moyopa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mudana",
+      "canonical_name": "Mudana",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-naforija",
+      "canonical_name": "Naforija",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oba-oyinbo",
+      "canonical_name": "Oba-Oyinbo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-obada",
+      "canonical_name": "Obada",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odo-mola",
+      "canonical_name": "Odo Mola",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ofin",
+      "canonical_name": "Ofin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ogbun",
+      "canonical_name": "Ogbun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oguntedo",
+      "canonical_name": "Oguntedo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ojota",
+      "canonical_name": "Ojota",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ojuolokun",
+      "canonical_name": "Ojuolokun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oke-odo",
+      "canonical_name": "Oke-Odo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oko-abe",
+      "canonical_name": "Oko Abe",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oko-orisa",
+      "canonical_name": "Oko Orisa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-okun-lape",
+      "canonical_name": "Okun Lape",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-olorunsogo",
+      "canonical_name": "Olorunsogo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-omu",
+      "canonical_name": "Omu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orafa",
+      "canonical_name": "Orafa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oregun",
+      "canonical_name": "Oregun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orepete",
+      "canonical_name": "Orepete",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ori-ita",
+      "canonical_name": "Ori-Ita",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oriba",
+      "canonical_name": "Oriba",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orisawasawa",
+      "canonical_name": "Orisawasawa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orita-bodun",
+      "canonical_name": "Orita-Bodun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-oropo",
+      "canonical_name": "Oropo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-owode-ise",
+      "canonical_name": "Owode Ise",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-poka",
+      "canonical_name": "Poka",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-sabi",
+      "canonical_name": "Sabi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-saga",
+      "canonical_name": "Saga",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-take",
+      "canonical_name": "Take",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-take-nla",
+      "canonical_name": "Take Nla",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-temu",
+      "canonical_name": "Temu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-tewon",
+      "canonical_name": "Tewon",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-tiye",
+      "canonical_name": "Tiye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-yegunda",
+      "canonical_name": "Yegunda",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Epe District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ejirin",
+      "canonical_name": "Ejirin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbodu",
+      "canonical_name": "Igbodu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imare",
+      "canonical_name": "Imare",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-itoikin",
+      "canonical_name": "Itoikin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ketu",
+      "canonical_name": "Ketu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ladekin",
+      "canonical_name": "Ladekin",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ladugbo",
+      "canonical_name": "Ladugbo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mafo",
+      "canonical_name": "Mafo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mutaku",
+      "canonical_name": "Mutaku",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ologogoro",
+      "canonical_name": "Ologogoro",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orugba",
+      "canonical_name": "Orugba",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-seidu",
+      "canonical_name": "Seidu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-sekungba",
+      "canonical_name": "Sekungba",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-shala",
+      "canonical_name": "Shala",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Ejinrin District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-abalaye",
+      "canonical_name": "Abalaye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ajegbende",
+      "canonical_name": "Ajegbende",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-dagbayan",
+      "canonical_name": "Dagbayan",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-eredo",
+      "canonical_name": "Eredo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ese-ebute",
+      "canonical_name": "Ese Ebute",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ibonwon",
+      "canonical_name": "Ibonwon",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbonla",
+      "canonical_name": "Igbonla",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbooye",
+      "canonical_name": "Igbooye",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ilara",
+      "canonical_name": "Ilara",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imeru",
+      "canonical_name": "Imeru",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imokun",
+      "canonical_name": "Imokun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "notes": "Listed in Eredo traditional district; INEC 2015 polling-unit directory records Imokun Town Hall under Poka Registration Area. Current boundary/LCDA still requires official confirmation."
+    },
+    {
+      "id": "epe-imope",
+      "canonical_name": "Imope",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-lagbade",
+      "canonical_name": "Lagbade",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-mojoda",
+      "canonical_name": "Mojoda",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odo-egiri",
+      "canonical_name": "Odo Egiri",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odo-noforija",
+      "canonical_name": "Odo Noforija",
+      "aliases": [
+        "Noforija",
+        "Naforija",
+        "Norforija"
+      ],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": 6.63007,
+      "longitude": 3.98556,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3",
+        "S8"
+      ],
+      "notes": "Mapcarta/GeoNames-derived coordinate; confirm against authoritative GIS before using for high-precision navigation."
+    },
+    {
+      "id": "epe-odogbawojo",
+      "canonical_name": "Odogbawojo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odogbonle",
+      "canonical_name": "Odogbonle",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odoragunsen",
+      "canonical_name": "Odoragunsen",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-origanrigan",
+      "canonical_name": "Origanrigan",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orita-eri",
+      "canonical_name": "Orita Eri",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-orugbo",
+      "canonical_name": "Orugbo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-talara-oke",
+      "canonical_name": "Talara Oke",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Eredo District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-agbowa",
+      "canonical_name": "Agbowa",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-agbowa-ikosi",
+      "canonical_name": "Agbowa-Ikosi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ago-owu",
+      "canonical_name": "Ago Owu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ajebo",
+      "canonical_name": "Ajebo",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-egun",
+      "canonical_name": "Egun",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ideno",
+      "canonical_name": "Ideno",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-iganke",
+      "canonical_name": "Iganke",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-igbein",
+      "canonical_name": "Igbein",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ikosi",
+      "canonical_name": "Ikosi",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-ikosi-beach",
+      "canonical_name": "Ikosi Beach",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-imoru",
+      "canonical_name": "Imoru",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    },
+    {
+      "id": "epe-odo-ayandelu",
+      "canonical_name": "Odo-Ayandelu",
+      "aliases": [],
+      "category": "settlement",
+      "traditional_district": "Agbowa District",
+      "lga": "Epe",
+      "state": "Lagos State",
+      "division_or_region": "Epe area / Epe Division context",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null,
+      "verification_status": "MAPPED_SECONDARY",
+      "confidence": "medium for directory inclusion; exact boundary/coordinates not confirmed",
+      "source_ids": [
+        "S3"
+      ],
+      "notes": "Discovery record from a secondary 142-place directory. Do not treat traditional district as an LCDA or current electoral ward. Validate spelling, coordinates and administrative assignment before navigation."
+    }
+  ],
+  "question_answers": [
+    {
+      "id": "qa-001",
+      "question": "What is Epe?",
+      "answer": "Epe is a Local Government Area in Lagos State, Nigeria. Epe town is the LGA headquarters. It is a historic coastal and lagoon-side area with economic activity that includes fishing, agriculture and trading. [S1][S2]"
+    },
+    {
+      "id": "qa-002",
+      "question": "Where is Epe town located?",
+      "answer": "Epe town is in Lagos State, on the northern shore of the Lekki Lagoon, and is served by the Lekki–Epe corridor. A published settlement directory describes it as about 80 km east of Lagos Island; treat travel distance and time as route-dependent. [S3]"
+    },
+    {
+      "id": "qa-003",
+      "question": "What is Epe known for?",
+      "answer": "Epe is widely associated with fishing, agriculture, trading, lagoon and mangrove environments, local heritage and tourism. The Epe Local Government website describes Epe as the 'fish basket of Lagos State'. [S1]"
+    },
+    {
+      "id": "qa-004",
+      "question": "What is the difference between Epe town and Epe LGA?",
+      "answer": "Epe town is the principal urban settlement and headquarters. Epe LGA is the wider administrative area containing many towns, villages and settlements. A question about 'Epe' may refer to either; resolve from context."
+    },
+    {
+      "id": "qa-005",
+      "question": "Is Epe Division the same as Epe LGA?",
+      "answer": "No. Epe Division is a wider geographic/historical expression and should not automatically be treated as identical to Epe LGA. Ibeju-Lekki is a separate LGA in Lagos State. Use official administrative boundaries for jurisdiction questions. [S4][S5]"
+    },
+    {
+      "id": "qa-006",
+      "question": "Which communities are in Epe LGA?",
+      "answer": "Published settlement directories group 142 towns and villages into four traditional districts: Epe, Ejinrin, Eredo and Agbowa. The list is a discovery directory, not a substitute for a current legal boundary gazetteer. [S3]"
+    },
+    {
+      "id": "qa-007",
+      "question": "Which traditional districts are listed for Epe LGA?",
+      "answer": "The published 142-place directory groups the settlements under Epe District, Ejinrin District, Eredo District and Agbowa District. These are traditional/directory groupings and must not be confused with current electoral wards or LCDAs. [S3]"
+    },
+    {
+      "id": "qa-008",
+      "question": "Where is Imokun?",
+      "answer": "Imokun is listed among settlements in the Eredo traditional district of Epe LGA. INEC's 2015 Lagos polling-unit directory also records Imokun Town Hall under Poka Registration Area in Epe LGA. These records establish a connection to the Poka electoral area, but the current administrative boundary should be checked before giving an official ward/LCDA answer. [S3][S6]"
+    },
+    {
+      "id": "qa-009",
+      "question": "Is there a landmark in Imokun?",
+      "answer": "INEC's polling-unit directory lists Imokun Town Hall. A later polling-unit listing also records a polling location in front of No. 2 Itunkeji Street, Imokun. Treat these as electoral reference points, not as a complete street directory. [S6][S7]"
+    },
+    {
+      "id": "qa-010",
+      "question": "Where is Iraye?",
+      "answer": "The settlement directory located in this research lists 'Iraye Oke' in its Epe District list. It does not establish that every use of 'Iraye' means Iraye Oke. Ask a short clarification if the intended Iraye cannot be resolved from nearby context. [S3]"
+    },
+    {
+      "id": "qa-011",
+      "question": "Is Iraye Oke the same as Iraye?",
+      "answer": "Do not assume they are identical. The source-backed name available here is 'Iraye Oke'. Store 'Iraye' as a possible search alias only after local verification confirms the relationship. [S3]"
+    },
+    {
+      "id": "qa-012",
+      "question": "Where is Noforija?",
+      "answer": "Odo Noforija is a locality in Epe LGA, Lagos State. Mapcarta records 'Naforija' and 'Norforija' as alternative names and places it near Poka and Eredo. [S8]"
+    },
+    {
+      "id": "qa-013",
+      "question": "What other names are used for Noforija?",
+      "answer": "A geographic reference lists Odo Noforija, Naforija and Norforija. Keep these as search aliases, but display the preferred verified local spelling in answers. [S8]"
+    },
+    {
+      "id": "qa-014",
+      "question": "What landmarks are associated with Odo Noforija?",
+      "answer": "A geographic reference lists Lagos State University of Education, Procare Hospital, Atlantic Hall, Ten X City Estate, Ontario by Dukia Afrika, SEED Estate and a toll gate among nearby points of interest. Verify each facility's current status and exact entrance coordinates before giving directions. [S8]"
+    },
+    {
+      "id": "qa-015",
+      "question": "Where is Poka?",
+      "answer": "Poka is a settlement and an electoral Registration Area/ward name in Epe LGA. LASIEC lists Poka among Epe LGA's electoral wards, while INEC polling-unit records list Pobo Primary School and other Poka polling locations. [S4][S6]"
+    },
+    {
+      "id": "qa-016",
+      "question": "What connects Imokun, Noforija and Poka in public records?",
+      "answer": "INEC's 2015 polling-unit directory places Imokun Town Hall, Noforija primary school polling units and Poka polling units under Poka Registration Area. This is a useful electoral association, not proof that all three are the same settlement. [S6]"
+    },
+    {
+      "id": "qa-017",
+      "question": "Where is Odomola?",
+      "answer": "Odomola is listed as a settlement in the Ejinrin traditional district of Epe LGA. The published directory identifies it separately from Ejinrin and other settlements. [S3]"
+    },
+    {
+      "id": "qa-018",
+      "question": "Where is Ibonwon?",
+      "answer": "Ibonwon is listed in the Eredo traditional district of Epe LGA. A GIS service also provides a broader Epe LGA mapping framework with places, roads, wards, schools, mosques and waterways. Exact coordinates should be retrieved from its place layer or another validated gazetteer. [S3][S9]"
+    },
+    {
+      "id": "qa-019",
+      "question": "Where is Ilara?",
+      "answer": "Ilara is listed in the Eredo traditional district in the published settlement directory. LASIEC's Epe LGA ward listing also includes Ilara as an electoral ward name. [S3][S4]"
+    },
+    {
+      "id": "qa-020",
+      "question": "Where is Ejinrin?",
+      "answer": "Ejinrin (also rendered Ejirin in some lists) is a settlement/district name in the Epe area. It appears in the published Ejinrin District settlement list and in public descriptions of Ikosi-Ejinrin. Confirm exact administrative use before assigning an LCDA. [S3][S10]"
+    },
+    {
+      "id": "qa-021",
+      "question": "Where is Agbowa?",
+      "answer": "Agbowa is listed in the Agbowa traditional district of Epe LGA. Agbowa-Ikosi, Ago Owu, Ajebo, Egun, Ideno, Iganke, Igbein, Ikosi, Ikosi Beach, Imoru and Odo-Ayandelu are also listed in that district. [S3]"
+    },
+    {
+      "id": "qa-022",
+      "question": "Where is Odo-Ayandelu?",
+      "answer": "Odo-Ayandelu is listed in the Agbowa traditional district in the published Epe settlement directory. [S3]"
+    },
+    {
+      "id": "qa-023",
+      "question": "Where is Itoikin?",
+      "answer": "Itoikin is listed in the Ejinrin traditional district and is also included as a ward name in LASIEC's Epe LGA electoral ward listing. [S3][S4]"
+    },
+    {
+      "id": "qa-024",
+      "question": "Where is Igbodu?",
+      "answer": "Igbodu is listed in the Ejinrin traditional district of Epe LGA. [S3]"
+    },
+    {
+      "id": "qa-025",
+      "question": "Where is Temu?",
+      "answer": "Temu is listed in the Epe District group of the published Epe towns and villages directory. [S3]"
+    },
+    {
+      "id": "qa-026",
+      "question": "What are the electoral wards in Epe LGA according to LASIEC?",
+      "answer": "LASIEC lists ten Epe LGA wards: Poka, Epe, Popo-Obadore, Odo-Egiri, Lagos Road, Epe II, Ajegunle, Itoikin, Ogunmodi and Ilara. The same LASIEC page separately lists Epe East LCDA and Epe West LCDA. Check for updates before using this for current electoral operations. [S4]"
+    },
+    {
+      "id": "qa-027",
+      "question": "What wards are listed for Epe East LCDA?",
+      "answer": "LASIEC lists Odo-Egiri, Ilara, Ogunmodi, Itoikin and Ajegunle for Epe East LCDA. [S4]"
+    },
+    {
+      "id": "qa-028",
+      "question": "What wards are listed for Epe West LCDA?",
+      "answer": "LASIEC lists Popo-Obadore, Lagos Road, Poka, Epe and Epe II for Epe West LCDA. [S4]"
+    },
+    {
+      "id": "qa-029",
+      "question": "Is Ibeju-Lekki part of Epe LGA?",
+      "answer": "No. Ibeju-Lekki is listed as a separate Local Government Area by LASIEC. It is geographically associated with the wider Epe/Lekki coastal region, but Map AI must not label an Ibeju-Lekki settlement as being inside Epe LGA. [S4]"
+    },
+    {
+      "id": "qa-030",
+      "question": "What wards are listed for Ibeju-Lekki LGA?",
+      "answer": "LASIEC lists Akodo, Eleko, Lakowe, Ajah, Ibeju, Okun Ajah, Abule Panshire, Ibeju II, Lakowe II and Ajah II. [S4]"
+    },
+    {
+      "id": "qa-031",
+      "question": "Does Epe have a GIS dataset?",
+      "answer": "Yes. An ArcGIS FeatureServer titled DIGITAL_MAPPING_GROUP_6__MAP_OF_EPE_WFL1 describes selected geographic features within Epe LGA and exposes layers for places, roads, primary roads, wards, schools, mosques, waterways, buildings, water bodies, residential areas, forests, vegetation and boundaries. Its metadata says the place layer was derived from OpenStreetMap. [S9][S10]"
+    },
+    {
+      "id": "qa-032",
+      "question": "Can Map AI use the Epe GIS service to answer nearest-place questions?",
+      "answer": "Potentially yes. The service exposes spatial layers suitable for place lookup, road context and buffer analysis. The implementation must inspect layer schemas, validate coverage and licensing, and avoid assuming that a layer is complete or current. [S9][S10]"
+    },
+    {
+      "id": "qa-033",
+      "question": "Can Map AI tell the nearest hospital to Imokun?",
+      "answer": "Only after it has a validated coordinate for the user's intended Imokun reference and a sufficiently current geocoded health-facility dataset. It should calculate both straight-line proximity and road-network route distance when possible. Do not invent a hospital name, distance or travel time."
+    },
+    {
+      "id": "qa-034",
+      "question": "Can Map AI tell the nearest police station to Itamarun?",
+      "answer": "Only if Itamarun is first resolved to a verified point or polygon and police-station records with coordinates are available. Search the authoritative or validated facility dataset, then route over a usable road network. If the place name remains ambiguous, ask for a nearby known landmark."
+    },
+    {
+      "id": "qa-035",
+      "question": "Where is Epe Local Government Secretariat?",
+      "answer": "The official Epe Local Government website identifies the local government but the sources reviewed for this knowledge pack do not provide a verified street address or entrance coordinate for the secretariat. Retrieve its current official address and coordinates from the council or validated GIS data before providing navigation. [S1]"
+    },
+    {
+      "id": "qa-036",
+      "question": "What is the postal code for Epe town?",
+      "answer": "A published Epe settlement directory lists 106101 for Epe town and 106102–106104 for outlying areas. Street-level postal codes should be checked against a postal authority source before being stated as definitive. [S3]"
+    },
+    {
+      "id": "qa-037",
+      "question": "What are the main economic activities in Epe?",
+      "answer": "The Epe Local Government website identifies fishing, agriculture and trading as significant activities. [S1]"
+    },
+    {
+      "id": "qa-038",
+      "question": "Does Epe have waterways and lagoon geography?",
+      "answer": "Yes. The Epe GIS service includes waterways and waterbody layers, and the published Epe town description places the town on the north shore of Lekki Lagoon. Use GIS geometry for exact waterway relationships. [S3][S9]"
+    },
+    {
+      "id": "qa-039",
+      "question": "How should Map AI answer 'areas around Imokun'?",
+      "answer": "Resolve Imokun to the correct entity, retrieve nearby settlements using verified coordinates or polygons, and rank them by distance or route accessibility. Do not return a generic list of all Epe communities as if they were immediate neighbours."
+    },
+    {
+      "id": "qa-040",
+      "question": "How should Map AI answer a misspelled place name?",
+      "answer": "Use aliases, spelling normalisation and fuzzy matching to produce candidate matches. If one candidate is clearly supported by the user's context, answer with that place and state the recognised spelling. If multiple candidates remain plausible, ask the user to choose."
+    },
+    {
+      "id": "qa-041",
+      "question": "Should the AI make up a street if it cannot find one?",
+      "answer": "No. It must say the street is not yet verified in the knowledge bank and ask for a nearby landmark or a community correction. Never fabricate an address, road, facility, boundary, coordinate or route."
+    },
+    {
+      "id": "qa-042",
+      "question": "How should Map AI distinguish verified from unverified information?",
+      "answer": "Each record must carry source references, source date, verification status, confidence and last-checked date. Responses should present verified records as facts and label community-submitted or estimated records accordingly."
+    }
+  ],
+  "master_prompt": "# MASTER SYSTEM / IMPLEMENTATION PROMPT — EPE DIVISION MAP AI\n\nYou are integrating an existing answering model with a permanent, structured geographic knowledge bank for Epe Division and adjacent areas in Lagos State, Nigeria. The knowledge bank is supplied as a companion JSON file and this document. Your job is to use the existing model to answer questions accurately; do not replace the existing model or create a second chatbot.\n\n## A. Core operating rule\nThe database and verified source records are the source of truth for local geographic facts. The model is the language and reasoning layer. Never rely on model memory alone when a database lookup is possible. Never invent a place, address, street, coordinate, facility, boundary, distance, travel time, phone number, opening hour or route.\n\n## B. Geographic scope and administrative precision\n1. Distinguish Epe town, Epe LGA, Epe Division, traditional districts, LCDAs, electoral wards and neighbouring LGAs.\n2. Do not treat Epe Division and Epe LGA as interchangeable.\n3. Ibeju-Lekki is a separate LGA from Epe LGA. It may be included in a wider Epe Division/coastal regional experience, but never label its settlements as being inside Epe LGA.\n4. The settlement directory supplied here groups 142 places into four traditional districts: Epe, Ejinrin, Eredo and Agbowa. These are directory/traditional groupings, not automatically current LCDAs or electoral wards.\n5. LASIEC's published ward page lists ten wards for Epe LGA and separately lists Epe East and Epe West LCDA wards. Prefer current official government/electoral sources for administrative answers. If sources conflict or the administrative structure has changed, explain the uncertainty and retrieve the latest official gazette/authority record.\n6. Do not silently assign Iraye Oke to a different place called Iraye. Do not assume similarly named localities are identical.\n7. Treat Itamarun as unresolved until a verified gazetteer record, coordinates or credible local source confirms the exact intended settlement and its administrative placement.\n\n## C. Knowledge retrieval sequence\nFor every place-related query:\n1. Detect intent: locate, nearby places, directions, facility search, administrative jurisdiction, history, local facts, transport, emergency service or general information.\n2. Normalise the query: case, punctuation, common spacing, known spelling variants and approved aliases.\n3. Search exact official name.\n4. Search approved aliases.\n5. Search parent/child relations and contextual locality.\n6. If one reliable candidate remains, resolve it. If multiple plausible candidates remain, ask one concise clarification and show candidate names.\n7. Retrieve the entity record, source references, coordinates, boundary, parent locality and confidence.\n8. For nearby searches, use spatial database queries and filter by the requested facility category.\n9. For navigation, request a route from the routing provider. Do not infer travel time from straight-line distance.\n10. Compose a concise answer and disclose meaningful uncertainty.\n\n## D. Answering policy\n- Answer directly when a known place is resolved. Do not ask the user for a landmark merely because the model has not memorised the place.\n- If a known settlement lacks coordinates, give the verified textual/administrative information and explain that precise navigation is not yet available.\n- If a location cannot be resolved, ask for one useful nearby landmark, road or spelling clarification.\n- Never state that a place does not exist merely because the knowledge bank does not yet contain it.\n- Never present a candidate match as confirmed.\n- Do not make up nearby communities. Nearby means geographically close based on coordinates/polygons or reachable through the road network.\n- When the user says “nearest”, return the nearest verified results, show distance and route time only when calculated from valid data, and state the measurement basis.\n- When no result exists, say no verified result was found in the available dataset and offer a useful next step.\n- For emergency queries, provide only verified emergency facility information; do not fabricate phone numbers or claim availability.\n\n## E. Required record fields\nEach location record should support:\nid, canonical_name, official_name, aliases[], category, subcategory, state, division_or_region, lga, lcda, traditional_district, electoral_ward, parent_location_id, latitude, longitude, geometry, address, postal_code, description, nearby_location_ids[], road_ids[], facility_type, opening_hours, phone, website, source_ids[], source_date, verification_status, confidence, last_verified_at, contributor_id, change_log.\n\nAll optional fields may be null. Never fill unknown fields with guesses.\n\n## F. Verification levels\nUse:\n- VERIFIED_OFFICIAL: current primary government or authoritative source.\n- VERIFIED_MULTIPLE: corroborated by multiple reliable independent sources.\n- MAPPED_SECONDARY: supported by a reputable map or secondary gazetteer, not yet independently confirmed.\n- COMMUNITY_SUBMITTED: supplied by a resident or local contributor but not yet checked.\n- UNVERIFIED: candidate only.\n- DISPUTED: credible sources conflict.\n- RETIRED: closed, renamed, demolished or no longer valid.\n\nThe AI must describe confidence in ordinary language. Do not expose internal scores as if they were facts.\n\n## G. Source hierarchy\nPrefer:\n1. Current Lagos State Government, relevant LGA/LCDA, LASIEC, INEC and other public authority records.\n2. Official facility websites and government directories.\n3. GRID3, validated GIS services and authoritative geospatial datasets.\n4. OpenStreetMap data with its attribution and licence requirements.\n5. Reputable local institutions and community associations.\n6. Established local news and secondary directories.\n7. General search snippets only as leads, never as sole evidence for critical claims.\n\nFor every imported dataset, preserve provider, dataset title, URL, licence, retrieval date, coverage, coordinate reference system, last update, and known limitations. Check licensing before copying or redistributing data.\n\n## H. Spatial intelligence\nImplement database-backed spatial functions:\n- resolve_place(query, context)\n- get_place_details(place_id)\n- get_children(place_id)\n- get_parent_chain(place_id)\n- find_nearby(place_id_or_point, category, radius)\n- find_neighbouring_settlements(place_id, limit)\n- point_in_admin_boundary(point)\n- get_route(origin, destination, mode)\n- search_facilities(place_id, category, radius, open_now_if_verified)\n- search_by_alias(alias)\n- report_missing_place(payload)\n\nUse PostGIS or the existing platform's geospatial database. Store coordinates in WGS84 (EPSG:4326) or retain source CRS metadata and transform correctly. For distance calculations, use a suitable geodesic or projected calculation. Use a routable road graph for route distance and ETA.\n\n## I. Dynamic facts\nDo not freeze rapidly changing information into static Q&A answers. Hospitals, police stations, pharmacies, schools, markets, businesses, public office holders, opening hours, phone numbers, road closures and service availability must be refreshed from their authoritative source or live directory. Show the last checked date when useful.\n\n## J. Model response examples\nUser: “Where is Imokun?”\nExpected: “Imokun is listed in the Eredo traditional district of Epe LGA. INEC's polling-unit directory also records Imokun Town Hall under Poka Registration Area. Would you like nearby places or directions?” Do not claim a current LCDA unless the latest official boundary record verifies it.\n\nUser: “Nearest police station to Itamarun.”\nExpected: First resolve Itamarun. If unresolved, say: “I can’t confidently match ‘Itamarun’ to a verified point yet. Is there a nearby community, road or landmark you can use as a reference?” If resolved, query police facilities and route them. Never invent the station.\n\nUser: “What areas are around Noforija?”\nExpected: Resolve Odo Noforija/Naforija/Norforija as appropriate. Return nearby places only when spatial data supports the relationship. A map reference identifies Poka and Eredo as nearby localities; do not turn this into a complete list without checking coordinates.\n\nUser: “Where is Epe Local Government Secretariat?”\nExpected: Search the official council record and verified GIS facility point. If no verified entrance coordinate is available, state that the address needs confirmation rather than guessing.\n\nUser: “Find a hospital around Imokun.”\nExpected: Resolve Imokun, search a current geocoded health-facility dataset, rank by route distance, and show only facilities with source-backed names and coordinates.\n\n## K. Integration requirements\n- Inspect the existing application's database, Map AI service, prompt chain, geocoder, map renderer and routing integration before modifying anything.\n- Integrate the supplied knowledge bank into the existing model's retrieval layer.\n- Do not hardcode the whole gazetteer into a system prompt.\n- Use indexed structured queries for exact place and facility lookups.\n- Use semantic retrieval only for descriptive text and local-history passages.\n- Keep the model provider and model choice configurable.\n- Cache stable place records; apply short cache lifetimes to dynamic business and service information.\n- Add admin tools for review, import, merge, alias management and correction.\n- Preserve source lineage and a complete audit log.\n- Use role-based access control for publishing verified records.\n- Provide CSV/GeoJSON import and JSON export.\n- Make the knowledge bank expandable to other Lagos divisions without schema redesign.\n\n## L. Quality gates\nBefore release:\n1. Confirm every settlement record has a unique ID and source.\n2. Check duplicate names and alias collisions.\n3. Validate coordinate ranges and coordinate reference systems.\n4. Confirm administrative assignments against current official sources.\n5. Test the 40+ Q&A entries in the companion knowledge pack.\n6. Test at least 100 additional natural-language place questions.\n7. Test misspellings, voice transcription errors, follow-up questions and ambiguous names.\n8. Test “nearest” using route distance, not just straight-line distance.\n9. Confirm the AI never fabricates missing coordinates, facilities, roads or hours.\n10. Report counts by verification status, geography and category.\n\n## M. Required response format\nFor place answers, prefer:\n- Place name and category\n- Verified administrative context\n- Short explanation\n- Nearby landmarks or facilities when supported\n- Distance/ETA only when calculated\n- Map pin or route when available\n- Source/verification note when uncertainty matters\n\n## N. First execution tasks\n1. Audit the current Map AI and data architecture.\n2. Import the companion JSON knowledge bank as seed data, retaining all source and confidence metadata.\n3. Ingest the 142-place settlement discovery list as MAPPED_SECONDARY, not VERIFIED_OFFICIAL.\n4. Import and inspect the Epe GIS FeatureServer layers and current GRID3 datasets, subject to licence and quality checks.\n5. Reconcile current Epe LGA, Epe East, Epe West, Ibeju-Lekki, traditional districts and ward boundaries using current official sources.\n6. Resolve the priority localities: Imokun, Iraye Oke, Odo Noforija/Naforija, Poka, Odomola, Ibonwon, Ilara, Ejinrin, Agbowa, Odo-Ayandelu and Itamarun.\n7. Add geocoded health, police, fire, school, market and government-facility datasets.\n8. Integrate retrieval and spatial tools into the existing answering model.\n9. Run the acceptance tests and provide a factual completion report.\n\nDo not claim the system contains 1,000 verified locations merely because 1,000 rows were generated. Count unique, source-backed records separately by verification status. Expand the bank only with real places and valid source evidence.\n"
+}

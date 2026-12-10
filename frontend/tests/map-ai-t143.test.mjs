@@ -59,7 +59,8 @@ test("Map AI: the knowledge reaches the model and the needless questions are rul
   // A "Board at …" park only with a journey answer.
   assert.match(ai, /park: options\.length \? clean\(record\.park, 120\) : ""/);
   // Older cached answers (written without the knowledge base) are not replayed.
-  assert.match(ai, /if \(new Date\(row\.answered_at\)\.getTime\(\) < KNOWLEDGE_SINCE\) return null;/);
+  assert.match(ai, /if \(row\.reply\.knowledge !== KNOWLEDGE_VERSION\) return null;/);
+  assert.match(ai, /p_reply: \{ \.\.\.reply, knowledge: KNOWLEDGE_VERSION \}/);
   // The pinned T114 rules are still there.
   assert.match(ai, /Only when DATA has no DESTINATION and the visitor names only a town/);
   assert.match(ai, /return value && asksForStart\(value\.answer\) \? null : value;/);
