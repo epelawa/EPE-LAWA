@@ -125,3 +125,19 @@ test("the new previews follow the guide's rules: hand, loops, native driver, sti
   assert.match(src, /new Animated\.Value\(reduce \? 1 : 0\)/);
   assert.match(src, /accessibilityLabel=\{label\}/, "each preview is described for screen readers");
 });
+
+// ---- H: What's New -------------------------------------------------------------
+
+test("What's New lists the T142 changes for members, and its older notes match the app", () => {
+  const sheet = mobile("src/features/library/whats-new.tsx");
+  const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
+  for (const title of ["Chats open instantly", "A lighter app", "A fuller app tour"]) assert.ok(list.includes(title), title);
+  assert.ok(list.indexOf("Chats open instantly") < list.indexOf("Stores"), "newest first");
+  // Section swipes are on by default (T135); nothing tells members to turn them on.
+  assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true/);
+  assert.doesNotMatch(list, /off unless you turn it on|Turn on swiping between sections/);
+  assert.doesNotMatch(list, /Account → /, "the app calls it Me");
+  assert.doesNotMatch(list, /admin|Admin|AI desk|broadcaster|owner authority/, "admin tools never appear (T130)");
+  assert.match(mobile("app/account.tsx"), /label="Take the app tour"/);
+  assert.match(mobile("app/account.tsx"), /<Group label="Data and storage">/);
+});
