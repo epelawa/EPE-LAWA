@@ -94,7 +94,13 @@ export async function cacheUsage(): Promise<CacheUsage> {
 export async function enforceCacheLimit(): Promise<void> {
   const limit = usePrefs.getState().cacheLimitMb * 1_048_576;
   const usage = await cacheUsage();
-  if (usage.total <= limit) return;
+  if (usage.total <= limit) {
+    // Under the limit: nothing to delete, but stamps of files that are gone still go.
+    const before = Object.keys(lastUsed).length;
+    pruneUsed(new Set(walk(new Directory(Paths.cache, MEDIA_DIR), false).map((e) => e.file.name)));
+    if (Object.keys(lastUsed).length !== before) void writeJson(USE_FILE, lastUsed);
+    return;
+  }
   const target = limit * 0.8;
   let total = usage.total;
   const files = walk(new Directory(Paths.cache, MEDIA_DIR), false).sort((a, b) => a.usedAt - b.usedAt);
