@@ -136,10 +136,22 @@
   color: var(--ep-text);
   background: var(--ep-surface);
 }
-.ep-ui-alert--info { color: var(--ep-link); background: var(--ep-surface-soft); }
-.ep-ui-alert--success { color: var(--ep-success); background: var(--ep-surface-soft); }
-.ep-ui-alert--warning { color: var(--ep-warning); background: var(--ep-surface-soft); }
-.ep-ui-alert--error { color: var(--ep-danger); background: var(--ep-surface-soft); }
+/* Tinted notices: a soft wash of the status colour, a matching edge all round and a leading icon. No side stripes. */
+.ep-ui-alert--info, .ep-ui-alert--success, .ep-ui-alert--warning, .ep-ui-alert--error {
+  --ep-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z'/%3E%3C/svg%3E");
+  position: relative;
+  padding-left: calc(var(--ep-space-6) + 30px);
+}
+.ep-ui-alert--info::before, .ep-ui-alert--success::before, .ep-ui-alert--warning::before, .ep-ui-alert--error::before {
+  content: ""; position: absolute; left: var(--ep-space-6); top: calc(var(--ep-space-6) + 2px);
+  width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--ep-alert-icon) center / contain no-repeat; mask: var(--ep-alert-icon) center / contain no-repeat;
+}
+.ep-ui-alert--info { color: #1f3f7d; border-color: #c9daf6; background: #eef4fd; }
+.ep-ui-alert--success { --ep-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z'/%3E%3C/svg%3E"); color: #1d5b3a; border-color: #c4e3d0; background: #eef8f2; }
+.ep-ui-alert--warning { --ep-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22L12 2Zm1 16h-2v-2h2v2Zm0-4h-2v-4h2v4Z'/%3E%3C/svg%3E"); color: #7a4a06; border-color: #f0dbb4; background: #fdf6ea; }
+.ep-ui-alert--error { --ep-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z'/%3E%3C/svg%3E"); color: #8f1d22; border-color: #f1c7c9; background: #fdf0f0; }
+@media (forced-colors: active) { .ep-ui-alert--info::before, .ep-ui-alert--success::before, .ep-ui-alert--warning::before, .ep-ui-alert--error::before { background: CanvasText; } }
 
 /* One reduced-motion gate for every shared animation and transition. */
 @media (prefers-reduced-motion: reduce) {
@@ -455,20 +467,20 @@
   }
 }
 
-.ep-toast--success {
-  border-left: 4px solid var(--ep-success);
+.ep-toast--success .ep-toast__icon {
+  color: var(--ep-success);
 }
 
-.ep-toast--warning {
-  border-left: 4px solid var(--ep-warning);
+.ep-toast--warning .ep-toast__icon {
+  color: var(--ep-warning);
 }
 
-.ep-toast--error {
-  border-left: 4px solid var(--ep-danger);
+.ep-toast--error .ep-toast__icon {
+  color: var(--ep-danger);
 }
 
-.ep-toast--info {
-  border-left: 4px solid var(--ep-primary);
+.ep-toast--info .ep-toast__icon {
+  color: var(--ep-primary);
 }
 
 .ep-toast__icon {

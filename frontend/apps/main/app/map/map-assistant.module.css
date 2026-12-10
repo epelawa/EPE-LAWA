@@ -146,7 +146,7 @@
 .markPin { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid #fff; border-radius: 50%; background: #477fe0; color: #0a1023; }
 .question { margin: 4px 0 0; font-family: var(--ep-font-display, inherit); font-size: clamp(1.4rem, 5vw, 1.9rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: #101b31; }
 .sub { margin: 0; max-width: 32em; color: #3c4c6b; font-size: .95rem; line-height: 1.5; }
-.suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(100%, 560px); margin-top: 10px; }
+.suggestions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 560px); margin-top: 2px; }
 .suggestion {
   display: flex;
   flex-direction: column;
@@ -512,4 +512,162 @@
 }
 @media (forced-colors: active) {
   .mapButton, .routeCard, .mapShow { border: 1px solid CanvasText; }
+}
+
+/* ===========================================================================
+   T146: the website's Map AI now looks like the app's Map AI screen.
+   Light map with white controls and From/To chips on top; the conversation is
+   the app's dark sheet (midnight, navy cards, raised #1F3160, ice-blue accent,
+   hairlines rgba(167,197,245,.16)) with quick "nearest" pills, "Try asking"
+   rows and a 56px pill composer. Palette: mobile ask-answer.tsx `ask`.
+   =========================================================================== */
+.root {
+  --ask-sheet: var(--palette-midnight, #0A1023);
+  --ask-card: var(--palette-navy, #17264A);
+  --ask-raised: #1F3160;
+  --ask-text: #fff;
+  --ask-soft: rgb(255 255 255 / .78);
+  --ask-muted: var(--palette-silver, #A6B2C5);
+  --ask-accent: var(--palette-ice-blue, #A7C5F5);
+  --ask-line: rgb(167 197 245 / .16);
+  background: var(--ask-sheet);
+  color: var(--ask-text);
+}
+.root .topbar { border-bottom-color: var(--ask-line); }
+.root .topbarTitle { color: var(--ask-text); font-family: var(--font-serif, inherit); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; }
+.root .topbarPin { width: 30px; height: 30px; border-radius: 10px; background: rgb(167 197 245 / .14); color: var(--ask-accent); }
+.root .iconButton { color: var(--ask-soft); }
+.root .iconButton:hover { background: var(--ask-card); color: var(--ask-text); }
+.root .iconButton:focus-visible { outline-color: var(--ask-accent); }
+
+/* Empty state: left-aligned like the app's intro, not a centred landing page. */
+.root .greeting { justify-items: start; gap: 12px; text-align: left; }
+.root .mark { display: none; }
+.root .question { color: var(--ask-text); font-family: var(--font-serif, inherit); font-size: clamp(1.55rem, 4.6vw, 2rem); font-weight: 700; letter-spacing: -.015em; }
+.root .sub { color: var(--ask-muted); font-size: .94rem; }
+.categories { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 560px); margin: 4px 0 6px; }
+.category { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ask-card); color: var(--ask-text); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.category:hover { background: var(--ask-raised); }
+.category:focus-visible { outline: 3px solid var(--ask-accent); outline-offset: 2px; }
+.categoryDot { width: 7px; height: 7px; border-radius: 50%; background: var(--ask-accent); }
+.root .recent { justify-content: flex-start; margin-top: 0; }
+.root .recentLabel { color: var(--ask-muted); font-size: .74rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.root .suggestion { flex-direction: row; align-items: center; gap: 14px; min-height: 56px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--ask-card); color: var(--ask-text); font-size: .94rem; font-weight: 500; }
+.root .suggestion:hover { background: var(--ask-raised); }
+.root .suggestion:focus-visible { outline-color: var(--ask-accent); }
+.root .suggestionIcon { width: 28px; height: 28px; border-radius: 50%; background: transparent; color: var(--ask-accent); }
+.root .chip { border-color: var(--ask-line); background: var(--ask-card); color: var(--ask-text); }
+.root .chip:hover { border-color: var(--ask-accent); background: var(--ask-raised); }
+.root .chip:focus-visible { outline-color: var(--ask-accent); }
+
+/* Conversation */
+.root .message .speaker { color: var(--ask-muted); }
+.root .message > p { border-color: transparent; background: transparent; color: var(--ask-text); padding-inline: 2px; }
+.root .me > p { padding-inline: 16px; border-color: var(--ask-raised); border-radius: 22px; background: var(--ask-raised); color: var(--ask-text); font-weight: 500; }
+.root .me .speaker { color: var(--ask-accent); }
+.root .thinking { border-color: transparent; background: var(--ask-card); }
+.root .thinking i { background: var(--ask-accent); }
+.root .statusText, .root .verified, .root .faresHead span, .root .pinStatus, .root .fareNote, .root .fareTime { color: var(--ask-muted); }
+.root .badge { background: rgb(167 197 245 / .12); color: var(--ask-accent); }
+.root .fares, .root .place, .root .unsure { border: 1px solid var(--ask-line); background: var(--ask-card); }
+.root .unsure { border-style: solid; }
+.root .fare { background: var(--ask-raised); }
+.root .fareIcon, .root .pinIcon { background: rgb(167 197 245 / .14); color: var(--ask-accent); }
+.root .faresHead strong, .root .fareMode, .root .fareCost, .root .placeHead strong, .root .unsureTitle, .root .park { color: var(--ask-text); }
+.root .park svg, .root .distance { color: var(--ask-accent); }
+.root .closestBadge { border-color: var(--ask-line); background: rgb(167 197 245 / .12); color: var(--ask-accent); }
+.root .mapFrameWrap { border-color: var(--ask-line); }
+.root .primaryAction { background: var(--ask-accent); color: var(--ask-sheet); }
+.root .primaryAction:hover { background: #fff; }
+.root .secondaryAction, .root .turnAction { border-color: var(--ask-line); background: transparent; color: var(--ask-text); }
+.root .secondaryAction:hover, .root .turnAction:hover { background: var(--ask-raised); }
+.root .whatsapp { color: #8fe3b0; }
+.root .report { color: #f5b08a; }
+.root .unsureLink, .root .notice { color: var(--ask-accent); }
+.root .mapLoad { border-style: solid; border-color: var(--ask-line); background: var(--ask-raised); color: var(--ask-text); }
+.root .historyPanel { border-left-color: var(--ask-line); background: var(--ask-sheet); }
+.root .historyHead { border-bottom-color: var(--ask-line); }
+.root .historyHead h2, .root .historyItem { color: var(--ask-text); }
+.root .historyItem { border-bottom-color: var(--ask-line); background: transparent; }
+.root .historyItem:hover, .root .historyClose:hover { background: var(--ask-card); }
+.root .historyItem span, .root .historyEmpty { color: var(--ask-muted); }
+.root .historyClose { color: var(--ask-soft); }
+.root .historyClear { border-color: rgb(245 176 138 / .4); background: transparent; color: #f5b08a; }
+
+/* Location and destination cards inside the sheet */
+.root .locationCard { border-color: var(--ask-line); background: var(--ask-card); }
+.root .locationIntro, .root .locationForm label { color: var(--ask-soft); }
+.root .locationNow strong { color: var(--ask-text); }
+.root .locationNow span { color: var(--ask-muted); }
+.root .locationPrimary { background: var(--ask-accent); color: var(--ask-sheet); }
+.root .locationSecondary { border-color: var(--ask-line); background: transparent; color: var(--ask-text); }
+.root .locationRow input { border-color: var(--ask-line); background: var(--ask-raised); color: var(--ask-text); }
+.root .locationLink { color: var(--ask-accent); }
+.root .locationProblem, .root .error, .root .listening { color: #f5a3ae; }
+.root .goalLine { background: var(--ask-card); color: var(--ask-text); }
+
+/* Composer: the app's 56px pill on the dark sheet */
+.root .composer { border-top: 1px solid var(--ask-line); background: var(--ask-sheet); }
+.root .form { align-items: center; min-height: 56px; padding: 6px 6px 6px 8px; border-color: var(--ask-line); border-radius: 28px; background: var(--ask-card); box-shadow: none; }
+.root .form:focus-within { border-color: var(--ask-accent); box-shadow: 0 0 0 3px rgb(167 197 245 / .22); }
+.root .form textarea { color: var(--ask-text); }
+.root .form textarea::placeholder { color: var(--ask-muted); }
+.root .locate { color: var(--ask-muted); }
+.root .locate:hover { background: var(--ask-raised); color: var(--ask-text); }
+.root .locate[data-state="granted"] { background: rgb(167 197 245 / .14); color: var(--ask-accent); }
+.root .mic { background: var(--ask-raised); color: var(--ask-text); }
+.root .mic:hover { background: #2a3f75; }
+.root .send { background: var(--ask-accent); color: var(--ask-sheet); }
+.root .send:hover:not(:disabled) { background: #fff; }
+.root .footnote { color: var(--ask-muted); }
+.root .footnote a { color: var(--ask-accent); }
+.root .retry { border-color: rgb(245 163 174 / .4); background: transparent; color: #f5a3ae; }
+
+/* The map side keeps the app's light map, white round controls and From/To chips. */
+.root .mapPane { border-color: transparent; background: #e9eef6; }
+.tripChips { position: absolute; top: 12px; left: 12px; right: 72px; z-index: 500; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.tripChip { display: inline-flex; align-items: center; gap: 6px; max-width: min(100%, 260px); height: 40px; padding: 0 14px; border: 1px solid #e3e9f3; border-radius: 999px; background: #fff; color: #17264A; font: inherit; font-size: .84rem; font-weight: 650; box-shadow: 0 2px 10px rgb(10 16 35 / .14); cursor: pointer; pointer-events: auto; }
+.tripChip svg { flex: none; color: #294B91; }
+.tripChip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tripChip span[data-empty="true"] { color: #5a6a87; }
+.tripChip:hover { background: #f2f6fc; }
+.tripChip:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.root .mapControls { top: 12px; right: 12px; }
+.root .mapButton { width: 48px; height: 48px; }
+.root .mapLocate { width: 56px; height: 56px; border-radius: 18px; color: #294B91; }
+.root .routeCard { border-radius: 18px; }
+.root .routeAction { background: #17264A; }
+.root .routeAction:hover { background: #294B91; }
+
+@media (min-width: 961px) {
+  .root[data-map="true"] { grid-template-columns: minmax(0, 1fr) minmax(400px, 480px); }
+  .root[data-map="true"] .mapPane { border-right: 0; }
+  /* The sheet: rounded where it meets the map, like the app's bottom sheet turned sideways. */
+  .root[data-map="true"] > :not(.mapPane):not(.historyPanel) { position: relative; z-index: 2; background: var(--ask-sheet); }
+  .root.root[data-map="true"] > .topbar { margin-left: -28px; width: calc(100% + 28px); padding-left: 44px; border-top-left-radius: 28px; }
+  .root.root[data-map="true"] > .log, .root.root[data-map="true"] > .composer { margin-left: -28px; width: calc(100% + 28px); padding-left: 44px; }
+  .root.root[data-map="true"] > .log { padding-right: 20px; }
+  .root[data-map="true"] .topbar, .root[data-map="true"] .log, .root[data-map="true"] .composer { box-shadow: -18px 0 36px rgb(10 16 35 / .12); }
+  .root .mapControls { right: 40px; }
+  .root .routeCard { right: 96px; }
+}
+@media (max-width: 960px) {
+  /* Phones and tablets: the sheet overlaps the map with the app's 28px rounded top. */
+  .root[data-map="true"] .topbar { position: relative; z-index: 3; width: 100%; margin-top: -24px; padding-top: 14px; border-radius: 28px 28px 0 0; background: var(--ask-sheet); }
+  .root[data-map="true"] .topbar::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; border-radius: 2px; background: rgb(167 197 245 / .3); transform: translateX(-50%); }
+  .root[data-map="true"] { flex-direction: column; }
+  .root[data-map="true"] .mapPane { order: -1; }
+}
+@media (max-width: 600px) {
+  .root .form { gap: 0; padding-left: 4px; }
+  .root .locate { width: 40px; height: 40px; }
+  .root .form textarea { padding-inline: 6px; font-size: 16px; }
+  .root .form textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tripChips { right: 12px; top: 68px; }
+  .tripChip { max-width: calc(50% - 4px); height: 38px; padding: 0 12px; font-size: .8rem; }
+  .root .mapButton { width: 44px; height: 44px; }
+  .root .mapLocate { width: 48px; height: 48px; border-radius: 16px; }
+}
+@media (forced-colors: active) {
+  .category, .tripChip, .root .suggestion { border: 1px solid CanvasText; }
 }

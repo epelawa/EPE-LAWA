@@ -8,7 +8,7 @@
 .panelHeading h2 { margin:0; text-wrap:balance; color:hsl(var(--foreground)); font-size:clamp(1.3125rem, .75rem + 1.5vw, 1.75rem); }
 .statusBadge { display:inline-flex; min-height:32px; align-items:center; padding:0 11px; border:1px solid hsl(var(--border)); border-radius:999px; color:hsl(var(--link)); background:hsl(var(--secondary)); font-size:.6875rem; font-weight:750; white-space:nowrap; }
 .panel > p { max-width:64ch; color:hsl(var(--muted-foreground)); line-height:1.65; }
-.notice { display:grid; gap:5px; padding:15px 16px; border-left:4px solid hsl(var(--primary)); background:hsl(var(--secondary)); color:hsl(var(--foreground)); font-size:.875rem; line-height:1.55; }
+.notice { display:grid; gap:5px; padding:15px 16px; border-radius:12px; background:hsl(var(--secondary)); color:hsl(var(--foreground)); font-size:.875rem; line-height:1.55; }
 .notice strong { color:hsl(var(--foreground)); }
 .links { display:flex; flex-wrap:wrap; gap:12px 20px; }
 .links a { min-height:48px; display:inline-flex; align-items:center; color:hsl(var(--link)); font-size:.875rem; font-weight:700; text-decoration:underline; text-underline-offset:3px; }

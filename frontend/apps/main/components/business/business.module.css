@@ -26,7 +26,7 @@ a.badgeCategory:hover { border-color: var(--ep-primary); color: var(--ep-link); 
 .card { position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; padding: 18px; border: 1px solid var(--ep-border-subtle); border-radius: 12px; background: var(--ep-surface); box-shadow: var(--ep-shadow-1); transition: border-color var(--ep-dur-fast) var(--ep-ease-out), box-shadow var(--ep-dur-fast) var(--ep-ease-out); }
 .card:hover { border-color: #B9C8DE; box-shadow: var(--ep-shadow-2); }
 .card:focus-within { border-color: var(--ep-primary); }
-.cardFeatured { border-top: 3px solid var(--ep-link); }
+.cardFeatured { border-color: #b9cbec; background: #f7f9ff; }
 .cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cardBadges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .cardBody { display: grid; gap: 6px; min-width: 0; }

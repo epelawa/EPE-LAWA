@@ -343,7 +343,7 @@
 .shell :global([data-layout-variant="1"]) .storyCardLink { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .shell :global([data-layout-variant="1"]) .storyImageWrap { min-height: 150px; }
 .shell :global([data-layout-variant="2"]) .feedSection { padding: clamp(14px, 2vw, 24px); border-radius: 20px; background: #fff; }
-.shell :global([data-layout-variant="2"]) .feedSectionHeading { border-left: 4px solid #477fe0; padding-left: 12px; }
+.shell :global([data-layout-variant="2"]) .feedSectionHeading { color: var(--palette-royal-steel); }
 .shell :global([data-layout-variant="3"]) .feedSectionHeading { text-align: center; justify-content: center; }
 .shell :global([data-layout-variant="3"]) .storyCard { padding-bottom: 12px; border-bottom: 1px solid hsl(var(--border)); border-radius: 0; }
 /* Distinguish the logo from a photographic cover when the image is missing or fails. */
@@ -404,7 +404,7 @@
 @media (prefers-reduced-motion: reduce) { .prefSwitch, .prefSwitch::after { transition: none; } }
 
 /* Text-first story cards (no photo) and inline engagement chips. */
-.storyCardText { padding: 16px 18px; border: 1px solid #dce3ee; border-top: 3px solid #477fe0; border-radius: 14px; background: #fff; }
+.storyCardText { padding: 16px 18px; border: 1px solid #dce3ee; border-radius: 14px; background: #fff; }
 .shell .storyCardText .storyCardLink { grid-template-columns: minmax(0, 1fr); }
 .storyCardText .storyTitle { font-size: 1.05rem; }
 .storyStatsInline { position: static; inset: auto; margin-top: 6px; }

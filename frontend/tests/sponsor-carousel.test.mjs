@@ -30,7 +30,7 @@ test("one selected business renders inline; several render the carousel", () => 
 
 test("the empty state invite survives when staff select nothing", () => {
   assert.match(slot, /Advertise here/);
-  assert.match(slot, /Put your business in the spotlight\./);
+  assert.match(slot, /Your shop or service, right here\./);
   assert.match(slot, /Advertise with EPE LAWA/);
 });
 

@@ -9,8 +9,9 @@
 .dark .tab:hover { background: rgb(255 255 255 / .1); color: #fff; }
 .dark .tab[aria-current="page"] { background: #fff; color: var(--ep-color-midnight); }
 
-.banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, #0f766e, #14919b); color: #fff; text-decoration: none; box-shadow: var(--ep-shadow-2, 0 4px 14px rgb(10 16 35 / .12)); }
-.banner:hover { filter: brightness(1.05); }
+.banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--palette-navy, #17264A); color: #fff; text-decoration: none; box-shadow: var(--ep-shadow-2, 0 4px 14px rgb(10 16 35 / .12)); }
+.banner:hover { background: var(--palette-royal-steel, #294B91); }
+.bannerIcon { color: var(--palette-ice-blue, #A7C5F5); }
 .banner:focus-visible { outline: 3px solid var(--ep-color-ice-blue, #477fe0); outline-offset: 3px; }
 .bannerIcon { display: grid; flex: none; place-items: center; }
 .bannerCopy { display: grid; flex: 1; min-width: 0; gap: 2px; }

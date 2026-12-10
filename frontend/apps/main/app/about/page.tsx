@@ -58,8 +58,8 @@ export default async function AboutPage() {
   return (
     <PageFrame className={styles.page}>
       <PageIntro kicker="About EPE LAWA"
-        title={<>Our place.<br />A shared perspective.</>}
-        description="A web home for people in Epe Division, Lagos State, and everyone connected to the community."
+        title={<>News, history and help<br />for Epe Division.</>}
+        description="Read what happened in town today, find a trusted business, get directions and keep the stories our elders tell. For people at home in Epe and everyone abroad who still calls it home."
         actions={<div className={styles.heroActions}>
           <TextLink href="/news">Explore the latest</TextLink>
           <ul className={styles.socialPills} aria-label="Follow EPE LAWA">
@@ -77,12 +77,12 @@ export default async function AboutPage() {
       <section className={styles.mission} aria-labelledby="mission-title">
         <div className={styles.missionLead}>
           <p className={styles.eyebrow}>Our story</p>
-          <h2 id="mission-title">Useful local knowledge should feel close, clear and considered.</h2>
+          <h2 id="mission-title">Local answers, written down.</h2>
         </div>
         <div className={`${styles.missionCopy} ui-prose`}>
           {story.length > 0 ? story.map((text, index) => <p key={index}>{renderInlineText(text, `about-${index}`)}</p>) : <>
             <p>EPE LAWA brings together local news, Ìtàn Ilú Mi community history, the Digital Village Square, map and navigation, local businesses and stores, tourism, radio, and Who is Who in Epe.</p>
-            <p>We make room for discovery and participation without filling gaps with guesses. Information and listings appear when they are approved; private contributions stay private while they are reviewed.</p>
+            <p>Nothing is guessed. A business, a place or a piece of history appears once someone has checked it, and anything you send us privately stays private while it is reviewed.</p>
           </>}
         </div>
         {photos.length > 0 ? (
@@ -145,9 +145,9 @@ export default async function AboutPage() {
 
       <div className="ui-split">
         <Panel>
-          <SectionHeading title="Built with care." />
+          <SectionHeading title="How we work" />
           <div className="ui-prose">
-            <p>Clear sources, thoughtful discussion and respect for private information guide the work. Public pages use approved records, and unknown details remain unknown rather than being invented.</p>
+            <p>We name our sources, date our corrections and keep private information private. Public pages use approved records; when we do not know something, the page says so instead of filling the gap.</p>
             <p>The people behind EPE LAWA are its founding team. Editorial staff details will appear here once confirmed.</p>
           </div>
           <div className="ui-actions">

@@ -44,9 +44,9 @@
 .photo figcaption { padding: 0.6rem 0.85rem 0.75rem; color: var(--text-muted, #586678); font-size: 0.85rem; line-height: 1.4; }
 
 /* Values strip */
-.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: clamp(1.75rem, 4vw, 3rem) 0; border-bottom: 1px solid var(--about-line); }
-.value { padding: 0.25rem clamp(1rem, 3vw, 2.25rem); border-left: 1px solid var(--about-line); }
-.value:first-child { padding-left: 0; border-left: 0; }
+.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.75rem, 2vw, 1.25rem); padding: clamp(1.75rem, 4vw, 3rem) 0; }
+.value { padding: clamp(1.1rem, 2.4vw, 1.5rem); border-radius: 1rem; background: var(--palette-cloud, #F1F4FA); }
+.value:first-child { padding: clamp(1.1rem, 2.4vw, 1.5rem); }
 .value h3 { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.5rem; color: var(--about-ink); font-size: 1.08rem; letter-spacing: -0.01em; }
 .value h3::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, var(--about-cobalt), var(--about-steel)); }
 .value p { margin: 0; color: var(--text-muted, #586678); font-size: 0.95rem; line-height: 1.55; }
@@ -93,8 +93,7 @@
 @media (max-width: 760px) {
   .mission { grid-template-columns: 1fr; gap: 1.5rem; }
   .missionLead h2 { max-width: 16ch; }
-  .values { grid-template-columns: 1fr; gap: 1.25rem; }
-  .value, .value:first-child { padding: 0 0 0 1rem; border-left: 2px solid var(--about-line); }
+  .values { grid-template-columns: 1fr; gap: 0.75rem; }
   .destinationGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {

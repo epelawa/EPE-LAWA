@@ -38,7 +38,8 @@
 .socialLinks a:hover { background:rgb(255 255 255 / .14); color:#fff; }
 .socialLinks a:focus-visible { outline:3px solid #a7c5f5; outline-offset:2px; }
 
-/* 2. One link list, two columns */
+/* 2. One link list, two columns, under one small heading */
+.columnHeading { margin:0 0 6px; color:#fff; font-family:var(--font-body); font-size:.78rem; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
 .listingLinks ul { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px 24px; margin:0; padding:0; list-style:none; }
 .listingLinks a {
   display:flex;
@@ -57,9 +58,9 @@
 .listingNewsletter h2 { margin:0; color:#fff; font-size:1.35rem; line-height:1.2; }
 .listingNewsletter > p { margin:0; color:#aebbd2; font-size:.88rem; line-height:1.5; }
 .listingNewsletter form, .listingNewsletter > div { width:100%; margin-top:4px; }
-/* The button inside the field is the footer's only accent. */
-.listingNewsletter :global(button[type="submit"]), .listingNewsletter :global(button[type="button"]) { background:#F2B33D; color:#0A1023; }
-.listingNewsletter :global(button[type="submit"]:hover:not(:disabled)) { background:#f6c25e; filter:none; }
+/* The button inside the field is the footer's only accent: the site's cobalt, not a one-off yellow (T146). */
+.listingNewsletter :global(button[type="submit"]), .listingNewsletter :global(button[type="button"]) { background:var(--ep-primary, #477FE0); color:var(--ep-primary-fg, #0A1023); }
+.listingNewsletter :global(button[type="submit"]:hover:not(:disabled)) { background:#A7C5F5; filter:none; }
 .listingNewsletter label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .preferredSource { margin:2px 0 0; font-size:.78rem; }
 .preferredSource a { color:#aebbd2; text-underline-offset:3px; }

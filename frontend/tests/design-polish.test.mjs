@@ -75,7 +75,7 @@ test("public shell stays light and the all-viewport drawer is account-only", () 
   const heroManifest = JSON.parse(read("frontend/apps/main/lib/hero-images.json"));
   const mastheadActions = header.match(/<div className="masthead-actions">([\s\S]*?)<\/div>/)?.[1] ?? "";
 
-	assert.match(layout, /<html lang="en" data-theme="light" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
+	assert.match(layout, /<html lang="en" data-theme="light" data-scroll-behavior="smooth" style=\{\{ colorScheme: "light" \}\} suppressHydrationWarning>/);
   assert.doesNotMatch(header, /ThemeToggle|Appearance|appearance|Member dashboard/);
 	assert.doesNotMatch(mastheadActions, /ThemeToggle/);
 	assert.match(header, /renderLink\("\/auth", "Create account", "btn-primary"\)/);
@@ -207,7 +207,9 @@ test("site footer uses flat surfaces and rounded rectangles, not pills or gradie
   assert.doesNotMatch(social, /999px/);
   // Fewer dividers: only the bottom row keeps a faint rule; the newsletter button is the one accent.
   assert.equal((footerCss.match(/border-top:/g) ?? []).length, 1);
-  assert.match(footerCss, /button\[type="submit"\]\)[^{]*\{ background:#F2B33D; color:#0A1023; \}/);
+  // T146: the one-off yellow is gone; the button uses the site's primary blue.
+  assert.match(footerCss, /button\[type="submit"\]\)[^{]*\{ background:var\(--ep-primary, #477FE0\); color:var\(--ep-primary-fg, #0A1023\); \}/);
+  assert.doesNotMatch(footerCss, /#F2B33D/i);
   assert.match(footerCss, /\.listingLinks a \{[^}]*color:#aebbd2;/);
   assert.match(footerCss, /\.listingNewsletter h2 \{ margin:0; color:#fff;/);
 

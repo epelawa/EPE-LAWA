@@ -10,7 +10,7 @@ import Image from "next/image";
 import { buildOrIlikeContains } from "../../lib/postgrest-search";
 import styles from "./tourism.module.css";
 
-export const metadata: Metadata = { title: "Historical Sites & Tourism", description: "Browse approved, source-backed Epe tourism destinations and verified visitor details.", alternates: { canonical: "/tourism" } };
+export const metadata: Metadata = { title: "Places to visit in Epe", description: "Beaches, shrines, markets, lagoon views and the old town of Epe, each checked by our editors, with directions and visitor notes.", alternates: { canonical: "/tourism" } };
 type Destination = { id: string; slug: string; name: string; description: string; visitor_context: string | null; location_label: string | null; published_at: string; source_citation: string; source_url: string | null };
 type SearchParams = { q?: string | string[]; page?: string | string[]; submission?: string | string[] };
 const PAGE_SIZE = 50;
@@ -58,11 +58,11 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
   }
 
   return <PageFrame className="ui-stack">
-    <PageIntro kicker="Tourism" title="Historical Sites &amp; Tourism" description="A guide to Epe destinations, built from verified sources. Visitor and location details appear only when checked by our editorial team." />
+    <PageIntro kicker="Tourism" title="Places to visit in Epe" description="Beaches, shrines, markets, lagoon views and the old town. Every listing has been checked by our editors, with directions and visitor notes." />
     <Notice tone="neutral">We do not guess opening hours, prices, access conditions or locations. Confirm current arrangements with the destination before travelling.</Notice>
 
     <section className="ui-stack-sm" aria-labelledby="tourism-photo-references">
-      <SectionHeading title="Epe in photographs" id="tourism-photo-references" description="Reference photographs of Epe. These are not approved destination listings." />
+      <SectionHeading title="Epe in photographs" id="tourism-photo-references" description="Photographs of Epe by local and visiting photographers, each with its credit. These are not approved destination listings." />
       <ul className="ui-grid ui-grid--2 ui-list" aria-label="Epe photo references">
         <li className="ui-card ui-stack-sm">
           <figure className={styles.figure}>
@@ -85,7 +85,7 @@ export default async function TourismPage({ searchParams }: { searchParams: Prom
       <button className="btn-primary" type="submit"><SearchIcon size={16}/>Search</button>
     </form>
 
-    {failed ? <EmptyPanel title="Destinations could not be loaded" description="Please try again later. We are not showing unverified destination information." actions={<Link href={pageHref(page, query)} className="btn-secondary">Reload destinations</Link>} /> : records.length === 0 ? <EmptyPanel title={query ? "No approved destinations match" : page > 1 ? "No destinations on this page" : "No approved destinations yet"} description={query ? "There are no published, source-backed destinations matching this search. Try another term or clear the search." : page > 1 ? "There are no older approved destinations on this page." : "There are currently no published, source-backed tourism records. We will add information only after source, visitor detail and publication-rights review."} actions={query ? <Link href="/tourism" className="btn-secondary">Clear search</Link> : undefined} /> : <section className="ui-stack-sm" aria-labelledby="destinations-heading">
+    {failed ? <EmptyPanel title="Destinations could not be loaded" description="Please try again later. We are not showing unverified destination information." actions={<Link href={pageHref(page, query)} className="btn-secondary">Reload destinations</Link>} /> : records.length === 0 ? <EmptyPanel title={query ? "No approved destinations match" : page > 1 ? "No destinations on this page" : "No approved destinations yet"} description={query ? "There are no published, source-backed destinations matching this search. Try another term or clear the search." : page > 1 ? "There are no older approved destinations on this page." : "We are still checking the first places. Know somewhere visitors should see? Suggest it below and an editor will look into it."} actions={query ? <Link href="/tourism" className="btn-secondary">Clear search</Link> : undefined} /> : <section className="ui-stack-sm" aria-labelledby="destinations-heading">
       <SectionHeading title="Explore destinations" id="destinations-heading" description={<>{records.length} record{records.length === 1 ? "" : "s"} on page {page}</>} />
       <ul className="ui-grid ui-grid--2 ui-list">
         {records.map((item) => <li key={item.id} className={`ui-card ${styles.destination}`}>
