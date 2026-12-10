@@ -29,6 +29,17 @@ const EPE_TOWNS = [
   // Areas of Epe town, wards and communities from the Epe Division knowledge base (T143)
   "Itamarun", "Oke-Osho", "Araga", "Ayetoro", "Lagbade", "Popo-Oba", "Oke-Balogun", "Ajaganabe", "Etita", "Ebode",
   "Ketu-Ereyun", "Ebute-Afuye", "Museyo", "Odo-Ayandelu", "Ota-Ikosi", "Okun-Ajah", "Okun-Mopo", "Lekki Town",
+  // Settlements from the Epe Division knowledge bank directory (142 places, four traditional districts)
+  "Aba Apawa", "Aba Ilaje", "Aba Onigbagbo", "Aba Titun", "Aba-onikin", "Abakeji", "Abejoye", "Aboreji", "Abosioto", "Afero",
+  "Agbole", "Agidi", "Apala", "Apawa", "Araromi", "Bodun", "Emina", "Enuto", "Ere-Ise", "Erepoto", "Fawosedi", "Ibon",
+  "Idi Afon", "Idogun", "Idomu", "Igbo Apawa", "Igbo-Lomi", "Ijayo", "Ikeran", "Ilege", "Ilogun", "Imausa", "Imo San", "Imoba",
+  "Imuogo", "Ipesu", "Iraye Oke", "Isan", "Ito Omu", "Ito Osun", "Iwaye", "Jaguna", "Lamija", "Luboye", "Lumofin",
+  "Mafogunde Kekere", "Mafogunde Nla", "Mayunre", "Meki", "Mobido", "Moyopa", "Mudana", "Oba-Oyinbo", "Obada", "Ofin", "Ogbun",
+  "Oguntedo", "Ojuolokun", "Oke-Odo", "Oko Abe", "Oko Orisa", "Okun Lape", "Olorunsogo", "Omu", "Orafa", "Oregun", "Orepete",
+  "Ori-Ita", "Orisawasawa", "Orita-Bodun", "Oropo", "Owode Ise", "Sabi", "Saga", "Take", "Take Nla", "Tewon", "Tiye", "Yegunda",
+  "Imare", "Ladekin", "Ladugbo", "Mafo", "Mutaku", "Ologogoro", "Orugba", "Seidu", "Sekungba", "Shala", "Ajegbende", "Dagbayan",
+  "Ese Ebute", "Igbonla", "Imeru", "Imope", "Odo Noforija", "Odogbawojo", "Odoragunsen", "Origanrigan", "Orita Eri",
+  "Talara Oke", "Ajebo", "Egun", "Ideno", "Iganke", "Igbein", "Ikosi Beach", "Imoru",
 ];
 
 /** Lagos State's 20 local government areas. */

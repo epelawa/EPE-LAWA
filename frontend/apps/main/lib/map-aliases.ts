@@ -18,10 +18,12 @@ export const EPE_PLACE_ALIASES: readonly PlaceAlias[] = [
   { canonical: "Ikosi-Ejinrin", aliases: ["ikosi", "ikosi ejinrin", "ikosi ejirin"] },
   { canonical: "Itoikin", aliases: ["itoikin", "itokin", "itoiki"] },
   { canonical: "Agbowa", aliases: ["agbowa"] },
-  { canonical: "Noforija", aliases: ["noforija", "naforija", "odo noforija", "odo-noforija"] },
+  { canonical: "Noforija", aliases: ["noforija", "naforija", "norforija", "odo noforija", "odo-noforija"] },
   { canonical: "Poka, Epe", aliases: ["poka"] },
   { canonical: "Odomola", aliases: ["odomola", "odo mola", "odo-mola"] },
-  { canonical: "Iraye, Epe", aliases: ["iraye", "iraye oke", "iraye-oke"] },
+  { canonical: "Iraye, Epe", aliases: ["iraye"] },
+  // The knowledge bank keeps Iraye Oke apart from Iraye: never fold one into the other.
+  { canonical: "Iraye Oke, Epe", aliases: ["iraye oke", "iraye-oke"] },
   { canonical: "Eredo", aliases: ["eredo"] },
   { canonical: "Odoragunsin", aliases: ["odoragunsin", "odoragunsen", "odo ragunsin", "odo-ragunsen", "odo ragun"] },
   { canonical: "Ibonwon", aliases: ["ibonwon", "ibowon"] },
@@ -108,7 +110,20 @@ export function matchAliases(text: string): { said: string; means: string }[] {
     seen.add(entry.canonical);
     found.push({ said: alias, means: entry.canonical });
   }
-  return found.slice(0, 6);
+  // A name said only as part of a longer one is not a match of its own:
+  // "iraye oke" means Iraye Oke, not also Iraye (knowledge bank rule).
+  let rest = plain;
+  const kept = found
+    .map((match, index) => ({ match, index, words: ` ${plainText(match.said)} ` }))
+    .sort((a, b) => b.words.length - a.words.length)
+    .filter(({ words }) => {
+      if (!rest.includes(words)) return false;
+      rest = rest.split(words).join(" | ");
+      return true;
+    })
+    .sort((a, b) => a.index - b.index)
+    .map(({ match }) => match);
+  return kept.slice(0, 6);
 }
 
 /**

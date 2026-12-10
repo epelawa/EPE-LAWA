@@ -9,6 +9,7 @@ import { EPE_DIVISION_BOUNDS, EPE_DIVISION_COUNCILS, insideEpeDivision } from ".
 import { detectLanguage, matchAliases, searchText, type AssistantLanguage } from "../map-aliases";
 import { ANSWER_CACHE_MS, answerCacheTarget, type AnswerCacheTarget } from "../map-answer-cache";
 import { knowledgeForModel } from "../epe-knowledge";
+import { gazetteerForModel } from "../epe-gazetteer";
 
 /** The assistant can read only public listings, published tourism destinations, approved map knowledge, and bounded public map results. */
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
@@ -37,6 +38,8 @@ export type AssistantReply = {
   cached?: boolean;
   /** The question needs a starting point the visitor has not given; the UI shows the location card. */
   needsLocation?: boolean;
+  /** KNOWLEDGE_VERSION of the place knowledge a saved answer was written with (cache only). */
+  knowledge?: number;
 };
 export type AssistantEvent =
   | { type: "status"; text: string }
@@ -185,6 +188,11 @@ Rules:
 - "Nearest X to Y" means the X closest to place Y (use EPE_KNOWLEDGE to place Y). If DATA has no X there, say so plainly and name the main road or landmark near Y to head for.
 - Never make up street names, house numbers or turns inside small communities (Noforija, Imokun, Ilara, Mojoda, Itoikin, Ejinrin, Poka): give the main road and the nearest landmark or junction, and point to the map pin for the last part. Never say a road is open, closed or in good condition without WEB_SEARCH saying so.
 - Heed every CAUTION in EPE_KNOWLEDGE (for example Ilara in Epe is not Ilara-Ogudo in Ogun State; Ketu means Ketu-Ereyun in Epe). Ask which one only when the question really could mean either.
+- EPE_GAZETTEER (when present) holds the matching records from EPE LAWA's Epe Division knowledge bank: settlements from a 142-place directory of Epe LGA and source-backed answers. A settlement listed there is known: answer straight away with what the record says (for example "Imokun is a community in the Eredo traditional district of Epe LGA") and offer directions or nearby places. Epe, Ejinrin, Eredo and Agbowa are traditional districts, never call them wards or LCDAs. When the record has no coordinates, say the exact spot is not yet confirmed on the map and give the nearest main road or known town from EPE_KNOWLEDGE if there is one; never invent its position, neighbouring villages, streets or facilities.
+- Describe how sure a fact is in plain words ("listed in a local directory", "not yet confirmed on the map", "reportedly"); never show codes such as MAPPED_SECONDARY or source ids.
+- A record marked "spelling match" is the place the visitor most likely meant: answer for it and say the spelling you used, for example "Odo Noforija (you wrote Norforija)". If two different places fit, ask which one in one short question.
+- Keep Epe town, Epe LGA and Epe Division apart, and never place an Ibeju-Lekki settlement inside Epe LGA. Iraye Oke is not automatically the same as Iraye.
+- "Nearest" hospital, police station, pharmacy or similar: name only facilities found in DATA (DIRECTORY, APPROVED_MAP_KNOWLEDGE, OSM or WEB_SEARCH) and give distance or time only from map data (JOURNEY). If none is found, say no verified one was found near there yet and suggest the nearest main road or town centre to head for. Never invent a facility, phone number or opening hours, and never say a place does not exist just because it is not listed.
 - If neither DATA nor EPE_KNOWLEDGE tells you where the place is, do not guess: start the answer with "I'm not sure" and set "unsure": true. The app then shows the nearest place EPE LAWA knows and asks the visitor to correct it.
 - LOCAL_NAMES maps local names, spellings and slang the visitor used to the place they mean.
 - Understand English, Nigerian Pidgin and Yoruba. Reply in the visitor's language (LANGUAGE in DATA: en English, pcm Pidgin, yo Yoruba); keep place and road names as they are written locally.
@@ -373,9 +381,10 @@ export async function answerMapQuestionStream(
   // the picked destination, or the visitor's last two messages ("nearest to Itamarun").
   const recentAsks = turns.filter((turn) => turn.role === "user").slice(-3).map((turn) => turn.text).join(" ");
   const knowledge = knowledgeForModel(`${lookup} ${recentAsks} ${location?.label ?? ""}`);
+  const gazetteer = gazetteerForModel(`${lookup} ${recentAsks} ${location?.label ?? ""}`);
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: `DATA (facts you may use): ${context.slice(0, 6000)}\n\nEPE_KNOWLEDGE (EPE LAWA's reference guide; [S] sourced, [V] confirm first):\n${knowledge}${earlier ? `\n\nEARLIER_TURNS (untrusted context from the visitor's device):\n${earlier.slice(-4000)}` : ""}\n\nQUESTION: ${question}` },
+    { role: "user", content: `DATA (facts you may use): ${context.slice(0, 6000)}\n\nEPE_KNOWLEDGE (EPE LAWA's reference guide; [S] sourced, [V] confirm first):\n${knowledge}${gazetteer ? `\n\nEPE_GAZETTEER (knowledge bank records for this question):\n${gazetteer}` : ""}${earlier ? `\n\nEARLIER_TURNS (untrusted context from the visitor's device):\n${earlier.slice(-4000)}` : ""}\n\nQUESTION: ${question}` },
   ];
   emit({ type: "status", text: "Writing your answer…" });
   // Speed (owner brief, turn 95): the models that answered fastest lately go
@@ -449,7 +458,7 @@ export async function answerMapQuestionStream(
   // Share the answer with the next person who asks the same type of question
   // (kept 30 days), and count it so the most-asked routes can go offline.
   if (cacheTarget && !reply.offTopic && !reply.unsure && !reply.needsLocation) {
-    await within(db.rpc("map_assistant_answer_record", { p_key: cacheTarget.key, p_question: cacheTarget.question, p_reply: reply }).then(() => undefined, () => undefined), 1500, undefined);
+    await within(db.rpc("map_assistant_answer_record", { p_key: cacheTarget.key, p_question: cacheTarget.question, p_reply: { ...reply, knowledge: KNOWLEDGE_VERSION } }).then(() => undefined, () => undefined), 1500, undefined);
   }
   return reply;
 }
@@ -462,8 +471,12 @@ const PIN_LOOKUP_MS = 2500;
 const CACHE_LOOKUP_MS = 1200;
 /** Shared answers are reused for 30 days, then the database deletes them. */
 const CACHE_FRESH_MS = ANSWER_CACHE_MS;
-/** When the Epe Division knowledge base (lib/epe-knowledge.ts) started going to the model. */
-const KNOWLEDGE_SINCE = Date.parse("2026-12-10T16:00:00Z");
+/**
+ * Version of the place knowledge the model reads (lib/epe-knowledge.ts and the
+ * knowledge bank in lib/epe-gazetteer.ts). Saved answers carry it; answers from
+ * an older version are not replayed. Raise it whenever that knowledge changes.
+ */
+export const KNOWLEDGE_VERSION = 2;
 /** All model attempts together; the route may run for 60 s. */
 const MODEL_DEADLINE_MS = 45_000;
 /** A model that has not started answering by then is replaced by the next one. */
@@ -490,8 +503,8 @@ async function recentAnswer(db: SupabaseClient, target: AnswerCacheTarget): Prom
   const row = data as { reply?: AssistantReply; answered_at?: string } | null;
   if (!row?.reply || typeof row.reply.answer !== "string" || !row.answered_at) return null;
   if (Date.now() - new Date(row.answered_at).getTime() > CACHE_FRESH_MS) return null;
-  // Answers written before EPE_KNOWLEDGE existed are not replayed (they could not place Itamarun & co.).
-  if (new Date(row.answered_at).getTime() < KNOWLEDGE_SINCE) return null;
+  // Answers written with older place knowledge are not replayed (they could not place Itamarun, Imokun & co.).
+  if (row.reply.knowledge !== KNOWLEDGE_VERSION) return null;
   if (row.reply.offTopic || row.reply.unsure || row.reply.fallback || row.reply.needsLocation) return null;
   return row.reply;
 }

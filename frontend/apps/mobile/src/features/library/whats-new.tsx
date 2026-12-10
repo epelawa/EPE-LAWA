@@ -28,7 +28,7 @@ type Icon = keyof typeof Ionicons.glyphMap;
 
 /** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
 export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
-  { icon: "navigate", title: "Map AI knows Epe better", note: "Ask for Itamarun, Epe local government, the Fish junction, Noforija or any ward and Map AI answers straight away with where it is and the way there, without asking you to explain." },
+  { icon: "navigate", title: "Map AI knows Epe better", note: "Ask for Itamarun, Epe local government, the Fish junction, Noforija, Imokun or any of more than 140 Epe villages and Map AI answers straight away with where it is and the way there, even if you spell it a little differently. You can also pick these villages as your area." },
   { icon: "storefront", title: "Richer shopping", note: "Every shop now has a big photo, its price range and quick WhatsApp and call buttons. Search inside a shop, sort by price, show only what's in stock, and check out in two easy steps." },
   { icon: "footsteps", title: "Forms in easy steps", note: "Long forms, like adding a product, now go step by step with Back and Next, so the main button is always on screen." },
   { icon: "phone-landscape", title: "Full screen sideways", note: "Turn your phone sideways and pages fill the whole screen again." },

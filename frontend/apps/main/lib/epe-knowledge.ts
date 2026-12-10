@@ -39,23 +39,32 @@ export type KnowledgePlace = {
 const EPE = "Epe LGA";
 const IBL = "Ibeju-Lekki LGA";
 
-/** The 19 wards of Epe LGA [S: Legit.ng ward list]. */
+/** The 19 ward names of Epe LGA in an older list [S: Legit.ng ward list]; many are still used as community names. */
 export const EPE_LGA_WARDS = [
   "Abomiti", "Agbowa", "Agbowa-Ikosi", "Ago-Owu", "Ajaganabe", "Ejirin", "Etita/Ebode", "Ibonwon", "Ilara", "Ise/Igbogun",
   "Itoikin", "Lagbade", "Odomola", "Odoragunsin", "Oke-Balogun", "Oriba/Ladaba", "Orugbo", "Poka", "Popo-Oba",
 ] as const;
 
-/** The 11 wards of Ibeju-Lekki LGA [S: Legit.ng ward list]. */
+/** The 11 ward names of Ibeju-Lekki LGA in an older list [S: Legit.ng ward list]. */
 export const IBEJU_LEKKI_WARDS = [
   "Orimedu I", "Orimedu II", "Orimedu III", "Ibeju I", "Ibeju II", "Iwerekun I", "Iwerekun II", "Lekki I", "Lekki II",
   "Siriwon/Igbekodo I", "Siriwon/Igbekodo II",
 ] as const;
 
+/** Current electoral wards from LASIEC, the Lagos electoral body (owner's knowledge bank, S4) — preferred for official questions. */
+export const LASIEC_WARDS = {
+  epe: ["Poka", "Epe", "Popo-Obadore", "Odo-Egiri", "Lagos Road", "Epe II", "Ajegunle", "Itoikin", "Ogunmodi", "Ilara"],
+  epeEast: ["Odo-Egiri", "Ilara", "Ogunmodi", "Itoikin", "Ajegunle"],
+  epeWest: ["Popo-Obadore", "Lagos Road", "Poka", "Epe", "Epe II"],
+  ibejuLekki: ["Akodo", "Eleko", "Lakowe", "Ajah", "Ibeju", "Okun Ajah", "Abule Panshire", "Ibeju II", "Lakowe II", "Ajah II"],
+} as const;
+
 /** Always sent: how the division fits together and how to get around it. */
 export const EPE_CORE_FACTS: readonly string[] = [
   "Lagos State has five divisions: Ikeja, Ikorodu, Epe, Badagry, Lagos Island [S]. Epe Division = Epe LGA + Ibeju-Lekki LGA; Epe town is the divisional headquarters [S].",
-  "Epe LGA: seat at Itamarun, Epe [S]; about 965 km² [S]; 19 wards [S]; LCDAs Eredo and Ikosi-Ejinrin [V]. Ibeju-Lekki LGA: 11 wards [S]; headquarters at Akodo [V]; LCDAs Ibeju and Orimedu [V], Lekki LCDA.",
-  `Epe LGA wards: ${EPE_LGA_WARDS.join(", ")} [S]. Ibeju-Lekki wards: ${IBEJU_LEKKI_WARDS.join(", ")} [S].`,
+  "Epe town, Epe LGA and Epe Division are different things: Epe town is the headquarters; Epe LGA is the council area with many towns and villages; Epe Division is the wider historical area (Epe LGA plus Ibeju-Lekki LGA). Ibeju-Lekki is a separate LGA: never say its places are in Epe LGA [S].",
+  "Epe LGA: seat at Itamarun, Epe [S] (street address not verified); about 965 km² [S]; known for fishing, farming and trading, the 'fish basket of Lagos State' [S]. A published directory lists 142 settlements in four traditional districts: Epe, Ejinrin, Eredo, Agbowa (not wards or LCDAs) [S]. Postal codes: 106101 Epe town, 106102–106104 outlying areas [S].",
+  `Current electoral wards (LASIEC) — Epe LGA: ${LASIEC_WARDS.epe.join(", ")}; Epe East LCDA: ${LASIEC_WARDS.epeEast.join(", ")}; Epe West LCDA: ${LASIEC_WARDS.epeWest.join(", ")}; Ibeju-Lekki LGA: ${LASIEC_WARDS.ibejuLekki.join(", ")} [S]. Other sources name the LCDAs Eredo and Ikosi-Ejinrin [V]. Older ward names, still used for communities — Epe: ${EPE_LGA_WARDS.join(", ")}; Ibeju-Lekki: ${IBEJU_LEKKI_WARDS.join(", ")} [S]. Ibeju-Lekki headquarters at Akodo [V].`,
   "Epe town is on the north side of the Lekki Lagoon [S]; postal code 106101 [S]; a range of hills divides the town in two [S]. Nickname Epe Alaro; Oloja of Epe, with Eko Epe and Ijebu Epe communities each having a monarch [S].",
   "Two main road links to Lagos: the Lekki side (Lekki–Epe Expressway, south of the lagoon) and the Ikorodu side (Ikorodu–Itoikin–Epe, north) [S]. The Epe–Ikorodu road is the shortest link to Ikorodu but was reported in poor condition (2023, 2026) [S].",
   "Lekki–Epe corridor, roughly west to east: Lekki Toll Gate, Ajah, Sangotedo (Eti-Osa LGA), Awoyaya, Abijo, Lakowe, Bogije, Eleko Junction, Akodo, then Epe T-Junction [V order]. The six-lane 18.7 km road runs Eleko Junction to Epe T-Junction [S].",
@@ -74,7 +83,7 @@ export const EPE_PLACES: readonly KnowledgePlace[] = [
   { name: "Itamarun", aliases: ["itamarun", "ita marun", "ita-marun"], area: EPE, kind: "area", c: "S",
     facts: ["An area of Epe town; Epe LGA's seat (the Local Government Secretariat) is described as Itamarun, Epe [S]."], near: ["Epe Local Government Secretariat"] },
   { name: "Epe Local Government Secretariat", aliases: ["epe local government", "epe local govt", "epe lg", "epe lga", "epe lga secretariat", "local government secretariat", "lg secretariat", "council secretariat", "epe council", "local government office", "epe secretariat"], area: EPE, kind: "institution", c: "S",
-    facts: ["Seat of Epe Local Government, at Itamarun, Epe [S]. People asking for \"Epe local government\" usually mean this secretariat; give directions to it."], near: ["Itamarun", "Epe town"] },
+    facts: ["Seat of Epe Local Government, at Itamarun, Epe [S]. People asking for \"Epe local government\" usually mean this secretariat; give directions to it.", "Its exact street address and entrance point are not verified [S]: never make one up; guide to Itamarun in Epe town and point to the map pin for the last part."], near: ["Itamarun", "Epe town"] },
   { name: "Oke-Osho", aliases: ["oke osho", "oke-osho", "okeosho"], area: EPE, kind: "area", c: "S",
     facts: ["Area of Epe town (Lagos Road / T-Junction side) and the start of the Oke-Osho–Araga–Poka link road and the Epe–Ijebu-Ode road works [S]."], near: ["Araga", "Temu", "Epe T-Junction"] },
   { name: "Epe T-Junction", aliases: ["t junction", "t-junction", "epe t junction", "tjunction", "fish junction", "giant fish", "fish statue", "fish sculpture"], area: EPE, kind: "junction", c: "S",
@@ -95,11 +104,11 @@ export const EPE_PLACES: readonly KnowledgePlace[] = [
   { name: "YABATECH Epe campus", aliases: ["yabatech", "yaba college", "yabatech epe"], area: EPE, kind: "institution", c: "S", facts: ["Yaba College of Technology has an Epe campus [S]."] },
 
   // ---- Epe LGA towns and wards ----
-  { name: "Odo-Noforija", aliases: ["noforija", "naforija", "odo noforija", "odo-noforija"], area: EPE, kind: "town", c: "S",
-    facts: ["Small fishing community in Epe LGA (about 6.629 N, 3.984 E) [S]; ruler: the Aladeshonyin of Odo-Noforija [S].", "Hosts Lagos State University of Education (LASUED, formerly Michael Otedola College of Primary Education, MOCPED) [S].", "No street list exists publicly: never give street-level directions inside it."],
-    near: ["Imokun"], trap: "Noforija, Naforija and Odo-Noforija are one place." },
+  { name: "Odo-Noforija", aliases: ["noforija", "naforija", "norforija", "odo noforija", "odo-noforija"], area: EPE, kind: "town", c: "S",
+    facts: ["Small fishing community in Epe LGA (about 6.63 N, 3.985 E) [S]; Eredo traditional district [S]; ruler: the Aladeshonyin of Odo-Noforija [S].", "Hosts Lagos State University of Education (LASUED, formerly Michael Otedola College of Primary Education, MOCPED) [S].", "A map site lists nearby: Procare Hospital, Atlantic Hall, Ten X City Estate, Ontario by Dukia Afrika, SEED Estate and a toll gate, near Poka and Eredo [V].", "INEC 2015 polling units for Noforija primary school sit under Poka Registration Area [S].", "No street list exists publicly: never give street-level directions inside it."],
+    near: ["Imokun", "Poka", "Eredo"], trap: "Noforija, Naforija, Norforija and Odo-Noforija are one place; the directory also has a separate \"Naforija\" in Epe District that may be the same." },
   { name: "LASUED (formerly MOCPED)", aliases: ["lasued", "mocped", "michael otedola college", "lagos state university of education"], area: EPE, kind: "institution", c: "S", facts: ["Lagos State University of Education, formerly Michael Otedola College of Primary Education, at Noforija, Epe [S]."], near: ["Odo-Noforija"] },
-  { name: "Imokun", aliases: ["imokun", "shiraye"], area: EPE, kind: "town", c: "S", facts: ["Neighbouring community of Odo-Noforija, also called Shiraye [S]; no street-level data."], near: ["Odo-Noforija"] },
+  { name: "Imokun", aliases: ["imokun", "shiraye"], area: EPE, kind: "town", c: "S", facts: ["Neighbouring community of Odo-Noforija, also called Shiraye [S]; Eredo traditional district [S].", "INEC's 2015 directory lists Imokun Town Hall under Poka Registration Area [S]; another list has a polling unit in front of No. 2 Itunkeji Street, Imokun [V]. These are electoral reference points, not a street directory: no other street-level data."], near: ["Odo-Noforija", "Poka"] },
   { name: "Poka", aliases: ["poka", "atlantic hall"], area: EPE, kind: "town", c: "S",
     facts: ["Town on the Epe–Ijebu-Ode road; hosts Atlantic Hall school [S]. Name linked to the hunter Uraka and his popoka stick [S]. End of the Oke-Osho–Araga–Poka shortcut [S]."], near: ["Araga", "Oke-Osho"] },
   { name: "Araga", aliases: ["araga"], area: EPE, kind: "town", c: "S", facts: ["Community on the Oke-Osho to Poka link road [S]."], near: ["Oke-Osho", "Poka"] },
