@@ -3,6 +3,10 @@ import OpenSearchButton from "../components/open-search-button";
 import FocusedPageControls from "../components/focused-page-controls";
 import EpePhoto from "../components/epe-photo";
 import { PageFrame } from "../components/design-system";
+import type { Metadata } from "next";
+
+/** The tab and search result say plainly what happened; a missing page is never indexed. */
+export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: true } };
 
 const POPULAR: ReadonlyArray<readonly [string, string, string]> = [
   ["/news", "News", "The latest from Epe Division"],
