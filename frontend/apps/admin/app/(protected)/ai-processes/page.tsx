@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AI_PROCESS_RESULTS } from "../../../../main/lib/ai/desk-results";
 import Link from "../../../components/admin-link";
 import { EmptyPanel, Notice, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, SubmitButton } from "@epelawa/ui";
 import { createStaffClient } from "../../../lib/supabase";
@@ -34,14 +35,7 @@ const OUTCOME_LABEL: Record<Activity["outcome"], string> = { done: "Did", escala
 const OUTCOME_TONE: Record<Activity["outcome"], "success" | "warning" | "neutral" | "danger"> = { done: "success", escalated: "warning", skipped: "neutral", failed: "danger" };
 const JOBS: Record<string, string> = { news: "News", enquiries: "Enquiries", businesses: "Businesses", ads: "Ads", moderation: "Comments", admin_logs: "Admin logs", schedule: "Schedule" };
 
-const notices: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
-  resolved: { tone: "success", text: "Escalation marked handled." },
-  sent: { tone: "success", text: "The approved AI reply was emailed (with the AI assistant notice) and the enquiry resolved." },
-  "send-failed": { tone: "danger", text: "The reply could not be emailed. Check the mail settings and try again." },
-  note: { tone: "warning", text: "Write a short note (3+ characters) on how it was handled." },
-  failed: { tone: "danger", text: "That action could not be completed. Refresh and try again." },
-  denied: { tone: "danger", text: "Only the primary administrators can act on AI escalations." },
-};
+const notices = AI_PROCESS_RESULTS;
 
 function resourceLink(row: Activity): { href: string; label: string } | null {
   if (!row.resource_id) return null;

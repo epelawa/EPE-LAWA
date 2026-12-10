@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { adminRedirect as redirect } from "./admin-redirect";
 import { adminHref } from "./admin-path";
-import { createStaffClient } from "./supabase";
+import { createStaffClient, scopedStaffUserId } from "./supabase";
 import { readAdminSessionFromCookies } from "./supabase-access";
 import { AI_CAPABILITIES, MAX_MODELS_PER_JOB, MODEL_JOBS, disabledProviderIds, normaliseJobModels } from "../../main/lib/ai/settings";
 import { normaliseJobSchedules } from "../../main/lib/ai/job-schedule";
@@ -24,7 +24,9 @@ async function primaryAdmin() {
   const db = await createStaffClient();
   const check = await db.rpc("staff_full_admin");
   if (check.error || check.data !== true) return null;
-  const session = readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
+  // From the app (POST /api/mobile/admin) the verified token's user; on the website, the admin cookie.
+  const appUser = scopedStaffUserId();
+  const session = appUser ? { user: { id: appUser } } : readAdminSessionFromCookies((await cookies()).getAll().map(({ name, value }) => ({ name, value })));
   return { db, userId: session?.user?.id ?? null };
 }
 

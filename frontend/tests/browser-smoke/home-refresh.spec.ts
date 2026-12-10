@@ -38,31 +38,34 @@ test("homepage offers compact news, radio and community navigation", async ({ pa
   await openHome(page, request);
   for (const [width, height] of [[320, 800], [375, 900], [768, 900], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator(".home-hero__content")).toHaveCSS("text-align", "center");
+    // The front-page redesign sets the hero copy flush left over the photo.
+    await expect(page.locator(".home-hero__content")).toHaveCSS("text-align", "start");
     await expect(page.locator(".home-hero__brand")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Read latest news", exact: true })).toHaveAttribute("href", "/news");
     await expect(page.getByRole("link", { name: /Listen to radio/ }).first()).toHaveAttribute("href", "/radio");
     await expect(page.getByRole("navigation", { name: "Explore EPE LAWA" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Latest News" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Top stories" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: testInfo.outputPath(`homepage-${width}.png`), fullPage: true });
   }
 });
 
-test("home advertising invitation sits before Latest News and opens advertising information", async ({ page, request }) => {
+test("home advertising invitation follows the top stories and opens advertising information", async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page, request);
   const invite = page.getByRole("complementary", { name: "Sponsored placement" });
-  const latestNews = page.getByRole("heading", { name: "Latest News" });
+  // Front-page order: hero → breaking → top stories → … → businesses → sponsor. News always comes first.
+  const latestNews = page.getByRole("heading", { name: "Top stories" });
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(invite).toBeVisible();
     await expect(invite.getByText("Advertise here", { exact: true })).toBeVisible();
     await expect(invite.getByText("Put your business in the spotlight.")).toBeVisible();
     await expect(invite.getByText("Connect with people discovering EPE LAWA.")).toBeVisible();
+    await invite.scrollIntoViewIfNeeded();
     const card = await invite.boundingBox();
     const news = await latestNews.boundingBox();
-    expect(card!.y + card!.height).toBeLessThanOrEqual(news!.y);
+    expect(news!.y + news!.height).toBeLessThanOrEqual(card!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await invite.getByRole("link", { name: /Advertise with EPE LAWA/ }).click();
@@ -132,10 +135,12 @@ test("hero streams before slow news and only news displays a skeleton", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/", { waitUntil: "commit" });
   await expect(page.getByRole("heading", { level: 1, name: "The Voice of Epe Division" })).toBeVisible({ timeout: 4000 });
-  await expect(page.getByRole("status", { name: "Latest news" })).toBeVisible();
-  await expect(page.locator(".home-news-skeleton__card")).toHaveCount(3);
+  await expect(page.getByRole("status", { name: "Top stories" })).toBeVisible();
+  // One lead placeholder and three rail rows while the stories load.
+  await expect(page.locator(".home-news-skeleton__lead")).toHaveCount(1);
+  await expect(page.locator(".home-news-skeleton__row")).toHaveCount(3);
   await expect(page.locator(".home-hero__brand")).toHaveCount(0);
-  await expect(page.locator(".home-hero__content")).toHaveCSS("text-align", "center");
+  await expect(page.locator(".home-hero__content")).toHaveCSS("text-align", "start");
   await expect(page.locator(".home-story-card").first()).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".home-news-skeleton")).toHaveCount(0);
   await setFixtureMode(request, "empty");

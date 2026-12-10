@@ -10,7 +10,7 @@
   margin-inline: auto;
   padding-block: clamp(24px, 5vw, 56px);
 }
-.heroCopy { display: grid; gap: 12px; min-width: 0; }
+.heroCopy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .heroTitle { margin: 0; color: #17264A; font-size: clamp(1.9rem, 1.2rem + 3.2vw, 3.2rem); line-height: 1.05; letter-spacing: -.03em; }
 .heroLede { max-width: 36ch; margin: 0; color: #34435C; font-size: clamp(1rem, .92rem + .4vw, 1.15rem); line-height: 1.55; }
 .heroActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
@@ -51,7 +51,8 @@
 }
 
 /* "On air now" / "Up next", from the published schedule only. */
-.upNext { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; max-width: 520px; margin: 14px 0 0; }
+/* min(100%, 200px): with max-width set, intrinsic sizing assumed two 200px tracks and pushed small phones sideways. */
+.upNext { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; max-width: 520px; margin: 14px 0 0; }
 .upNext > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #d7e1f0; border-radius: 14px; background: rgb(255 255 255 / .8); }
 .upNext dt { display: inline-flex; align-items: center; gap: 6px; color: #294b91; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .upNext dd { display: grid; gap: 2px; margin: 0; }

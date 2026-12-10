@@ -38,6 +38,9 @@ export const MOBILE_ADMIN_ACTIONS = [
   "view.backups",
   "view.storage",
   "view.ai",
+  "view.ai-desk",
+  "view.ai-run",
+  "view.settings",
   // One compressed image (data URL) stored for Itan Ilu Mi stories or payment proof.
   "media.store",
   // Step-up for admin mode (handled before the role check; see lib/staff-step-up.ts).

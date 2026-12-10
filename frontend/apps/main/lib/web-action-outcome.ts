@@ -62,6 +62,12 @@ const MESSAGES: Record<string, string> = {
   invalid_file: "That file type cannot be used.",
   storage_failed: "The photo could not be stored right now. Try again in a moment.",
   unconfigured: "Photo storage is not connected yet.",
+  // Broadcasters
+  "photo-too-large": "The photo is larger than 10 MB. Choose a smaller one.",
+  "photo-invalid": "Photos must be JPEG, PNG, WebP or AVIF images.",
+  "photo-alt-required": "Describe the photo (at least 3 characters) so it can be published.",
+  "photo-failed": "The photo could not be stored right now. Try again later, or save without a photo.",
+  "photo-unreadable": "The photo could not be read back from storage. Choose it again and save.",
 };
 
 const SUCCESS: Record<string, string> = {
@@ -79,6 +85,7 @@ const SUCCESS: Record<string, string> = {
   flushed: "Queued emails were sent.",
   requeued: "Failed emails were queued again.",
   done: "Done.",
+  updated: "Saved.",
 };
 
 function messageFor(code: string): string {

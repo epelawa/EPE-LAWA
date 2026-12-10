@@ -23,6 +23,8 @@ import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
 import { formAdminClient } from "../../../../lib/form-server";
 import { STEP_UP_FRESH_MS, checkStepUp, issueStepUp, revokeStepUp } from "../../../../lib/staff-step-up";
 import { storeLogoDataUrl } from "../../../../lib/media-r2";
+import { aiDeskView, aiRunView, settingsView } from "../../../../lib/mobile-ai-desk";
+import { aiDeskOutcome } from "../../../../lib/ai/desk-results";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -204,6 +206,7 @@ async function allowedFor(action: MobileAdminAction, body: Record<string, unknow
     if (action === "web.run") return isWebAction(body.name) && await hasAny(WEB_ACTIONS[body.name].caps);
     if (action === "view.backups") return await hasAny(["backup.read", "backup.create", "backup.restore"]);
     if (action === "view.storage" || action === "view.ai") return await hasAny("full");
+    if (action === "view.ai-desk" || action === "view.ai-run" || action === "view.settings") return await hasAny("full");
     if (action === "media.store") return await hasAny(["history.review", "business.review", "order.manage"]);
     // web.upload / web.upload-relay: requestStagedUpload and relayStagedUpload require an active staff role.
     return true;
@@ -231,9 +234,34 @@ async function runWebAction(body: Record<string, unknown>): Promise<Record<strin
     const value = spec.call === "none" ? await action() : spec.call === "state" ? await action({ status: "idle", message: "" }, form) : await action(form);
     return outcomeFromResult(value);
   } catch (error) {
-    if (!redirectTarget(error)) console.error("mobile web action failed", { name, message: error instanceof Error ? error.message.slice(0, 120) : "unknown" });
+    const target = redirectTarget(error);
+    if (!target) console.error("mobile web action failed", { name, message: error instanceof Error ? error.message.slice(0, 120) : "unknown" });
+    if (target && name.startsWith("ai.")) return aiDeskReply(name, target, error);
+    if (target && name === "settings.maintenance") {
+      const done = /maintenance=saved/.test(target);
+      return { ok: done, message: done ? "Maintenance setting updated." : "The setting could not be updated. Pull down to refresh and try again." };
+    }
+    if (target && name === "settings.owner-authority") {
+      const done = /authority=restored/.test(target);
+      return { ok: done, message: done ? "Owner capabilities are in place." : "The authority could not be restored. Confirm you are signed in as the primary administrator and try again." };
+    }
     return outcomeFromError(error);
   }
+}
+
+/**
+ * AI desk actions redirect with a `result` code (or, for Run now, to the run's
+ * live page). The app gets the same sentence the website shows, and the run id.
+ */
+function aiDeskReply(name: string, target: string, error: unknown): Record<string, unknown> {
+  const run = /\/ai-processes\/runs\/([0-9a-f-]{36})/i.exec(target);
+  if (run) return { ok: true, message: "Started. Follow it live below.", runId: run[1] };
+  let url: URL | null = null;
+  try { url = new URL(target, "https://epelawa.com"); } catch { url = null; }
+  const result = url?.searchParams.get("result") ?? undefined;
+  if (result === "ran" || result === "explained") return { ok: true, message: url?.searchParams.get("summary") || "Run finished." };
+  const mapped = aiDeskOutcome(result, name === "ai.escalation-resolve" || name === "ai.reply-approve");
+  return mapped ?? outcomeFromError(error);
 }
 
 async function backupsView() {
@@ -358,6 +386,9 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
     case "view.backups": return await backupsView();
     case "view.storage": return await storageView();
     case "view.ai": return await aiView();
+    case "view.ai-desk": return await aiDeskView();
+    case "view.ai-run": return await aiRunView(str(body, "id", 40));
+    case "view.settings": return await settingsView();
     case "support.reply": return await supportReply(body);
     case "news.cleanup": {
       const db = await createStaffClient();
