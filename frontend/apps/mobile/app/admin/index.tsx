@@ -87,6 +87,7 @@ function Dashboard() {
             {moderation ? <Tile icon="hand-left-outline" label="Appeals" hint="Members asking to undo a decision" count={c?.appeals} tone="warning" onPress={() => go("/admin/appeals")} /> : null}
             {business ? <Tile icon="storefront-outline" label="Businesses" hint="New listings, claims and reviews" count={(c?.businesses ?? 0) + (c?.claims ?? 0) + (c?.reviews ?? 0)} tone="success" onPress={() => go("/admin/businesses")} /> : null}
             {business || can(capabilities, "order.manage") ? <Tile icon="card-outline" label="Paid listings" hint="Orders, payments, plans, revenue" tone="success" onPress={() => go("/admin/listings")} /> : null}
+            {business || can(capabilities, "order.manage") ? <Tile icon="bag-handle-outline" label="Stores" hint="Store fees, payment options, products" tone="success" onPress={() => go("/admin/stores")} /> : null}
             {can(capabilities, "article.review") || can(capabilities, "map.review") ? <Tile icon="create-outline" label="Reader reports" hint="Story corrections and map suggestions" count={(c?.corrections ?? 0) + (c?.mapSuggestions ?? 0)} tone="info" onPress={() => go("/admin/reports")} /> : null}
           </View>
         </Section>

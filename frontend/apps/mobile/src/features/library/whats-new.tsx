@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { useSegments } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
 import { Sheet } from "../../components/ui/sheet";
@@ -26,7 +26,11 @@ import { useTour } from "../tour/store";
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
-export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
+/** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
+export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
+  { icon: "bag-handle", title: "Stores", note: "Shop from businesses across Epe Division: see products and prices, fill a basket and check out with the seller on WhatsApp, by email or by phone. Own a listed business? Open your store in Account → Your store." },
+  { icon: "checkbox", title: "More chat tools", note: "Select several messages to copy, star, forward or delete them at once. Clear or delete a chat, mark it unread, jump to a date and remove a friend from the ⋮ menu." },
+  { icon: "tablet-landscape", title: "Made for tablets", note: "On a tablet or a wide screen, pages sit in a comfortable centred column and pictures size themselves to fit." },
   { icon: "phone-portrait", title: "Your chats on every phone", note: "Sign in on a new or replacement phone and your messages are there straight away, even if your old phone is lost. Signing out and back in on the same phone keeps everything." },
   { icon: "swap-horizontal", title: "Swipe between sections", note: "Swipe left or right to move between Home, News, Square and the other sections. You can turn it off in Settings." },
   { icon: "shield-checkmark", title: "Clearer privacy and terms", note: "Our Privacy policy, Terms of use and Community guidelines are rewritten in plain words, and the app now explains why it needs your contacts or location before it asks." },
@@ -40,7 +44,7 @@ export const WHATS_NEW: { icon: Icon; title: string; note: string }[] = [
   { icon: "call", title: "Find friends from your contacts", note: "Add your phone number when you sign up (or once, later). Square → new chat shows contacts already on EPE LAWA and lets you invite the rest. Only a scrambled code of each number is ever sent." },
   { icon: "people-circle", title: "Who's in the group", note: "Every member can see and search a group's members, including the General chat. New members get a friendly welcome with their name tagged." },
   { icon: "contrast", title: "Easier to read in dark mode", note: "Clearer text, buttons and badges across the whole app at night." },
-  { icon: "sync", title: "Update automatically", note: "Me → Update automatically opens Google Play for each new version when you're on Wi-Fi." },
+  { icon: "sync", title: "Update automatically", note: "Me → Update automatically opens Google Play for each new version when you're on Wi-Fi.", android: true },
   { icon: "refresh", title: "Refresh at the top", note: "In a chat, the refresh button now sits at the top, away from where you type. Swiping between sections is off unless you turn it on in Me → Navigation and gestures." },
   { icon: "cloud-offline", title: "Calmer when the signal drops", note: "A small pill at the bottom says you're offline or reconnecting, instead of a banner over the screen. Chats stay steady and show “Waiting for network…” at the top." },
   { icon: "chatbubbles", title: "Unread count on Square", note: "The Square button shows how many messages you haven't read yet. Muted chats don't count." },
@@ -113,7 +117,7 @@ export function WhatsNew() {
       <View style={styles.list}>
         {/* Scrolls on small phones or large text, so "Got it" always stays on screen. */}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.items} showsVerticalScrollIndicator={false}>
-          {WHATS_NEW.map((item) => (
+          {WHATS_NEW.filter((item) => !item.android || Platform.OS === "android").map((item) => (
             <View key={item.title} style={styles.item}>
               <View style={styles.icon}><Ionicons name={item.icon} size={18} color={colors.royalSteel} /></View>
               <View style={styles.flex}>

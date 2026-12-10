@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -83,6 +83,7 @@ const SHORTCUTS = [
   { key: "radio", label: "Radio", note: "Listen live", icon: "radio", colors: tileGradients.orange, href: "/(tabs)/radio" },
   { key: "square", label: "Square", note: "Chats & groups", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },
   { key: "discover", label: "Discover", note: "Local places", icon: "compass", colors: tileGradients.purple, href: "/(tabs)/discover" },
+  { key: "stores", label: "Stores", note: "Shop local", icon: "bag-handle", colors: tileGradients.teal, href: "/stores" },
 ] as const;
 
 export default function HomeScreen() {
@@ -177,7 +178,7 @@ export default function HomeScreen() {
           {SHORTCUTS.map((item) => (
             <Pressable
               key={item.key}
-              onPress={() => { haptic.tap(); if (item.key === "map" || item.key === "live") router.push(item.href); else router.navigate(item.href); }}
+              onPress={() => { haptic.tap(); if (item.key === "map" || item.key === "live" || item.key === "stores") router.push(item.href as Href); else router.navigate(item.href); }}
               accessibilityRole="button"
               accessibilityLabel={`${item.label}: ${item.note}`}
               style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}

@@ -308,6 +308,12 @@
     },
     {
       "path": "/friend/:code"
+    },
+    {
+      "path": "/stores"
+    },
+    {
+      "path": "/stores/:slug"
     }
   ]
 }

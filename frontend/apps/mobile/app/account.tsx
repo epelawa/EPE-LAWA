@@ -210,11 +210,21 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
     showToast("Saved sign-in removed from this phone.", { icon: "checkmark-circle-outline" });
   };
 
-  const shareApp = () => openShare({ title: "EPE LAWA", url: PLAY_STORE, text: "News, radio and community for Epe, Lagos. Get the app:" });
+  // iPhone: never mention or link another platform's store (App Review 2.3.10). The
+  // website's get-the-app page sends each visitor to the right store.
+  const shareUrl = Platform.OS === "ios" ? (useAppUpdate.getState().settings?.iosUrl || siteLink("/get-the-app")) : PLAY_STORE;
+  const shareApp = () => openShare({ title: "EPE LAWA", url: shareUrl, text: "News, radio and community for Epe, Lagos. Get the app:" });
 
   const rateApp = () => {
+    if (Platform.OS === "ios") {
+      const iosUrl = useAppUpdate.getState().settings?.iosUrl ?? "";
+      const review = /^https:\/\/apps\.apple\.com\//.test(iosUrl) ? `${iosUrl.split("?")[0]}?action=write-review` : null;
+      if (review) void Linking.openURL(review).catch(() => void openInApp(review));
+      else showToast("Rating opens once EPE LAWA is on the App Store.", { icon: "star-outline" });
+      return;
+    }
     const market = `market://details?id=${PACKAGE}`;
-    void Linking.openURL(Platform.OS === "android" ? market : PLAY_STORE).catch(() => void openInApp(PLAY_STORE));
+    void Linking.openURL(market).catch(() => void openInApp(PLAY_STORE));
   };
 
   const installedVersion = currentAppVersion() ?? APP_VERSION;
@@ -370,6 +380,8 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
             <Row icon="key-outline" label="Chat devices" note="Approve new phones for encrypted chats" onPress={() => router.push("/chat-devices" as Href)} />
             <Row icon="notifications-outline" label="Notifications" note="Replies, followers, messages and review decisions — and what you get" right={unread > 0 ? <CountBadge count={unread} /> : undefined} onPress={() => router.push("/notifications" as Href)} />
             <Row icon="storefront-outline" label="Your businesses" note="Listings you added, their review status and any changes asked for" onPress={() => router.push("/my-businesses" as Href)} />
+            <Row icon="bag-handle-outline" label="Your store" note="Sell products with prices; pay the monthly store fee" onPress={() => router.push("/my-store" as Href)} />
+            <Row icon="cart-outline" label="Stores" note="Shop from businesses across Epe Division" onPress={() => router.push("/stores" as Href)} />
           </Group>
         ) : null}
 
@@ -570,8 +582,9 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           <Row icon="videocam-outline" label="EPE LAWA Live" note="Live broadcasts and breaking headlines" onPress={() => router.push("/live")} />
           <Row icon="share-social-outline" label="Share the app" note="Invite friends and family" onPress={shareApp} />
           <Row icon="cloud-download-outline" label="Check for updates" note={updateReady ? `A new version is ready · you have ${installedVersion}` : `You have version ${installedVersion}`} right={updateReady ? <CountBadge count={1} /> : undefined} onPress={() => void checkUpdates()} />
-          <AutoUpdateRow onOpenStore={() => void openStore(useAppUpdate.getState().settings?.iosUrl ?? "")} />
-          <Row icon="star-outline" label="Rate on Google Play" note="It helps more people find EPE LAWA" onPress={rateApp} />
+          {/* iPhones update from the App Store by themselves; "Update automatically" is Android's Google Play helper. */}
+          {Platform.OS === "android" ? <AutoUpdateRow onOpenStore={() => void openStore(useAppUpdate.getState().settings?.iosUrl ?? "")} /> : null}
+          <Row icon="star-outline" label={Platform.OS === "ios" ? "Rate on the App Store" : "Rate on Google Play"} note="It helps more people find EPE LAWA" onPress={rateApp} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />
@@ -591,7 +604,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
 
         {/* Long press: this build's signing fingerprint, for setting up Google sign-in. */}
         {hub || show("about") ? (
-        <Pressable onLongPress={() => void showSignature()} accessibilityHint="Long press to show this app's signing fingerprint">
+        <Pressable onLongPress={Platform.OS === "android" ? () => void showSignature() : undefined} accessibilityHint="Long press to show this app's signing fingerprint">
           <AppText variant="caption" style={styles.version}>
             EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
           </AppText>

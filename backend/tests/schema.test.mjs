@@ -1952,6 +1952,109 @@ test('20270129091000: cloud history copies for new phones, clear chat, bulk dele
   assert.equal((await rows('select count(*)::int n from public.member_follows where (follower_id = $1 and followee_id = $2) or (follower_id = $2 and followee_id = $1)', [a, stranger]))[0].n, 0);
 });
 
+test('20270130090000: deleting a one-to-one chat hides it until a newer message', async () => {
+  const a = 'f1360136-0001-4f13-8f13-f13601360136';
+  await db.query('insert into auth.users (id, email_confirmed_at) values ($1, now())', [a]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'del_a', 'Delete A') on conflict (user_id) do update set handle = excluded.handle, display_name = excluded.display_name, deleted_at = null", [a]);
+  const saved = await as(a, async () => (await rows('select public.chat_saved_id() as id'))[0].id);
+  const send = async () => (await as(a, async () => (await rows(`select public.chat_send('${saved}', 'e2ee', null, null, null, null, false, null, '[]'::jsonb, 3) as j`))[0].j)).id;
+  const inbox = async () => as(a, async () => (await rows('select public.chat_inbox() as j'))[0].j);
+  await send();
+  assert.ok((await inbox()).some((row) => row.id === saved));
+
+  await as(a, () => db.query(`select public.chat_leave('${saved}')`));
+  const member = (await rows('select archived, hidden_at from public.chat_members where conversation_id = $1 and user_id = $2', [saved, a]))[0];
+  assert.equal(member.archived, false, 'not moved to Archive');
+  assert.ok(member.hidden_at, 'hidden from the list');
+  assert.ok(!(await inbox()).some((row) => row.id === saved), 'gone from the chat list');
+  assert.equal((await rows('select count(*)::int n from public.chat_hidden_messages where user_id = $1', [a]))[0].n >= 1, true, 'history cleared');
+
+  await db.query("update public.chat_members set hidden_at = now() - interval '1 minute' where conversation_id = $1 and user_id = $2", [saved, a]);
+  await send();
+  assert.ok((await inbox()).some((row) => row.id === saved), 'back once a newer message arrives');
+});
+
+test('20270130091000: storefronts — open, products, monthly fee, admin confirm, directory, pause and reminders', async () => {
+  const biz = await ownedBusiness(U.m1, 'Lagoon Fresh Fish', 'published');
+  const draft = await ownedBusiness(U.m1, 'Draft Fish Stall', 'submitted');
+  const slug = (await rows('select slug::text s from public.businesses where id = $1', [biz]))[0].s;
+
+  // Only the owner of a live listing can open a store.
+  assert.match(await asFails(U.m2, `select public.store_open('${biz}')`) ?? '', /not_owner/);
+  assert.match(await asFails(U.m1, `select public.store_open('${draft}')`) ?? '', /business_not_live/);
+  await as(U.m1, () => db.query(`select public.store_open('${biz}')`));
+  await as(U.m1, () => db.query(`select public.store_update('${biz}', 'Fresh catch every morning', array['Fish', 'Fish', 'Seafood'])`));
+
+  const product = await as(U.m1, async () => (await rows(`select public.store_product_save('${biz}', null, '{"name":"Croaker (1 kg)","price_kobo":450000,"stock":12,"category":"Fish"}'::jsonb) as j`))[0].j);
+  assert.equal(product.price_kobo, 450000);
+  assert.equal(product.available, true);
+  assert.match(await asFails(U.m1, `select public.store_product_save('${biz}', null, '{"name":"","price_kobo":1}'::jsonb)`) ?? '', /invalid_name/);
+  assert.match(await asFails(U.m1, `select public.store_product_save('${biz}', null, '{"name":"Bad","price_kobo":-5}'::jsonb)`) ?? '', /invalid_price/);
+  assert.match(await asFails(U.m1, `select public.store_product_save('${biz}', null, '{"name":"Bad","price_kobo":5,"photo_key":"https://evil.example/x.jpg"}'::jsonb)`) ?? '', /invalid_photo/);
+
+  // Not live until paid: hidden from the directory, visible to its owner.
+  assert.equal((await as(U.m2, async () => (await rows("select public.stores_list(null, 'recent', 50) as j"))[0].j)).length, 0);
+  assert.equal(await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j), null);
+  assert.equal((await as(U.m1, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j)).mine, true);
+
+  // Monthly fee: manual payment is the only method on by default; an admin confirms it.
+  const defaults = (await rows('select public.store_config() j'))[0].j;
+  assert.deepEqual([defaults.manual, defaults.whatsapp, defaults.email], [true, false, false]);
+  assert.match(await asFails(U.m1, `select public.store_order_create('${biz}', 1, 'whatsapp')`) ?? '', /method_off/);
+  assert.match(await asFails(U.m1, `select public.store_order_create('${biz}', 1, 'flutterwave')`) ?? '', /method_off/);
+  const order = await as(U.m1, async () => (await rows(`select public.store_order_create('${biz}', 2, 'manual') as j`))[0].j);
+  assert.match(order.reference, /^ST-[A-Z0-9]{6}$/);
+  assert.equal(order.amount_kobo, 1000000, 'two months at the default fee');
+  await as(U.m1, () => db.query(`select public.store_order_paid_note('${order.id}', 'GTB 12345')`));
+  assert.match(await asFails(U.m1, 'select public.staff_store_overview()') ?? '', /forbidden/);
+  const overview = await as(U.admin, async () => (await rows('select public.staff_store_overview() as j'))[0].j);
+  assert.ok(overview.pending.some((o) => o.id === order.id && o.payer_reference === 'GTB 12345'));
+  const settled = await as(U.admin, async () => (await rows(`select public.staff_store_order_decide('${order.id}', true) as j`))[0].j);
+  assert.equal(settled.status, 'live');
+  assert.equal((await rows("select count(*)::int n from public.notifications where user_id = $1 and title = 'Your store is live'", [U.m1]))[0].n, 1);
+
+  const list = await as(U.m2, async () => (await rows("select public.stores_list('croaker', 'recent', 50) as j"))[0].j);
+  assert.equal(list.length, 1, 'found by a product name');
+  assert.equal(list[0].from_kobo, 450000);
+  const page = await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j);
+  assert.equal(page.live, true);
+  assert.equal(page.products.length, 1);
+
+  // Staff can hide a product; the owner can delete one.
+  await as(U.admin, () => db.query(`select public.staff_store_product_hide('${product.id}', true)`));
+  assert.equal((await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j)).products.length, 0);
+  await as(U.admin, () => db.query(`select public.staff_store_product_hide('${product.id}', false)`));
+  await as(U.m1, () => db.query(`select public.store_product_delete('${product.id}')`));
+  assert.equal((await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j)).products.length, 0);
+
+  // WhatsApp and email checkout: admins switch them on; there is no online card payment.
+  assert.match(await asFails(U.admin, "select public.staff_store_config_set(300000, false, false, false, '', '')") ?? '', /no_payment_method/);
+  assert.match(await asFails(U.admin, "select public.staff_store_config_set(300000, true, false, true, 'not-an-email', '')") ?? '', /invalid_email/);
+  await as(U.admin, () => db.query("select public.staff_store_config_set(300000, true, false, true, 'Stores@EpeLawa.com', 'Pay within 24 hours')"));
+  const byEmail = await as(U.m1, async () => (await rows(`select public.store_order_create('${biz}', 1, 'email') as j`))[0].j);
+  assert.equal(byEmail.amount_kobo, 300000, 'the new fee applies to new orders');
+  assert.equal(byEmail.admin_email, 'stores@epelawa.com');
+  assert.equal((await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j)).business_id, biz);
+  await as(U.admin, () => db.query(`select public.staff_store_order_decide('${byEmail.id}', true)`));
+  assert.equal((await rows('select status from public.store_orders where id = $1', [byEmail.id]))[0].status, 'paid');
+  assert.equal((await rows("select count(*)::int n from pg_proc where proname in ('store_order_mark_paid', 'store_order_for_payment')"))[0].n, 0, 'no card-payment hooks');
+
+  // Daily job: a reminder 3 days before, then paused when the month runs out.
+  await db.query("update public.stores set paid_until = now() + interval '2 days', reminded_for = null where business_id = $1", [biz]);
+  assert.equal((await rows('select public.store_maintenance() j'))[0].j.reminded, 1);
+  assert.equal((await rows('select public.store_maintenance() j'))[0].j.reminded, 0, 'reminded once');
+  await db.query("update public.stores set paid_until = now() - interval '1 minute' where business_id = $1", [biz]);
+  assert.equal((await rows('select public.store_maintenance() j'))[0].j.paused, 1);
+  assert.equal((await rows('select status from public.stores where business_id = $1', [biz]))[0].status, 'paused');
+  assert.equal((await as(U.m2, async () => (await rows("select public.stores_list(null, 'recent', 50) as j"))[0].j)).length, 0);
+
+  // Suspended stores can't pay their way back without staff.
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'suspend', 'Fake products')`));
+  assert.match(await asFails(U.m1, `select public.store_order_create('${biz}', 1, 'bank')`) ?? '', /store_suspended/);
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'resume', null)`));
+  assert.match((await rows("select pg_get_functiondef('public.admin_danger_wipe_content(text)'::regprocedure) d"))[0].d, /public\.store_orders/);
+});
+
 test('20270129090000: news clean-up deletes last month\'s news and queues only unused pictures', async () => {
   const fns = (await rows("select string_agg(proname, ',' order by proname) s from pg_proc where proname in ('news_retention_run', 'news_retention_dispatch', 'staff_news_retention_status', 'media_delete_queue_take')"))[0].s;
   assert.equal(fns, 'media_delete_queue_take,news_retention_dispatch,news_retention_run,staff_news_retention_status');

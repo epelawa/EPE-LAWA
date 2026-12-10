@@ -395,6 +395,8 @@ function MoreSheet({ visible, sections, activeKey, badges, onClose, onOpen }: { 
       </View>
       <View style={styles.shortcuts}>
         <Shortcut icon="apps-outline" label="Customize the bottom bar" onPress={() => shortcut("/settings-navigation")} />
+        <Shortcut icon="bag-handle-outline" label="Stores" onPress={() => shortcut("/stores")} />
+        <Shortcut icon="storefront-outline" label="Your store" onPress={() => shortcut("/my-store")} />
         <Shortcut icon="notifications-outline" label="Notifications" onPress={() => shortcut("/notifications")} />
         <Shortcut icon="settings-outline" label="Account and settings" onPress={() => shortcut("/account")} />
       </View>
