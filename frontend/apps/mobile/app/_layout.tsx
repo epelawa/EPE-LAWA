@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from "react-native";
+import { contentFrame } from "../src/lib/content-frame";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, usePathname, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -202,6 +203,9 @@ function AppShell({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   // The app content is the blur source for the frosted radio player (Android 12+; iOS blurs natively).
   const glassTarget = useRef<ComponentRef<typeof View>>(null);
+  // Tablets / wide landscape: pushed screens sit in a centred reading column (phones: full width).
+  const { width: windowWidth } = useWindowDimensions();
+  const { gutter } = contentFrame(windowWidth);
   return (
     <GestureHandlerRootView style={styles.flex}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
@@ -213,7 +217,7 @@ export default function RootLayout() {
                 <Stack
                   screenOptions={{
                     headerShown: false,
-                    contentStyle: { backgroundColor: colors.cloud },
+                    contentStyle: { backgroundColor: colors.cloud, paddingHorizontal: gutter },
                     // iOS-style push with a parallax slide and full-screen back swipe on both platforms.
                     animation: "ios_from_right",
                     gestureEnabled: true,
@@ -221,7 +225,8 @@ export default function RootLayout() {
                     animationDuration: 320,
                   }}
                 >
-                  <Stack.Screen name="(tabs)" />
+                  {/* The sections place their own column beside the side rail. */}
+                  <Stack.Screen name="(tabs)" options={{ contentStyle: { backgroundColor: colors.cloud } }} />
                   <Stack.Screen name="index" />
                   <Stack.Screen name="article/[slug]" />
                   <Stack.Screen name="business/submit" options={{ animation: "slide_from_bottom" }} />

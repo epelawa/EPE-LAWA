@@ -66,6 +66,12 @@ function abortError(): Error {
 export function logChatError(step: string, error: unknown, context: { chat: string; e2ee?: boolean; attempt?: number; cached?: boolean }): void {
   if (isAbort(error)) return;
   const app = toAppError(error, step);
+  // Being offline is the phone's state, not an app fault: the screen already shows the
+  // saved copy and the offline badge, so it is not sent to App problems.
+  if (app.kind === "offline") {
+    if (__DEV__) console.info(`[chat] ${step} offline (chat ${context.chat.slice(0, 8)})`);
+    return;
+  }
   const detail = [
     `step=${step}`,
     `kind=${app.kind}`,

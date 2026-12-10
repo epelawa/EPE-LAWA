@@ -42,7 +42,7 @@ Android package identifier: `com.epelawa.mobile`. Version numbers live in `app.j
 
 1. Create a free Expo account at <https://expo.dev>.
 2. `cd frontend/apps/mobile && npx eas-cli login`
-3. `npx eas-cli init` — select the `epe-lawa-mobile` project id (creates it on the Expo account).
+3. Already linked: Expo project `epelawamobile` (`fb4d4a49-d87f-433a-96bf-bd7c4620c66b`, owner `epelawacom`). Run `npx eas-cli init --id fb4d4a49-d87f-433a-96bf-bd7c4620c66b` only to re-link a fresh checkout.
 4. Create an access token (Expo dashboard → Access Tokens) and add it as the `EXPO_TOKEN` repository secret.
 5. Trigger **Android preview build** from the Actions tab, or run `npx eas-cli build --profile preview --platform android`.
 

@@ -26,8 +26,9 @@ import { errorMessage } from "../../../src/lib/errors";
 import { ChatAvatar } from "../../../src/features/chat/components/chat-avatar";
 import { InboxItem } from "../../../src/features/chat/components/inbox-item";
 import { useInbox } from "../../../src/features/chat/hooks";
+import { dropConversation } from "../../../src/features/chat/engine";
 import {
-  discover, join, leave, markRead, MUTE_OPTIONS, presenceMany, privacyGet, savedId, setMine, type DiscoverRow, type InboxRow,
+  clearChat, deleteChat, discover, join, leave, markRead, markUnread, MUTE_OPTIONS, presenceMany, privacyGet, savedId, setMine, type DiscoverRow, type InboxRow,
 } from "../../../src/features/chat/api";
 import { readAllDrafts } from "../../../src/features/chat/drafts";
 import { clock } from "../../../src/features/chat/format";
@@ -153,10 +154,12 @@ export default function SquareScreen() {
     const actions = [
       { id: "pin", label: row.pinned_at ? "Unpin" : "Pin to top" },
       { id: "mute", label: muted ? "Unmute" : "Mute notifications" },
-      ...(row.unread ? [{ id: "read", label: "Mark as read" }] : []),
+      ...(row.unread ? [{ id: "read", label: "Mark as read" }] : row.kind !== "saved" && row.last ? [{ id: "unread", label: "Mark as unread" }] : []),
       ...(row.kind !== "general" ? [{ id: "archive", label: row.archived ? "Unarchive" : "Archive" }] : []),
       ...(row.kind !== "general" && row.kind !== "saved" ? [{ id: "lock", label: row.locked ? "Remove from locked chats" : "Move to locked chats" }] : []),
       { id: "info", label: row.kind === "dm" ? "View contact" : "View info" },
+      ...(row.last ? [{ id: "clear", label: "Clear chat", style: "destructive" as const }] : []),
+      ...(row.kind === "dm" || row.kind === "saved" ? [{ id: "delete", label: "Delete chat", style: "destructive" as const }] : []),
       ...(row.kind === "group" || row.kind === "channel" ? [{ id: "leave", label: "Leave", style: "destructive" as const }] : []),
       { id: "cancel", label: "Cancel", style: "cancel" as const },
     ];
@@ -169,6 +172,19 @@ export default function SquareScreen() {
       }
       if (choice === "pin") await setMine(row.id, { pinned: !row.pinned_at });
       if (choice === "read") await markRead(row.id);
+      if (choice === "unread") await markUnread(row.id);
+      if (choice === "clear") {
+        if (!(await confirmDialog({ title: `Clear ${row.title}?`, message: "Every message so far is removed from this chat on all your phones. Others still have theirs.", confirmLabel: "Clear chat", destructive: true }))) return;
+        await clearChat(row.id);
+        dropConversation(row.id);
+        showToast("Chat cleared");
+      }
+      if (choice === "delete") {
+        if (!(await confirmDialog({ title: `Delete ${row.title}?`, message: "Its messages are removed on all your phones and it leaves your chat list. It comes back if a new message arrives.", confirmLabel: "Delete chat", destructive: true }))) return;
+        await deleteChat(row.id);
+        dropConversation(row.id);
+        showToast("Chat deleted");
+      }
       if (choice === "archive") await setMine(row.id, { archived: !row.archived });
       if (choice === "lock") await setMine(row.id, { locked: !row.locked });
       if (choice === "mute") {

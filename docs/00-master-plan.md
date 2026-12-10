@@ -56,7 +56,7 @@ Calls in the Square (phase 2); iOS release (phase F, last); event ticketing, sch
 
 ### App builds and versions
 
-- Builds run on **Expo's servers**, started by hand from GitHub Actions (never automatic): `android-production.yml` (signed AAB for Google Play + APK to install), `android-preview.yml` (preview APK), `android-release.yml` (on a `mobile-vX.Y.Z` tag or by hand). Expo project id `1dd9579b-9ef6-41ea-a6e1-e6caf54769e6`. Signing keys stay in EAS credentials.
+- Builds run on **Expo's servers**, started by hand from GitHub Actions (never automatic): `android-production.yml` (signed AAB for Google Play + APK to install), `android-preview.yml` (preview APK), `android-release.yml` (on a `mobile-vX.Y.Z` tag or by hand). Expo project id `fb4d4a49-d87f-433a-96bf-bd7c4620c66b`. Signing keys stay in EAS credentials.
 - **Versions are automatic (semantic versioning, MAJOR.MINOR.PATCH)** — `frontend/apps/mobile/scripts/release-version.mjs`, commit `3d65270`: each production build takes the newest `mobile-vX.Y.Z` tag and raises the chosen part (patch by default; minor for new features; major for big changes), writes it into that run's `app.json`, and tags the commit when the build is accepted. `app.json` stays at the base version (1.0.0) and is not edited by hand. The build number (versionCode) is raised by EAS on every build (`appVersionSource: remote`, `autoIncrement`). The next production build will be **1.0.1** (the newest tag is `mobile-v1.0.0`).
 - No over-the-air updates (`expo-updates` is not installed): every app change needs a new build.
 

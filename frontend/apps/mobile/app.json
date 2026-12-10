@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "EPE LAWA",
-    "slug": "epe-lawa-mobile",
+    "slug": "epelawamobile",
     "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -9,7 +9,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.epelawa.mobile",
-      "versionCode": 10,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FAF9F5"
@@ -279,7 +279,7 @@
         }
       },
       "eas": {
-        "projectId": "1dd9579b-9ef6-41ea-a6e1-e6caf54769e6"
+        "projectId": "fb4d4a49-d87f-433a-96bf-bd7c4620c66b"
       },
       "publicConfig": {
         "supabaseUrl": "https://igqmybuiovaxqmrteebd.supabase.co",

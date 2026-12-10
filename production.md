@@ -1,7 +1,14 @@
 # EPE LAWA — Production launch checklist (Android / Google Play + website)
 
 Last audited: 26 Nov 2026 · app `com.epelawa.mobile` · version **1.0.0** · Expo SDK 58 / React Native 0.88
-EAS project `1dd9579b-9ef6-41ea-a6e1-e6caf54769e6` (owner `epelawacom`) · website `https://epelawa.com`
+EAS project `fb4d4a49-d87f-433a-96bf-bd7c4620c66b` (owner `epelawacom`) · website `https://epelawa.com`
+
+> **Moved to a new Expo project (Nov 2026).** Slug `epelawamobile`, same owner. Before the first build on it:
+> 1. Copy the Android upload keystore into it: `eas credentials -p android` on the **old** project → *Download*; then on the new one → *Upload* (Play rejects any other key).
+> 2. Upload the FCM V1 service-account key to the new project (Credentials → Android → Push notifications) or Android alerts stop.
+> 3. The `EXPO_TOKEN` GitHub secret must belong to `epelawacom` (or a robot user with access to the new project).
+> 4. Build numbers start from `app.json` `versionCode` 12, so the first build is 13 (Play already has 12). Check with `eas build:version:get -p android`.
+> Phones on older builds keep working; the server splits pushes between the two projects.
 
 Tick each box as you go. **[YOU]** = only you can do it (needs your accounts, money, ID or devices).
 **[DONE]** = already done in the repo; just confirm it.

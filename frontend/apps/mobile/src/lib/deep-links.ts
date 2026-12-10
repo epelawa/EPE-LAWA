@@ -29,6 +29,8 @@ export const DEEP_LINK_ROUTES = {
   itan: "/(tabs)/itan",
   "itan-story": "/itan-story",
   "support-tickets": "/support-tickets",
+  stores: "/stores",
+  "my-store": "/my-store",
 } as const;
 
 export type DeepLinkRoute = keyof typeof DEEP_LINK_ROUTES;
@@ -44,6 +46,7 @@ const WEB_ALIASES: { prefix: string[]; route: DeepLinkRoute }[] = [
   { prefix: ["news"], route: "article" },
   { prefix: ["business-directory"], route: "business" },
   { prefix: ["who-is-who"], route: "person" },
+  { prefix: ["stores"], route: "stores" },
 ];
 
 const TAB_ALIASES: Record<string, DeepLinkRoute> = { "": "home", "itan-ilu-mi": "itan", forum: "square", map: "map-ai", events: "events", "business-directory": "discover", "who-is-who": "discover" };
@@ -111,6 +114,7 @@ function adminRoute(rest: string[], query: string): string | null {
   if (rest.length === 2 && rest[0] === "support") return UUID.test(rest[1]) ? `/admin/support/${rest[1].toLowerCase()}` : null;
   if (rest.length === 1 && rest[0] === "alerts") return "/admin/alert-rules";
   if (rest.length === 1 && rest[0] === "chat-moderation") return "/admin/moderation";
+  if (rest.length === 1 && rest[0] === "stores") return "/admin/stores";
   if (rest.length === 1 && ["backups", "listings", "itan", "alert-rules", "businesses", "reports"].includes(rest[0])) return `/admin/${rest[0]}`;
   if (rest.length === 1 && rest[0] === "support") return "/admin/support";
   return null;
@@ -156,7 +160,7 @@ export function resolveDeepLink(rawPath: string | null | undefined): string | nu
   if (!first || !(first in DEEP_LINK_ROUTES)) return null;
   if (rest.length > 1) return null;
   // Tab roots never take segments; detail routes take exactly one.
-  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows" || first === "events" || first === "notifications" || first === "my-businesses") {
+  if (TAB_ROUTES.includes(first as DeepLinkRoute) || first === "map-ai" || first === "live" || first === "weather" || first === "past-shows" || first === "events" || first === "notifications" || first === "my-businesses" || first === "stores" || first === "my-store") {
     return rest.length ? null : DEEP_LINK_ROUTES[first as DeepLinkRoute];
   }
   if (!rest.length) return null;

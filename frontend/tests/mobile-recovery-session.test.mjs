@@ -105,7 +105,7 @@ test("Google sign-in on Android is the native sheet only, never a browser (turn 
   assert.doesNotMatch(google.match(/GOOGLE_FAILURE_COPY[\s\S]*?\};/)[0], /DEVELOPER_ERROR|SHA|OAuth|client/i, "no technical words for members");
   // The installed build's signing fingerprint is readable on the phone (Account → long press the version).
   assert.match(mobile("modules/epe-traffic/android/src/main/java/expo/modules/epetraffic/EpeTrafficModule.kt"), /MessageDigest\.getInstance\("SHA-1"\)/);
-  assert.match(mobile("app/account.tsx"), /onLongPress=\{\(\) => void showSignature\(\)\}/);
+  assert.match(mobile("app/account.tsx"), /onLongPress=\{Platform\.OS === "android" \? \(\) => void showSignature\(\) : undefined\}/);
   assert.match(google, /redirectTo: GOOGLE_REDIRECT, skipBrowserRedirect: true/);
   assert.match(google, /GOOGLE_REDIRECT = "epelawa:\/\/auth\/callback"/);
   assert.match(mobile("app/auth/callback.tsx"), /completeGoogleRedirect/);

@@ -2,7 +2,8 @@
  * Itan Ilu Mi cards: cover, title, town, credit and date. The large card leads
  * the feed and the Home strip; the row card fills the list.
  */
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useContentWidth } from "../../lib/content-frame";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -84,7 +85,7 @@ function Badge({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: s
 
 /** Card width for horizontal rails: wider on tablets and in landscape. */
 export function useRailCardWidth(): number {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   if (width >= 1000) return 340;
   if (width >= 700) return 300;
   return Math.min(300, Math.round(width * 0.78));

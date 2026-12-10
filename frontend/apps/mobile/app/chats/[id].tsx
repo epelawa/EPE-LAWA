@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, Easing, FlatList, Platform, Pressable, Share, StyleSheet, TextInput, View,
+  ActivityIndicator, Animated, BackHandler, Easing, FlatList, Platform, Pressable, Share, StyleSheet, TextInput, View,
   type FocusEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -28,10 +28,10 @@ import { useReduceMotion } from "../../src/lib/motion";
 import { animateScroll } from "../../src/lib/smooth-scroll";
 import { isAbort, withDeadline } from "../../src/lib/with-timeout";
 import {
-  chatErrorText, clientUuid, deleteMessage, fetchInbox, openDm, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
+  chatErrorText, clearChat, clientUuid, deleteChat, deleteMessage, deleteMessages, fetchInbox, friendsList, markUnread, removeFriend, openDm, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
-import { editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
+import { dropConversation, editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
 import { answerRequests, askForMissing } from "../../src/features/chat/resend";
 import { cancelQueued, claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
 import { saveReceivedSticker } from "../../src/features/chat/stickers";
@@ -161,7 +161,11 @@ function ChatScreen({ id }: { id: string }) {
   const [editing, setEditing] = useState<UiMessage | null>(null);
   const [viewer, setViewer] = useState<{ uri: string; video: boolean } | null>(null);
   const [typing, setTyping] = useState<Record<string, { name: string; at: number }>>({});
-  const [forwarding, setForwarding] = useState<UiMessage | null>(null);
+  const [forwarding, setForwarding] = useState<UiMessage[] | null>(null);
+  /** Select mode (long-press → Select): ids of the chosen messages. */
+  const [selected, setSelected] = useState<Record<string, true>>({});
+  const selectedCount = Object.keys(selected).length;
+  const selecting = selectedCount > 0;
   const [searching, setSearching] = useState(false);
   const [needle, setNeedle] = useState("");
   const [pinIndex, setPinIndex] = useState(0);
@@ -703,6 +707,7 @@ function ChatScreen({ id }: { id: string }) {
     const own = m.sender_id === userId;
     return [
       { id: "reply", label: "Reply", icon: "arrow-undo-outline" },
+      { id: "select", label: "Select", icon: "checkmark-circle-outline" },
       ...(m.content?.body ? [{ id: "copy", label: "Copy text", icon: "copy-outline" as const }, { id: "share", label: "Share", icon: "share-outline" as const }] : []),
       ...(!own && m.sender_id && chat?.kind !== "dm" && chat?.kind !== "saved" ? [{ id: "reply-private", label: "Reply privately", icon: "chatbubble-outline" as const }] : []),
       { id: "info", label: "Message info", icon: "information-circle-outline" },
@@ -750,7 +755,8 @@ function ChatScreen({ id }: { id: string }) {
       } else if (choice === "info") {
         void showDialog({ title: "Message info", message: messageInfo(m, chat, userId), icon: "information-circle-outline" });
       }
-      else if (choice === "forward") setForwarding(m);
+      else if (choice === "forward") setForwarding([m]);
+      else if (choice === "select") setSelected({ [m.id]: true });
       else if (choice === "star") { await star(m.id, !m.starred); void refreshOne(m.id); showToast(m.starred ? "Removed from starred" : "Starred"); }
       else if (choice === "pin") { const on = !chat?.pins?.some((p) => p.message_id === m.id); await pin(m.id, on); void info.refetch(); showToast(on ? "Pinned" : "Unpinned"); }
       else if (choice === "edit") setEditing(m);
@@ -772,6 +778,172 @@ function ChatScreen({ id }: { id: string }) {
       showToast(errorMessage(error));
     }
   };
+
+  // ---- Select mode: bulk delete, forward, copy and star -------------------------
+  const pickedMessages = (): UiMessage[] =>
+    // Oldest first, so copies and forwards read in the order they were sent.
+    messages.filter((m) => selected[m.id]).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const toggleSelect = (m: UiMessage) => {
+    if (m.localId || m.deleted || m.kind === "system") return;
+    haptic.select();
+    setSelected((current) => {
+      const next = { ...current };
+      if (next[m.id]) delete next[m.id]; else next[m.id] = true;
+      return next;
+    });
+  };
+  const clearSelection = () => setSelected({});
+  const selectAll = () => {
+    haptic.select();
+    const all: Record<string, true> = {};
+    for (const m of shown) if (!m.localId && !m.deleted && m.kind !== "system") all[m.id] = true;
+    setSelected(all);
+  };
+  const copySelected = async () => {
+    const picked = pickedMessages().filter((m) => m.content?.body);
+    if (!picked.length) { showToast("Nothing to copy: the selected messages have no text."); return; }
+    const many = picked.length > 1;
+    const text = picked.map((m) => {
+      if (!many) return m.content?.body ?? "";
+      const who = m.sender_id === userId ? "You" : m.sender?.display_name ?? "Member";
+      return `[${new Date(m.created_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" })}] ${who}: ${m.content?.body ?? ""}`;
+    }).join("\n");
+    await Clipboard.setStringAsync(text);
+    showToast(many ? `Copied ${picked.length} messages` : "Copied");
+    clearSelection();
+  };
+  const starSelected = async () => {
+    const picked = pickedMessages();
+    const on = picked.some((m) => !m.starred);
+    try {
+      for (const m of picked) if (Boolean(m.starred) !== on) await star(m.id, on);
+      setMessages((current) => current.map((m) => (selected[m.id] ? { ...m, starred: on } : m)));
+      showToast(on ? `Starred ${picked.length}` : `Removed ${picked.length} from starred`);
+      clearSelection();
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
+  const forwardSelected = () => {
+    const picked = pickedMessages().filter((m) => m.content);
+    if (!picked.length) return;
+    setForwarding(picked);
+    clearSelection();
+  };
+  const deleteSelected = async () => {
+    const picked = pickedMessages();
+    if (!picked.length) return;
+    const everyoneAllowed = picked.every((m) => m.sender_id === userId) || isAdmin;
+    const n = picked.length;
+    const choice = await showDialog({
+      title: n === 1 ? "Delete message?" : `Delete ${n} messages?`,
+      message: everyoneAllowed ? "\"Delete for everyone\" removes them for everyone in this chat, with no trace left." : "They are removed from this chat on your phones. Others can still see them.",
+      icon: "trash-outline",
+      actions: [
+        ...(everyoneAllowed ? [{ id: "all", label: "Delete for everyone", style: "destructive" as const }] : []),
+        { id: "me", label: "Delete for me", style: "destructive" },
+        { id: "cancel", label: "Cancel", style: "cancel" },
+      ],
+    });
+    if (choice !== "all" && choice !== "me") return;
+    try {
+      const ids = picked.map((m) => m.id);
+      for (let i = 0; i < ids.length; i += 200) await deleteMessages(ids.slice(i, i + 200), choice === "all");
+      const gone = new Set(ids);
+      setMessages((current) => current.filter((m) => !gone.has(m.id)));
+      await forget(id, ids);
+      void client.invalidateQueries({ queryKey: INBOX_KEY });
+      showToast(n === 1 ? "Deleted" : `Deleted ${n} messages`);
+      clearSelection();
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
+
+  // ---- The chat menu (⋮): select, jump to date, unread, clear, delete -------------
+  const friends = useQuery({ queryKey: ["chat", "friends"], queryFn: friendsList, enabled: chat?.kind === "dm", staleTime: 60_000 });
+  const peerIsFriend = Boolean(chat?.kind === "dm" && chat.peer && (friends.data ?? []).some((f) => f.user_id === chat.peer!.user_id));
+  const jumpToDate = async () => {
+    // Days with messages on this phone, newest first; older days appear as you scroll up.
+    const days: { key: string; label: string; first: string }[] = [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i]!;
+      if (m.deleted || m.kind === "system") continue;
+      const key = lagosDay(m.created_at);
+      if (!days.some((d) => d.key === key)) days.push({ key, label: dayLabel(m.created_at), first: m.id });
+    }
+    days.reverse();
+    if (!days.length) { showToast("No messages to jump to yet."); return; }
+    const pick = await showDialog({
+      title: "Jump to date",
+      message: hasOlder ? "Days loaded on this phone. Scroll up to load earlier days." : undefined,
+      icon: "calendar-outline",
+      actions: [...days.slice(0, 10).map((d) => ({ id: d.first, label: d.label })), { id: "cancel", label: "Cancel", style: "cancel" as const }],
+    });
+    if (pick && pick !== "cancel") jumpToMessage(pick);
+  };
+  const chatMenu = async () => {
+    if (!chat) return;
+    const dmLike = chat.kind === "dm" || chat.kind === "saved";
+    const pick = await showDialog({
+      title: title,
+      icon: "ellipsis-horizontal-circle-outline",
+      actions: [
+        { id: "select", label: "Select messages" },
+        { id: "date", label: "Jump to date" },
+        ...(chat.kind !== "saved" ? [{ id: "unread", label: "Mark as unread" }] : []),
+        { id: "info", label: chat.kind === "dm" ? "Contact info" : "Chat info" },
+        ...(peerIsFriend ? [{ id: "unfriend", label: "Remove from friends", style: "destructive" as const }] : []),
+        { id: "clear", label: "Clear chat", style: "destructive" },
+        ...(dmLike ? [{ id: "delete", label: "Delete chat", style: "destructive" as const }] : []),
+        { id: "cancel", label: "Cancel", style: "cancel" },
+      ],
+    });
+    try {
+      if (pick === "select") {
+        const newest = shown.find((m) => !m.localId && !m.deleted && m.kind !== "system");
+        if (newest) setSelected({ [newest.id]: true });
+        showToast("Tap messages to select them", { icon: "checkmark-circle-outline" });
+      } else if (pick === "date") await jumpToDate();
+      else if (pick === "unread") {
+        await markUnread(id);
+        void client.invalidateQueries({ queryKey: INBOX_KEY });
+        void client.invalidateQueries({ queryKey: UNREAD_KEY });
+        showToast("Marked as unread");
+        goBack();
+      } else if (pick === "info") router.push(`/chat-info/${id}` as Href);
+      else if (pick === "unfriend" && chat.peer) {
+        if (!(await confirmDialog({ title: `Remove ${title} from friends?`, message: "You stop following each other. This chat stays, and you can still message each other unless you block them.", confirmLabel: "Remove", destructive: true }))) return;
+        await removeFriend(chat.peer.user_id);
+        void friends.refetch();
+        showToast(`${title} removed from friends`);
+      } else if (pick === "clear") {
+        if (!(await confirmDialog({ title: "Clear this chat?", message: "Every message so far is removed from this chat on all your phones. Others in the chat still have theirs.", confirmLabel: "Clear chat", destructive: true }))) return;
+        await clearChat(id);
+        setMessages([]);
+        setHasOlder(false);
+        // Nothing of it stays on this phone either (saved copy and decrypted texts).
+        dropConversation(id);
+        void client.invalidateQueries({ queryKey: INBOX_KEY });
+        showToast("Chat cleared");
+      } else if (pick === "delete") {
+        if (!(await confirmDialog({ title: "Delete this chat?", message: "Its messages are removed on all your phones and it leaves your chat list. It comes back if a new message arrives.", confirmLabel: "Delete chat", destructive: true }))) return;
+        await deleteChat(id);
+        dropConversation(id);
+        void client.invalidateQueries({ queryKey: INBOX_KEY });
+        showToast("Chat deleted");
+        router.replace("/(tabs)/square" as Href);
+      }
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
+  // Android back closes select mode first.
+  useEffect(() => {
+    if (!selecting) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setSelected({}); return true; });
+    return () => sub.remove();
+  }, [selecting]);
 
   // Deleted for everyone: gone without a trace (and replies stop quoting it).
   const deletedIds = useMemo(() => new Set(messages.filter((m) => m.deleted).map((m) => m.id)), [messages]);
@@ -873,6 +1045,17 @@ function ChatScreen({ id }: { id: string }) {
 
   return (
     <View ref={screenRef} style={styles.screen}>
+      {selecting ? (
+        <View style={[styles.header, { paddingTop: insets.top + 4 + HEADER_NUDGE }]} accessibilityLabel={`${selectedCount} selected`}>
+          <Pressable onPress={clearSelection} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Cancel selection"><Ionicons name="close" size={24} color={colors.white} /></Pressable>
+          <AppText variant="subtitle" tone="inverse" numberOfLines={1} style={styles.flex} accessibilityLiveRegion="polite">{selectedCount} selected</AppText>
+          <Pressable onPress={selectAll} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Select all"><Ionicons name="checkmark-done-outline" size={22} color={colors.white} /></Pressable>
+          <Pressable onPress={() => void copySelected()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Copy selected"><Ionicons name="copy-outline" size={21} color={colors.white} /></Pressable>
+          <Pressable onPress={() => void starSelected()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Star selected"><Ionicons name="star-outline" size={21} color={colors.white} /></Pressable>
+          <Pressable onPress={forwardSelected} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Forward selected"><Ionicons name="arrow-redo-outline" size={22} color={colors.white} /></Pressable>
+          <Pressable onPress={() => void deleteSelected()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Delete selected"><Ionicons name="trash-outline" size={21} color={colors.white} /></Pressable>
+        </View>
+      ) : (
       <View style={[styles.header, { paddingTop: insets.top + 4 + HEADER_NUDGE }]}>
         <Pressable onPress={goBack} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={24} color={colors.white} /></Pressable>
         {searching ? (
@@ -900,7 +1083,13 @@ function ChatScreen({ id }: { id: string }) {
         <Pressable onPress={() => { setSearching(!searching); setNeedle(""); }} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={searching ? "Close search" : "Search in this chat"}>
           <Ionicons name={searching ? "close" : "search"} size={22} color={colors.white} />
         </Pressable>
+        {!searching && chat ? (
+          <Pressable onPress={() => void chatMenu()} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="More options: select, jump to date, mark unread, clear or delete chat">
+            <Ionicons name="ellipsis-vertical" size={20} color={colors.white} />
+          </Pressable>
+        ) : null}
       </View>
+      )}
 
       {pinShown ? (
         <Pressable
@@ -1006,7 +1195,7 @@ function ChatScreen({ id }: { id: string }) {
               // Groups and rooms: other people's photo beside their messages (on the last of a run,
               // like Telegram) and their name on the first one.
               const fromOthers = chat?.kind !== "dm" && chat?.kind !== "saved" && m.sender_id !== userId && m.kind !== "system";
-              return (
+              const bubble = (
                 <Bubble
                   message={m}
                   own={m.sender_id === userId}
@@ -1022,6 +1211,24 @@ function ChatScreen({ id }: { id: string }) {
                   onReact={(emoji) => void react(m.id, m.reactions.find((r) => r.mine)?.emoji === emoji ? null : emoji).then(() => refreshOne(m.id)).catch(() => undefined)}
                   onCancelUpload={cancelUpload}
                 />
+              );
+              if (!selecting) return bubble;
+              // Select mode: a tap anywhere on the row picks or unpicks it (links and media stay inert).
+              const on = Boolean(selected[m.id]);
+              const pickable = !m.localId && m.kind !== "system";
+              return (
+                <Pressable
+                  onPress={() => toggleSelect(m)}
+                  onLongPress={() => toggleSelect(m)}
+                  disabled={!pickable}
+                  style={[styles.selectRow, on && styles.selectRowOn]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on, disabled: !pickable }}
+                  accessibilityLabel={`${m.sender_id === userId ? "Your message" : m.sender?.display_name ?? "Message"}: ${previewOf(m.content).slice(0, 80)}`}
+                >
+                  {pickable ? <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={22} color={on ? colors.royalSteel : colors.silver} /> : <View style={styles.selectSpacer} />}
+                  <View style={styles.flex} pointerEvents="none">{bubble}</View>
+                </Pressable>
               );
             }}
           />
@@ -1076,7 +1283,7 @@ function ChatScreen({ id }: { id: string }) {
         onClose={() => setMenu(null)}
       />
       <MediaViewer item={viewer} onClose={() => setViewer(null)} />
-      <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} userId={userId} />
+      <ForwardSheet messages={forwarding} onClose={() => setForwarding(null)} userId={userId} />
     </View>
   );
 }
@@ -1246,20 +1453,25 @@ function TickIcon({ tick }: { tick: "pending" | "failed" | "sent" | "delivered" 
   return <Ionicons name={map[tick]} size={14} color={tick === "read" ? colors.iceBlue : tick === "failed" ? colors.white : "rgba(255,255,255,0.75)"} accessibilityLabel={label} />;
 }
 
-function ForwardSheet({ message, onClose, userId }: { message: UiMessage | null; onClose: () => void; userId: string | null }) {
-  const inbox = useQuery({ queryKey: [...INBOX_KEY, "forward"], queryFn: fetchInbox, enabled: Boolean(message) });
+/** Forward one message or several (select mode), oldest first, to one chat. */
+function ForwardSheet({ messages, onClose, userId }: { messages: UiMessage[] | null; onClose: () => void; userId: string | null }) {
+  const open = Boolean(messages?.length);
+  const inbox = useQuery({ queryKey: [...INBOX_KEY, "forward"], queryFn: fetchInbox, enabled: open });
   const [busy, setBusy] = useState<string | null>(null);
   const forward = async (target: InboxRow) => {
-    if (!message?.content || !userId) return;
+    const items = (messages ?? []).filter((m) => m.content);
+    if (!items.length || !userId) return;
     setBusy(target.id);
     try {
       const info = await fetchInfo(target.id);
       if (!info) throw new AppError("not_found", "chat_forward");
-      const { reply: _reply, ...content } = message.content;
-      void _reply;
-      const result = await sendContent(userId, info, content, { forwarded: true });
-      await remember(target.id, result.id, content);
-      showToast(`Forwarded to ${target.title}`);
+      for (const message of items) {
+        const { reply: _reply, ...content } = message.content!;
+        void _reply;
+        const result = await sendContent(userId, info, content, { forwarded: true });
+        await remember(target.id, result.id, content);
+      }
+      showToast(items.length > 1 ? `Forwarded ${items.length} messages to ${target.title}` : `Forwarded to ${target.title}`);
       onClose();
     } catch (error) {
       showToast(errorMessage(error));
@@ -1268,7 +1480,7 @@ function ForwardSheet({ message, onClose, userId }: { message: UiMessage | null;
     }
   };
   return (
-    <Sheet visible={Boolean(message)} onClose={onClose} title="Forward to">
+    <Sheet visible={open} onClose={onClose} title={messages && messages.length > 1 ? `Forward ${messages.length} messages to` : "Forward to"}>
       <View style={styles.forwardList}>
         {(inbox.data ?? []).filter((r) => !r.disabled).slice(0, 30).map((row) => (
           <Pressable key={row.id} disabled={Boolean(busy)} onPress={() => void forward(row)} style={({ pressed }) => [styles.forwardRow, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`Forward to ${row.title}`}>
@@ -1296,6 +1508,9 @@ const styles = StyleSheet.create({
   unreadText: { color: colors.royalSteel, fontWeight: "700" },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: colors.navy, paddingHorizontal: spacing.xs, paddingBottom: spacing.sm },
   headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  selectRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingLeft: spacing.sm },
+  selectRowOn: { backgroundColor: colors.mist },
+  selectSpacer: { width: 22 },
   headerMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
   search: { flex: 1, height: 40, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)", color: colors.white, paddingHorizontal: spacing.md, fontSize: 15 },
   pinBar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, minHeight: 44, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.hairline },
