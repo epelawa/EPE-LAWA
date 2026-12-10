@@ -6,6 +6,8 @@
  * into a short clarifying question. Safe for client and server.
  */
 
+import { keySpots, knowledgeFor, visitorSummary } from "../epe-knowledge";
+
 export const DATA_MARKER = "<<<DATA>>>";
 export const CLARIFY_FOLLOW_UPS = ["From where?", "Best route?", "Estimated travel time?"] as const;
 
@@ -62,6 +64,22 @@ export function clarifyingReply(record: ReplyRecord): { answer: string; followUp
     return { answer: "I can only help with places, directions and getting around in Epe Division.", followUps: [] };
   }
   const place = firstPlaceName(record);
+  // A place EPE LAWA knows gets a real answer, not a question back (T143: "Itamarun",
+  // "Epe local government"): what and where it is, then the next steps as quick replies.
+  const known = place ? knowledgeFor(place, 1)[0]?.place : undefined;
+  if (known) {
+    const spots = keySpots(known);
+    if (spots.length) {
+      return {
+        answer: `${visitorSummary(known)} Main places: ${spots.join(", ")}. Tell me which one, or where you are starting from, and I'll give you the way.`,
+        followUps: spots,
+      };
+    }
+    return {
+      answer: `${visitorSummary(known)} Turn on location or tell me where you are starting from, and I'll give you the way there step by step.`,
+      followUps: ["Directions from here", "What's near it?", "Best route?"],
+    };
+  }
   if (place) {
     return {
       answer: `Are you looking for directions within ${place}, or are you travelling to ${place} from another location?`,
