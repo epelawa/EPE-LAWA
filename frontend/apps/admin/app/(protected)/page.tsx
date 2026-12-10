@@ -5,7 +5,7 @@ import { createClient, createStaffClient } from "../../lib/supabase";
 import { combineCapabilityStates, resolveDashboardMetric, type DashboardMetricState } from "../../lib/dashboard-data";
 import styles from "../admin-dashboard.module.css";
 
-type Capability = "article.create" | "article.review" | "article.publish" | "moderation.review" | "business.review" | "radio.manage" | "people.manage" | "backup.read" | "advertising.manage" | "events.review" | "map.review" | "history.review" | "tourism.review" | "site.content" | "staff.manage" | "admin.access";
+type Capability = "article.create" | "article.review" | "article.publish" | "moderation.review" | "business.review" | "radio.manage" | "people.manage" | "backup.read" | "advertising.manage" | "events.review" | "map.review" | "map.places.manage" | "map.places.import" | "history.review" | "tourism.review" | "site.content" | "staff.manage" | "admin.access";
 type CountResult = { count: number | null; error: { code?: string } | null };
 
 function errorCode(error: unknown): string {
@@ -86,7 +86,7 @@ type Workflow = { label: string; detail: string; category: string; href: string;
 export default async function DashboardPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const denied = (await searchParams)?.denied === "role";
   const supabase = await createStaffClient();
-  const capabilityNames: Capability[] = ["article.create", "article.review", "article.publish", "moderation.review", "business.review", "radio.manage", "people.manage", "backup.read", "advertising.manage", "events.review", "map.review", "history.review", "tourism.review", "site.content", "staff.manage", "admin.access"];
+  const capabilityNames: Capability[] = ["article.create", "article.review", "article.publish", "moderation.review", "business.review", "radio.manage", "people.manage", "backup.read", "advertising.manage", "events.review", "map.review", "map.places.manage", "map.places.import", "history.review", "tourism.review", "site.content", "staff.manage", "admin.access"];
   const capabilityEntries = await Promise.all(capabilityNames.map(async (name) => [name, await hasCapability(supabase, name)] as const));
   const capabilities = Object.fromEntries(capabilityEntries) as Record<Capability, boolean | null>;
   // The Members page is for the owner and Super admins only (the same check it runs itself).
@@ -116,6 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     { label: "Ads", detail: "Businesses shown in the ad carousel.", category: "Business", href: "/ads", icon: "people", allowed: capabilities["advertising.manage"] === true },
     { label: "Events", detail: "Approve community events.", category: "Community", href: "/events", icon: "people", allowed: capabilities["events.review"] === true },
     { label: "Map suggestions", detail: "Check fixes people sent for the map.", category: "Community", href: "/map-corrections", icon: "people", allowed: capabilities["map.review"] === true },
+    { label: "Map places", detail: "Villages, facilities and locations the Map AI uses.", category: "Community", href: "/map-places", icon: "people", allowed: capabilities["map.places.manage"] === true || capabilities["map.places.import"] === true },
     { label: "History", detail: "Stories people shared about the town's past.", category: "Community", href: "/itan-ilu-mi/review", icon: "history", allowed: capabilities["history.review"] === true },
     { label: "Tourism", detail: "Places to visit sent in by readers.", category: "Community", href: "/tourism", icon: "people", allowed: capabilities["tourism.review"] === true },
     { label: "Broadcasters", detail: "Radio presenters and their shows.", category: "Radio", href: "/broadcasters", icon: "radio", allowed: capabilities["radio.manage"] === true },

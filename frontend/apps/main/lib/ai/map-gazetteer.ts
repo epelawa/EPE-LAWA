@@ -46,6 +46,11 @@ function remember(place: Settlement, latitude: number, longitude: number, note: 
 }
 
 const SEARCHABLE = new Set(["settlement", "landmark", "admin_area"]);
+/** Places a search just failed to find: not searched again for a day (per server instance). */
+const MISSES = new Map<string, number>();
+const MISS_MS = 24 * 60 * 60_000;
+const searchable = (place: Settlement) => place.latitude === null && SEARCHABLE.has(place.kind ?? "settlement")
+  && !/^Not found/.test(place.locationNote ?? "") && Date.now() - (MISSES.get(place.id) ?? 0) > MISS_MS;
 
 /**
  * Owner brief T145, "the AI should find it itself": a place the question names
@@ -56,7 +61,7 @@ const SEARCHABLE = new Set(["settlement", "landmark", "admin_area"]);
  * coordinate; a place with an existing point is never moved.
  */
 export async function locateMissing(db: SupabaseClient, matches: readonly SettlementMatch[], budgetMs: number, live: boolean, known: readonly OsmCandidate[] = []): Promise<SettlementMatch[]> {
-  const missing = matches.filter((m) => m.settlement.latitude === null && SEARCHABLE.has(m.settlement.kind ?? "settlement")).slice(0, 2);
+  const missing = matches.filter((m) => searchable(m.settlement)).slice(0, 2);
   if (!missing.length) return [...matches];
   const deadline = Date.now() + budgetMs;
   for (const match of missing) {
@@ -67,6 +72,8 @@ export async function locateMissing(db: SupabaseClient, matches: readonly Settle
       const left = deadline - Date.now();
       if (left < 400) break;
       hit = await searchMap(place, Math.min(left, 4000));
+      if (!hit) MISSES.set(place.id, Date.now());
+      if (MISSES.size > 2000) MISSES.clear();
     }
     if (!hit) continue;
     const note = `OpenStreetMap: ${hit.label}`.slice(0, 300);

@@ -68,6 +68,23 @@ const MESSAGES: Record<string, string> = {
   "photo-alt-required": "Describe the photo (at least 3 characters) so it can be published.",
   "photo-failed": "The photo could not be stored right now. Try again later, or save without a photo.",
   "photo-unreadable": "The photo could not be read back from storage. Choose it again and save.",
+  // Map places (gazetteer)
+  place_name_required: "Enter the place name.",
+  place_coordinates_pair: "Enter both latitude and longitude, or neither.",
+  location_outside_epe_division: "That point is outside Epe Division (latitude 6.4–6.76, longitude 3.6–4.37).",
+  place_not_found: "That place no longer exists. Pull down to refresh.",
+  place_merged: "That place was merged into another one; edit the kept place instead.",
+  place_retired: "A retired place can't be published. Change its verification status first.",
+  place_has_no_location: "This place has no point to confirm. Enter latitude and longitude first.",
+  invalid_merge_target: "Merge target not found. Enter the slug of the place to keep.",
+  invalid_values: "Some values were not accepted (check the phone, website and source URL formats).",
+  verified_import_needs_manage: "Only staff who manage map places can import a dataset as verified.",
+  source_required: "Enter the data provider and dataset title: every import keeps its source.",
+  import_empty: "No usable places were found in that data (each place needs a name).",
+  arcgis_url: "Enter a layer URL on services8.arcgis.com or services3.arcgis.com ending in /FeatureServer/<number> or /MapServer/<number>.",
+  arcgis_unreachable: "The ArcGIS service could not be reached. Try again later.",
+  arcgis_partial: "The ArcGIS service stopped answering part-way. Nothing was imported; try again.",
+  arcgis_unreadable: "The ArcGIS service did not return map data for that layer.",
 };
 
 const SUCCESS: Record<string, string> = {
@@ -86,6 +103,13 @@ const SUCCESS: Record<string, string> = {
   requeued: "Failed emails were queued again.",
   done: "Done.",
   updated: "Saved.",
+  // Map places (gazetteer)
+  publish: "Published: the Map AI can use this place within five minutes.",
+  unpublish: "Hidden from the Map AI.",
+  confirm_location: "Location confirmed.",
+  clear_location: "Location cleared.",
+  retire: "Place retired and hidden.",
+  merge: "Duplicate merged into the kept place.",
 };
 
 function messageFor(code: string): string {
@@ -121,6 +145,8 @@ export function outcomeFromRedirect(target: string): WebOutcome {
   for (const [key, value] of url.searchParams) {
     if (SUCCESS[key] && (value === "1" || value === "yes")) return { ok: true, code: key, message: SUCCESS[key], detail };
     if (value === "flushed") return { ok: true, code: value, message: `${detail.sent ?? 0} sent${Number(detail.retry ?? 0) ? `, ${detail.retry} will be retried` : ""}.`, detail };
+    if (key === "result" && value === "imported") return { ok: true, code: value, message: `Import finished: ${detail.added ?? 0} added, ${detail.updated ?? 0} filled in, ${detail.skipped ?? 0} skipped, ${detail.outside ?? 0} outside Epe Division.`, detail };
+    if (key === "result" && value === "located") return { ok: true, code: value, message: `Searched ${detail.tried ?? 0} places on the map; found ${detail.found ?? 0}. Check and confirm them.`, detail };
     if (value === "requeued") return { ok: true, code: value, message: `${detail.count ?? 0} failed email${detail.count === "1" ? "" : "s"} queued again.`, detail };
     if (SUCCESS[value]) return { ok: true, code: value, message: SUCCESS[value], detail };
   }

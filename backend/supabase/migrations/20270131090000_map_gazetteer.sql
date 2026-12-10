@@ -8,6 +8,9 @@
 --    retrieval date, CRS, limitations), and nearest-facility search;
 -- 4. role-based access: two new capabilities in the existing staff roles.
 -- The Map AI reads published places with the service role only.
+-- The gazetteer is reference data (like Itan towns and categories), so the
+-- danger-zone "Delete all data" keeps it; every user reference is
+-- "on delete set null", so deleting members never blocks on it.
 begin;
 
 do $$
@@ -386,6 +389,20 @@ begin
 end; $$;
 revoke all on function public.gazetteer_place_locate(uuid, numeric, numeric, text) from public, anon;
 grant execute on function public.gazetteer_place_locate(uuid, numeric, numeric, text) to authenticated;
+
+-- A search that found nothing is noted, so the next "find missing locations"
+-- run tries other places (editing or clearing the place clears the note).
+create or replace function public.gazetteer_place_locate_miss(p_id uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_actor uuid := public.gazetteer_staff_check('map.places.manage'); v_done boolean;
+begin
+  update public.gazetteer_places set location_note = 'Not found on OpenStreetMap search', updated_by = v_actor
+  where id = p_id and latitude is null and merged_into is null and location_note is null
+  returning true into v_done;
+  return coalesce(v_done, false);
+end; $$;
+revoke all on function public.gazetteer_place_locate_miss(uuid) from public, anon;
+grant execute on function public.gazetteer_place_locate_miss(uuid) to authenticated;
 
 -- The Map AI's own finds (service role only): a point it found for a place with
 -- none, kept unconfirmed until staff check it. Never replaces an existing point.

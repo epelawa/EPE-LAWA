@@ -2149,4 +2149,13 @@ test('20270131090000: the gazetteer is seeded from the knowledge bank, staff-onl
   assert.equal(stats.by_status.MAPPED_SECONDARY >= 142, true);
   assert.equal(stats.spatial, false, 'PGlite has no PostGIS: the haversine path is used here');
   assert.ok((await rows("select count(*)::int n from public.audit_events where action like 'map.place%'"))[0].n >= 4, 'every change is audited');
+  // "Find missing locations": a miss is noted once, so the next run tries other places; a place with a point is untouched.
+  const ilara = await id('epe-ilara');
+  assert.match(await asFails(U.editor, `select public.gazetteer_place_locate_miss('${ilara}')`) ?? '', /map_places_permission_required/);
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [ilara]))[0].ok)), true);
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [ilara]))[0].ok)), false);
+  assert.equal((await rows('select location_note from public.gazetteer_places where id = $1', [ilara]))[0].location_note, 'Not found on OpenStreetMap search');
+  assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [clinic]))[0].ok)), false);
+  await as(U.admin, () => db.query("select public.gazetteer_place_locate($1, 6.61, 3.95, 'staff search')", [ilara]));
+  assert.equal((await rows('select location_source from public.gazetteer_places where id = $1', [ilara]))[0].location_source, 'openstreetmap');
 });

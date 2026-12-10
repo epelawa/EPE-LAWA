@@ -112,7 +112,8 @@ function slips(a: string, b: string, max: number): number {
   return prev[b.length]!;
 }
 
-function soundsLike(typed: string, name: string): boolean {
+/** Lower-case, accent-free text on both sides (also used by the admin Map places search). */
+export function soundsLike(typed: string, name: string): boolean {
   const a = typed.replace(/ /g, ""), b = name.replace(/ /g, "");
   if (b.length < 4 || a[0] !== b[0]) return false;
   if (soundKey(a) === soundKey(b)) return true;
