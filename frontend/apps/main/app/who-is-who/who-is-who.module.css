@@ -12,3 +12,29 @@
 .offices li { display: grid; gap: 1px; padding: 8px 12px; border-radius: 10px; background: #f1f4fa; }
 .offices strong { color: #17264a; font-size: .875rem; font-weight: 700; }
 .offices span { color: #4a5872; font-size: .8rem; }
+
+/* T147 */
+.howChecked { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: -4px 0 0; padding: 0; list-style: none; color: #4a5872; font-size: 14px; }
+.howChecked li { display: inline-flex; gap: 6px; align-items: baseline; }
+.howChecked li::before { content: "✓"; color: #477fe0; font-weight: 800; }
+.howChecked strong { color: #17264a; }
+.communityChips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.communityChips a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #d5dfeb; border-radius: 999px; background: #fff; color: #17264a; font-size: 14px; font-weight: 650; text-decoration: none; }
+.communityChips a:hover { border-color: #477fe0; }
+.communityChips a[aria-current] { border-color: #17264a; background: #17264a; color: #fff; }
+.activeFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: #4a5872; font-size: 14px; }
+.activeFilters a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: #e7eefb; color: #17264a; font-weight: 650; text-decoration: none; }
+.activeFilters a:hover { background: #d6e2f7; }
+.count { margin: 0; color: #4a5872; font-size: 14px; font-weight: 600; }
+.person { transition: border-color 150ms ease, box-shadow 150ms ease; }
+.person:hover { border-color: #a7c5f5; box-shadow: 0 8px 22px rgb(23 38 74 / .07); }
+.offices li[data-current] { background: #e7eefb; }
+.nowTag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: #477fe0; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; vertical-align: 1px; }
+.moreRoles { margin: 8px 0 0; color: #4a5872; font-size: 13px; }
+.viewProfile { display: inline-flex; gap: 4px; margin-top: 12px; color: #294b91; font-size: 14px; font-weight: 700; text-decoration: none; }
+.viewProfile span { transition: transform 150ms ease; }
+.person:hover .viewProfile span { transform: translateX(3px); }
+.suggest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: clamp(18px, 3vw, 24px); border: 1px solid #d6e2f7; border-radius: 16px; background: linear-gradient(135deg, #f1f4fa, #e7eefb); }
+.suggest h2 { margin: 0; font-size: clamp(1.1rem, 1vw + .85rem, 1.35rem); }
+.suggest p { margin: 6px 0 0; max-width: 62ch; color: #4a5872; }
+@media (prefers-reduced-motion: reduce) { .person, .viewProfile span { transition: none; } }
