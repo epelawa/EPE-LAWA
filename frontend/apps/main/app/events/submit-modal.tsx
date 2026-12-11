@@ -40,7 +40,7 @@ function checkStep(step: number, v: Values): { field: keyof Values; message: str
  * scrolling; every field stays in one <form> so nothing is lost between steps.
  * Signing in is optional — guests leave a name and email on the last step.
  */
-export default function SubmitEventModal({ variant = "primary" }: { variant?: "primary" | "secondary" }) {
+export default function SubmitEventModal({ variant = "primary" }: { variant?: "primary" | "secondary" | "link" }) {
   const [state, action, pending] = useActionState(submitEvent, initialState);
   // The page can mount this modal twice (header + empty state): keep every id unique per instance.
   const uid = useId();
@@ -102,7 +102,7 @@ export default function SubmitEventModal({ variant = "primary" }: { variant?: "p
   const done = state.status === "success" && !pending;
 
   return <div className="ui-stack-sm">
-    <button className={variant === "primary" ? "btn-primary" : "btn-secondary"} type="button" aria-haspopup="dialog" onClick={() => { if (done) reset(); setOpen(true); }}>Submit an event</button>
+    <button className={variant === "primary" ? "btn-primary" : variant === "link" ? styles.inlineLink : "btn-secondary"} type="button" aria-haspopup="dialog" onClick={() => { if (done) reset(); setOpen(true); }}>Submit an event</button>
     {done && !open ? <p role="status" className="ui-meta">{state.message}</p> : null}
     <BrandedDialog
       open={open}
