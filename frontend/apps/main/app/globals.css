@@ -735,3 +735,25 @@ a.ui-card:hover, .ui-card:hover { border-color: #b9cbec; }
 .reading-progress__bar { height: 100%; background: var(--ep-primary, #477FE0); transform: scaleX(0); transform-origin: 0 50%; transition: transform 80ms linear; }
 @media (prefers-reduced-motion: reduce) { .reading-progress__bar { transition: none; } }
 @media print { .reading-progress { display: none; } }
+
+/* T147: buttons inside prose keep their button look (no link underline or link colour). */
+.ui-prose a.btn-primary, .prose a.btn-primary, .info-content .ui-prose a.btn-primary { color: var(--ep-color-midnight, #0A1023); text-decoration: none; }
+.ui-prose a.btn-secondary, .prose a.btn-secondary, .info-content .ui-prose a.btn-secondary { color: var(--ep-color-navy, #17264A); text-decoration: none; }
+/* App-only block (components/app-only-page.tsx) and the Village Square page. */
+.app-only { display: grid; gap: 10px; margin-top: 8px; padding: 20px; border: 1px solid #D6E2F7; border-radius: 16px; background: linear-gradient(135deg, #F1F4FA, #E7EEFB); }
+.app-only h2 { margin: 0 !important; }
+.app-only p { margin: 0 !important; }
+.app-only__lede { color: var(--ep-text-muted, #40516F); }
+.app-only__store { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; }
+.square-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 18px 0 !important; padding: 0 !important; list-style: none !important; }
+.square-features li { display: grid; gap: 4px; margin: 0 !important; padding: 14px 16px; border: 1px solid #E3E9F2; border-radius: 12px; background: #fff; }
+.square-features li::marker { content: none; }
+.square-features strong { color: var(--ep-color-navy, #17264A); }
+.square-features span { color: var(--ep-text-muted, #40516F); font-size: .9375rem; line-height: 1.5; }
+.square-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 !important; list-style: none !important; }
+.square-links li { margin: 0 !important; }
+.square-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #D5DFEB; border-radius: 999px; background: #fff; text-decoration: none !important; font-weight: 650; }
+.square-note { color: var(--ep-text-muted, #40516F); font-size: .875rem; }
+.square-features li::before, .square-links li::before { content: none !important; display: none !important; }
+.square-features li, .square-links li { padding-left: 16px; }
+.square-links li { padding-left: 0; }
