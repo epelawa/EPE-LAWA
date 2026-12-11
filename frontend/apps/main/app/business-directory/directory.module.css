@@ -157,3 +157,5 @@
   .toolbarControls :global(.open-now-filter) { order: 3; flex: 1 1 100%; justify-content: center; }
   .pageNumbers li:not(:has([aria-current])) { display: none; }
 }
+/* The sr-only counts are absolutely positioned: keep them inside the scrolling chip row so they never widen the page. */
+.categoryList, .categoryList a { position: relative; }
