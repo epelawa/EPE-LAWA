@@ -757,3 +757,6 @@ a.ui-card:hover, .ui-card:hover { border-color: #b9cbec; }
 .square-features li::before, .square-links li::before { content: none !important; display: none !important; }
 .square-features li, .square-links li { padding-left: 16px; }
 .square-links li { padding-left: 0; }
+
+/* T147: softer empty-state frame on every public page. */
+.ui-empty { border-color: #d5dfeb; background: linear-gradient(180deg, #fff, #f8faff); }

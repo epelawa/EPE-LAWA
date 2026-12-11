@@ -12,7 +12,7 @@ test("Tourism search remains on approved records and uses safe, bounded, stable 
   assert.match(tourism, /const MAX_PAGE = 1000/);
   assert.match(tourism, /\.order\("id", \{ ascending: true \}\)\.range\(start, start \+ PAGE_SIZE\)/);
   assert.match(tourism, /hasOlder = rows\.length > PAGE_SIZE && page < MAX_PAGE/);
-  assert.match(tourism, /Older destinations/);
+  assert.match(tourism, /More destinations/);
   assert.match(tourism, /params\.set\("q", query\)/);
   assert.doesNotMatch(tourism, /\.limit\(50\)|seed|sample destination/i);
 });
