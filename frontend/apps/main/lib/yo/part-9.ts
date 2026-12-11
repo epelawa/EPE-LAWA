@@ -88,4 +88,13 @@ export const PART_9: Record<string, string> = {
   "Back to the directory": "Padà sí àkójọ",
   "Send another listing": "Fi àkọsílẹ̀ mìíràn ránṣẹ́",
   "As customers know it, e.g. on your signboard.": "Bí àwọn oníbàárà ṣe mọ̀ ọ́, bí àpẹẹrẹ lórí pátákó rẹ.",
+  // T147: news
+  "Search stories, places or people": "Wá ìtàn, ibi tàbí ènìyàn",
+  "RSS feed": "RSS feed",
+  "Listen to the radio": "Gbọ́ rédíò",
+  "Matching stories": "Àwọn ìtàn tó bá a mu",
+  "Just now": "Ní báyìí",
+  "Newer stories": "Àwọn ìtàn tuntun",
+  "All news": "Gbogbo ìròyìn",
+  "Developing story from the newsroom": "Ìtàn tó ń lọ lọ́wọ́ láti ilé-iṣẹ́ ìròyìn",
 };

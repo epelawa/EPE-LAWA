@@ -18,6 +18,7 @@ import ArticleCoverStats from "../../../components/article-cover-stats";
 import ArticleViewPing from "../../../components/article-view-ping";
 import OfflineArticleDownload from "../../../components/offline-article-download";
 import ArticleShareActions from "../../../components/article-share-actions";
+import ReadingProgress from "../../../components/reading-progress";
 import { buildShareText } from "../../../lib/share-text";
 import CorrectionForm from "../../../components/correction-form";
 import NewsImage from "../../../components/news-image";
@@ -191,6 +192,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     <ArticleViewerProvider articleId={article.id}>
     <PageFrame className={`${styles.articlePage} ${a.page}`}>
       <ArticleViewPing articleId={article.id} />
+      <ReadingProgress />
       <article className={a.article}>
         <nav className={a.topBar} aria-label="Story controls">
           <Link href="/news" className={`${a.iconControl} ${a.backLink}`} aria-label="Back to News">
@@ -255,7 +257,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
         <div className={a.column}><CommentThread articleId={article.id} slug={article.slug} /></div>
 
-        {related.length ? <section className={a.related} aria-labelledby="related-heading"><h2 id="related-heading">Related stories</h2><ul className={a.relatedGrid}>{related.map((item) => { const relatedImage = publishedNewsCover(item)?.url; const when = formatPublishedDate(item.published_at); return <li key={item.slug}><Link href={newsArticlePath(item.slug)} className={a.relatedLink}><NewsImage className={a.relatedImage} src={relatedImage} alt="" /><span className={a.relatedCategory}>Epe Division</span><span className={a.relatedTitle}>{item.title}</span>{when ? <span className={a.relatedTime}>{when}</span> : null}</Link></li>; })}</ul></section> : null}
+        {related.length ? <section className={a.related} aria-labelledby="related-heading"><div className={a.relatedHead}><h2 id="related-heading">Related stories</h2><Link href="/news">All news <span aria-hidden="true">→</span></Link></div><ul className={a.relatedGrid}>{related.map((item) => { const relatedImage = publishedNewsCover(item)?.url; const when = formatPublishedDate(item.published_at); return <li key={item.slug}><Link href={newsArticlePath(item.slug)} className={a.relatedLink}><NewsImage className={a.relatedImage} src={relatedImage} alt="" /><span className={a.relatedCategory}>Epe Division</span><span className={a.relatedTitle}>{item.title}</span>{when ? <span className={a.relatedTime}>{when}</span> : null}</Link></li>; })}</ul></section> : null}
 
       </article>
     </PageFrame>

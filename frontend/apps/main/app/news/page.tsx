@@ -78,6 +78,18 @@ function coverUrl(article: ArticleListItem): string | null {
 
 type MostRead = { slug: string; title: string; views: number };
 
+/** "12 minutes ago" for stories from the last day (the page is rendered per request, so this is current). */
+function freshLabel(value: string | null, now: number): string | null {
+  if (!value) return null;
+  const minutes = Math.floor((now - new Date(value).getTime()) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 0 || minutes >= 24 * 60) return null;
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+}
+const viewsLabel = (views: number) => views === 1 ? "1 read" : `${new Intl.NumberFormat("en-NG", { notation: views >= 10_000 ? "compact" : "standard" }).format(views)} reads`;
+
 /** "Most read": the five most-viewed published stories. Fails soft to an empty list. */
 async function loadMostRead(supabase: ReturnType<typeof publicDb>): Promise<MostRead[]> {
   try {
@@ -156,10 +168,12 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   if (breakingResult.error) console.error("breaking stories read failed", { code: breakingResult.error.code });
   const breakingStories = breakingResult.data ?? [];
   const breakingLead = page === 1 ? articles.find(isBreakingNow) : null;
-  const lead = page === 1 ? (breakingLead ?? articles[0] ?? null) : null;
+  // Search results stay in one ranked list: no story is lifted out as "featured" above the matches.
+  const lead = page === 1 && !query ? (breakingLead ?? articles[0] ?? null) : null;
   const remaining = lead ? articles.filter((article) => article.slug !== lead.slug) : articles;
   const latest = remaining;
   const heading = query ? "Search results" : "News from Epe Division.";
+  const firstShown = start + 1, lastShown = start + articles.length;
   const tagLabel = tag ? articles.flatMap((article) => article.tags ?? []).find((item) => item.slug === tag)?.label ?? tag.replace(/-/g, " ") : "";
 
   return <>
@@ -169,10 +183,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <header className={styles.pageHeader}>
         <div className={styles.headingCopy}>
           <h1 className={styles.pageTitle}>{heading}</h1>
-          <p className={styles.pageDescription}>The latest stories, developments and voices from Epe, Ibeju-Lekki, Eredo, Ikosi-Ejinrin and Lekki LCDA.</p>
+          <p className={styles.pageDescription}>{query ? (articles.length ? `${articles.length === 1 ? "1 published story matches" : `${articles.length}${hasOlder ? "+" : ""} published stories match`} “${query}”.` : `No published story matches “${query}” yet.`) : "The latest stories, developments and voices from Epe, Ibeju-Lekki, Eredo, Ikosi-Ejinrin and Lekki LCDA."}</p>
+          {!query ? <p className={styles.followLinks}><a href="/feed.xml">RSS feed</a><span aria-hidden="true">·</span><Link href="/radio">Listen to the radio</Link></p> : null}
           <HomeLivePill since={now} label="story" />
         </div>
-        <LagosLiveClock initialTime={now} />
+        {query ? null : <LagosLiveClock initialTime={now} />}
       </header>
 
       {breakingResult.error ? <p role="status">Breaking news is unavailable right now.</p> : <BreakingNewsBanner stories={breakingStories} initialTime={now} />}
@@ -180,7 +195,8 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <div className={styles.editorialControls}>
         <form action="/news" method="get" role="search" className={styles.editorialSearch}>
           <label className="sr-only" htmlFor="news-query">Search stories, topics and authors</label>
-          <input id="news-query" name="q" type="search" maxLength={100} defaultValue={query} placeholder="Search..." data-slash-focus />
+          <input id="news-query" name="q" type="search" maxLength={100} defaultValue={query} placeholder="Search stories, places or people" autoComplete="off" enterKeyHint="search" data-slash-focus />
+          {query ? <Link className={styles.searchClear} href={filterHref("", tag)} aria-label="Clear search">×</Link> : null}
           <button type="submit">Search</button>
         </form>
       </div>
@@ -203,7 +219,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         actions={needsReset ? <><Link href="/news" className="btn-secondary">{hasSearchOrCategory ? "Clear search and filters" : "Back to latest stories"}</Link><Link href="/" className="btn-secondary">Explore EPE LAWA</Link></> : <Link href="/" className="btn-secondary">Explore EPE LAWA</Link>}
       /> : <>
         {lead ? <section className={styles.featureSection} aria-labelledby="featured-heading">
-          <div className={styles.sectionHeading}><h2 id="featured-heading">Featured story</h2><span>From the newsroom</span></div>
+          <div className={styles.sectionHeading}><h2 id="featured-heading">Featured story</h2><span>{isBreakingNow(lead) ? "Developing story from the newsroom" : "From the newsroom"}</span></div>
           <article className={`${styles.featureCard} ${coverUrl(lead) ? "" : styles.featureText}`} data-card={coverUrl(lead) ? "photo" : "text"}>
             {coverUrl(lead) ? <Link href={newsArticlePath(lead.slug)} className={styles.featureMedia} tabIndex={-1} aria-hidden="true">
               <NewsImage className={styles.featureImage} src={coverUrl(lead)} alt="" loading="eager" fetchPriority="high" />
@@ -212,14 +228,14 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               {lead.is_breaking ? <div className={styles.categoryLabel}><BreakingBadge until={lead.breaking_until} initialTime={now} /></div> : null}
               <h3 className={styles.featureTitle}><Link href={newsArticlePath(lead.slug)}>{lead.title}</Link></h3>
               {lead.summary ? <p className={styles.featureSummary}>{lead.summary}</p> : null}
-              <div className={styles.storyFoot}>{statsFor(lead)}<p className={styles.storyMeta}><ArticleByline name={lead.author_name} />{lead.published_at ? <><span className={styles.metaDot} aria-hidden="true">·</span><time dateTime={lead.published_at}>{formatPublishedDate(lead.published_at)}</time></> : null}</p></div>
+              <div className={styles.storyFoot}>{statsFor(lead)}<p className={styles.storyMeta}><ArticleByline name={lead.author_name} />{lead.published_at ? <><span className={styles.metaDot} aria-hidden="true">·</span><time dateTime={lead.published_at} title={formatPublishedDate(lead.published_at) ?? undefined}>{freshLabel(lead.published_at, now) ?? formatPublishedDate(lead.published_at)}</time></> : null}</p></div>
               <Link href={newsArticlePath(lead.slug)} className={styles.readLink} aria-label={`Read: ${lead.title}`}>Read full story <span aria-hidden="true">→</span></Link>
             </div>
           </article>
         </section> : null}
         <div className={mostRead.length ? styles.withSidebar : undefined}>
         {latest.length ? <section className={styles.storiesSection} aria-labelledby="stories-heading">
-          <div className={styles.sectionHeading}><h2 id="stories-heading">{lead ? "Latest reports" : "Stories"}</h2><span>{articles.length} on this page</span></div>
+          <div className={styles.sectionHeading}><h2 id="stories-heading">{lead ? "Latest reports" : query ? "Matching stories" : "Stories"}</h2><span>{latest.length === 1 ? "1 story" : `${latest.length} stories`}{page > 1 ? ` · page ${page}` : ""}</span></div>
           <ul className={styles.storyGrid}>{latest.map((article) => {
             const image = coverUrl(article);
             // Two card types: a photo card, or (no photo) a text-first card. Never a logo stand-in.
@@ -231,18 +247,19 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                 {article.is_breaking ? <div className={styles.categoryLabel}><BreakingBadge until={article.breaking_until} initialTime={now} /></div> : null}
                 <h3 className={styles.storyTitle}><Link href={newsArticlePath(article.slug)}>{article.title}</Link></h3>
                 {article.summary ? <p className={styles.storySummary}>{article.summary}</p> : null}
-                <div className={styles.storyFoot}>{statsFor(article)}<p className={styles.storyMeta}><ArticleByline name={article.author_name} />{article.published_at ? <><span className={styles.metaDot} aria-hidden="true">·</span><time dateTime={article.published_at}>{formatPublishedDate(article.published_at)}</time></> : null}</p></div>
+                {(article.tags ?? []).length ? <ul className={styles.cardTags} aria-label="Topics">{(article.tags ?? []).filter((item) => item?.slug).slice(0, 2).map((item) => <li key={item.slug}><Link href={filterHref("", item.slug)}>#{(item.label ?? item.slug).replace(/^#/, "")}</Link></li>)}</ul> : null}
+                <div className={styles.storyFoot}>{statsFor(article)}<p className={styles.storyMeta}><ArticleByline name={article.author_name} />{article.published_at ? <><span className={styles.metaDot} aria-hidden="true">·</span><time dateTime={article.published_at} title={formatPublishedDate(article.published_at) ?? undefined} data-fresh={freshLabel(article.published_at, now) ? "true" : undefined}>{freshLabel(article.published_at, now) ?? formatPublishedDate(article.published_at)}</time></> : null}</p></div>
               </div>
             </article></li>;
           })}</ul>
         </section> : null}
         {mostRead.length ? <aside className={styles.mostRead} aria-labelledby="most-read-heading">
           <h2 id="most-read-heading">Most read</h2>
-          <ol>{mostRead.map((item) => <li key={item.slug}><Link href={newsArticlePath(item.slug)}>{item.title}</Link></li>)}</ol>
+          <ol>{mostRead.map((item) => <li key={item.slug}><span><Link href={newsArticlePath(item.slug)}>{item.title}</Link><small className={styles.mostReadViews}>{viewsLabel(item.views)}</small></span></li>)}</ol>
         </aside> : null}
         </div>
       </>}
-      {page > 1 || hasOlder || hasSearchOrCategory ? <nav className={styles.pagination} aria-label="News pages">{page > 1 ? <Link className="btn-secondary" href={pageHref(page - 1, query, tag)}>Newer stories</Link> : null}<span className={styles.pageNumber} aria-live="polite">Page {page}</span>{hasOlder ? <Link className="btn-secondary" href={pageHref(page + 1, query, tag)}>Load more news</Link> : null}{hasSearchOrCategory || page > 1 ? <Link className={`${styles.viewAll} btn-primary`} href="/news">View all available news</Link> : null}</nav> : null}
+      {page > 1 || hasOlder || hasSearchOrCategory ? <nav className={styles.pagination} aria-label="News pages">{page > 1 ? <Link className="btn-secondary" href={pageHref(page - 1, query, tag)} rel="prev"><span aria-hidden="true">←</span> Newer stories</Link> : null}<span className={styles.pageNumber} aria-live="polite">Page {page}{articles.length ? ` · stories ${firstShown}–${lastShown}` : ""}</span>{hasOlder ? <Link className="btn-secondary" href={pageHref(page + 1, query, tag)} rel="next">Load more news <span aria-hidden="true">→</span></Link> : null}{hasSearchOrCategory || page > 1 ? <Link className={`${styles.viewAll} btn-primary`} href="/news">View all available news</Link> : null}</nav> : null}
     </PageFrame>
   </>;
 }

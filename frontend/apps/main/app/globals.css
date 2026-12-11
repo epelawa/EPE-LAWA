@@ -729,3 +729,9 @@ body:has(.map-shell) .back-to-top, body:has(.member-dashboard-shell) .back-to-to
 .card, .ui-card, .ui-panel { border-radius: 14px; }
 a.ui-card:hover, .ui-card:hover { border-color: #b9cbec; }
 .ui-empty-panel, .ui-empty, .empty-state { border-style: solid !important; }
+
+/* T147: reading progress on news stories (components/reading-progress.tsx). */
+.reading-progress { position: fixed; top: var(--site-head-offset, 0px); left: 0; right: 0; z-index: 40; height: 3px; pointer-events: none; }
+.reading-progress__bar { height: 100%; background: var(--ep-primary, #477FE0); transform: scaleX(0); transform-origin: 0 50%; transition: transform 80ms linear; }
+@media (prefers-reduced-motion: reduce) { .reading-progress__bar { transition: none; } }
+@media print { .reading-progress { display: none; } }
