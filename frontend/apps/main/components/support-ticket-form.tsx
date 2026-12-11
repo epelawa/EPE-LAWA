@@ -8,12 +8,13 @@ import { pushToast } from "./toast";
 const initial: TicketFormState = { status: "idle", message: "" };
 
 /** Opens a support ticket and hands back the reference plus the private ticket link. */
-export default function SupportTicketForm() {
+/** `category` and `subject` prefill the form when a page links here about something specific (e.g. a business listing). */
+export default function SupportTicketForm({ category = "general", subject = "" }: { category?: string; subject?: string }) {
   const [generation, setGeneration] = useState(0);
-  return <SupportTicketFormInner key={generation} onReset={() => setGeneration((n) => n + 1)} />;
+  return <SupportTicketFormInner key={generation} category={category} subject={subject} onReset={() => setGeneration((n) => n + 1)} />;
 }
 
-function SupportTicketFormInner({ onReset }: { onReset: () => void }) {
+function SupportTicketFormInner({ onReset, category, subject }: { onReset: () => void; category: string; subject: string }) {
   const [state, action, pending] = useActionState(openSupportTicket, initial);
   const [copied, setCopied] = useState("");
   const id = useId();
@@ -46,11 +47,11 @@ function SupportTicketFormInner({ onReset }: { onReset: () => void }) {
       <div className="ui-field"><label htmlFor={`${id}-email`}>Email for replies</label><input id={`${id}-email`} name="email" type="email" autoComplete="email" maxLength={254} required /></div>
     </div>
     <div className="ui-field"><label htmlFor={`${id}-category`}>What is it about?</label>
-      <select id={`${id}-category`} name="category" required defaultValue="general">
+      <select id={`${id}-category`} name="category" required defaultValue={SUPPORT_CATEGORIES.some((entry) => entry.key === category) ? category : "general"}>
         {SUPPORT_CATEGORIES.map((entry) => <option key={entry.key} value={entry.key}>{entry.label}</option>)}
       </select>
     </div>
-    <div className="ui-field"><label htmlFor={`${id}-subject`}>Short title</label><input id={`${id}-subject`} name="subject" minLength={3} maxLength={120} required placeholder="e.g. I can't sign in on my phone" /></div>
+    <div className="ui-field"><label htmlFor={`${id}-subject`}>Short title</label><input id={`${id}-subject`} name="subject" minLength={3} maxLength={120} required defaultValue={subject.slice(0, 120)} placeholder="e.g. I can't sign in on my phone" /></div>
     <div className="ui-field"><label htmlFor={`${id}-message`}>Tell us what happened</label><textarea id={`${id}-message`} name="message" minLength={10} maxLength={5000} rows={6} required placeholder="Which page, what you tried, and what you saw." /></div>
     <p className="support-ticket-form__note">Don't include passwords, PINs or card details. Our AI assistant may answer first; anything it can't safely answer goes to a person. See our <Link href="/privacy">privacy notice</Link>.</p>
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>

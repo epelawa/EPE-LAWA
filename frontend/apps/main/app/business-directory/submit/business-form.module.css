@@ -6,3 +6,10 @@
 .progress [role="progressbar"] { height:8px; overflow:hidden; border-radius:999px; background:#e4ecf8; }
 .progress [role="progressbar"] span { display:block; height:100%; border-radius:inherit; background:#477fe0; }
 .actions { display:flex; flex-wrap:wrap; gap:10px; }
+.stepError { margin:0; padding:10px 12px; border-radius:10px; background:#FDECEC; color:#9B1C1C; font-weight:600; }
+.done, .failed { display:grid; gap:8px; padding:14px 16px; border-radius:12px; }
+.done { border:1px solid #B7D9C3; background:#EEF7F1; color:#1C5A36; }
+.failed { border:1px solid #F3C3C3; background:#FDECEC; color:#9B1C1C; }
+.done p, .failed p { margin:0; font-weight:600; }
+.doneLinks { display:flex; flex-wrap:wrap; gap:8px 18px; }
+.doneLinks a { display:inline-flex; align-items:center; min-height:44px; color:#17264A; text-underline-offset:3px; }

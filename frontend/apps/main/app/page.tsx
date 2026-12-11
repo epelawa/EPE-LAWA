@@ -72,11 +72,7 @@ export default function Home() {
         </HeroCarousel>
       </section>
 
-      <Suspense fallback={null}><HomeBreaking storiesPromise={breakingPromise} renderedAt={renderedAt} /></Suspense>
-
-      <Suspense fallback={<HomeNewsSkeleton />}><HomeNews storiesPromise={storiesPromise} renderedAt={renderedAt} lang={lang} /></Suspense>
-
-      <HomeSectionReveal><div className="ep-container home-discovery">
+      <div className="ep-container home-discovery">
         <div className="home-section-head">
           <h2 id="explore-title">Explore EPE LAWA</h2>
           <p>Everything the community has built, in one place.</p>
@@ -92,7 +88,11 @@ export default function Home() {
             { href: "/forum", label: t(lang, "home.shortcut.forum"), Icon: MessageCircleIcon },
           ].map(({ href, label, Icon }) => <Link href={href} key={href}><span aria-hidden="true"><Icon size={26} /></span><span>{label}</span></Link>)}
         </nav>
-      </div></HomeSectionReveal>
+      </div>
+
+      <Suspense fallback={null}><HomeBreaking storiesPromise={breakingPromise} renderedAt={renderedAt} /></Suspense>
+
+      <Suspense fallback={<HomeNewsSkeleton />}><HomeNews storiesPromise={storiesPromise} renderedAt={renderedAt} lang={lang} /></Suspense>
 
       <HomeSectionReveal><div className="ep-container">
         <section className="home-radio" aria-labelledby="home-radio-title">

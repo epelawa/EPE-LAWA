@@ -23,7 +23,7 @@ test("empty directory is honest and keeps the submission route", async ({ page, 
   await quietStart(page);
   await page.goto("/business-directory");
   await expect(page.getByRole("heading", { name: "Discover Local Businesses", level: 1 })).toBeVisible();
-  await expect(page.getByPlaceholder("Search businesses, services or locations")).toBeVisible();
+  await expect(page.getByPlaceholder("Search a name, service or area")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No businesses are published yet" })).toBeVisible();
   await expect(page.locator("main article")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "List your business" }).first()).toHaveAttribute("href", "/business-directory/submit");
@@ -52,7 +52,7 @@ test("search, category, verified filter, sorting and pagination keep each other'
   await expect(page.getByRole("navigation", { name: "Business categories" }).getByRole("link", { name: "Trades" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Trades");
   // Search keeps the category.
-  await page.getByPlaceholder("Search businesses, services or locations").fill("Fixture Business 3");
+  await page.getByPlaceholder("Search a name, service or area").fill("Fixture Business 3");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/q=Fixture\+Business\+3/);
   await expect(page).toHaveURL(/category=trades/);
@@ -81,7 +81,7 @@ test("search, category, verified filter, sorting and pagination keep each other'
   await page.getByRole("link", { name: "Clear all" }).click();
   await expect(page).toHaveURL(/\/business-directory$/);
   // A search with no match.
-  await page.getByPlaceholder("Search businesses, services or locations").fill("zzzz-no-such-business");
+  await page.getByPlaceholder("Search a name, service or area").fill("zzzz-no-such-business");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "No businesses found" })).toBeVisible();
   await expect(page.getByText("Try a different search term or remove some filters.")).toBeVisible();
@@ -103,7 +103,7 @@ test("profile shows real contact actions, information, claim and report, with no
   await expect(page.getByRole("link", { name: /Get directions/ })).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/search\//);
   await expect(page.getByRole("heading", { name: "Contact and location" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Sign in to claim it/ })).toHaveAttribute("href", /\/login\?next=/);
-  await expect(page.getByRole("link", { name: "Report through support" })).toHaveAttribute("href", "/support");
+  await expect(page.getByRole("link", { name: "Report through support" })).toHaveAttribute("href", /^\/support\?topic=business&subject=Wrong%20details%3A%20Fixture%20Business%201$/);
   const jsonLd = JSON.parse(await page.locator('script[type="application/ld+json"]').first().textContent() ?? "{}");
   expect(jsonLd["@type"]).toBe("LocalBusiness");
   expect(jsonLd.aggregateRating).toBeUndefined();

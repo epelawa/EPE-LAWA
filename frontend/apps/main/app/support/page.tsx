@@ -7,7 +7,14 @@ import "./support.css";
 
 export const metadata: Metadata = pageMetadata({ title: "Support", description: "Open a support ticket with EPE LAWA and follow the conversation by email.", path: "/support" });
 
-export default function SupportPage() {
+function firstParam(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+}
+
+export default async function SupportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const topic = firstParam(params.topic);
+  const subject = firstParam(params.subject).slice(0, 120);
   const open = process.env.ENQUIRY_INTAKE_ENABLED === "true" && process.env.SUPPORT_TICKETS_ENABLED !== "false";
   return <PageFrame className="ui-stack">
     <PageIntro kicker="Help" title="How can we help?" description="Open a ticket and follow the whole conversation from one private link." />
@@ -17,7 +24,7 @@ export default function SupportPage() {
       <li><strong>Reply any time</strong><span>Add details from your ticket page until it's resolved.</span></li>
     </ol>
     <Panel className="ui-stack">
-      {open ? <SupportTicketForm /> : <p role="status">Support tickets are temporarily unavailable. Please check back later; nothing can be submitted now.</p>}
+      {open ? <SupportTicketForm category={topic || undefined} subject={subject} /> : <p role="status">Support tickets are temporarily unavailable. Please check back later; nothing can be submitted now.</p>}
     </Panel>
     <Panel className="ui-stack">
       <h2 className="support-subhead">Already have a ticket?</h2>

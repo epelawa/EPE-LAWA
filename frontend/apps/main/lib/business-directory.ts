@@ -115,7 +115,36 @@ export const websiteLabel = (url: string) => {
   try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; }
 };
 
+/**
+ * Google Maps search for the listing. Local addresses ("12 Market Road") are ambiguous worldwide, so
+ * the town and state are added unless the stored text already names Lagos or Epe.
+ */
 export function directionsHref(address: string | null, area: string | null): string | null {
   const place = [address, area && !/^online$/i.test(area) ? area : null].filter(Boolean).join(", ");
-  return place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
+  if (!place) return null;
+  const located = /\b(lagos|epe|nigeria)\b/i.test(place) ? place : `${place}, Epe, Lagos, Nigeria`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(located)}`;
+}
+
+/** The in-site Map AI, asked for the way to this listing (it answers routes, fares and landmarks in Epe). */
+export function mapAskHref(name: string, address: string | null, area: string | null): string {
+  const where = [address, area && !/^online$/i.test(area) ? area : null].filter(Boolean).join(", ");
+  return `/map?ask=${encodeURIComponent(`How do I get to ${name}${where ? `, ${where}` : ""}?`)}`;
+}
+
+/** A support ticket already set to "Business directory listing" and titled with the listing's name. */
+export function reportListingHref(name: string): string {
+  return `/support?topic=business&subject=${encodeURIComponent(`Wrong details: ${name}`.slice(0, 120))}`;
+}
+
+/**
+ * Nigerian numbers grouped the way people read them aloud: "+234 803 123 4567" or "0803 123 4567".
+ * Anything else is shown exactly as stored.
+ */
+export function formatPhone(raw: string | null): string {
+  const value = (raw ?? "").trim();
+  const digits = value.replace(/\D/g, "");
+  if (/^234\d{10}$/.test(digits)) return `+234 ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`;
+  if (/^0\d{10}$/.test(digits)) return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  return value;
 }

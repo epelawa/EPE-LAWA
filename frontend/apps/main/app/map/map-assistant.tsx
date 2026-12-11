@@ -462,6 +462,12 @@ export default function MapAssistant() {
     if (stored === "1" || stored === "0") setLowData(stored === "1");
     else if (slowConnection()) { setLowData(true); setLowDataAuto(true); }
     try { setMapHidden(window.localStorage.getItem(MAP_HIDDEN_KEY) === "1"); } catch {}
+    // A link such as /map?ask=How do I get to … (from a business page) fills the question in; the visitor
+    // still presses send, so a shared link never spends an answer on its own.
+    try {
+      const asked = new URLSearchParams(window.location.search).get("ask")?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 500);
+      if (asked) { setText(asked); window.requestAnimationFrame(() => inputRef.current?.focus()); }
+    } catch {}
     // Follow the connection while the visitor has not chosen for themselves.
     const info = connection();
     const onChange = () => {
