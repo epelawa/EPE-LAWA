@@ -10,12 +10,14 @@ import { pageMetadata } from "../../../lib/metadata";
 import { parseBusinessHours, hourRows } from "../../../lib/business-hours";
 import OpenNowBadge from "../../../components/open-now-badge";
 import ClaimNotice from "./claim-notice";
-import { SUMMARY_COLUMNS, directionsHref, directoryHref, safeWebsite, telHref, websiteLabel, whatsappHref, type BusinessSummary } from "../../../lib/business-directory";
+import { SUMMARY_COLUMNS, directionsHref, directoryHref, formatPhone, mapAskHref, reportListingHref, safeWebsite, telHref, websiteLabel, whatsappHref, type BusinessSummary } from "../../../lib/business-directory";
 import { EmptyPanel, PageFrame } from "../../../components/design-system";
 import { MapPinIcon } from "../../../components/icons";
 import BusinessLogo from "../../../components/business/business-logo";
 import { BusinessCard, Breadcrumbs, CategoryBadge, FeaturedBadge, VerificationBadge } from "../../../components/business/business-ui";
-import { FlagIcon, GlobeIcon, LandmarkIcon, MailIcon, PhoneIcon } from "../../../components/business/business-icons";
+import { ChatIcon, FlagIcon, GlobeIcon, LandmarkIcon, MailIcon, PhoneIcon, SparkleIcon } from "../../../components/business/business-icons";
+import HoursTable from "./hours-table";
+import ShareListingButton from "./share-button";
 import ClaimBusinessModal from "./claim-modal";
 import BusinessContactLinks from "./contact-links";
 import styles from "./profile.module.css";
@@ -93,10 +95,11 @@ export default async function BusinessProfilePage({ params }: Props) {
   const gallery = photos.map((photo) => ({ url: photo.media_assets ? publicMediaUrl(photo.media_assets.object_key) : null, alt: photo.alt_text ?? b.name })).filter((photo) => photo.url);
   const info: Array<{ label: string; icon: React.ReactNode; value: React.ReactNode }> = [];
   if (b.address) info.push({ label: "Address", icon: <MapPinIcon size={18} />, value: b.address });
-  if (b.area) info.push({ label: "Area", icon: <MapPinIcon size={18} />, value: b.area });
+  // The area is already in the address line when the address names it; say it once.
+  if (b.area && !(b.address ?? "").toLowerCase().includes(b.area.toLowerCase())) info.push({ label: "Area", icon: <MapPinIcon size={18} />, value: b.area });
   if (b.landmark) info.push({ label: "Landmark", icon: <LandmarkIcon />, value: b.landmark });
-  if (tel && b.phone) info.push({ label: "Phone", icon: <PhoneIcon />, value: <a href={tel}>{b.phone}</a> });
-  if (wa && b.whatsapp && b.whatsapp !== b.phone) info.push({ label: "WhatsApp", icon: <PhoneIcon />, value: <a href={wa} target="_blank" rel="noopener noreferrer">{b.whatsapp}</a> });
+  if (tel && b.phone) info.push({ label: "Phone", icon: <PhoneIcon />, value: <a href={tel}>{formatPhone(b.phone)}</a> });
+  if (wa && b.whatsapp && b.whatsapp.replace(/\D/g, "") !== (b.phone ?? "").replace(/\D/g, "")) info.push({ label: "WhatsApp", icon: <ChatIcon />, value: <a href={wa} target="_blank" rel="noopener noreferrer">{formatPhone(b.whatsapp)}<span className="sr-only"> (opens WhatsApp)</span></a> });
   if (email) info.push({ label: "Email", icon: <MailIcon />, value: <a href={`mailto:${email}`}>{email}</a> });
   if (website) info.push({ label: "Website", icon: <GlobeIcon />, value: <a href={website} target="_blank" rel="noopener noreferrer">{websiteLabel(website)}<span className="sr-only"> (opens in a new tab)</span></a> });
 
@@ -112,6 +115,10 @@ export default async function BusinessProfilePage({ params }: Props) {
   // With no description, hours, photos or claim notice the main column would be an empty gap on desktop;
   // the side cards then flow as one responsive grid instead.
   const hasMain = Boolean(b.description || Object.keys(hours).length || gallery.length);
+  const hourList = hourRows(hours).map((row) => ({ day: row.day, label: row.label, text: row.range ? range12h(row.range) : "Closed", closed: !row.range }));
+  const openDays = hourList.filter((row) => !row.closed).length;
+  const askMap = b.area && /^online$/i.test(b.area) && !b.address ? null : mapAskHref(b.name, b.address, b.area);
+  const profilePath = `/business-directory/${encodeURIComponent(b.slug)}`;
   return <div className={`${styles.page} page-full-bleed`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     <header className={styles.identityBand}>
@@ -126,10 +133,14 @@ export default async function BusinessProfilePage({ params }: Props) {
               {featured ? <FeaturedBadge /> : null}
             </div>
             <h1 className={styles.name}>{b.name}</h1>
-            {b.area || b.address ? <p className={styles.place}><MapPinIcon size={16} />{b.area || b.address}</p> : null}
+            <div className={styles.metaRow}>
+              {b.area || b.address ? <p className={styles.place}><MapPinIcon size={16} />{b.area || b.address}</p> : null}
+              {Object.keys(hours).length ? <OpenNowBadge hours={hours} /> : null}
+              <ShareListingButton name={b.name} path={profilePath} />
+            </div>
           </div>
         </div>
-        {hasActions ? <BusinessContactLinks slug={b.slug} name={b.name} phone={b.phone} phoneHref={tel} whatsappHref={wa} website={website} directionsHref={directions} /> : <p className={styles.noContact}>This listing has no public contact details yet.</p>}
+        {hasActions ? <BusinessContactLinks slug={b.slug} name={b.name} phone={b.phone ? formatPhone(b.phone) : null} phoneHref={tel} whatsappHref={wa} website={website} directionsHref={directions} /> : <p className={styles.noContact}>This listing has no public contact details yet.</p>}
       </div>
     </header>
 
@@ -137,7 +148,7 @@ export default async function BusinessProfilePage({ params }: Props) {
       <div className={styles.main} hidden={!hasMain}>
         {b.description ? <section className={styles.card} aria-labelledby="business-about">
           <h2 id="business-about">About {b.name}</h2>
-          <p className={styles.description}>{b.description}</p>
+          {b.description.split(/\n{2,}/).map((para) => para.trim()).filter(Boolean).map((para, index) => <p key={index} className={styles.description}>{para}</p>)}
         </section> : null}
 
         {Object.keys(hours).length ? <section className={styles.card} aria-labelledby="business-hours">
@@ -145,7 +156,8 @@ export default async function BusinessProfilePage({ params }: Props) {
             <h2 id="business-hours">Opening hours</h2>
             <span className={styles.cardHeadMeta}><OpenNowBadge hours={hours} /><span>Epe time</span></span>
           </div>
-          <dl className={styles.hours}>{hourRows(hours).map((row) => <div key={row.day}><dt>{row.label}</dt><dd>{row.range ? range12h(row.range) : "Closed"}</dd></div>)}</dl>
+          <HoursTable rows={hourList} />
+          <p className={styles.hoursNote}>{openDays === 7 ? "Open every day." : `Open ${openDays} ${openDays === 1 ? "day" : "days"} a week.`} Hours are supplied by the business; call ahead on public holidays.</p>
         </section> : null}
 
         {gallery.length ? <section className={styles.card} aria-labelledby="business-gallery-heading">
@@ -160,6 +172,10 @@ export default async function BusinessProfilePage({ params }: Props) {
         {info.length ? <section className={styles.card} aria-labelledby="business-info">
           <h2 id="business-info">Contact and location</h2>
           <dl className={styles.info}>{info.map((row) => <div key={row.label}><span className={styles.infoIcon} aria-hidden="true">{row.icon}</span><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+          {askMap ? <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Map AI for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link> : null}
+        </section> : askMap ? <section className={styles.card} aria-labelledby="business-info">
+          <h2 id="business-info">Contact and location</h2>
+          <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Map AI for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link>
         </section> : null}
 
         <section className={styles.card} aria-labelledby="business-ownership">
@@ -174,7 +190,7 @@ export default async function BusinessProfilePage({ params }: Props) {
           <h2 id="business-report"><FlagIcon /> Something incorrect?</h2>
           <p className={styles.muted}>Tell the desk what is wrong with this listing and it will be checked.</p>
           <div className={styles.reportActions}>
-            <Link className="btn-secondary" href="/support">Report through support</Link>
+            <Link className="btn-secondary" href={reportListingHref(b.name)}>Report through support</Link>
           </div>
         </section>
       </aside>
@@ -188,6 +204,6 @@ export default async function BusinessProfilePage({ params }: Props) {
       <ul className={styles.relatedGrid}>{related.map((r) => <li key={r.id}><BusinessCard business={r} /></li>)}</ul>
     </section> : null}
 
-    <p className={`${styles.container} ${styles.back}`}><Link href="/business-directory">← Back to businesses</Link></p>
+    <p className={`${styles.container} ${styles.back}`}><Link href="/business-directory"><span aria-hidden="true">←</span> Back to businesses</Link></p>
   </div>;
 }

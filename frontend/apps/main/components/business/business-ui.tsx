@@ -3,6 +3,7 @@ import { OpenNowMark } from "./open-now-filter";
 import type { ReactNode } from "react";
 import { MapPinIcon } from "../icons";
 import BusinessLogo from "./business-logo";
+import CategoryIcon from "./category-icon";
 import { BadgeCheckIcon, StarIcon } from "./business-icons";
 import { businessHref, type BusinessSummary } from "../../lib/business-directory";
 import { logoDisplayUrl as businessLogoUrl } from "../../lib/media";
@@ -42,7 +43,7 @@ export function BusinessCard({ business, featured = false, headingLevel = 3 }: {
       </div>
     </div>
     <div className={styles.cardBody}>
-      <p className={styles.cardCategory}>{business.category_label}</p>
+      <p className={styles.cardCategory}><CategoryIcon slug={business.category_slug} label={business.category_label} size={14} />{business.category_label}</p>
       <Heading className={styles.cardName}><Link className={styles.stretched} href={businessHref(business.slug)}>{business.name}</Link></Heading>
       {business.description ? <p className={styles.cardDescription}>{business.description}</p> : null}
     </div>

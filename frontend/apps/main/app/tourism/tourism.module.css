@@ -29,7 +29,7 @@
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  min-height: 44px;
+  min-height: 24px;
   color: hsl(var(--link));
   text-underline-offset: 3px;
 }
@@ -44,3 +44,31 @@
 .tip strong { color: #294b91; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .destinationActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: auto; padding-top: 6px; }
 .directions { display: inline-flex; min-height: 44px; align-items: center; gap: 4px; color: #294b91; font-weight: 700; font-size: .9rem; text-underline-offset: 3px; }
+
+/* T147 */
+.photoGrid { align-items: start; }
+.caption { display: grid; gap: 2px; }
+.captionTitle { font-size: 14px; font-weight: 700; color: var(--ep-color-navy, #17264a) !important; text-decoration: none; }
+.captionTitle:hover { text-decoration: underline; }
+.captionCredit { display: block; }
+.captionCredit a { display: inline; min-height: 0; }
+.clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: #4a5872; font-size: 1.25rem; text-decoration: none; }
+.clear:hover { background: #f1f4fa; }
+.quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: #4a5872; font-size: 13px; }
+.quick a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid #d5dfeb; border-radius: 999px; background: #fff; color: #17264a; font-weight: 650; text-decoration: none; }
+.quick a:hover { border-color: #477fe0; }
+.quick a[aria-current] { border-color: #17264a; background: #17264a; color: #fff; }
+.listed { margin-left: auto; color: #4a5872; font-weight: 600; letter-spacing: 0; }
+.place { display: flex !important; width: 100%; }
+.destination { transition: border-color 150ms ease, box-shadow 150ms ease; }
+.destination:hover { border-color: #a7c5f5; box-shadow: 0 8px 22px rgb(23 38 74 / .07); }
+.suggestGrid { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 960px) { .suggestGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+.goodTip { padding: 18px 20px; border: 1px solid #d6e2f7; border-radius: 14px; background: #f1f4fa; color: #17264a; font-size: 14px; line-height: 1.55; }
+.goodTip h3 { margin: 0 0 8px; font-size: 1rem; }
+.goodTip ul { display: grid; gap: 8px; margin: 0; padding-left: 18px; }
+.goodTip p { margin: 12px 0 0; color: #4a5872; }
+.suggest { border: 0 !important; background: transparent !important; }
+.suggest > summary { margin: 0 !important; }
+.suggest[open] > summary { margin-bottom: 16px !important; }
+.suggest > form { padding: 0 !important; }

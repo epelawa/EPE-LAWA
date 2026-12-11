@@ -29,6 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Link href="/auth">Create an account</Link>
         <Link href="/forgot-password">Forgot password?</Link>
       </nav>
+      <p className="auth-help-link"><Link href="/support?topic=account">Trouble signing in? Get help</Link></p>
     </AccountShell>
   );
 }

@@ -74,3 +74,38 @@
 
 .page :where(a, button):focus-visible { outline: var(--ep-focus-width) solid var(--ep-focus-ring); outline-offset: var(--ep-focus-offset); }
 @media (prefers-reduced-motion: reduce) { .action { transition: none; } }
+
+/* T147: meta row with open-now and share, today's hours, multi-paragraph about, Map AI directions. */
+.metaRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.shareWrap { display: inline-flex; align-items: center; gap: 8px; }
+.shareButton { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ep-border-subtle); border-radius: 999px; background: var(--ep-surface); color: var(--ep-color-navy); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.shareButton:hover { border-color: var(--ep-primary); background: var(--ep-color-cloud); }
+.shareNote { color: var(--ep-text-muted); font-size: 13px; }
+.shareNote:empty { display: none; }
+@media (pointer: coarse) { .shareButton { min-height: 44px; } }
+.description + .description { margin-top: 14px; }
+.hours > div[data-today="true"] { margin-inline: -10px; padding-inline: 10px; border-radius: 8px; border-top-color: transparent; background: var(--ep-color-cloud); }
+.hours > div[data-today="true"] + div { border-top-color: transparent; }
+.hours > div[data-today="true"] dd { color: var(--ep-text); font-weight: 600; }
+.hours > div[data-closed="true"] dd { color: var(--ep-color-silver); }
+.hours dt { display: inline-flex; align-items: center; gap: 8px; }
+.todayTag { padding: 1px 8px; border-radius: 999px; background: var(--ep-color-navy); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.hoursNote { margin: 12px 0 0; color: var(--ep-text-muted); font-size: 13px; line-height: 1.5; }
+.askMap { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px solid #D6E2F7; border-radius: 12px; background: linear-gradient(135deg, #F1F4FA, #E7EEFB); color: var(--ep-color-navy); text-decoration: none; }
+.askMap:hover { border-color: var(--ep-primary); }
+.askMap > svg { flex: none; color: var(--ep-primary); }
+.askMap > span:not(.askMapArrow) { display: grid; gap: 2px; min-width: 0; }
+.askMap strong { font-size: 15px; }
+.askMap small { color: var(--ep-text-muted); font-size: 13px; }
+.askMapArrow { margin-left: auto; color: var(--ep-link); font-weight: 700; }
+.back a span { margin-right: 6px; }
+.relatedHead a span { margin-left: 6px; }
+/* No main column: contact runs down the left, ownership and report stack on the right, so no card floats alone. */
+@media (min-width: 960px) {
+  .layoutSingle .aside { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .layoutSingle .aside > section:first-child:not(:only-child) { grid-row: span 3; }
+}
+@media (max-width: 559px) {
+  .identity { align-items: flex-start; }
+  .name { font-size: clamp(1.5rem, 6vw, 1.875rem); }
+}

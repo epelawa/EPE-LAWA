@@ -42,7 +42,11 @@ a.badgeCategory:hover { border-color: var(--ep-primary); color: var(--ep-link); 
 .cardPlace svg { flex: none; }
 .cardPlace span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cardCta { flex: none; color: var(--ep-link); font-weight: 700; }
-.card:hover .cardCta span { margin-left: 2px; }
+.cardCta span { display: inline-block; margin-left: 4px; transition: transform var(--ep-dur-fast) var(--ep-ease-out); }
+.card:hover .cardCta span { transform: translateX(3px); }
+.cardCategory { display: inline-flex; align-items: center; gap: 6px; }
+.cardCategory svg { flex: none; }
+@media (prefers-reduced-motion: reduce) { .cardCta span { transition: none; } }
 
 .skeleton { pointer-events: none; }
 .skeletonBlock, .skeletonLine { background: #E9EEF6; }

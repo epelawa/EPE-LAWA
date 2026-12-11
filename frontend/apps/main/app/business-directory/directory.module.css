@@ -101,5 +101,61 @@
 .discoverTop { display: grid; gap: 14px; margin-top: clamp(20px, 3vw, 28px); }
 .discoverTop > aside { width: 100%; margin: 0; }
 
-/* Website redesign: "Open now only" toggle above the results. */
-.listTools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+/* T147: hero with the directory at a glance, category icons and counts, richer empty state, numbered pages. */
+.heroGrid { display: grid; gap: clamp(20px, 4vw, 48px); align-items: end; }
+.heroMain { min-width: 0; }
+.heroStats { display: grid; gap: 12px; padding: clamp(16px, 2.4vw, 22px); border: 1px solid rgba(167, 197, 245, .22); border-radius: 14px; background: rgba(23, 38, 74, .72); }
+.heroStats dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.heroStats dl > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; min-width: 0; }
+.heroStats dd { order: -1; }
+.heroStats dt { color: #AFC0DC; font-size: 13px; line-height: 1.35; }
+.heroStats dd { margin: 0; color: #fff; font-family: var(--font-display); font-size: clamp(1.5rem, 1.6vw + 1rem, 2rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.heroStats p { margin: 0; padding-top: 12px; border-top: 1px solid rgba(167, 197, 245, .18); color: #C9D5EA; font-size: 14px; }
+@media (min-width: 1024px) { .heroGrid { grid-template-columns: minmax(0, 1fr) 300px; } .heroStats dl { grid-template-columns: 1fr; } .heroStats dl > div { flex-direction: row; justify-content: space-between; align-items: baseline; } .heroStats dd { order: 1; } }
+.heroFoot a span { margin-left: 6px; }
+
+.categoryList a { gap: 8px; }
+.categoryIcon { flex: none; display: inline-grid; place-items: center; color: var(--ep-link); }
+.categoryList a[aria-current="page"] .categoryIcon { color: var(--ep-color-ice-blue); }
+.categoryCount { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--ep-color-cloud); color: var(--ep-color-royal-steel); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.categoryList a[aria-current="page"] .categoryCount { background: rgba(255, 255, 255, .16); color: #fff; }
+.categoryList a[data-empty="true"]:not([aria-current="page"]) { color: var(--ep-text-muted); font-weight: 500; }
+.categoryList a[data-empty="true"]:not([aria-current="page"]) .categoryIcon { color: var(--ep-color-silver); }
+
+/* One featured card should not leave a half-empty row: it spreads wide with the logo beside the copy. */
+.featuredPromo { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; height: 100%; padding: 18px; border: 1px dashed #B9CBEC; border-radius: 12px; background: var(--ep-surface); }
+.featuredPromo h3 { margin: 0; font-size: 1.0625rem; }
+.featuredPromo p { margin: 6px 0 0; color: var(--ep-text-muted); font-size: 14px; line-height: 1.55; }
+.featuredPromo a { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ep-link); font-weight: 700; }
+
+.toolbarControls :global(.open-now-filter) { min-height: 44px; border-radius: 8px; }
+.stateIcon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 4px; border-radius: 14px; background: var(--ep-color-cloud); color: var(--ep-link); }
+.state { justify-items: center; text-align: center; }
+.state p { max-width: 52ch; }
+.stateActions { justify-content: center; }
+.stateSuggest { display: grid; justify-items: center; gap: 8px; margin-top: 6px; }
+.stateSuggest p { font-size: 14px; }
+.stateSuggest ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stateSuggest a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--ep-border-subtle); border-radius: 999px; color: var(--ep-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.stateSuggest a:hover { border-color: var(--ep-primary); color: var(--ep-link); }
+.stateSuggest a svg { color: var(--ep-link); }
+
+.pagination a span { margin-inline: 4px; }
+.pageNumbers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pageNumbers a, .pageNumbers span { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.pageNumbers a { justify-content: center; }
+.pageNumbers span[aria-current="page"] { background: var(--ep-color-navy); color: #fff; font-weight: 700; }
+
+.calloutCopy { min-width: 0; flex: 1 1 420px; }
+.calloutPoints { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.calloutPoints li { display: flex; align-items: center; gap: 10px; color: var(--ep-text); font-size: 15px; }
+.calloutPoints svg { flex: none; color: var(--ep-link); }
+
+@media (max-width: 479px) {
+  .toolbarControls { flex-wrap: wrap; }
+  .toolbarControls .sortForm { flex: 1 1 0; width: auto; }
+  .toolbarControls :global(.open-now-filter) { order: 3; flex: 1 1 100%; justify-content: center; }
+  .pageNumbers li:not(:has([aria-current])) { display: none; }
+}
+/* The sr-only counts are absolutely positioned: keep them inside the scrolling chip row so they never widen the page. */
+.categoryList, .categoryList a { position: relative; }

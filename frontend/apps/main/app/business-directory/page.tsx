@@ -6,7 +6,8 @@ import { publicDb } from "../../lib/supabase-public";
 import { pageMetadata } from "../../lib/metadata";
 import { SearchIcon } from "../../components/icons";
 import { BusinessCard } from "../../components/business/business-ui";
-import { CloseIcon } from "../../components/business/business-icons";
+import { BadgeCheckIcon, ChatIcon, CloseIcon, StoreIcon } from "../../components/business/business-icons";
+import CategoryIcon from "../../components/business/category-icon";
 import { DirectoryFilterSheet, DirectorySortSelect } from "../../components/business/directory-controls";
 import { DIRECTORY_PAGE_SIZE, SUMMARY_COLUMNS, directoryHref, parseDirectoryQuery, searchTerm, type BusinessSummary, type DirectoryQuery } from "../../lib/business-directory";
 import { buildOrIlikeContains } from "../../lib/postgrest-search";
@@ -86,8 +87,9 @@ async function readDirectory(query: DirectoryQuery) {
     db.from("business_categories").select("slug,label").eq("is_active", true).order("sort_order").order("label").limit(100),
     // RLS exposes only live windows (starts_at <= now < ends_at) to the public.
     db.from("business_featured").select("business_id,ends_at").gt("ends_at", new Date().toISOString()).order("ends_at", { ascending: false }).limit(6),
-    // Areas that published listings actually use: the filter offers these as a dropdown.
-    db.from("published_businesses").select("area").not("area", "is", null).limit(1000),
+    // One light scan of every published listing: the areas the filter offers, the per-category counts on the
+    // category bar and the totals in the hero (all from stored data, nothing estimated).
+    db.from("published_businesses").select("area,category_slug,is_verified").limit(1000),
   ]);
   if (result.error || cats.error) {
     console.error("public business directory read failed", { code: result.error?.code ?? cats.error?.code });
@@ -107,7 +109,27 @@ async function readDirectory(query: DirectoryQuery) {
     featured,
     featuredIds: new Set(featured.map((row) => row.id)),
     areas: directoryAreas((areaRows.data ?? []) as { area: string | null }[]),
+    stats: directoryStats(areaRows.error ? null : (areaRows.data ?? []) as ScanRow[]),
   };
+}
+
+type ScanRow = { area: string | null; category_slug: string | null; is_verified: boolean | null };
+
+/** Totals for the hero and the category bar; null when the scan failed (then no numbers are shown). */
+function directoryStats(rows: ScanRow[] | null) {
+  if (!rows) return null;
+  const byCategory = new Map<string, number>();
+  for (const row of rows) if (row.category_slug) byCategory.set(row.category_slug, (byCategory.get(row.category_slug) ?? 0) + 1);
+  return { total: rows.length, verified: rows.filter((row) => row.is_verified).length, byCategory };
+}
+
+/** Page numbers to show: always the first and last, the current page and its neighbours, gaps as null. */
+function pageList(current: number, total: number): Array<number | null> {
+  const wanted = new Set([1, total, current - 1, current, current + 1].filter((n) => n >= 1 && n <= total));
+  const sorted = [...wanted].sort((x, y) => x - y);
+  const out: Array<number | null> = [];
+  sorted.forEach((n, index) => { if (index && n - sorted[index - 1] > 1) out.push(null); out.push(n); });
+  return out;
 }
 
 function directoryAreas(rows: { area: string | null }[]) {
@@ -132,7 +154,9 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
 
   const filtered = Boolean(query.q || query.area || query.category || query.verified || query.open);
   const categories = data.failed ? [] : data.categories;
-  const categoryLabel = categories.find((c) => c.slug === query.category)?.label ?? query.category;
+  const stats = data.failed ? null : data.stats;
+  const knownCategory = categories.find((c) => c.slug === query.category);
+  const categoryLabel = knownCategory?.label ?? query.category;
   const totalPages = !data.failed && data.total !== null ? Math.max(1, Math.ceil(data.total / DIRECTORY_PAGE_SIZE)) : null;
   const hasNext = !data.failed && (totalPages !== null ? query.page < totalPages : data.businesses.length === DIRECTORY_PAGE_SIZE);
   const chips: Array<{ label: string; href: string }> = [];
@@ -142,34 +166,49 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
   if (query.verified) chips.push({ label: "Verified only", href: directoryHref({ ...query, verified: false, page: 1 }) });
   if (query.open) chips.push({ label: "Open now", href: directoryHref({ ...query, open: false, page: 1 }) });
   const showFeatured = !data.failed && data.featured.length > 0 && !filtered && query.page === 1;
+  // The heading says what is on screen: a category, a search, or everything.
+  const resultsTitle = query.q ? `Results for “${query.q}”` : query.category && knownCategory && !query.area && !query.verified && !query.open ? categoryLabel : filtered ? "Search results" : "All businesses";
+  // Categories that have listings come first; empty ones stay reachable but quieter.
+  const categoryCount = (slug: string) => stats?.byCategory.get(slug) ?? 0;
+  const popular = [...categories].filter((c) => categoryCount(c.slug) > 0).sort((x, y) => categoryCount(y.slug) - categoryCount(x.slug)).slice(0, 4);
 
   return <div className={`${styles.page} page-full-bleed`}>
     <section className={styles.hero} aria-labelledby="directory-title">
-      <div className={styles.container}>
-        <DiscoverTabs current="businesses" tone="dark" />
-        <h1 id="directory-title">Discover Local Businesses</h1>
-        <p className={styles.lede}>Find trusted services, businesses and organisations around Epe.</p>
-        <form action="/business-directory" method="get" role="search" aria-label="Search published business listings" className={styles.search}>
-          <label htmlFor="directory-q" className="sr-only">Search businesses, services or locations</label>
-          <span className={styles.searchIcon} aria-hidden="true"><SearchIcon size={20} /></span>
-          <input id="directory-q" name="q" type="search" defaultValue={query.q} maxLength={100} placeholder="Search businesses, services or locations" autoComplete="off" enterKeyHint="search" data-slash-focus />
-          {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
-          {query.area ? <input type="hidden" name="area" value={query.area} /> : null}
-          {query.verified ? <input type="hidden" name="verified" value="1" /> : null}
-          {query.open ? <input type="hidden" name="open" value="1" /> : null}
-          {query.sort !== "verified" ? <input type="hidden" name="sort" value={query.sort} /> : null}
-          {query.q ? <Link className={styles.searchClear} href={directoryHref({ ...query, q: "", page: 1 })} aria-label="Clear search text"><CloseIcon /></Link> : null}
-          <button type="submit">Search</button>
-        </form>
-        <p className={styles.heroFoot}>Every listing is checked by the EPE LAWA desk before it appears. <Link href="/business-directory/submit">List your business <span aria-hidden="true">→</span></Link></p>
+      <div className={`${styles.container} ${styles.heroGrid}`}>
+        <div className={styles.heroMain}>
+          <DiscoverTabs current="businesses" tone="dark" />
+          <h1 id="directory-title">Discover Local Businesses</h1>
+          <p className={styles.lede}>Shops, services, food, health and trades across Epe Division, with contact details you can use straight away.</p>
+          <form action="/business-directory" method="get" role="search" aria-label="Search published business listings" className={styles.search}>
+            <label htmlFor="directory-q" className="sr-only">Search businesses, services or areas</label>
+            <span className={styles.searchIcon} aria-hidden="true"><SearchIcon size={20} /></span>
+            <input id="directory-q" name="q" type="search" defaultValue={query.q} maxLength={100} placeholder="Search a name, service or area" autoComplete="off" enterKeyHint="search" data-slash-focus />
+            {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
+            {query.area ? <input type="hidden" name="area" value={query.area} /> : null}
+            {query.verified ? <input type="hidden" name="verified" value="1" /> : null}
+            {query.open ? <input type="hidden" name="open" value="1" /> : null}
+            {query.sort !== "verified" ? <input type="hidden" name="sort" value={query.sort} /> : null}
+            {query.q ? <Link className={styles.searchClear} href={directoryHref({ ...query, q: "", page: 1 })} aria-label="Clear search text"><CloseIcon /></Link> : null}
+            <button type="submit">Search</button>
+          </form>
+          <p className={styles.heroFoot}>Every listing is checked by the EPE LAWA desk before it appears. <Link href="/business-directory/submit">List your business <span aria-hidden="true">→</span></Link></p>
+        </div>
+        {stats && stats.total > 0 ? <aside className={styles.heroStats} aria-label="The directory at a glance">
+          <dl>
+            <div><dt>Businesses listed</dt><dd>{stats.total}</dd></div>
+            <div><dt>Verified by the desk</dt><dd>{stats.verified}</dd></div>
+            <div><dt>Categories</dt><dd>{categories.length}</dd></div>
+          </dl>
+          <p>Listing is free for businesses in Epe Division.</p>
+        </aside> : null}
       </div>
     </section>
 
     {categories.length > 0 ? <nav className={styles.categories} aria-label="Business categories">
       <div className={styles.container}>
         <ul className={styles.categoryList}>
-          <li><Link href={directoryHref({ ...query, category: "", page: 1 })} aria-current={!query.category ? "page" : undefined}>All</Link></li>
-          {categories.map((c) => <li key={c.slug}><Link href={directoryHref({ ...query, category: c.slug, page: 1 })} aria-current={query.category === c.slug ? "page" : undefined}>{c.label}</Link></li>)}
+          <li><Link href={directoryHref({ ...query, category: "", page: 1 })} aria-current={!query.category ? "page" : undefined}><span className={styles.categoryIcon} aria-hidden="true"><StoreIcon size={16} /></span>All{stats ? <span className={styles.categoryCount} aria-hidden="true">{stats.total}</span> : null}</Link></li>
+          {categories.map((c) => <li key={c.slug}><Link href={directoryHref({ ...query, category: c.slug, page: 1 })} aria-current={query.category === c.slug ? "page" : undefined} data-empty={stats && categoryCount(c.slug) === 0 ? "true" : undefined}><span className={styles.categoryIcon} aria-hidden="true"><CategoryIcon slug={c.slug} label={c.label} size={16} /></span>{c.label}{stats ? <><span className={styles.categoryCount} aria-hidden="true">{categoryCount(c.slug)}</span><span className="sr-only">, {categoryCount(c.slug) === 1 ? "1 business" : `${categoryCount(c.slug)} businesses`}</span></> : null}</Link></li>)}
         </ul>
       </div>
     </nav> : null}
@@ -185,19 +224,26 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
           <h2 id="directory-featured">Featured businesses</h2>
           <p>Paid placements, labelled as such and reviewed by the desk.</p>
         </div>
-        <ul className={styles.grid}>{data.featured.map((b) => <li key={b.id}><BusinessCard business={b} featured /></li>)}</ul>
+        <ul className={styles.grid}>
+          {data.featured.map((b) => <li key={b.id}><BusinessCard business={b} featured /></li>)}
+          {/* Fewer than three placements would leave a gap in the row: say how a business can take one. */}
+          {data.featured.length < 3 ? <li className={styles.featuredPromo}>
+            <div><h3>Your business here</h3><p>Featured places sit at the top of the directory for a set period, with a clear Featured label.</p></div>
+            <Link href="/advertise">Ask about featuring <span aria-hidden="true">→</span></Link>
+          </li> : null}
+        </ul>
       </section> : null}
 
       <section className={styles.section} aria-labelledby="directory-results">
         <div className={styles.toolbar}>
           <div className={styles.toolbarTitle}>
-            <h2 id="directory-results">{filtered ? "Search results" : "All businesses"}</h2>
+            <h2 id="directory-results">{resultsTitle}</h2>
             {!data.failed && data.total !== null ? <p role="status">{data.total === 1 ? "1 business" : `${data.total} businesses`}{totalPages && totalPages > 1 ? ` · page ${query.page} of ${totalPages}` : ""}</p> : null}
           </div>
-          {!data.failed ? <div className={styles.toolbarControls}><DirectorySortSelect query={query} /><DirectoryFilterSheet query={query} areas={data.areas} /></div> : null}
+          {!data.failed ? <div className={styles.toolbarControls}><OpenNowFilter on={query.open} href={directoryHref({ ...query, open: !query.open, page: 1 })} /><DirectorySortSelect query={query} /><DirectoryFilterSheet query={query} areas={data.areas} /></div> : null}
         </div>
         {chips.length ? <ul className={styles.chips} aria-label="Active filters">
-          {chips.map((chip) => <li key={chip.label}><Link href={chip.href} aria-label={`Remove filter ${chip.label}`}>{chip.label}<CloseIcon size={14} /></Link></li>)}
+          {chips.map((chip) => <li key={chip.href}><Link href={chip.href} aria-label={`Remove filter ${chip.label}`}>{chip.label}<CloseIcon size={14} /></Link></li>)}
           <li><Link className={styles.clearAll} href="/business-directory">Clear all</Link></li>
         </ul> : null}
 
@@ -206,31 +252,42 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
           <p>Please try again. Your search has not been lost.</p>
           <Link className="btn-primary" href={directoryHref(query)}>Try again</Link>
         </div> : data.businesses.length === 0 ? <div className={styles.state}>
+          <span className={styles.stateIcon} aria-hidden="true">{query.category ? <CategoryIcon slug={query.category} label={categoryLabel} size={24} /> : <SearchIcon size={24} />}</span>
           <h3>{filtered ? "No businesses found" : query.page > 1 ? "No more businesses" : "No businesses are published yet"}</h3>
-          <p>{filtered ? (query.open && !query.q && !query.area && !query.verified && !query.category ? "No listed business is open right now by its published hours. Turn off “Open now” to see them all." : query.category && !query.q && !query.area && !query.verified && !query.open ? `There are no published listings in ${categoryLabel} yet.` : "Try a different search term or remove some filters.") : query.page > 1 ? "You have reached the end of the directory." : "Approved local listings will appear here."}</p>
+          <p>{filtered ? (query.open && !query.q && !query.area && !query.verified && !query.category ? "No listed business is open right now by its published hours. Turn off “Open now” to see them all." : query.category && !query.q && !query.area && !query.verified && !query.open ? `There are no published listings in ${categoryLabel} yet. Know one? Add it and the desk will check it.` : "Try a different search term or remove some filters.") : query.page > 1 ? "You have reached the end of the directory." : "Approved local listings will appear here."}</p>
+          {filtered && popular.length ? <div className={styles.stateSuggest}>
+            <p>Busy categories right now:</p>
+            <ul>{popular.map((c) => <li key={c.slug}><Link href={directoryHref({ category: c.slug })}><CategoryIcon slug={c.slug} label={c.label} size={15} />{c.label} <span aria-hidden="true">· {categoryCount(c.slug)}</span></Link></li>)}</ul>
+          </div> : null}
           <div className={styles.stateActions}>
             {filtered || query.page > 1 ? <Link className="btn-primary" href="/business-directory">{filtered ? "Clear filters" : "Back to the first page"}</Link> : null}
             <Link className="btn-secondary" href="/business-directory/submit">List your business</Link>
           </div>
         </div> : <>
-          <div className={styles.listTools}><OpenNowFilter on={query.open} href={directoryHref({ ...query, open: !query.open, page: 1 })} /></div>
-          <ul className={styles.grid} id="directory-results">{data.businesses.map((b) => <li key={b.id}><BusinessCard business={b} featured={data.featuredIds.has(b.id)} /></li>)}</ul>
+          <ul className={styles.grid} aria-label={resultsTitle}>{data.businesses.map((b) => <li key={b.id}><BusinessCard business={b} featured={data.featuredIds.has(b.id)} /></li>)}</ul>
           {query.page > 1 || hasNext ? <nav className={styles.pagination} aria-label="Business directory pages">
-            {query.page > 1 ? <Link href={directoryHref({ ...query, page: query.page - 1 })} rel="prev">← Previous</Link> : <span />}
-            <span>Page {query.page}{totalPages ? ` of ${totalPages}` : ""}</span>
-            {hasNext ? <Link href={directoryHref({ ...query, page: query.page + 1 })} rel="next">Next →</Link> : <span />}
+            {query.page > 1 ? <Link href={directoryHref({ ...query, page: query.page - 1 })} rel="prev"><span aria-hidden="true">←</span> Previous</Link> : <span />}
+            {totalPages && totalPages > 1 ? <ol className={styles.pageNumbers}>
+              {pageList(query.page, totalPages).map((n, index) => <li key={n ?? `gap-${index}`}>{n === null ? <span aria-hidden="true">…</span> : n === query.page ? <span aria-current="page">{n}</span> : <Link href={directoryHref({ ...query, page: n })} aria-label={`Page ${n}`}>{n}</Link>}</li>)}
+            </ol> : <span>Page {query.page}</span>}
+            {hasNext ? <Link href={directoryHref({ ...query, page: query.page + 1 })} rel="next">Next <span aria-hidden="true">→</span></Link> : <span />}
           </nav> : null}
         </>}
       </section>
 
       <section className={styles.callout} aria-labelledby="directory-own">
-        <div>
+        <div className={styles.calloutCopy}>
           <h2 id="directory-own">Run a business in Epe?</h2>
           <p>Send your details and the desk will check them before the listing is published.</p>
+          <ul className={styles.calloutPoints}>
+            <li><BadgeCheckIcon size={16} />Free to list, and checked by the desk before it goes live</li>
+            <li><ChatIcon size={16} />Customers can call, WhatsApp or get directions in one tap</li>
+            <li><StoreIcon size={16} />Open a store later and sell your products here</li>
+          </ul>
         </div>
         <div className={styles.calloutActions}>
           <Link className="btn-primary" href="/business-directory/submit">List your business</Link>
-          <Link className="btn-ghost" href="/support">Report incorrect information</Link>
+          <Link className="btn-ghost" href="/support?topic=business">Report incorrect information</Link>
         </div>
       </section>
     </div>

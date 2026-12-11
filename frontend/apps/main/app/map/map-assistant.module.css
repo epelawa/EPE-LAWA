@@ -671,3 +671,8 @@
 @media (forced-colors: active) {
   .category, .tripChip, .root .suggestion { border: 1px solid CanvasText; }
 }
+
+/* T147: the one-line question box never wraps its hint onto a second, clipped line. */
+.form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* T147: with the map open, the Menu dropdown must sit above the conversation (the sheet gives every child z-index 2). */
+.root.root[data-map="true"] > .topbar { z-index: 3; }

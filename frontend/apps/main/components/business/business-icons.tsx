@@ -14,3 +14,17 @@ export const LandmarkIcon = ({ size = 18 }: P) => svg(size, <><path d="M4 21h16M
 export const SlidersIcon = ({ size = 18 }: P) => svg(size, <><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>);
 export const CloseIcon = ({ size = 16 }: P) => svg(size, <path d="M6 6l12 12M18 6 6 18" />);
 export const FlagIcon = ({ size = 18 }: P) => svg(size, <><path d="M5 21V4" /><path d="M5 4h11l-1.5 4L16 12H5" /></>);
+export const SparkleIcon = ({ size = 18 }: P) => svg(size, <><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><path d="m12 8 1.4 2.6L16 12l-2.6 1.4L12 16l-1.4-2.6L8 12l2.6-1.4Z" /></>);
+export const ShareIcon = ({ size = 18 }: P) => svg(size, <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" /></>);
+export const ClockIcon = ({ size = 18 }: P) => svg(size, <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
+export const StoreIcon = ({ size = 18 }: P) => svg(size, <><path d="M4 10v10h16V10" /><path d="M3 10 5 4h14l2 6c0 1.4-1.2 2.4-2.5 2.4S16 11.4 16 10c0 1.4-1.2 2.4-2.5 2.4S11 11.4 11 10c0 1.4-1.1 2.4-2.5 2.4S6 11.4 6 10c0 1.4-1.2 2.4-2.5 2.4" /><path d="M10 20v-5h4v5" /></>);
+export const ForkIcon = ({ size = 18 }: P) => svg(size, <><path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2" /><path d="M17 21V3c-2 1.5-3 4-3 7h3" /></>);
+export const WrenchIcon = ({ size = 18 }: P) => svg(size, <path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3-6.5 1.5L5 13l3 3 8-8-1.3-1.7Z" />);
+export const HeartPulseIcon = ({ size = 18 }: P) => svg(size, <><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 11 8.8 11s8.8-5.6 8.8-11Z" /><path d="M3.5 12h4l1.5-3 3 6 1.5-3h7" /></>);
+export const BriefcaseIcon = ({ size = 18 }: P) => svg(size, <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></>);
+export const GradCapIcon = ({ size = 18 }: P) => svg(size, <><path d="m2 9 10-5 10 5-10 5Z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>);
+export const CarIcon = ({ size = 18 }: P) => svg(size, <><path d="M5 17h14M5 17v2M19 17v2M4 17l1.5-6A2 2 0 0 1 7.4 9.5h9.2a2 2 0 0 1 1.9 1.5L20 17" /><circle cx="8" cy="14" r="1" /><circle cx="16" cy="14" r="1" /></>);
+export const ScissorsIcon = ({ size = 18 }: P) => svg(size, <><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" /></>);
+export const BedIcon = ({ size = 18 }: P) => svg(size, <><path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6" /><circle cx="7" cy="11" r="2" /></>);
+export const ChurchIcon = ({ size = 18 }: P) => svg(size, <><path d="M12 2v4M10 4h4M6 21V11l6-4 6 4v10M3 21h18" /><path d="M10 21v-4a2 2 0 0 1 4 0v4" /></>);
+export const LeafIcon = ({ size = 18 }: P) => svg(size, <><path d="M5 21c0-9 5-15 15-16-1 10-7 15-15 16Z" /><path d="M5 21 13 13" /></>);

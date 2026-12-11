@@ -729,3 +729,63 @@ body:has(.map-shell) .back-to-top, body:has(.member-dashboard-shell) .back-to-to
 .card, .ui-card, .ui-panel { border-radius: 14px; }
 a.ui-card:hover, .ui-card:hover { border-color: #b9cbec; }
 .ui-empty-panel, .ui-empty, .empty-state { border-style: solid !important; }
+
+/* T147: reading progress on news stories (components/reading-progress.tsx). */
+.reading-progress { position: fixed; top: var(--site-head-offset, 0px); left: 0; right: 0; z-index: 40; height: 3px; pointer-events: none; }
+.reading-progress__bar { height: 100%; background: var(--ep-primary, #477FE0); transform: scaleX(0); transform-origin: 0 50%; transition: transform 80ms linear; }
+@media (prefers-reduced-motion: reduce) { .reading-progress__bar { transition: none; } }
+@media print { .reading-progress { display: none; } }
+
+/* T147: buttons inside prose keep their button look (no link underline or link colour). */
+.ui-prose a.btn-primary, .prose a.btn-primary, .info-content .ui-prose a.btn-primary { color: var(--ep-color-midnight, #0A1023); text-decoration: none; }
+.ui-prose a.btn-secondary, .prose a.btn-secondary, .info-content .ui-prose a.btn-secondary { color: var(--ep-color-navy, #17264A); text-decoration: none; }
+/* App-only block (components/app-only-page.tsx) and the Village Square page. */
+.app-only { display: grid; gap: 10px; margin-top: 8px; padding: 20px; border: 1px solid #D6E2F7; border-radius: 16px; background: linear-gradient(135deg, #F1F4FA, #E7EEFB); }
+.app-only h2 { margin: 0 !important; }
+.app-only p { margin: 0 !important; }
+.app-only__lede { color: var(--ep-text-muted, #40516F); }
+.app-only__store { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; }
+.square-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 18px 0 !important; padding: 0 !important; list-style: none !important; }
+.square-features li { display: grid; gap: 4px; margin: 0 !important; padding: 14px 16px; border: 1px solid #E3E9F2; border-radius: 12px; background: #fff; }
+.square-features li::marker { content: none; }
+.square-features strong { color: var(--ep-color-navy, #17264A); }
+.square-features span { color: var(--ep-text-muted, #40516F); font-size: .9375rem; line-height: 1.5; }
+.square-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 !important; list-style: none !important; }
+.square-links li { margin: 0 !important; }
+.square-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #D5DFEB; border-radius: 999px; background: #fff; text-decoration: none !important; font-weight: 650; }
+.square-note { color: var(--ep-text-muted, #40516F); font-size: .875rem; }
+.square-features li::before, .square-links li::before { content: none !important; display: none !important; }
+.square-features li, .square-links li { padding-left: 16px; }
+.square-links li { padding-left: 0; }
+
+/* T147: softer empty-state frame on every public page. */
+.ui-empty { border-color: #d5dfeb; background: linear-gradient(180deg, #fff, #f8faff); }
+
+/* T147: Ìtàn Ilú Mi archive */
+.itan-cats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.itan-cats a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #d5dfeb; border-radius: 999px; background: #fff; color: #17264a; font-size: 14px; font-weight: 650; text-decoration: none; }
+.itan-cats a:hover { border-color: #477fe0; }
+.itan-cats a[aria-current] { border-color: #17264a; background: #17264a; color: #fff; }
+.itan-anchor { scroll-margin-top: calc(var(--site-head-offset, 72px) + 16px); }
+.itan-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: #4a5872; font-size: 1.25rem; text-decoration: none; }
+.itan-clear:hover { background: #f1f4fa; }
+.itan-record { scroll-margin-top: calc(var(--site-head-offset, 72px) + 16px); }
+.itan-record:target { border-color: #477fe0; box-shadow: 0 0 0 3px rgb(71 127 224 / .18); }
+.itan-record__photo { display: block; width: 100%; max-height: 420px; object-fit: contain; border: 1px solid #d5dfeb; border-radius: 12px; background: #f1f4fa; }
+.itan-record__more > summary { list-style: none; cursor: pointer; }
+.itan-record__more > summary::-webkit-details-marker { display: none; }
+.itan-record__more[open] > summary .itan-record__preview { display: none; }
+.itan-record__toggle { display: inline-flex; margin-top: 8px; color: #294b91; font-weight: 700; }
+.itan-record__more[open] .itan-record__toggle::after { content: " — show less"; font-weight: 600; }
+.itan-record__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.itan-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: itan; }
+@media (min-width: 760px) { .itan-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.itan-steps li { display: grid; gap: 4px; padding: 14px 16px 14px 52px; position: relative; border: 1px solid #d5dfeb; border-radius: 12px; background: #fff; counter-increment: itan; font-size: 14px; color: #4a5872; }
+.itan-steps li::before { content: counter(itan); position: absolute; left: 16px; top: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #17264a; color: #fff; font-size: 12px; font-weight: 700; }
+.itan-steps strong { color: #17264a; font-size: 15px; }
+.itan-record { gap: 12px; }
+.itan-record > .ui-row .ui-number { margin-left: auto; color: #a6b2c5; font-weight: 700; }
+.itan-record > .ui-divider { margin: 2px 0; }
+.itan-record h4.ui-item-title { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #294b91; }
+.itan-record .ui-stack-sm { gap: 6px; }
+.itan-record .ui-prose p { margin: 0; }

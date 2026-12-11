@@ -22,9 +22,9 @@ export function DirectoryFilterSheet({ query, areas = [] }: { query: DirectoryQu
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setOpen(false);
-    router.push(directoryHref({ ...query, area: String(data.get("area") ?? "").trim(), verified: data.get("verified") === "1", page: 1 }));
+    router.push(directoryHref({ ...query, area: String(data.get("area") ?? "").trim(), verified: data.get("verified") === "1", open: data.get("open") === "1", page: 1 }));
   }
-  const active = Number(Boolean(query.area)) + Number(query.verified);
+  const active = Number(Boolean(query.area)) + Number(query.verified) + Number(query.open);
   return <>
     <button type="button" className={styles.filterButton} aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <SlidersIcon /> Filters{active ? <span className={styles.filterCount} aria-label={`${active} active`}>{active}</span> : null}
@@ -50,6 +50,10 @@ export function DirectoryFilterSheet({ query, areas = [] }: { query: DirectoryQu
           <input id={`${id}-verified`} type="checkbox" name="verified" value="1" defaultChecked={query.verified} />
           <span><strong>Verified businesses only</strong><small>Listings the EPE LAWA desk has checked.</small></span>
         </label>
+        <label className={styles.checkRow} htmlFor={`${id}-open`}>
+          <input id={`${id}-open`} type="checkbox" name="open" value="1" defaultChecked={query.open} />
+          <span><strong>Open now only</strong><small>Checked against each listing’s published hours on Epe time.</small></span>
+        </label>
         <div className="ui-dialog__actions">
           <a className="btn-ghost" href={directoryHref({ q: query.q, category: query.category, sort: query.sort })}>Clear filters</a>
           <button className="btn-primary" type="submit">Show results</button>
@@ -73,6 +77,7 @@ export function DirectorySortSelect({ query }: { query: DirectoryQuery }) {
     {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
     {query.area ? <input type="hidden" name="area" value={query.area} /> : null}
     {query.verified ? <input type="hidden" name="verified" value="1" /> : null}
+    {query.open ? <input type="hidden" name="open" value="1" /> : null}
     <label htmlFor={`${id}-sort`}>Sort by</label>
     <select id={`${id}-sort`} name="sort" defaultValue={query.sort} onChange={(event) => {
       const sort = event.currentTarget.value as DirectorySort;

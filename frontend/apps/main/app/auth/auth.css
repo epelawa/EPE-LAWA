@@ -563,3 +563,8 @@ a.auth-provider__button[aria-busy="true"], a.auth-provider__button[aria-disabled
 .auth-strength__checks li[data-ok] { color: #13703a; }
 @media (max-width: 360px) { .auth-strength__checks { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .auth-strength__bar span { transition: none; } }
+
+/* T147 */
+.auth-help-link { margin: 10px 0 0; text-align: center; font-size: 13px; }
+.auth-help-link a { color: #4a5872; text-underline-offset: 3px; }
+.auth-help-link a:hover { color: #294b91; }
