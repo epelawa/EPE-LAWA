@@ -17,7 +17,7 @@ it("does not claim sends or touch subscriptions when the device encryption key i
   vi.stubEnv("PUSH_DATA_KEY", undefined);
   vi.stubEnv("FORM_RATE_SECRET", undefined);
 
-  const response = await scheduled();
+  const response = await scheduled(new Request("http://localhost/api/push/scheduled", { method: "POST" }));
   const immediate = await dispatch(new Request("http://localhost", {
     method: "POST", headers: { authorization: "Bearer fixture-dispatch" },
   }));
