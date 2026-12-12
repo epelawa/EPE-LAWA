@@ -25,7 +25,7 @@ test("small pictures always come resized; Data Saver still wins; big covers stay
   const route = read("frontend/apps/main/app/api/media/thumb/route.ts");
   assert.match(route, /const QUALITIES = new Set\(\[45, 70\]\);/, "only two qualities, so the CDN keeps few copies");
   assert.match(route, /!WIDTHS\.has\(width\) \|\| !QUALITIES\.has\(quality\)\) return/);
-  assert.match(route, /\{ maxSide: width, quality \}/);
+  assert.match(route, /\{ maxSide: width, quality, effort: THUMBNAIL_WEBP_EFFORT \}/);
 
   assert.match(mobile("src/features/data/images.ts"), /export function smallImageUrl\([\s\S]*?thumbUrl\(url, width, saver, MEDIA_BASE_URL, SITE_ORIGIN, true\)/);
   assert.match(mobile("src/components/ui/avatar.tsx"), /smallImageUrl\(uri, 320, saver\)/, "avatars");
