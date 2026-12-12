@@ -36,9 +36,13 @@ export const metadata: Metadata = {
 // browser by <YorubaTranslator>.
 const HOME_LANGUAGE: SiteLanguage = "en";
 
-// Staff assign businesses on the admin Ads desk; without this the prerendered
-// slot would keep showing the build-time line-up forever.
-export const revalidate = 60;
+// Backstop timer for the cached homepage. Staff changes rebuild it at once (news, breaking,
+// businesses, events, Ads desk, radio and live all call refreshPublic, which includes "/"),
+// and breaking headlines expire in the browser (HomeBreakingTicker), so the timer only
+// covers what has no server-side hook: new stores made in the app, poll vote totals and
+// the "upcoming events" window. Five minutes instead of one cuts the worst-case rebuilds
+// from 1,440 to 288 a day (docs/performance/PERFORMANCE_AUDIT.md, homepage freshness).
+export const revalidate = 300;
 
 /** Lead story + up to four in the rail + a row of more. */
 const FRONT_PAGE_STORIES = 8;

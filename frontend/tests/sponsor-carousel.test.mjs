@@ -80,5 +80,7 @@ test("the homepage renders the staff-driven ads slot with the invitation as fall
   assert.doesNotMatch(homepage, /AdsSection/);
   assert.doesNotMatch(homepage, /<SponsorPopupPlacement|<SponsorCarousel/);
   assert.match(homepage, /<Suspense fallback=\{<AdvertiseCallout \/>\}><SponsorSlot \/><\/Suspense>/);
-  assert.match(homepage, /export const revalidate = 60;/);
+  // Ads desk changes refresh "/" at once; the timer is only a backstop (performance task: 60 s -> 300 s).
+  assert.match(homepage, /export const revalidate = 300;/);
+  assert.match(repoFile("frontend/apps/admin/lib/public-refresh.ts"), /ads: \["\/",/);
 });
