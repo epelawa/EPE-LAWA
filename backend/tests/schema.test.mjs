@@ -2053,6 +2053,31 @@ test('20270130091000: storefronts — open, products, monthly fee, admin confirm
   assert.match(await asFails(U.m1, `select public.store_order_create('${biz}', 1, 'bank')`) ?? '', /store_suspended/);
   await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'resume', null)`));
   assert.match((await rows("select pg_get_functiondef('public.admin_danger_wipe_content(text)'::regprocedure) d"))[0].d, /public\.store_orders/);
+
+  // T149: delete a store completely — the owner from Your store, or a stores admin with a reason.
+  await as(U.m1, () => db.query(`select public.store_product_save('${biz}', null, '{"name":"Tilapia","price_kobo":250000}'::jsonb)`));
+  await as(U.m1, () => db.query(`select public.store_order_create('${biz}', 1, 'manual')`));
+  assert.match(await asFails(U.m2, `select public.store_delete('${biz}')`) ?? '', /not_owner/);
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'suspend', 'Fake products')`));
+  assert.match(await asFails(U.m1, `select public.store_delete('${biz}')`) ?? '', /store_suspended/, 'an owner cannot undo a suspension by deleting');
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'resume', null)`));
+  const removed = await as(U.m1, async () => (await rows(`select public.store_delete('${biz}') as j`))[0].j);
+  assert.equal(removed.products_deleted, 2, 'every product goes, including soft-deleted ones');
+  assert.equal(removed.orders_deleted, 1, 'the unpaid fee order goes');
+  assert.equal((await rows('select count(*)::int n from public.stores where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.products where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows("select count(*)::int n from public.store_orders where business_id = $1 and status = 'paid'", [biz]))[0].n, 2, 'paid fee orders stay as the record');
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'store.delete' and resource_id = $1 and actor_kind = 'member'", [biz]))[0].n, 1);
+  assert.equal(await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j), null);
+  assert.match(await asFails(U.m1, `select public.store_delete('${biz}')`) ?? '', /no_store/);
+  // The business can open a fresh store; staff can delete it too, with a reason.
+  await as(U.m1, () => db.query(`select public.store_open('${biz}')`));
+  assert.match(await asFails(U.m1, `select public.staff_store_delete('${biz}', 'x')`) ?? '', /forbidden/);
+  assert.match(await asFails(U.admin, `select public.staff_store_delete('${biz}', '  ')`) ?? '', /reason_required/);
+  await as(U.admin, () => db.query(`select public.staff_store_delete('${biz}', 'Duplicate store')`));
+  assert.equal((await rows('select count(*)::int n from public.stores where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows("select metadata->>'reason' r from public.audit_events where action = 'store.delete' and actor_kind = 'staff' and resource_id = $1", [biz]))[0].r, 'Duplicate store');
+  assert.match(await asFails(U.m1, `select public.store_purge('${biz}')`) ?? '', /permission denied/);
 });
 
 test('20270129090000: news clean-up deletes last month\'s news and queues only unused pictures', async () => {

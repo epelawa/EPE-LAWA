@@ -132,4 +132,5 @@ export const STORE_ERRORS: Record<string, string> = {
   invalid_email: "Enter a valid admin email address.",
   admin_whatsapp_missing: "Set the admin WhatsApp number in Paid listings → Settings first.",
   invalid_action: "That action is not available.",
+  reason_required: "Give a reason. It is kept in the audit log.",
 };

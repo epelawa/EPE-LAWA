@@ -156,12 +156,22 @@ function StoreCard({ item, width, onPress }: { item: StoreListItem; width: numbe
       {item.from_kobo !== null ? (
         <View style={styles.pricePill}><AppText variant="label" tone="inverse">From {nairaText(item.from_kobo)}</AppText></View>
       ) : null}
-      <View style={styles.cardBody}>
-        <View style={styles.logo}><Avatar name={item.name} uri={publicMediaUrl(item.logo_key)} size={48} square /></View>
-        <View style={styles.flex}>
-          <AppText variant="title" numberOfLines={1}>{item.name}</AppText>
-          <AppText variant="small" tone="muted" numberOfLines={1}>{[item.area, `${item.products} product${item.products === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</AppText>
+      {/* Only the logo rides over the cover; the name sits fully below it on the card so it's never clipped. */}
+      <View style={styles.logoRow}>
+        <View style={styles.logo}><Avatar name={item.name} uri={publicMediaUrl(item.logo_key)} size={52} square /></View>
+        <View style={styles.countPill}>
+          <Ionicons name="pricetags-outline" size={13} color={colors.royalSteel} />
+          <AppText variant="caption" tone="accent">{item.products} product{item.products === 1 ? "" : "s"}</AppText>
         </View>
+      </View>
+      <View style={styles.nameBlock}>
+        <AppText variant="title" numberOfLines={2} style={styles.name}>{item.name}</AppText>
+        {item.area ? (
+          <View style={styles.metaRow}>
+            <Ionicons name="location-outline" size={13} color={colors.inkMuted} />
+            <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{item.area}</AppText>
+          </View>
+        ) : null}
       </View>
       {item.about ? <AppText variant="small" tone="soft" numberOfLines={2} style={styles.about}>{item.about}</AppText> : null}
       {item.categories.length ? (
@@ -195,8 +205,12 @@ const styles = StyleSheet.create({
   cover: { width: "100%", backgroundColor: colors.mist },
   coverEmpty: { alignItems: "center", justifyContent: "center" },
   pricePill: { position: "absolute", top: spacing.sm, right: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(10, 16, 35, 0.72)" },
-  cardBody: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md, paddingHorizontal: spacing.md, marginTop: -24 },
-  logo: { padding: 3, borderRadius: radius.md + 3, backgroundColor: colors.surface, ...shadow.card },
+  logoRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.md },
+  logo: { marginTop: -30, padding: 3, borderRadius: radius.md + 3, backgroundColor: colors.surface, ...shadow.card },
+  countPill: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.mist },
+  nameBlock: { gap: 2, paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  name: { flexShrink: 1 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   about: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
   tags: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, marginTop: spacing.sm },
   tag: { maxWidth: 140, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.mist },

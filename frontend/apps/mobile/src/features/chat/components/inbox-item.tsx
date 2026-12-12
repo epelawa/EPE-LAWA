@@ -14,9 +14,12 @@ import { ChatAvatar } from "./chat-avatar";
  * Square extras: `myId` ("You:" before your own last message), `draft` (an
  * unsent message wins over the preview), `online` (a dot on the avatar, only
  * when the person's privacy allows it) and `highlight` (search words in bold).
+ * `selected` (Telegram-style selection mode): a tinted row and a check on the picture.
  */
-export function InboxItem({ row, onPress, onLongPress, background = colors.cloud, myId, draft, online = false, highlight }: {
+export function InboxItem({ row, onPress, onLongPress, background = colors.cloud, myId, draft, online = false, highlight, selected }: {
   row: InboxRow; onPress: () => void; onLongPress?: () => void; background?: string; myId?: string | null; draft?: string; online?: boolean; highlight?: string;
+  /** Undefined outside selection mode; true/false while chats are being selected. */
+  selected?: boolean;
 }) {
   const last = row.last;
   const mine = Boolean(myId && last && last.sender_id === myId && last.kind !== "system" && row.kind !== "saved");
@@ -26,11 +29,14 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
   const preview = !last || last.deleted ? (row.kind === "general" ? "Everyone in Epe Lawa is here. Say hello!" : row.kind === "saved" ? "Notes, links and files for yourself" : "No messages yet")
     : `${mine ? "You: " : row.kind !== "dm" && last.sender_name && last.kind !== "system" ? `${last.sender_name}: ` : ""}${body}`;
   const draftText = draft?.replace(/\s+/g, " ").trim();
-  const label = `${row.title}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
+  const label = `${selected ? "Selected. " : ""}${row.title}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
   const hit = highlight ? matchRange(row.title, highlight) : null;
   return (
-    <Pressable onPressIn={() => { void readSnapshot(row.id).catch(() => null); }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={onLongPress ? "Long-press for options" : undefined}>
-      <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} online={online} />
+    <Pressable onPressIn={() => { void readSnapshot(row.id).catch(() => null); }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, selected && styles.selected, pressed && styles.pressed]} accessibilityRole={selected === undefined ? "button" : "checkbox"} accessibilityState={selected === undefined ? undefined : { checked: selected }} accessibilityLabel={label} accessibilityHint={selected !== undefined ? "Tap to select or unselect" : onLongPress ? "Long-press to select" : undefined}>
+      <View>
+        <ChatAvatar kind={row.kind} title={row.title} photoKey={row.photo_key} online={online} />
+        {selected ? <View style={styles.check}><Ionicons name="checkmark" size={13} color={colors.white} /></View> : null}
+      </View>
       <View style={styles.flex}>
         <View style={styles.rowTop}>
           <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>
@@ -67,6 +73,8 @@ const styles = StyleSheet.create({
   hit: { fontWeight: "800", color: colors.royalSteel },
   draft: { color: colors.danger, fontWeight: "600" },
   pressed: { backgroundColor: colors.mist },
+  selected: { backgroundColor: colors.mist },
+  check: { position: "absolute", right: -3, bottom: -3, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.cloud, alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2, minHeight: 68 },
   rowTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center" },
