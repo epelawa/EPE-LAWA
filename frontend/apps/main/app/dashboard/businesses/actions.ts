@@ -19,6 +19,10 @@ export async function resubmitBusinessAction(form: FormData): Promise<void> {
   if (!(await formRateAllowance("business_submit"))) back("error", "Too many submissions from this network this hour. Please wait a while and try again.");
   const result = await resubmitBusiness(db, parsed.value);
   revalidatePath("/dashboard/businesses");
-  if (result.ok) revalidatePath("/business-directory", "layout");
+  if (result.ok) {
+    revalidatePath("/business-directory", "layout");
+    // Live listings also appear on the homepage (its 5-minute timer is only a backstop).
+    revalidatePath("/");
+  }
   back(result.ok ? "sent" : "error", result.message);
 }
