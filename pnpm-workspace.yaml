@@ -25,6 +25,8 @@ minimumReleaseAgeExclude:
   - expo-splash-screen
   - expo-asset
   - expo-font
+  # Expo SDK 58.1.3 patch batch (2026-12-12): camera and its peers.
+  - expo-camera
 # esbuild (used by tsx, which runs the TypeScript test files) needs its
 # postinstall binary download approved. Everything else is explicitly denied.
 # allowBuilds is supported by pnpm 10.34+ and pnpm 11.
