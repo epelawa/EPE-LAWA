@@ -13,7 +13,7 @@ async function back(status: string): Promise<never> {
 async function primaryAdmin() {
   const db = await createStaffClient();
   const { data, error } = await db.rpc("staff_roles_authorized");
-  if (error || data !== true) throw new Error("Only the verified primary administrator may manage staff.");
+  if (error || data !== true) throw new Error("Only an Owner may manage staff.");
   return db;
 }
 export async function setStaffActive(form: FormData) {

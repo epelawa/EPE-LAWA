@@ -146,6 +146,19 @@ export function memberEmail(session: Session | null): string | null {
   return session?.user?.email ?? null;
 }
 
+/** Signed in with Google (a linked Google identity): admin mode never asks these accounts for a password. */
+export function signsInWithGoogle(session: Session | null): boolean {
+  const user = session?.user;
+  if (!user) return false;
+  const meta = (user.app_metadata ?? {}) as { provider?: unknown; providers?: unknown };
+  const providers = [
+    ...(Array.isArray(meta.providers) ? meta.providers : []),
+    meta.provider,
+    ...(user.identities ?? []).map((identity) => identity.provider),
+  ];
+  return providers.some((provider) => typeof provider === "string" && provider.toLowerCase() === "google");
+}
+
 export function memberName(session: Session | null, profile: MemberProfile | null): string {
   return profile?.display_name || profile?.handle || session?.user?.email?.split("@")[0] || "Member";
 }

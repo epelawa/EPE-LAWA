@@ -54,6 +54,15 @@ function reply(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status, headers: NO_STORE });
 }
 
+/** Sign-in providers linked to the account (Supabase app_metadata and identities). */
+function providersOf(user: { app_metadata?: { provider?: unknown; providers?: unknown }; identities?: Array<{ provider?: string }> | null } | null | undefined): string[] {
+  if (!user) return [];
+  const listed = Array.isArray(user.app_metadata?.providers) ? (user.app_metadata.providers as unknown[]).filter((p): p is string => typeof p === "string") : [];
+  const single = typeof user.app_metadata?.provider === "string" ? [user.app_metadata.provider] : [];
+  const identities = (user.identities ?? []).map((identity) => identity.provider).filter((p): p is string => typeof p === "string");
+  return [...new Set([...listed, ...single, ...identities])];
+}
+
 function str(body: Record<string, unknown>, key: string, max = 2000): string {
   const value = body[key];
   return typeof value === "string" ? value.slice(0, max) : typeof value === "number" ? String(value) : "";
@@ -243,7 +252,7 @@ async function runWebAction(body: Record<string, unknown>): Promise<Record<strin
     }
     if (target && name === "settings.owner-authority") {
       const done = /authority=restored/.test(target);
-      return { ok: done, message: done ? "Owner capabilities are in place." : "The authority could not be restored. Confirm you are signed in as the primary administrator and try again." };
+      return { ok: done, message: done ? "Owner capabilities are in place." : "The authority could not be restored. Confirm you are signed in with an Owner account and try again." };
     }
     return outcomeFromError(error);
   }
@@ -438,7 +447,8 @@ export async function POST(request: Request): Promise<Response> {
   const stepUpToken = typeof body.stepUp === "string" ? body.stepUp : "";
 
   // Step-up: admin mode needs a short-lived confirmation (password, or a sign-in in the
-  // last 10 minutes) on top of the ordinary app session; danger-zone actions need a fresh one.
+  // last 10 minutes; Google accounts are confirmed by their Google sign-in) on top of the
+  // ordinary app session; danger-zone actions need a fresh one.
   try {
     if (action === "admin.step-up") {
       const { data } = await formAdminClient().auth.admin.getUserById(userId);
@@ -448,6 +458,7 @@ export async function POST(request: Request): Promise<Response> {
         email: data.user?.email ?? null,
         password: typeof body.password === "string" ? body.password.slice(0, 200) : undefined,
         device: str(body, "device", 120),
+        providers: providersOf(data.user),
       });
       return reply(outcome.ok ? 200 : outcome.reason === "locked" ? 429 : 401, outcome.ok ? { ok: true, stepUp: outcome.token, expiresAt: outcome.expiresAt } : { ok: false, stepUpRequired: true, reason: outcome.reason, message: outcome.message });
     }
@@ -462,7 +473,7 @@ export async function POST(request: Request): Promise<Response> {
       if (step === "missing" && !stepUpToken && body.stepUpClient !== 1) {
         return reply(426, { ok: false, stepUpRequired: true, reason: "update_app", message: "Update EPE LAWA to the newest version to use admin mode. Your account is fine." });
       }
-      return reply(401, { ok: false, stepUpRequired: true, reason: step, message: step === "stale" ? "Confirm your password again to use the danger zone." : "Confirm it's you to use admin mode." });
+      return reply(401, { ok: false, stepUpRequired: true, reason: step, message: step === "stale" ? "Confirm it's you again to use the danger zone." : "Confirm it's you to use admin mode." });
     }
   } catch {
     return reply(500, { ok: false, message: "Admin mode could not be checked. Try again in a moment." });

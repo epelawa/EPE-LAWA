@@ -232,3 +232,26 @@ export async function featureBusiness(formData: FormData): Promise<void> {
   refreshPublic("business");
   return await redirect(adminHref("/business-review?featured=1"));
 }
+
+/**
+ * Move a listing to another account (T148): the new owner is typed as an email,
+ * @handle or account id. Any member account qualifies, staff or not; the database
+ * checks business.review, records the reason in the audit log and tells both accounts.
+ */
+export async function transferBusiness(formData: FormData): Promise<void> {
+  const db = await createStaffClient();
+  const businessId = value(formData, "business_id");
+  const account = value(formData, "account");
+  const reason = value(formData, "reason");
+  if (!UUID_RE.test(businessId) || account.length < 2 || account.length > 254 || reason.length < 5 || reason.length > 500) {
+    return await redirect(adminHref("/business-review?error=transfer-invalid"));
+  }
+  const { error } = await db.rpc("staff_business_transfer", { p_business_id: businessId, p_account: account, p_reason: reason });
+  if (error) {
+    const code = /account_not_found/.test(error.message) ? "transfer-account" : /already_owner/.test(error.message) ? "transfer-same" : "transfer-failed";
+    return await redirect(adminHref(`/business-review?error=${code}`));
+  }
+  revalidatePath(adminHref("/business-review"));
+  refreshPublic("business");
+  return await redirect(adminHref("/business-review?transferred=1"));
+}

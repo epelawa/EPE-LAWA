@@ -29,8 +29,10 @@ function mergeGroups(catalogue: Capability[]): CapabilityGroup[] {
 const DEMOTED: Record<string, { tone: "success" | "danger"; text: string }> = {
   done: { tone: "success", text: "Done. They are a normal member again." },
   self: { tone: "danger", text: "You cannot change your own role." },
-  owner: { tone: "danger", text: "The owner accounts always keep full access." },
+  owner: { tone: "danger", text: "The two founding owner accounts always keep full access and can’t be changed." },
   invalid: { tone: "danger", text: "That person could not be found. Refresh and try again." },
+  "owner-role": { tone: "danger", text: "The Owner role can’t be renamed or deleted — every account holding it would lose full access. Remove people from it instead." },
+  "owner-exists": { tone: "danger", text: "There is already an Owner role. Give people that role instead of making a second one." },
   failed: { tone: "danger", text: "That did not work. Try again in a minute." },
 };
 
@@ -40,7 +42,7 @@ export default async function RolesPage({ searchParams }: { searchParams?: Promi
     <PageFrame>
       <PageIntro
         title="Roles"
-        description="Role management requires the primary administrator or the configured role-management capability."
+        description="Role management is for accounts with the Owner role."
       />
     </PageFrame>
   );
@@ -72,6 +74,7 @@ export default async function RolesPage({ searchParams }: { searchParams?: Promi
         description="Choose a role to edit permissions or manage staff access. Changes take effect on protected requests."
       />
       {demoted ? <Panel role={demoted.tone === "danger" ? "alert" : "status"}><p>{demoted.text}</p></Panel> : null}
+      <Panel className="ui-subtle"><p className="ui-meta" style={{ margin: 0 }}><strong>Owner role:</strong> anyone given the role named “Owner” has complete access — every permission, including roles, staff, grants, settings, the danger zone and any permission added later. Several accounts can hold it at once. Only the two founding accounts can’t be removed from it.</p></Panel>
       {rolesResult.error || capsResult.error ? (
         <Panel role="alert"><p>Role data is unavailable until the reviewed database migration is applied.</p></Panel>
       ) : null}

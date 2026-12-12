@@ -1,6 +1,6 @@
 import { createStaffClient } from "../../../lib/supabase";
 import { parseBusinessHours, hourRows, businessOpenNow } from "../../../lib/business-hours";
-import { reviewBusiness, decideBusinessClaim, featureBusiness, deleteBusiness, setBusinessVerified } from "./actions";
+import { reviewBusiness, decideBusinessClaim, featureBusiness, deleteBusiness, setBusinessVerified, transferBusiness } from "./actions";
 import BusinessCreateForm from "../../../components/business-create-form";
 import BusinessEditForm from "../../../components/business-edit-form";
 import ConfirmSubmit from "../../../components/confirm-submit";
@@ -27,6 +27,34 @@ type PublishedRow = {
 
 export const dynamic = "force-dynamic";
 
+type OwnerRow = { business_id: string; owner_user_id: string | null; owner_email: string | null; owner_name: string | null; owner_handle: string | null; owner_is_staff: boolean };
+
+/** Which account a listing is tied to: name, @handle, email, and whether it is a staff account. */
+function OwnerLine({ owner }: { owner: OwnerRow | undefined }) {
+  if (!owner?.owner_user_id) return <p className="ui-meta"><strong>Linked account:</strong> none — no member manages this listing yet.</p>;
+  const label = owner.owner_name || (owner.owner_handle ? `@${owner.owner_handle}` : "Member");
+  return <p className="ui-meta">
+    <strong>Linked account:</strong> {label}{owner.owner_handle && owner.owner_name ? ` · @${owner.owner_handle}` : ""}{owner.owner_email ? ` · ${owner.owner_email}` : ""}{" "}
+    <StatusBadge tone={owner.owner_is_staff ? "warning" : "neutral"}>{owner.owner_is_staff ? "Staff account" : "Member account"}</StatusBadge>
+  </p>;
+}
+
+/** Move the listing to another account: any member, staff or not. */
+function TransferForm({ businessId, name }: { businessId: string; name: string }) {
+  return <details className="ui-stack-sm">
+    <summary className="btn-ghost" style={{ width: "fit-content" }}>Give this listing to another account</summary>
+    <form action={transferBusiness} className="ui-stack-sm ui-divider">
+      <input type="hidden" name="business_id" value={businessId} />
+      <div className="ui-form-grid">
+        <label className="ui-field"><span className="label">New owner — email, @handle or account ID</span><input className="input" name="account" required minLength={2} maxLength={254} autoComplete="off" spellCheck={false} placeholder="name@example.com or @handle" /></label>
+        <label className="ui-field"><span className="label">Reason (kept in the audit record, at least 5 characters)</span><input className="input" name="reason" required minLength={5} maxLength={500} placeholder="e.g. The shop was handed to its manager" /></label>
+      </div>
+      <p className="ui-meta">The new account can edit the listing (and its store) from its dashboard straight away. Both accounts get a notification.</p>
+      <div className="ui-actions"><ConfirmSubmit message={`Move ${name} to the account you typed? The current owner loses access to it.`} confirmLabel="Move listing" className="btn-primary">Move listing</ConfirmSubmit></div>
+    </form>
+  </details>;
+}
+
 type ClaimRow = {
   id: string;
   message: string;
@@ -36,7 +64,7 @@ type ClaimRow = {
   businesses: { name: string | null } | null;
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; updated?: string; added?: string; claims?: string; featured?: string; deleted?: string; verified?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; updated?: string; added?: string; claims?: string; featured?: string; deleted?: string; verified?: string; transferred?: string }> }) {
   const p = await searchParams;
   const db = await createStaffClient();
   const { data: allowed, error: ge } = await db.rpc("has_capability", { p_capability: "business.review" });
@@ -62,9 +90,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   // Private submitter contact (guest name/email) for queued listings.
   const submitterRows = data?.length ? (await db.rpc("staff_business_submitters", { p_ids: data.map(b => b.id) })).data : null;
   const submitters = new Map(((submitterRows ?? []) as { business_id: string; submitter_name: string | null; submitter_email: string | null }[]).map(r => [r.business_id, r]));
+  // The account each listing (live or queued) is tied to.
+  const ownerIds = [...publishedBusinesses.map((b) => b.id), ...(data ?? []).map((b) => b.id)];
+  const ownerRows = ownerIds.length ? (await db.rpc("staff_business_owners", { p_ids: ownerIds })).data : null;
+  const owners = new Map(((ownerRows ?? []) as OwnerRow[]).map((row) => [row.business_id, row]));
   return <PageFrame className="ui-stack">
     <PageIntro title="Business submissions" description="Review unpublished submissions, then publish (with or without the Verified badge) or reject with a reason." />
-    {p.error ? <Notice tone="danger" role="alert">Review action failed. Confirm evidence and capability, then retry.</Notice> : null}
+    {p.error && !p.error.startsWith("transfer-") ? <Notice tone="danger" role="alert">Review action failed. Confirm evidence and capability, then retry.</Notice> : null}
     {p.updated ? <Notice tone="success" role="status">Review action recorded.</Notice> : null}
     {p.verified ? <Notice tone="success" role="status">{p.verified === "yes" ? "The Verified badge now shows on that listing." : "The Verified badge was removed from that listing."}</Notice> : null}
     {p.added ? <Notice tone="success" role="status">Listing published — it is now visible in the public business directory.</Notice> : null}
@@ -74,6 +106,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     {p.error === "featured" ? <Notice tone="danger" role="alert">Choose a published business and a run of 1–90 days to fill the featured slot.</Notice> : null}
     {p.deleted ? <Notice tone="success" role="status">The listing was removed completely — it no longer appears anywhere on the platform.</Notice> : null}
     {p.error === "delete" ? <Notice tone="danger" role="alert">To remove a listing, write a reason of at least 5 characters.</Notice> : null}
+    {p.transferred ? <Notice tone="success" role="status">The listing now belongs to the new account. Both accounts were notified.</Notice> : null}
+    {p.error === "transfer-invalid" ? <Notice tone="danger" role="alert">To move a listing, type the new owner (email, @handle or account ID) and a reason of at least 5 characters.</Notice> : null}
+    {p.error === "transfer-account" ? <Notice tone="danger" role="alert">No member account matches what you typed. Check the email or @handle — the person needs an EPE LAWA account first.</Notice> : null}
+    {p.error === "transfer-same" ? <Notice tone="danger" role="alert">That account already owns the listing.</Notice> : null}
+    {p.error === "transfer-failed" ? <Notice tone="danger" role="alert">The listing could not be moved. Confirm your business.review access, reload and try again; nothing changed.</Notice> : null}
     {p.error === "delete-failed" ? <Notice tone="danger" role="alert">The listing could not be deleted. Confirm your business.review access, reload and try again; nothing was removed.</Notice> : null}
 
     <section className="ui-stack-sm">
@@ -89,6 +126,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             {verifiedIds.has(b.id) ? <StatusBadge tone="success">Verified</StatusBadge> : <StatusBadge tone="neutral">Not verified</StatusBadge>}
           </div>
         </div>
+        <OwnerLine owner={owners.get(b.id)} />
         <form action={setBusinessVerified} className="ui-row">
           <input type="hidden" name="business_id" value={b.id} />
           <input type="hidden" name="verified" value={verifiedIds.has(b.id) ? "no" : "yes"} />
@@ -118,6 +156,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             />
           </div>
         </details>
+        <TransferForm businessId={b.id} name={b.name} />
         <form action={deleteBusiness} className="ui-stack-sm ui-divider">
           <input type="hidden" name="business_id" value={b.id} />
           <label className="ui-field"><span className="label">Deletion reason (kept in the audit record, at least 5 characters)</span><textarea name="reason" required minLength={5} maxLength={1000} className="input" /></label>
@@ -159,10 +198,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <div className="ui-row"><StatusBadge tone={b.status === "submitted" ? "warning" : "neutral"}>{b.status}</StatusBadge><span className="ui-meta">{labels.get(b.category_id) ?? "Category"} · Received {new Date(b.created_at).toLocaleString("en-NG", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" })}</span></div>
         <div><h2 className="ui-item-title">{b.name}</h2><p className="ui-prose">{b.description || "No description provided."}</p></div>
         {(() => { const who = submitters.get(b.id); return who && (who.submitter_name || who.submitter_email) ? <p className="ui-meta"><strong>Submitted by (private):</strong> {who.submitter_name ?? "Guest"}{who.submitter_email ? <> · <a className="ui-text-link" href={`mailto:${who.submitter_email}`}>{who.submitter_email}</a></> : null}</p> : null; })()}
+        <OwnerLine owner={owners.get(b.id)} />
         <dl className="ui-grid ui-grid--2 ui-meta">{(["area", "address", "landmark", "phone", "whatsapp", "email", "website"] as const).map(k => b[k] ? <div key={k}><dt className="ui-eyebrow">{k}</dt><dd>{b[k]}</dd></div> : null)}</dl>
         {(() => { const hours = parseBusinessHours((b as { hours: unknown }).hours); const rows = hourRows(hours).filter(row => row.range); if (!rows.length) return null;
           const open = businessOpenNow(hours);
           return <p className="ui-meta"><strong>Hours:</strong> {rows.map(row => `${row.label} ${row.range}`).join(" · ")} {open === null ? "" : open ? "· Open now (Epe time)" : "· Closed now (Epe time)"}</p>; })()}
+        <TransferForm businessId={b.id} name={b.name} />
         <form action={reviewBusiness} className="ui-stack-sm ui-divider">
           <input type="hidden" name="business_id" value={b.id} />
           <div className="ui-form-grid">
