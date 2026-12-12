@@ -2053,6 +2053,31 @@ test('20270130091000: storefronts — open, products, monthly fee, admin confirm
   assert.match(await asFails(U.m1, `select public.store_order_create('${biz}', 1, 'bank')`) ?? '', /store_suspended/);
   await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'resume', null)`));
   assert.match((await rows("select pg_get_functiondef('public.admin_danger_wipe_content(text)'::regprocedure) d"))[0].d, /public\.store_orders/);
+
+  // T149: delete a store completely — the owner from Your store, or a stores admin with a reason.
+  await as(U.m1, () => db.query(`select public.store_product_save('${biz}', null, '{"name":"Tilapia","price_kobo":250000}'::jsonb)`));
+  await as(U.m1, () => db.query(`select public.store_order_create('${biz}', 1, 'manual')`));
+  assert.match(await asFails(U.m2, `select public.store_delete('${biz}')`) ?? '', /not_owner/);
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'suspend', 'Fake products')`));
+  assert.match(await asFails(U.m1, `select public.store_delete('${biz}')`) ?? '', /store_suspended/, 'an owner cannot undo a suspension by deleting');
+  await as(U.admin, () => db.query(`select public.staff_store_set('${biz}', 'resume', null)`));
+  const removed = await as(U.m1, async () => (await rows(`select public.store_delete('${biz}') as j`))[0].j);
+  assert.equal(removed.products_deleted, 2, 'every product goes, including soft-deleted ones');
+  assert.equal(removed.orders_deleted, 1, 'the unpaid fee order goes');
+  assert.equal((await rows('select count(*)::int n from public.stores where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.products where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows("select count(*)::int n from public.store_orders where business_id = $1 and status = 'paid'", [biz]))[0].n, 2, 'paid fee orders stay as the record');
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'store.delete' and resource_id = $1 and actor_kind = 'member'", [biz]))[0].n, 1);
+  assert.equal(await as(U.m2, async () => (await rows(`select public.store_page('${slug}') as j`))[0].j), null);
+  assert.match(await asFails(U.m1, `select public.store_delete('${biz}')`) ?? '', /no_store/);
+  // The business can open a fresh store; staff can delete it too, with a reason.
+  await as(U.m1, () => db.query(`select public.store_open('${biz}')`));
+  assert.match(await asFails(U.m1, `select public.staff_store_delete('${biz}', 'x')`) ?? '', /forbidden/);
+  assert.match(await asFails(U.admin, `select public.staff_store_delete('${biz}', '  ')`) ?? '', /reason_required/);
+  await as(U.admin, () => db.query(`select public.staff_store_delete('${biz}', 'Duplicate store')`));
+  assert.equal((await rows('select count(*)::int n from public.stores where business_id = $1', [biz]))[0].n, 0);
+  assert.equal((await rows("select metadata->>'reason' r from public.audit_events where action = 'store.delete' and actor_kind = 'staff' and resource_id = $1", [biz]))[0].r, 'Duplicate store');
+  assert.match(await asFails(U.m1, `select public.store_purge('${biz}')`) ?? '', /permission denied/);
 });
 
 test('20270129090000: news clean-up deletes last month\'s news and queues only unused pictures', async () => {
@@ -2158,4 +2183,60 @@ test('20270131090000: the gazetteer is seeded from the knowledge bank, staff-onl
   assert.equal((await as(U.admin, async () => (await rows('select public.gazetteer_place_locate_miss($1) ok', [clinic]))[0].ok)), false);
   await as(U.admin, () => db.query("select public.gazetteer_place_locate($1, 6.61, 3.95, 'staff search')", [ilara]));
   assert.equal((await rows('select location_source from public.gazetteer_places where id = $1', [ilara]))[0].location_source, 'openstreetmap');
+});
+
+test('20270201090000: the Owner role is complete authority for every holder, and admins can move a business to another account', async () => {
+  // A second account (not one of the founding emails) given the Owner role.
+  const ownerRole = await as(U.admin, async () => (await rows("select public.staff_role_save(null, 'Owner', 'Full access', array['admin.access']) id"))[0].id);
+  await as(U.admin, () => db.query('select public.staff_role_assign($1, $2, true)', [U.journalist2, ownerRole]));
+  const asOwner = (sql) => as(U.journalist2, async () => (await rows(sql))[0]);
+  assert.equal((await asOwner('select public.staff_roles_authorized() ok')).ok, true, 'an Owner manages roles and staff');
+  assert.equal((await asOwner("select public.has_capability('staff.roles.manage') ok")).ok, true, 'nothing is held back from an Owner');
+  assert.equal((await asOwner("select public.has_capability('backup.restore') ok")).ok, true);
+  assert.equal((await asOwner("select public.has_capability('a.capability.added.later') ok")).ok, true, 'future capabilities included');
+  assert.equal((await asOwner('select public.staff_is_super_admin() ok')).ok, true);
+  assert.equal((await rows(`select set_config('request.jwt.claim.sub', '${U.journalist2}', false), public.staff_enquiry_authorized() ok`))[0].ok, true, 'the enquiry desk opens for every Owner');
+  const mine = (await asOwner('select public.staff_my_capabilities() caps')).caps;
+  assert.ok(mine.includes('staff.roles.manage') && mine.includes('admin.access'));
+  assert.equal(mine.length, new Set(mine).size, 'no duplicates');
+  // Several Owners at once: the second Owner can make a third.
+  await as(U.journalist2, () => db.query('select public.staff_role_assign($1, $2, true)', [U.publisher, ownerRole]));
+  assert.equal((await as(U.publisher, async () => (await rows('select public.staff_roles_authorized() ok'))[0])).ok, true);
+  await as(U.journalist2, () => db.query("select public.staff_user_set_grants($1, array['article.create', 'admin.access'])", [U.editor]));
+  // The Owner role cannot be renamed away, deleted or duplicated; the founding accounts stay untouchable.
+  assert.match(await asFails(U.journalist2, `select public.staff_role_save('${ownerRole}', 'Former owner', '', array['admin.access'])`) ?? '', /owner_role_protected/);
+  assert.match(await asFails(U.journalist2, `select public.staff_role_delete('${ownerRole}')`) ?? '', /owner_role_protected/);
+  assert.match(await asFails(U.journalist2, "select public.staff_role_save(null, 'owner', '', array['admin.access'])") ?? '', /owner_role_exists/);
+  assert.match(await asFails(U.journalist2, `select public.staff_member_demote('${U.admin}')`) ?? '', /primary_admin_immutable/);
+  // Losing the role (or the account going inactive) ends owner access.
+  await as(U.journalist2, () => db.query('select public.staff_role_assign($1, $2, false)', [U.publisher, ownerRole]));
+  assert.equal((await as(U.publisher, async () => (await rows("select public.has_capability('staff.roles.manage') ok"))[0])).ok, false);
+  await db.query('update public.staff_profiles set is_active = false where user_id = $1', [U.journalist2]);
+  assert.equal((await asOwner('select public.staff_roles_authorized() ok')).ok, false);
+  await db.query('update public.staff_profiles set is_active = true where user_id = $1', [U.journalist2]);
+  assert.equal(await asFails(U.m1, `select public.is_owner_account('${U.m1}')`) !== null, true, 'the helper is internal');
+
+  // Google step-up sessions are recorded as such.
+  await db.query("insert into public.staff_step_up_sessions (user_id, auth_session_id, token_hash, method, expires_at) values ($1, 's-google', repeat('a', 64), 'google', now() + interval '1 hour')", [U.journalist2]);
+
+  // Business ownership: visible to reviewers, transferable to any member account.
+  await db.query("update auth.users set email = 'member.two@example.invalid' where id = $1", [U.m2]);
+  const biz = await ownedBusiness(U.m1, 'Ijebu Road Tailors', 'published');
+  assert.match(await asFails(U.m1, `select public.staff_business_transfer('${biz}', '@member_two', 'Owner asked for it')`) ?? '', /business_transfer_forbidden/);
+  assert.match(await asFails(U.publisher, `select public.staff_business_transfer('${biz}', '@member_two', 'no')`) ?? '', /reason_required/);
+  assert.match(await asFails(U.publisher, `select public.staff_business_transfer('${biz}', 'nobody@example.invalid', 'Owner asked for it')`) ?? '', /account_not_found/);
+  await as(U.publisher, () => db.query(`select public.staff_business_transfer('${biz}', 'Member.Two@example.invalid', 'Sold to a new owner')`));
+  assert.equal((await rows('select owner_user_id::text o from public.businesses where id = $1', [biz]))[0].o, U.m2);
+  assert.match(await asFails(U.publisher, `select public.staff_business_transfer('${biz}', '@member_two', 'Sold to a new owner')`) ?? '', /already_owner/);
+  const owner = await as(U.publisher, async () => (await rows(`select * from public.staff_business_owners(array['${biz}']::uuid[])`))[0]);
+  assert.equal(owner.owner_handle, 'member_two');
+  assert.equal(owner.owner_is_staff, false);
+  assert.match(await asFails(U.m1, `select * from public.staff_business_owners(array['${biz}']::uuid[])`) ?? '', /business_review_required/);
+  assert.equal((await rows("select count(*)::int n from public.audit_events where resource_id = $1 and action = 'business.owner_transfer'", [biz]))[0].n, 1);
+  assert.equal((await rows("select count(*)::int n from public.notifications where resource_id = $1 and kind = 'business_status' and user_id in ($2, $3)", [biz, U.m1, U.m2]))[0].n, 2);
+  // Staff-held listings move to members too (account id works as well).
+  await db.query('insert into public.profiles (user_id, handle, display_name) values ($1, $2, $3) on conflict (user_id) do nothing', [U.publisher, 'publisher_desk', 'Publisher']);
+  await as(U.journalist2, () => db.query(`select public.staff_business_transfer('${biz}', '${U.publisher}', 'Moved to the desk account')`));
+  await as(U.journalist2, () => db.query(`select public.staff_business_transfer('${biz}', 'member_one', 'Back to the member who runs it')`));
+  assert.equal((await rows('select owner_user_id::text o from public.businesses where id = $1', [biz]))[0].o, U.m1);
 });

@@ -35,7 +35,7 @@ import { savedImageUrl } from "../src/features/data/images";
 import { useDataSaverEnabled } from "../src/features/data/saver";
 import { IOS_PLAN_NOTE, useListingPrices } from "../src/features/listings/store-policy";
 import {
-  createFeeOrder, deleteProduct, fetchMyStores, fetchStore, fetchStoreConfig, openStore, pickAndUploadProductPhoto, saveProduct, sendPaidNote, updateStore,
+  createFeeOrder, deleteProduct, deleteStore, fetchMyStores, fetchStore, fetchStoreConfig, openStore, pickAndUploadProductPhoto, saveProduct, sendPaidNote, updateStore,
   type FeeOrder, type MyBusinessStore, type PendingFee, type StoreConfig, type StoreProduct,
 } from "../src/features/stores/api";
 import { bankLines, emailLink, FEE_METHOD_LABELS, feeMessage, nairaText, parseNaira, storeStatusText, whatsappLink, type FeeMethod } from "../src/features/stores/checkout";
@@ -200,8 +200,49 @@ function StoreManager({ business, config, products, productsError, onChanged }: 
 
       <AboutCard business={business} onSaved={onChanged} />
 
+      <DeleteStoreCard business={business} suspended={store.status === "suspended"} productCount={list.length} onDeleted={onChanged} />
+
       <ProductEditor businessId={business.business_id} product={editing} categories={categories} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />
     </>
+  );
+}
+
+/** Danger zone: remove the whole store (products, unpaid fee orders, the store page). The business listing stays. */
+function DeleteStoreCard({ business, suspended, productCount, onDeleted }: { business: MyBusinessStore; suspended: boolean; productCount: number; onDeleted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    const products = productCount === 1 ? "its 1 product" : `all ${productCount} products`;
+    if (!(await confirmDialog({
+      title: `Delete ${business.name}'s store?`,
+      message: `This removes the store page, ${products} and any unpaid fee order. Shoppers can't find it any more and it can't be undone. Your business listing stays, and you can open a new, empty store later. Fees already paid are not refunded.`,
+      confirmLabel: "Delete store",
+      destructive: true,
+    }))) return;
+    setBusy(true);
+    try {
+      await deleteStore(business.business_id);
+      haptic.success();
+      showToast("Store deleted");
+      onDeleted();
+    } catch (error) {
+      showToast(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={[styles.card, styles.dangerCard]}>
+      <View style={styles.dangerHead}>
+        <Ionicons name="warning-outline" size={20} color={colors.danger} />
+        <AppText variant="subtitle" style={styles.flex}>Delete store</AppText>
+      </View>
+      <AppText variant="small" tone="soft">
+        {suspended
+          ? "This store is suspended, so it can't be deleted from here. Contact the EPE LAWA team to remove it."
+          : "Remove this store completely: its page, products and unpaid fee order. Your business listing is not affected."}
+      </AppText>
+      <Button label="Delete store" icon="trash-outline" variant="danger" onPress={() => void remove()} loading={busy} disabled={suspended || busy} accessibilityLabel={`Delete ${business.name}'s store`} />
+    </View>
   );
 }
 
@@ -545,6 +586,8 @@ const styles = StyleSheet.create({
   alignEnd: { alignItems: "flex-end" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   card: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.surface, ...shadow.card },
+  dangerCard: { marginTop: spacing.md, borderWidth: 1, borderColor: colors.danger + "40" },
+  dangerHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   rowBetween: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   statRow: { flexDirection: "row", gap: spacing.sm },
   stat: { flex: 1, minWidth: 0, gap: 2, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.mist },

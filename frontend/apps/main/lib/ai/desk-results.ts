@@ -37,7 +37,7 @@ export const AI_PROCESS_RESULTS: Record<string, DeskResult> = {
   "send-failed": { tone: "danger", text: "The reply could not be emailed. Check the mail settings and try again." },
   note: { tone: "warning", text: "Write a short note (3+ characters) on how it was handled." },
   failed: { tone: "danger", text: "That action could not be completed. Refresh and try again." },
-  denied: { tone: "danger", text: "Only the primary administrators can act on AI escalations." },
+  denied: { tone: "danger", text: "Only an Owner can act on AI escalations." },
 };
 
 /** The app's outcome for an AI desk action, from the result code the website action redirected with. */

@@ -20,7 +20,7 @@ import { haptic } from "../../src/lib/haptics";
 import { errorMessage } from "../../src/lib/errors";
 import { Field } from "../../src/features/admin/form";
 import { Actions, AdminGate, AdminScreen, Banner, Card, Empty, Failed, Loading, Meta, Pill, ReasonAction, Section, ToggleRow, when } from "../../src/features/admin/ui";
-import { staffDecideFee, staffSaveStoreConfig, staffStoreAction, staffStoreOverview, type StaffStoreOverview } from "../../src/features/stores/api";
+import { staffDecideFee, staffDeleteStore, staffSaveStoreConfig, staffStoreAction, staffStoreOverview, type StaffStoreOverview } from "../../src/features/stores/api";
 import { FEE_METHOD_LABELS, nairaText, parseNaira } from "../../src/features/stores/checkout";
 
 export default function AdminStores() {
@@ -143,6 +143,18 @@ function StoreList({ overview, onChanged }: { overview: StaffStoreOverview; onCh
       showToast(errorMessage(error));
     }
   };
+  // Full delete: store page, products and unpaid fee orders. A second confirm because it can't be undone.
+  const remove = async (businessId: string, name: string, reason: string) => {
+    if (!(await confirmDialog({ title: `Delete ${name}'s store?`, message: "The store page, all its products and any unpaid fee order are removed for good. Paid fee records and the business listing stay.", confirmLabel: "Delete store", destructive: true }))) return;
+    try {
+      await staffDeleteStore(businessId, reason);
+      haptic.success();
+      showToast("Store deleted");
+      await onChanged();
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  };
   return (
     <Section title="Stores" count={overview.stores.length}>
       {!overview.stores.length ? <Empty icon="storefront-outline" title="No stores yet" note="Owners open stores from Your store." /> : overview.stores.map((s) => (
@@ -165,6 +177,7 @@ function StoreList({ overview, onChanged }: { overview: StaffStoreOverview; onCh
           {s.status !== "suspended" ? (
             <ReasonAction label="Suspend store" maxLength={300} placeholder="Why (the owner sees this)" confirmLabel="Suspend" variant="danger" icon="pause-circle-outline" onSubmit={(reason) => act(s.business_id, "suspend", reason)} />
           ) : null}
+          <ReasonAction label="Delete store" maxLength={300} placeholder="Why it is being deleted (audit log)" confirmLabel="Delete store" variant="danger" icon="trash-outline" onSubmit={(reason) => remove(s.business_id, s.name, reason)} />
         </Card>
       ))}
     </Section>

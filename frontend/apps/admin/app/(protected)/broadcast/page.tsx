@@ -9,7 +9,7 @@ type Search = { status?: string; reason?: string; members?: string; devices?: st
 function statusLine(query: Search): { tone: "ok" | "error"; text: string } | null {
   if (query.status === "error") {
     if (query.reason === "channel") return { tone: "error", text: "Choose at least one way to send: in-app notification or push alert." };
-    if (query.reason === "forbidden") return { tone: "error", text: "Only the primary administrator can send broadcasts." };
+    if (query.reason === "forbidden") return { tone: "error", text: "Only an Owner can send broadcasts." };
     return { tone: "error", text: "The broadcast could not be sent." };
   }
   if (query.status !== "sent") return null;

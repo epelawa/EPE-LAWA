@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavScroll } from "../../../src/features/navigation/nav-layout";
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +11,8 @@ import { AppText } from "../../../src/components/ui/text";
 import { Fab } from "../../../src/components/ui/fab";
 import { PageHeader } from "../../../src/components/ui/page-header";
 import { IconButton } from "../../../src/components/ui/icon-button";
+import { TopMenu, type TopMenuItem } from "../../../src/components/ui/top-menu";
+import { HEADER_NUDGE } from "../../../src/components/ui/detail-header";
 import { SearchBar } from "../../../src/components/ui/search-bar";
 import { Chip } from "../../../src/components/ui/chip";
 import { Button } from "../../../src/components/ui/button";
@@ -148,64 +151,110 @@ export default function SquareScreen() {
     if (result.success) { haptic.success(); setUnlocked(true); }
   }, [unlocked]);
 
-  const rowMenu = async (row: InboxRow) => {
-    haptic.tap();
-    const muted = Boolean(row.muted);
-    const actions = [
-      { id: "pin", label: row.pinned_at ? "Unpin" : "Pin to top" },
-      { id: "mute", label: muted ? "Unmute" : "Mute notifications" },
-      ...(row.unread ? [{ id: "read", label: "Mark as read" }] : row.kind !== "saved" && row.last ? [{ id: "unread", label: "Mark as unread" }] : []),
-      ...(row.kind !== "general" ? [{ id: "archive", label: row.archived ? "Unarchive" : "Archive" }] : []),
-      ...(row.kind !== "general" && row.kind !== "saved" ? [{ id: "lock", label: row.locked ? "Remove from locked chats" : "Move to locked chats" }] : []),
-      { id: "info", label: row.kind === "dm" ? "View contact" : "View info" },
-      ...(row.last ? [{ id: "clear", label: "Clear chat", style: "destructive" as const }] : []),
-      ...(row.kind === "dm" || row.kind === "saved" ? [{ id: "delete", label: "Delete chat", style: "destructive" as const }] : []),
-      ...(row.kind === "group" || row.kind === "channel" ? [{ id: "leave", label: "Leave", style: "destructive" as const }] : []),
-      { id: "cancel", label: "Cancel", style: "cancel" as const },
-    ];
-    const choice = await showDialog({ title: row.title, actions });
-    try {
-      if (choice === "info") { router.push(`/chat-info/${row.id}` as Href); return; }
-      if (choice === "pin" && !row.pinned_at && rows.filter((r) => r.pinned_at).length >= PIN_LIMIT) {
+  // Telegram-style selection: long-press a chat to select it, tap others to add them;
+  // the top bar becomes the selection bar (✕, count, mute, archive, delete, ⋮).
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [menu, setMenu] = useState<null | "square" | "selection" | "mute">(null);
+  const selecting = selectedIds.length > 0;
+  const selectedRows = useMemo(() => selectedIds.map((id) => rows.find((r) => r.id === id)).filter((r): r is InboxRow => Boolean(r)), [selectedIds, rows]);
+  const clearSelection = useCallback(() => setSelectedIds([]), []);
+  const toggleSelect = (row: InboxRow) => {
+    haptic.select();
+    setSelectedIds((ids) => (ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id]));
+  };
+  // Rows that vanished (deleted, left) drop out of the selection; leaving the tab or folder ends it.
+  useEffect(() => { if (selectedIds.length && selectedRows.length !== selectedIds.length) setSelectedIds(selectedRows.map((r) => r.id)); }, [selectedRows, selectedIds.length]);
+  useEffect(() => { clearSelection(); }, [tab, showArchived, clearSelection]);
+  // Android back closes the selection first, like Telegram.
+  useEffect(() => {
+    if (!selecting) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { clearSelection(); return true; });
+    return () => sub.remove();
+  }, [selecting, clearSelection]);
+  // Leaving the Square (another tab, a chat) ends the selection too.
+  useFocusEffect(useCallback(() => () => clearSelection(), [clearSelection]));
+  const pressRow = (row: InboxRow) => (selecting ? toggleSelect(row) : open(row));
+  const longPressRow = (row: InboxRow) => { haptic.tap(); toggleSelect(row); };
+
+  const allMuted = selectedRows.length > 0 && selectedRows.every((r) => r.muted);
+  const allPinned = selectedRows.length > 0 && selectedRows.every((r) => r.pinned_at);
+  const allLocked = selectedRows.length > 0 && selectedRows.every((r) => r.locked);
+  const anyUnread = selectedRows.some((r) => r.unread > 0);
+  const archivable = selectedRows.filter((r) => r.kind !== "general");
+  const allArchived = archivable.length > 0 && archivable.every((r) => r.archived);
+  const removable = selectedRows.filter((r) => r.kind !== "general");
+  const single = selectedRows.length === 1 ? selectedRows[0] : null;
+  const selectable = tab === 0 ? visible : groups;
+
+  /** Runs one change on every selected chat, then refreshes and ends the selection. */
+  const bulk = async (targets: InboxRow[], run: (row: InboxRow) => Promise<unknown>, done: string) => {
+    if (!targets.length) return;
+    const results = await Promise.allSettled(targets.map(run));
+    inbox.refresh();
+    clearSelection();
+    const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    if (failed.length) showToast(failed.length === targets.length ? errorMessage(failed[0].reason) : "Some chats couldn't be updated. Try again.");
+    else { haptic.success(); showToast(done); }
+  };
+
+  const muteSelected = async (option?: (typeof MUTE_OPTIONS)[number]) => {
+    if (allMuted) return bulk(selectedRows, (row) => setMine(row.id, { muted_until: null }), selectedRows.length === 1 ? "Notifications on" : "Notifications on for these chats");
+    if (!option) { setMenu("mute"); return; }
+    const until = option.ms === null ? "infinity" : new Date(Date.now() + option.ms).toISOString();
+    return bulk(selectedRows, (row) => setMine(row.id, { muted_until: until }), option.ms === null ? "Muted" : `Muted for ${option.label}`);
+  };
+
+  const archiveSelected = () => bulk(archivable, (row) => setMine(row.id, { archived: !allArchived }), allArchived ? "Moved back to your chats" : archivable.length === 1 ? "Chat archived" : "Chats archived");
+
+  const deleteSelected = async () => {
+    if (!removable.length) { showToast("The General Group can't be deleted."); return; }
+    const leaving = removable.filter((r) => r.kind === "group" || r.kind === "channel");
+    const deleting = removable.filter((r) => r.kind === "dm" || r.kind === "saved");
+    const one = removable.length === 1 ? removable[0] : null;
+    const title = one ? (leaving.length ? `Leave ${one.title}?` : `Delete ${one.title}?`) : `Delete ${removable.length} chats?`;
+    const message = [
+      deleting.length ? `${deleting.length === 1 ? "Its" : "Their"} messages are removed on all your phones and ${deleting.length === 1 ? "it leaves" : "they leave"} your chat list. A chat comes back if a new message arrives.` : "",
+      leaving.length ? `You'll leave ${leaving.length === 1 ? "the group" : `${leaving.length} groups`} and stop getting ${leaving.length === 1 ? "its" : "their"} messages.` : "",
+    ].filter(Boolean).join(" ");
+    if (!(await confirmDialog({ title, message, confirmLabel: one && leaving.length ? "Leave" : "Delete", destructive: true }))) return;
+    await bulk(removable, async (row) => {
+      if (row.kind === "group" || row.kind === "channel") return leave(row.id);
+      await deleteChat(row.id);
+      dropConversation(row.id);
+    }, leaving.length && !deleting.length ? (leaving.length === 1 ? "You left the group" : "You left those groups") : removable.length === 1 ? "Chat deleted" : "Chats deleted");
+  };
+
+  const selectionAction = async (id: string) => {
+    if (id === "select-all") { setSelectedIds(selectable.map((r) => r.id)); return; }
+    if (id === "info" && single) { clearSelection(); router.push(`/chat-info/${single.id}` as Href); return; }
+    if (id === "pin") {
+      const adding = selectedRows.filter((r) => !r.pinned_at).length;
+      if (!allPinned && rows.filter((r) => r.pinned_at).length + adding > PIN_LIMIT) {
         showDialog({ title: `You can pin up to ${PIN_LIMIT} chats`, message: "Unpin another chat first, then pin this one.", icon: "pin-outline" });
         return;
       }
-      if (choice === "pin") await setMine(row.id, { pinned: !row.pinned_at });
-      if (choice === "read") await markRead(row.id);
-      if (choice === "unread") await markUnread(row.id);
-      if (choice === "clear") {
-        if (!(await confirmDialog({ title: `Clear ${row.title}?`, message: "Every message so far is removed from this chat on all your phones. Others still have theirs.", confirmLabel: "Clear chat", destructive: true }))) return;
-        await clearChat(row.id);
-        dropConversation(row.id);
-        showToast("Chat cleared");
-      }
-      if (choice === "delete") {
-        if (!(await confirmDialog({ title: `Delete ${row.title}?`, message: "Its messages are removed on all your phones and it leaves your chat list. It comes back if a new message arrives.", confirmLabel: "Delete chat", destructive: true }))) return;
-        await deleteChat(row.id);
-        dropConversation(row.id);
-        showToast("Chat deleted");
-      }
-      if (choice === "archive") await setMine(row.id, { archived: !row.archived });
-      if (choice === "lock") await setMine(row.id, { locked: !row.locked });
-      if (choice === "mute") {
-        if (muted) await setMine(row.id, { muted_until: null });
-        else {
-          const pick = await showDialog({ title: "Mute for", actions: [...MUTE_OPTIONS.map((o) => ({ id: o.label, label: o.label })), { id: "cancel", label: "Cancel", style: "cancel" }] });
-          const option = MUTE_OPTIONS.find((o) => o.label === pick);
-          if (!option) return;
-          await setMine(row.id, { muted_until: option.ms === null ? "infinity" : new Date(Date.now() + option.ms).toISOString() });
-        }
-      }
-      if (choice === "leave") {
-        if (!(await confirmDialog({ title: `Leave ${row.title}?`, message: "You'll stop getting its messages.", confirmLabel: "Leave", destructive: true }))) return;
-        await leave(row.id);
-        showToast("You left the group");
-      }
-      if (choice && choice !== "cancel") inbox.refresh();
-    } catch (error) {
-      showToast(errorMessage(error));
+      return bulk(selectedRows, (row) => setMine(row.id, { pinned: !allPinned }), allPinned ? "Unpinned" : "Pinned to the top");
+    }
+    if (id === "read") return bulk(selectedRows.filter((r) => r.unread > 0), (row) => markRead(row.id), "Marked as read");
+    if (id === "unread") return bulk(selectedRows.filter((r) => r.kind !== "saved" && r.last), (row) => markUnread(row.id), "Marked as unread");
+    if (id === "lock") return bulk(selectedRows.filter((r) => r.kind !== "general" && r.kind !== "saved"), (row) => setMine(row.id, { locked: !allLocked }), allLocked ? "Removed from locked chats" : "Moved to locked chats");
+    if (id === "clear") {
+      const targets = selectedRows.filter((r) => r.last);
+      if (!targets.length) { showToast("Nothing to clear"); return; }
+      const title = targets.length === 1 ? `Clear ${targets[0].title}?` : `Clear ${targets.length} chats?`;
+      if (!(await confirmDialog({ title, message: "Every message so far is removed from this chat on all your phones. Others still have theirs.", confirmLabel: "Clear chat", destructive: true }))) return;
+      return bulk(targets, async (row) => { await clearChat(row.id); dropConversation(row.id); }, targets.length === 1 ? "Chat cleared" : "Chats cleared");
     }
   };
+
+  const selectionItems: TopMenuItem[] = [
+    { id: "pin", label: allPinned ? "Unpin" : "Pin", icon: allPinned ? "pin" : "pin-outline" },
+    ...(anyUnread ? [{ id: "read", label: "Mark as read", icon: "checkmark-done-outline" as const }] : selectedRows.some((r) => r.kind !== "saved" && r.last) ? [{ id: "unread", label: "Mark as unread", icon: "mail-unread-outline" as const }] : []),
+    ...(selectedRows.some((r) => r.kind !== "general" && r.kind !== "saved") ? [{ id: "lock", label: allLocked ? "Remove from locked chats" : "Move to locked chats", icon: (allLocked ? "lock-open-outline" : "lock-closed-outline") as TopMenuItem["icon"] }] : []),
+    ...(single ? [{ id: "info", label: single.kind === "dm" ? "View contact" : "View info", icon: "information-circle-outline" as const }] : []),
+    ...(selectedRows.some((r) => r.last) ? [{ id: "clear", label: "Clear chat", icon: "brush-outline" as const }] : []),
+    ...(selectable.length > selectedRows.length ? [{ id: "select-all", label: "Select all", icon: "checkmark-circle-outline" as const }] : []),
+  ];
 
   const markAllRead = async () => {
     const unread = rows.filter((r) => r.unread > 0 && !r.locked);
@@ -226,21 +275,16 @@ export default function SquareScreen() {
     }
   };
 
-  const squareMenu = async () => {
-    haptic.tap();
-    const choice = await showDialog({
-      title: "Square",
-      actions: [
-        { id: "read", label: "Mark all as read" },
-        { id: "group", label: "New group" },
-        { id: "saved", label: "Saved Messages" },
-        { id: "starred", label: "Starred messages" },
-        { id: "qr", label: "My QR code and friends" },
-        { id: "privacy", label: "Chat privacy" },
-        { id: "devices", label: "Chat devices" },
-        { id: "cancel", label: "Cancel", style: "cancel" },
-      ],
-    });
+  const squareItems: TopMenuItem[] = [
+    { id: "read", label: "Mark all as read", icon: "checkmark-done-outline" },
+    { id: "group", label: "New group", icon: "people-outline" },
+    { id: "saved", label: "Saved Messages", icon: "bookmark-outline" },
+    { id: "starred", label: "Starred messages", icon: "star-outline" },
+    { id: "qr", label: "My QR code and friends", icon: "qr-code-outline" },
+    { id: "privacy", label: "Chat privacy", icon: "shield-checkmark-outline" },
+    { id: "devices", label: "Chat devices", icon: "phone-portrait-outline" },
+  ];
+  const squareAction = async (choice: string) => {
     if (choice === "read") await markAllRead();
     else if (choice === "group") router.push({ pathname: "/chat-new", params: { mode: "group" } } as unknown as Href);
     else if (choice === "saved") await openSaved();
@@ -265,14 +309,28 @@ export default function SquareScreen() {
     );
   }
 
-  const header = (
+  const header = selecting ? (
+    <SelectionBar
+      count={selectedRows.length}
+      muted={allMuted}
+      archived={allArchived}
+      canArchive={archivable.length > 0}
+      onClose={clearSelection}
+      onMute={() => void muteSelected()}
+      onArchive={() => void archiveSelected()}
+      onDelete={() => void deleteSelected()}
+      onMore={() => { haptic.tap(); setMenu("selection"); }}
+    >
+      <SwipeChipRow items={tabs} index={tab} onChange={setTab} accessibilityLabel="Square sections" />
+    </SelectionBar>
+  ) : (
     <PageHeader
       title="Square"
       subtitle="Chats and groups for Epe"
       right={
         <View style={styles.headActions}>
           <IconButton icon="search-outline" label="Search messages" onPress={() => router.push("/chat-search" as Href)} />
-          <IconButton icon="ellipsis-vertical" label="More Square options" onPress={() => void squareMenu()} />
+          <IconButton icon="ellipsis-vertical" label="More Square options" onPress={() => { haptic.tap(); setMenu("square"); }} />
         </View>
       }
     >
@@ -299,8 +357,9 @@ export default function SquareScreen() {
                   draft={drafts[item.id]}
                   online={Boolean(item.peer && onlineIds?.has(item.peer.user_id))}
                   highlight={search}
-                  onPress={() => open(item)}
-                  onLongPress={() => void rowMenu(item)}
+                  selected={selecting ? selectedIds.includes(item.id) : undefined}
+                  onPress={() => pressRow(item)}
+                  onLongPress={() => longPressRow(item)}
                 />
               </RowBoundary>
             )}
@@ -385,7 +444,7 @@ export default function SquareScreen() {
               <View>
                 <AppText variant="label" style={styles.section}>Your groups</AppText>
                 {groups.filter((g) => !search || g.title.toLowerCase().includes(search.toLowerCase())).map((row) => (
-                  <InboxItem key={row.id} row={row} onPress={() => open(row)} onLongPress={() => void rowMenu(row)} />
+                  <InboxItem key={row.id} row={row} selected={selecting ? selectedIds.includes(row.id) : undefined} onPress={() => pressRow(row)} onLongPress={() => longPressRow(row)} />
                 ))}
                 {!groups.length ? <AppText variant="small" tone="muted" style={styles.sectionNote}>Groups you join show here.</AppText> : null}
                 <View style={styles.newGroup}>
@@ -419,6 +478,14 @@ export default function SquareScreen() {
           <AppText variant="caption" tone="inverse" style={styles.bold}>Top</AppText>
         </Pressable>
       ) : null}
+      <TopMenu visible={menu === "square"} items={squareItems} onSelect={(id) => void squareAction(id)} onClose={() => setMenu(null)} />
+      <TopMenu visible={menu === "selection"} items={selectionItems} onSelect={(id) => void selectionAction(id)} onClose={() => setMenu(null)} />
+      <TopMenu
+        visible={menu === "mute"}
+        items={MUTE_OPTIONS.map((o) => ({ id: o.label, label: o.ms === null ? "Mute forever" : `Mute for ${o.label}`, icon: (o.ms === null ? "notifications-off-outline" : "time-outline") as TopMenuItem["icon"] }))}
+        onSelect={(id) => { const option = MUTE_OPTIONS.find((o) => o.label === id); if (option) void muteSelected(option); }}
+        onClose={() => setMenu(null)}
+      />
       <Fab
         icon={tab === 0 ? "create-outline" : "people-outline"}
         label={tab === 0 ? "New chat" : "New group"}
@@ -427,6 +494,39 @@ export default function SquareScreen() {
         bottom={bottom - spacing.xl + spacing.md}
       />
     </View>
+  );
+}
+
+/**
+ * The top bar while chats are selected (Telegram layout): ✕ and the count on the
+ * left; mute, archive and delete icons and ⋮ (more) on the right. The section
+ * tabs stay underneath.
+ */
+function SelectionBar({ count, muted, archived, canArchive, onClose, onMute, onArchive, onDelete, onMore, children }: {
+  count: number; muted: boolean; archived: boolean; canArchive: boolean;
+  onClose: () => void; onMute: () => void; onArchive: () => void; onDelete: () => void; onMore: () => void; children?: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.selectionWrap, { paddingTop: insets.top + spacing.sm + HEADER_NUDGE }]}>
+      <View style={styles.selectionBar} accessibilityRole="toolbar">
+        <BarIcon icon="close" label="Cancel selection" onPress={onClose} />
+        <AppText variant="title" style={styles.selectionCount} accessibilityLiveRegion="polite" accessibilityLabel={`${count} selected`}>{count}</AppText>
+        <BarIcon icon={muted ? "notifications-outline" : "notifications-off-outline"} label={muted ? "Unmute" : "Mute"} onPress={onMute} />
+        {canArchive ? <BarIcon icon={archived ? "arrow-undo-outline" : "archive-outline"} label={archived ? "Unarchive" : "Archive"} onPress={onArchive} /> : null}
+        <BarIcon icon="trash-outline" label="Delete" onPress={onDelete} />
+        <BarIcon icon="ellipsis-vertical" label="More actions" onPress={onMore} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function BarIcon({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.barIcon, pressed && styles.barIconPressed]}>
+      <Ionicons name={icon} size={23} color={colors.ink} />
+    </Pressable>
   );
 }
 
@@ -494,6 +594,11 @@ const styles = StyleSheet.create({
   folderUnread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.badgeFill, alignItems: "center", justifyContent: "center" },
   toTop: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing.md, minHeight: 36, borderRadius: 18, backgroundColor: colors.navy, elevation: 3 },
   toTopPressed: { opacity: 0.85 },
+  selectionWrap: { backgroundColor: colors.cloud, paddingHorizontal: spacing.sm, paddingBottom: spacing.md, gap: spacing.sm },
+  selectionBar: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 52 },
+  selectionCount: { flex: 1, marginLeft: spacing.sm },
+  barIcon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  barIconPressed: { backgroundColor: colors.mist },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

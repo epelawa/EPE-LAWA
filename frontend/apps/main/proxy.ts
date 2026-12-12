@@ -95,5 +95,15 @@ export const config = {
   // own scripts, self-hosted fonts and every image, video or script file served from public/.
   // App routes that end in an extension (feed.xml, llms.txt, the .ics calendars, assetlinks.json)
   // still pass through, so the maintenance gate and security headers keep applying to them.
-  matcher: ["/((?!_next/static|_next/image|_vercel|fonts/|favicon.ico|.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|mp4|webm|js|map)$).*)"],
+  //
+  // On Vercel the proxy runs before the CDN cache, so a matched request costs a function call even
+  // when the CDN already holds the answer. These public, CDN-cached GET endpoints return images or
+  // JSON (no document, so no CSP to apply) and need no maintenance gate (gated pages never start
+  // the polls; app traffic already bypasses it), so they skip it — docs/performance/PERFORMANCE_AUDIT.md:
+  //   /api/media/thumb    every avatar, store logo and product tile in the Android app
+  //   /news/<slug>/cover  story cover for the Share button
+  //   /api/live/now       live bar poll (every open tab, every 3 min + on focus)
+  //   /api/live/home      homepage "Just in" poll (every visible homepage tab, every minute)
+  // Their route handlers export GET only, so no write can slip past the cross-site check.
+  matcher: ["/((?!_next/static|_next/image|_vercel|fonts/|favicon.ico|api/media/thumb$|api/live/now$|api/live/home$|news/[^/]+/cover$|.*\\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|mp4|webm|js|map)$).*)"],
 };

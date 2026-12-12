@@ -129,7 +129,7 @@ export default async function CronJobHistoryPage() {
             <li>
               <span className="label">Advanced → Headers → Value</span>
               {!canSeeToken ? (
-                <p className="ui-meta">Only the primary administrators can see the access token.</p>
+                <p className="ui-meta">Only an Owner can see the access token.</p>
               ) : token ? (
                 <SecretField value={token} label="Cron access token" />
               ) : (

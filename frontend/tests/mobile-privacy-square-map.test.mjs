@@ -68,8 +68,9 @@ test("Square: filter chips, counts, search, previews and the ⋯ menu", () => {
   assert.match(square, /presenceMany\(peerIds\)/);
   assert.match(square, /draft=\{drafts\[item\.id\]\}/);
   assert.match(square, /Search messages for “\{search\}”/);
-  assert.match(square, /\{ id: "info", label: row\.kind === "dm" \? "View contact" : "View info" \}/);
-  assert.match(square, /rows\.filter\(\(r\) => r\.pinned_at\)\.length >= PIN_LIMIT/);
+  // T149: the long-press menu became Telegram's selection bar; the same actions live there.
+  assert.match(square, /\{ id: "info", label: single\.kind === "dm" \? "View contact" : "View info"/);
+  assert.match(square, /rows\.filter\(\(r\) => r\.pinned_at\)\.length \+ adding > PIN_LIMIT/);
   assert.match(square, /unread=\{archivedUnread\}/);
   assert.match(square, /accessibilityLabel="Back to the top of your chats"/);
   assert.match(square, /Offline · showing chats from/);

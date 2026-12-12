@@ -187,6 +187,14 @@ export const MAXIMUM_COMPRESSION_SIDE = 1600;
 /** Logos, avatars and portraits are shown small, so they keep fewer pixels. */
 export const MAXIMUM_COMPRESSION_SMALL_SIDE = 1024;
 export const MAXIMUM_COMPRESSION_QUALITY = 55;
+/** WebP encoder effort for one-off storage compression (slowest, smallest). */
+export const MAXIMUM_COMPRESSION_EFFORT = 6;
+/**
+ * WebP encoder effort for pictures resized on request (GET /api/media/thumb). Each
+ * effort step costs encoder CPU on a billed function; see docs/performance/LOAD_TEST_REPORT.md
+ * for the measured CPU and byte difference that chose this value.
+ */
+export const THUMBNAIL_WEBP_EFFORT = 4;
 
 /**
  * Re-encode an already-stored raster image as small as it will go while it
@@ -197,12 +205,15 @@ export const MAXIMUM_COMPRESSION_QUALITY = 55;
  */
 export async function compressImageToMaximum(
   input: ArrayBuffer | Uint8Array,
-  options: { maxSide?: number; quality?: number } = {},
+  options: { maxSide?: number; quality?: number; effort?: number } = {},
 ): Promise<MaximumCompression | null> {
   const source = Buffer.from(input instanceof ArrayBuffer ? new Uint8Array(input) : input);
   if (source.byteLength < 64 || source.byteLength > MAX_IMAGE_INPUT_BYTES) return null;
   const maxSide = Math.max(256, Math.min(4096, Math.round(options.maxSide ?? MAXIMUM_COMPRESSION_SIDE)));
   const quality = Math.max(30, Math.min(90, Math.round(options.quality ?? MAXIMUM_COMPRESSION_QUALITY)));
+  // 6 = slowest/smallest (one-off storage compression). On-the-fly callers such as the
+  // thumbnail route pass THUMBNAIL_WEBP_EFFORT: several times less CPU for a few % more bytes.
+  const effort = Math.max(0, Math.min(6, Math.round(options.effort ?? MAXIMUM_COMPRESSION_EFFORT)));
   try {
     const metadata = await sharp(source, { failOn: "error", limitInputPixels: 50_000_000 }).metadata();
     if (
@@ -215,7 +226,7 @@ export async function compressImageToMaximum(
     const { data, info } = await sharp(source, { failOn: "error", limitInputPixels: 50_000_000 })
       .rotate()
       .resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true })
-      .webp({ quality, effort: 6, smartSubsample: true })
+      .webp({ quality, effort, smartSubsample: true })
       .toBuffer({ resolveWithObject: true });
     return { bytes: data, mimeType: "image/webp", width: info.width, height: info.height };
   } catch {

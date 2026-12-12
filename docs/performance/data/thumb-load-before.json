@@ -1,0 +1,49 @@
+{
+  "label": "before",
+  "pictures": 17,
+  "partA": [
+    {
+      "concurrency": 1,
+      "requests": 40,
+      "ok": 40,
+      "rps": 5.5,
+      "p50": 45,
+      "p95": 1852,
+      "cpuMsPerRequest": 185.6
+    },
+    {
+      "concurrency": 10,
+      "requests": 40,
+      "ok": 40,
+      "rps": 9.9,
+      "p50": 435,
+      "p95": 2987,
+      "cpuMsPerRequest": 189.6
+    },
+    {
+      "concurrency": 50,
+      "requests": 100,
+      "ok": 100,
+      "rps": 10.2,
+      "p50": 4109,
+      "p95": 5544,
+      "cpuMsPerRequest": 187.2
+    },
+    {
+      "concurrency": 100,
+      "requests": 200,
+      "ok": 200,
+      "rps": 10.9,
+      "p50": 8319,
+      "p95": 9737,
+      "cpuMsPerRequest": 179
+    }
+  ],
+  "partB": {
+    "views": 600,
+    "distinctUrls": 17,
+    "functionRuns": 134,
+    "fallbackRuns": 122,
+    "cpuMsTotal": 6103
+  }
+}

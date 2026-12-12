@@ -17,7 +17,7 @@ import { TextField } from "../../components/ui/text-field";
 import { goBack } from "../../components/ui/detail-header";
 import { SubTabSwipe } from "../../components/ui/sub-tab-swipe";
 import { haptic } from "../../lib/haptics";
-import { useAuth } from "../../stores/auth";
+import { signsInWithGoogle, useAuth } from "../../stores/auth";
 import { can, useAdminMode, type AdminCapability } from "./mode";
 import { adminErrorText, confirmStepUp } from "./api";
 import { useStepUp } from "./step-up";
@@ -204,23 +204,30 @@ export function AdminGate({ capability, children }: { capability?: AdminCapabili
 /**
  * Admin mode needs a step-up on top of the ordinary sign-in: the password (or a sign-in
  * in the last 10 minutes, tried silently first) unlocks it for 12 hours on this phone.
+ * Accounts that sign in with Google are never asked for a password: the server confirms
+ * them from their Google sign-in, so the silent try opens admin mode straight away.
  */
 function StepUpGate({ userId, children }: { userId: string; children: ReactNode }) {
   const token = useStepUp((s) => s.tokenFor(userId));
   const loaded = useStepUp((s) => s.loaded);
+  const google = useAuth((s) => signsInWithGoogle(s.session));
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [triedSilent, setTriedSilent] = useState(false);
+  const [silent, setSilent] = useState<"idle" | "trying" | "done">("idle");
   useEffect(() => { void useStepUp.getState().load(); }, []);
+  // Each time the confirmation is missing (first open, expired, danger zone wants a fresh one), try once silently.
+  useEffect(() => { if (token) setSilent("idle"); }, [token]);
   useEffect(() => {
-    if (!loaded || token || triedSilent) return;
-    setTriedSilent(true);
-    // Just signed in? No password needed.
-    void confirmStepUp().catch(() => undefined);
-  }, [loaded, token, triedSilent]);
+    if (!loaded || token || silent !== "idle") return;
+    setSilent("trying");
+    // Just signed in, or signed in with Google? No password needed.
+    void confirmStepUp()
+      .then(() => setMessage(null), (error: unknown) => { if (google) setMessage(error instanceof Error ? error.message : "Admin mode could not be opened."); })
+      .finally(() => setSilent("done"));
+  }, [loaded, token, silent, google]);
   if (token) return <>{children}</>;
-  if (!loaded || !triedSilent) {
+  if (!loaded || silent !== "done") {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.royalSteel} />
@@ -228,11 +235,11 @@ function StepUpGate({ userId, children }: { userId: string; children: ReactNode 
     );
   }
   const submit = async () => {
-    if (!password) return;
+    if (!google && !password) return;
     setBusy(true);
     setMessage(null);
     try {
-      await confirmStepUp(password);
+      await confirmStepUp(google ? undefined : password);
       haptic.success();
       setPassword("");
     } catch (error) {
@@ -242,12 +249,26 @@ function StepUpGate({ userId, children }: { userId: string; children: ReactNode 
       setBusy(false);
     }
   };
+  if (google) {
+    return (
+      <View style={styles.denied}>
+        <View style={styles.deniedIcon}><Ionicons name="shield-checkmark-outline" size={26} color={colors.royalSteel} /></View>
+        <AppText variant="title" style={styles.centerText}>Open admin mode</AppText>
+        <AppText variant="small" tone="muted" style={styles.centerText}>
+          You sign in with Google, so no password is needed. Admin mode stays open on this phone for 12 hours.
+        </AppText>
+        {message ? <AppText variant="small" tone="danger" style={styles.centerText}>{message}</AppText> : null}
+        <Button label={busy ? "Opening..." : "Open admin mode"} onPress={() => void submit()} disabled={busy} />
+        <Button label="Back to the member app" variant="ghost" onPress={toMemberApp} />
+      </View>
+    );
+  }
   return (
     <View style={styles.denied}>
       <View style={styles.deniedIcon}><Ionicons name="shield-checkmark-outline" size={26} color={colors.royalSteel} /></View>
       <AppText variant="title" style={styles.centerText}>Confirm it's you</AppText>
       <AppText variant="small" tone="muted" style={styles.centerText}>
-        Enter your password to open admin mode on this phone for 12 hours. Signed in with Google? Sign out and sign in again, then open admin mode within 10 minutes.
+        Enter your password to open admin mode on this phone for 12 hours.
       </AppText>
       <View style={styles.stepUpField}>
         <TextField label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={() => void submit()} error={message ?? undefined} />

@@ -137,16 +137,20 @@ export default function StoreScreen() {
         {banner ? <Image source={{ uri: banner }} style={[styles.banner, { height: bannerHeight }]} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : (
           <LinearGradient colors={[colors.navy, colors.royalSteel]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.banner, { height: bannerHeight }]} />
         )}
+        {/* Only the logo overlaps the banner; the name and details sit below it on the card. */}
         <View style={styles.heroCard}>
-          <View style={styles.logoRing}><Avatar name={data.name} uri={publicMediaUrl(data.logo_key)} size={64} square /></View>
-          <View style={styles.flex}>
-            <AppText variant="headline" numberOfLines={2}>{data.name}</AppText>
-            <View style={styles.metaRow}>
-              <Badge label={data.live ? "Open" : "Not live"} tone={data.live ? "success" : "warning"} icon={data.live ? "storefront" : "time-outline"} />
-              {data.area ? <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{data.area}</AppText> : null}
-            </View>
-            {data.address ? <AppText variant="caption" numberOfLines={2}>{data.address}</AppText> : null}
+          <View style={styles.logoLine}>
+            <View style={styles.logoRing}><Avatar name={data.name} uri={publicMediaUrl(data.logo_key)} size={72} square /></View>
+            <Badge label={data.live ? "Open" : "Not live"} tone={data.live ? "success" : "warning"} icon={data.live ? "storefront" : "time-outline"} />
           </View>
+          <AppText variant="headline" numberOfLines={3} style={styles.heroName} accessibilityRole="header">{data.name}</AppText>
+          {data.area ? (
+            <View style={styles.metaRow}>
+              <Ionicons name="location-outline" size={14} color={colors.inkMuted} />
+              <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{data.area}</AppText>
+            </View>
+          ) : null}
+          {data.address ? <AppText variant="caption" numberOfLines={2}>{data.address}</AppText> : null}
         </View>
       </View>
 
@@ -156,13 +160,13 @@ export default function StoreScreen() {
         <Stat icon="grid-outline" value={String(categories.length)} label={categories.length === 1 ? "category" : "categories"} />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.contact}>
+      {/* Wraps instead of scrolling sideways so no button hides half off-screen. Share lives in the top bar. */}
+      <View style={styles.contact}>
         {data.whatsapp ? <Button label="WhatsApp" icon="logo-whatsapp" size="sm" onPress={() => open(whatsappLink(data.whatsapp, `Hello ${data.name}, I found your store on EPE LAWA.`))} /> : null}
         {telHref(data.phone) ? <Button label="Call" icon="call-outline" variant="secondary" size="sm" onPress={() => open(telHref(data.phone))} /> : null}
         {data.email ? <Button label="Email" icon="mail-outline" variant="secondary" size="sm" onPress={() => open(emailLink(data.email, `Hello from EPE LAWA — ${data.name}`, `Hello ${data.name},\n\n`))} /> : null}
-        <Button label="Share" icon="share-social-outline" variant="secondary" size="sm" onPress={share} />
-        <Button label="Business profile" icon="business-outline" variant="ghost" size="sm" onPress={() => router.push(`/business/${data.slug}` as Href)} />
-      </ScrollView>
+        <Button label="Business profile" icon="business-outline" variant="secondary" size="sm" onPress={() => router.push(`/business/${data.slug}` as Href)} />
+      </View>
 
       {data.mine ? (
         <View style={styles.ownerBar}>
@@ -418,12 +422,14 @@ const styles = StyleSheet.create({
   head: { gap: spacing.md, marginBottom: spacing.sm },
   hero: { borderRadius: radius.card, backgroundColor: colors.surface, overflow: "hidden", ...shadow.card },
   banner: { width: "100%", backgroundColor: colors.mist },
-  heroCard: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, marginTop: -32 },
-  logoRing: { padding: 3, borderRadius: radius.md + 3, backgroundColor: colors.surface, ...shadow.card },
+  heroCard: { gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  logoLine: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md, marginBottom: spacing.sm },
+  logoRing: { marginTop: -40, padding: 3, borderRadius: radius.md + 3, backgroundColor: colors.surface, ...shadow.card },
+  heroName: { flexShrink: 1 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginTop: 2 },
   stats: { flexDirection: "row", gap: spacing.sm },
   stat: { flex: 1, minWidth: 0, gap: 2, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
-  contact: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.lg },
+  contact: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   ownerBar: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.mist },
   about: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
   chipRow: { flexDirection: "row", gap: spacing.sm, paddingRight: spacing.lg },

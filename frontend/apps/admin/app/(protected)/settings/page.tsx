@@ -189,7 +189,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2>Owner authority</h2>
         <p>Restore the full Owner capability set to your account. Handy after a session, role or database reset.</p>
         {params.authority === "restored" && <p role="status" className={styles.note}>Owner capabilities are in place.</p>}
-        {params.authority === "failed" && <p role="alert" className={styles.note}>The authority could not be restored. Confirm you are signed in as the primary administrator and try again.</p>}
+        {params.authority === "failed" && <p role="alert" className={styles.note}>The authority could not be restored. Confirm you are signed in with an Owner account and try again.</p>}
       </div>
       <div className={styles.pauseAction}>
         <form action={restoreOwnerAuthority}>

@@ -73,6 +73,10 @@ export type ProductDraft = { name: string; description: string; price_kobo: numb
 export const saveProduct = (businessId: string, productId: string | null, draft: ProductDraft) =>
   storeRpc<StoreProduct>("store_product_save", { p_business: businessId, p_product: productId, p_row: { ...draft, stock: draft.stock === null ? "" : draft.stock } });
 export const deleteProduct = (productId: string) => storeRpc<null>("store_product_delete", { p_product: productId });
+/** What a full store delete removed (paid fee orders are kept as the payment record). */
+export type StoreDeleteResult = { products_deleted: number; products_hidden: number; orders_deleted: number };
+/** Owner: delete the whole store — products, unpaid fee orders and the store page. The business stays. */
+export const deleteStore = (businessId: string) => storeRpc<StoreDeleteResult>("store_delete", { p_business: businessId });
 export const createFeeOrder = (businessId: string, months: number, method: FeeMethod) => storeRpc<FeeOrder>("store_order_create", { p_business: businessId, p_months: months, p_method: method });
 export const sendPaidNote = (orderId: string, payerReference: string) => storeRpc<null>("store_order_paid_note", { p_order: orderId, p_payer_reference: payerReference });
 
@@ -101,4 +105,6 @@ export const staffSaveStoreConfig = (feeKobo: number, manual: boolean, whatsapp:
 export const staffDecideFee = (orderId: string, confirm: boolean) => storeRpc<unknown>("staff_store_order_decide", { p_order: orderId, p_confirm: confirm });
 export const staffStoreAction = (businessId: string, action: "suspend" | "resume" | "add_month", reason: string | null) =>
   storeRpc<null>("staff_store_set", { p_business: businessId, p_action: action, p_reason: reason });
+/** Stores admin: delete any store completely; the reason goes into the audit log. */
+export const staffDeleteStore = (businessId: string, reason: string) => storeRpc<StoreDeleteResult>("staff_store_delete", { p_business: businessId, p_reason: reason });
 export const staffHideProduct = (productId: string, hidden: boolean) => storeRpc<null>("staff_store_product_hide", { p_product: productId, p_hidden: hidden });

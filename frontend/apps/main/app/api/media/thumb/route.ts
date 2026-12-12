@@ -1,5 +1,7 @@
-import { compressImageToMaximum } from "@epelawa/image-optimizer/optimize";
+import { compressImageToMaximum, THUMBNAIL_WEBP_EFFORT } from "@epelawa/image-optimizer/optimize";
 import { publicMediaUrl } from "../../../../lib/media";
+import { correlationId, perfLog, type PerfOutcome } from "../../../../lib/perf-log";
+import { ORIGINAL_REDIRECT_CACHE, THUMB_CACHE, TRANSIENT_REDIRECT_CACHE } from "../../../../lib/thumb-cache";
 
 /**
  * Data Saver pictures for the app: GET /api/media/thumb?key=<R2 key>&w=320|480|720[&q=70]
@@ -12,6 +14,16 @@ import { publicMediaUrl } from "../../../../lib/media";
  * and re-encodes it as WebP at a lower quality. The CDN keeps each size for 30 days,
  * so each picture is resized about once a month whatever the number of readers.
  * Any failure redirects to the original picture, so the app always shows something.
+ *
+ * Compute (docs/performance/PERFORMANCE_AUDIT.md):
+ * - The encoder runs at THUMBNAIL_WEBP_EFFORT (4), not the storage desk's 6: measured
+ *   about 68% less CPU per resize for about 6% more bytes, and logos/flat graphics
+ *   no longer take over a second each.
+ * - When the original is already the smaller picture, or cannot be resized (SVG, GIF,
+ *   too large, not decodable), the redirect is the permanent answer for that key and is
+ *   CDN-cached too. Before, it carried no Cache-Control, so every view of such a picture
+ *   downloaded, decoded and re-encoded it again only to redirect.
+ * - A temporary upstream failure (timeout, 5xx) redirects with a one-minute cache only.
  */
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -22,33 +34,46 @@ const QUALITY = 45;
 const QUALITIES = new Set([45, 70]);
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
 
+function redirect(location: string, cacheControl: string): Response {
+  return new Response(null, { status: 302, headers: { Location: location, "Cache-Control": cacheControl } });
+}
+
 export async function GET(request: Request) {
+  const started = performance.now();
+  const cid = correlationId(request.headers);
+  const done = (outcome: PerfOutcome, category: string) =>
+    perfLog({ route: "/api/media/thumb", op: "resize", ms: performance.now() - started, outcome, cache: "miss", category, cid });
+
   const params = new URL(request.url).searchParams;
   const key = params.get("key") ?? "";
   const width = Number(params.get("w"));
   const quality = params.has("q") ? Number(params.get("q")) : QUALITY;
   const source = key.length <= 400 ? publicMediaUrl(key) : null;
   if (!source || !WIDTHS.has(width) || !QUALITIES.has(quality)) return Response.json({ error: "invalid" }, { status: 400, headers: { "Cache-Control": "public, max-age=3600" } });
-  const fallback = () => Response.redirect(source, 302);
+  const original = (category: string) => { done("fallback", category); return redirect(source, ORIGINAL_REDIRECT_CACHE); };
+  const transient = (category: string) => { done("fallback", category); return redirect(source, TRANSIENT_REDIRECT_CACHE); };
   try {
     const upstream = await fetch(source, { signal: AbortSignal.timeout(8_000), cache: "no-store" });
+    if (!upstream.ok) return upstream.status === 404 || upstream.status === 410 ? original("gone") : transient("upstream");
     const type = upstream.headers.get("content-type") ?? "";
     const length = Number(upstream.headers.get("content-length") ?? "0");
-    if (!upstream.ok || !type.startsWith("image/") || /svg|gif/.test(type) || length > MAX_SOURCE_BYTES) return fallback();
+    if (!type.startsWith("image/") || /svg|gif/.test(type) || length > MAX_SOURCE_BYTES) return original("not_resizable");
     const input = new Uint8Array(await upstream.arrayBuffer());
-    if (input.byteLength > MAX_SOURCE_BYTES) return fallback();
-    const small = await compressImageToMaximum(input, { maxSide: width, quality });
+    if (input.byteLength > MAX_SOURCE_BYTES) return original("not_resizable");
+    const small = await compressImageToMaximum(input, { maxSide: width, quality, effort: THUMBNAIL_WEBP_EFFORT });
+    if (!small) return original("decode");
     // Never send something bigger than the original.
-    if (!small || small.bytes.byteLength >= input.byteLength) return fallback();
+    if (small.bytes.byteLength >= input.byteLength) return original("not_smaller");
+    done("ok", "resized");
     return new Response(new Uint8Array(small.bytes), {
       headers: {
         "Content-Type": "image/webp",
         "Content-Length": String(small.bytes.byteLength),
-        "Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
+        "Cache-Control": THUMB_CACHE,
         "X-Original-Bytes": String(input.byteLength),
       },
     });
   } catch {
-    return fallback();
+    return transient("upstream");
   }
 }

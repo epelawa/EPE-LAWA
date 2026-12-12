@@ -10,6 +10,10 @@ import { publicConfig } from "./supabase";
  * a SHA-256 hash bound to the staff member and the Supabase auth session it was
  * issued for. It lasts 12 hours; danger-zone actions need one confirmed within the
  * last 15 minutes. Five wrong passwords in 15 minutes pause step-up for that account.
+ *
+ * Google sign-ins never see a password prompt: an account linked to Google (or a
+ * session that was opened with Google) has no EPE LAWA password to confirm, so the
+ * step-up is issued straight away (method "google"), still bound to that session.
  */
 export const STEP_UP_TTL_MS = 12 * 60 * 60 * 1000;
 export const STEP_UP_FRESH_MS = 15 * 60 * 1000;
@@ -32,6 +36,15 @@ export function claimsOf(token: string): JwtClaims {
 export function lastSignInMs(claims: JwtClaims): number {
   const times = (claims.amr ?? []).filter((entry) => entry && entry.method !== "token_refresh").map((entry) => Number(entry.timestamp) * 1000);
   return times.length ? Math.max(...times.filter(Number.isFinite)) : 0;
+}
+
+/** Sign-in methods Supabase records in the token's `amr` for Google (web OAuth or the app's ID token). */
+const GOOGLE_AMR = new Set(["oauth", "id_token"]);
+
+/** True when this account signs in with Google: a linked Google identity, or a session opened with Google. */
+export function signsInWithGoogle(claims: JwtClaims, providers: readonly string[] | null | undefined): boolean {
+  if ((providers ?? []).some((provider) => String(provider).toLowerCase() === "google")) return true;
+  return (claims.amr ?? []).some((entry) => entry && typeof entry.method === "string" && GOOGLE_AMR.has(entry.method));
 }
 
 export function hashToken(token: string): string {
@@ -74,19 +87,23 @@ async function passwordMatches(email: string, password: string, userId: string):
   }
 }
 
+export type StepUpMethod = "password" | "fresh_sign_in" | "google";
+
 export type StepUpOutcome =
-  | { ok: true; token: string; expiresAt: string; method: "password" | "fresh_sign_in" }
+  | { ok: true; token: string; expiresAt: string; method: StepUpMethod }
   | { ok: false; reason: "password_required" | "wrong_password" | "locked" | "no_session"; message: string };
 
-export async function issueStepUp(input: { userId: string; accessToken: string; email: string | null; password?: string; device?: string }): Promise<StepUpOutcome> {
+export async function issueStepUp(input: { userId: string; accessToken: string; email: string | null; password?: string; device?: string; providers?: readonly string[] | null }): Promise<StepUpOutcome> {
   const claims = claimsOf(input.accessToken);
   const sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
   if (!sessionId || claims.sub !== input.userId) return { ok: false, reason: "no_session", message: "Sign in again to use admin mode." };
   if ((await recentFailures(input.userId)) >= STEP_UP_MAX_FAILURES) {
     return { ok: false, reason: "locked", message: "Too many wrong passwords. Wait 15 minutes, then try again." };
   }
-  let method: "password" | "fresh_sign_in";
-  if (input.password) {
+  let method: StepUpMethod;
+  if (signsInWithGoogle(claims, input.providers)) {
+    method = "google";
+  } else if (input.password) {
     const ok = await passwordMatches(input.email ?? "", input.password, input.userId);
     await recordAttempt(input.userId, ok);
     if (!ok) return { ok: false, reason: "wrong_password", message: "That password is not right. Try again." };

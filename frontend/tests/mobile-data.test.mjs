@@ -93,8 +93,9 @@ test("Data Saver pictures go through our resizer only for our own media", () => 
   const route = read("frontend/apps/main/app/api/media/thumb/route.ts");
   assert.match(route, /publicMediaUrl\(key\)/, "only R2 keys — never an arbitrary URL (no open proxy)");
   assert.match(route, /WIDTHS = new Set\(\[320, 480, 720\]\)/);
-  assert.match(route, /s-maxage=2592000/, "CDN caches each size so the server resizes rarely");
-  assert.match(route, /small\.bytes\.byteLength >= input\.byteLength\) return fallback\(\)/, "never bigger than the original");
+  assert.match(route, /"Cache-Control": THUMB_CACHE/);
+  assert.match(read("frontend/apps/main/lib/thumb-cache.ts"), /THUMB_CACHE = "public, max-age=604800, s-maxage=2592000/, "CDN caches each size so the server resizes rarely");
+  assert.match(route, /small\.bytes\.byteLength >= input\.byteLength\) return original\("not_smaller"\)/, "never bigger than the original");
 });
 
 // ---- Live lowest quality ----------------------------------------------------

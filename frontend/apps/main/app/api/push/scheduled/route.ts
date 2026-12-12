@@ -4,6 +4,7 @@ import { pushSenderReady, type WebPushPayload } from "../../../../lib/web-push-s
 import { pushCryptoReady } from "../../../../lib/push-crypto";
 import { fanoutPush } from "../../../../lib/push-fanout";
 import { DB_JOB_FETCH_TIMEOUT_MS, timedGlobal } from "../../../../lib/timed-fetch";
+import { correlationId, perfLog } from "../../../../lib/perf-log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,7 +32,9 @@ function serviceClient() {
 
 type QueuedSend = { id: string; kind: string; title: string; body: string; url: string | null };
 
-export async function POST() {
+export async function POST(request: Request) {
+  const started = performance.now();
+  const cid = correlationId(request.headers);
   if (!pushSenderReady() || !pushCryptoReady()) return NextResponse.json({ state: "not_configured" }, { status: 503, headers: NO_STORE });
   const db = serviceClient();
   if (!db) return NextResponse.json({ state: "unavailable" }, { status: 503, headers: NO_STORE });
@@ -39,6 +42,7 @@ export async function POST() {
   const claimed = await db.rpc("push_scheduled_claim");
   if (claimed.error) {
     console.error("push_scheduled_claim failed", { code: claimed.error.code });
+    perfLog({ route: "/api/push/scheduled", op: "claim", ms: performance.now() - started, outcome: "error", category: "claim_failed", cid });
     return NextResponse.json({ state: "unavailable" }, { status: 503, headers: NO_STORE });
   }
   const rows = (claimed.data ?? []) as QueuedSend[];
@@ -65,6 +69,7 @@ export async function POST() {
     }).eq("id", row.id);
     if (result) delivered += result.sent;
   }
+  perfLog({ route: "/api/push/scheduled", op: "deliver", ms: performance.now() - started, outcome: rows.length ? "ok" : "skipped", category: rows.length ? `rows_${Math.min(rows.length, 99)}` : "none_due", cid });
   return NextResponse.json({ state: "ok", processed: rows.length, delivered }, { headers: NO_STORE });
 }
 

@@ -5,9 +5,9 @@ const STATUS: Record<string, { tone: "success" | "warning" | "danger"; text: str
   deactivated: { tone: "success", text: "Staff account deactivated. They can no longer open the admin area." },
   invited: { tone: "success", text: "Invitation sent." },
   self: { tone: "warning", text: "You can’t change the activation of your own account." },
-  primary: { tone: "warning", text: "The primary administrator can’t be deactivated." },
+  primary: { tone: "warning", text: "The founding owner accounts can’t be deactivated." },
   missing: { tone: "warning", text: "That account has no staff profile, so there is nothing to change." },
-  denied: { tone: "danger", text: "Only the verified primary administrator can manage staff." },
+  denied: { tone: "danger", text: "Only an Owner can manage staff." },
   invalid: { tone: "danger", text: "That staff account reference was not valid. Reload the page and try again." },
   "activation-failed": { tone: "danger", text: "The change could not be saved. Try again shortly." },
   "invite-email": { tone: "warning", text: "Enter a valid email address." },
@@ -26,7 +26,7 @@ export default async function StaffUsersPage({ searchParams }: { searchParams: P
   const search = q.trim().slice(0, 100);
   const db = await createStaffClient();
   const { data: authorized, error: authError } = await db.rpc("staff_roles_authorized");
-  if (authError || authorized !== true) return <PageFrame><PageIntro title="Staff users" description="This directory is restricted to the verified primary administrator." /></PageFrame>;
+  if (authError || authorized !== true) return <PageFrame><PageIntro title="Staff users" description="This directory is for accounts with the Owner role." /></PageFrame>;
   const { data, error } = await db.rpc("staff_role_staff_directory", { p_search: search, p_limit: 50 });
   const configured = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.ADMIN_ORIGIN);
   const staff = (data ?? []) as {user_id:string;email:string;email_verified:boolean;is_active:boolean;role_ids:string[]}[];

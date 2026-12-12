@@ -79,7 +79,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Pr
     <PageFrame className="ui-stack">
       <PageIntro title="Logs" description="Every administrator sign-in, sign-out and action with the exact time, who did it, the reason given, and where from: IP address, device, browser, and the network’s city, region, country and approximate coordinates (from the hosting edge, no permission prompt). Members and visitors are not logged here." />
       {params.result === "explained" ? <Notice tone="success" role="status">{params.summary || "Explanations updated."}</Notice> : null}
-      {params.result === "denied" ? <Notice tone="danger" role="alert">Only the primary administrators can run the explainer.</Notice> : null}
+      {params.result === "denied" ? <Notice tone="danger" role="alert">Only an Owner can run the explainer.</Notice> : null}
 
       <form className="ui-toolbar" method="get">
         <label className="ui-field"><span className="label">Day</span><input className="input" type="date" name="day" defaultValue={day} max={today} /></label>
