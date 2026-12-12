@@ -90,6 +90,61 @@ test("bad requests are refused without fetching anything (never an open proxy)",
   });
 });
 
+test("other spellings of the same request are refused, so the CDN cannot be filled with copies of one resize", async () => {
+  const { thumbQueryProblem } = await import("../apps/main/lib/thumb-cache.ts");
+  await withUpstream(image(bigPhoto), async (seen) => {
+    for (const query of [
+      "key=a.jpg&w=320&x=1", // cache-busting extra parameter
+      "key=a.jpg&w=320&", // empty segment
+      "key=a.jpg&w=320&w=480", // duplicate
+      "key=a.jpg&key=b.jpg&w=320",
+      "key=a.jpg&w=0x140", // Number("0x140") === 320
+      "key=a.jpg&w=3.2e2",
+      "key=a.jpg&w=+320",
+      "key=a.jpg&w=320.0",
+      "key=a.jpg&w=320&q=70.0",
+      "key=%61.jpg&w=320", // re-encoded unreserved character
+      "key=a%2Ejpg&w=320",
+      "key=&w=320",
+      "w=320",
+      "key=a.jpg",
+    ]) {
+      const response = await call(query);
+      assert.equal(response.status, 400, query);
+      assert.equal(response.headers.get("cache-control"), "public, max-age=3600", query);
+    }
+    assert.equal(seen.length, 0);
+  });
+  assert.equal(thumbQueryProblem(""), "shape");
+  assert.equal(thumbQueryProblem("?key=a.jpg&w=320"), null);
+});
+
+test("every real caller's thumbnail URL still passes (Android app, storage desk)", async () => {
+  const { thumbQueryProblem } = await import("../apps/main/lib/thumb-cache.ts");
+  const { thumbUrl } = await import("../apps/mobile/src/features/data/images-core.ts");
+  const keys = ["media/covers/2026-11/3f2a-lagoon.webp", "media/store/ab12cd34/9e1f-Product Photo (1).jpg", "avatars/user_1/~me!.png", "media/business/photos/Àdúgbò-ẹ̀pẹ́.jpeg"];
+  for (const key of keys) {
+    const original = `${BASE}/${key.split("/").map(encodeURIComponent).join("/")}`;
+    for (const width of [320, 480, 720]) {
+      for (const [saver, always] of [[true, false], [false, true], [true, true]]) {
+        const url = new URL(thumbUrl(original, width, saver, BASE, "https://epelawa.com", always));
+        assert.equal(url.pathname, "/api/media/thumb");
+        assert.equal(thumbQueryProblem(url.search), null, url.search);
+        assert.equal(url.searchParams.get("key"), key);
+      }
+    }
+    // apps/admin/app/(protected)/storage/page.tsx
+    assert.equal(thumbQueryProblem(`?key=${encodeURIComponent(key)}&w=320`), null, key);
+    // Explicit default quality stays accepted for older app builds.
+    assert.equal(thumbQueryProblem(`?key=${encodeURIComponent(key)}&w=480&q=45`), null, key);
+  }
+  await withUpstream(image(bigPhoto), async () => {
+    const response = await call(new URL(thumbUrl(`${BASE}/media/store/ab12cd34/9e1f-Product%20Photo%20(1).jpg`, 320, false, BASE, "https://epelawa.com", true)).search.slice(1));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/webp");
+  });
+});
+
 test("timing lines are privacy-safe: route, op, duration, outcome, Vercel request id — never the key or URL", async () => {
   await captureLogs(async (lines) => {
     await withUpstream(image(bigPhoto), () => call("key=members%2Fprivate-name.jpg&w=320&q=70", { "x-vercel-id": "cdg1::abcd-1700000000000-0123456789ab" }));
