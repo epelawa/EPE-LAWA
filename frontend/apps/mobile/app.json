@@ -22,7 +22,8 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "com.google.android.gms.permission.AD_ID",
-        "android.permission.WRITE_CONTACTS"
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ],
       "intentFilters": [
         {
@@ -209,7 +210,7 @@
         {
           "locationWhenInUsePermission": "EPE LAWA uses your location to show distance and guide your journey. It is only used while the Map page or a journey is open, and never shared.",
           "locationAlwaysAndWhenInUsePermission": "EPE LAWA keeps guiding an active journey when your screen locks or you switch apps. Location is used only during the journey and never shared.",
-          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true,
           "isIosBackgroundLocationEnabled": true
         }

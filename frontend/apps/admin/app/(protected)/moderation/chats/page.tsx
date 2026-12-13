@@ -212,7 +212,7 @@ export default async function ChatModerationPage({ searchParams }: { searchParam
   const filters = data?.filters ?? [];
   return <Shell tab={tab}>{header}
     <Panel>
-      <SectionHeading title="Word filters" description="Apply to the General Group and channels. Private chats and groups are end-to-end encrypted, so they can't be filtered; members report instead." />
+      <SectionHeading title="Word filters" description="Apply to the General Group and channels. Private chats and groups are encrypted, so they are not word-filtered; members report instead." />
       {filters.length ? <ul className="ui-list ui-stack-sm">{filters.map((f) => <li key={f.id} className="ui-row"><span><strong>{f.phrase}</strong> · {f.action === "block" ? "Blocked" : "Flagged for review"}</span>
         <form action={setWordFilter}><input type="hidden" name="phrase" value={f.phrase} /><input type="hidden" name="remove" value="1" /><ConfirmSubmit message={`Remove the filter “${f.phrase}”?`} confirmLabel="Remove" className="btn-ghost">Remove</ConfirmSubmit></form></li>)}</ul> : <p className="ui-subtle">No filters yet.</p>}
       <form action={setWordFilter} className="ui-stack-sm ui-divider">

@@ -275,7 +275,7 @@ function GroupDetails({ members, accessToken, onBack, onCreated }: { members: Pe
           </View>
           <Switch value={approval} onValueChange={setApproval} accessibilityLabel="Approve new members" />
         </View>
-        <AppText variant="caption">{members.length} {members.length === 1 ? "member" : "members"} plus you. Messages are end-to-end encrypted.</AppText>
+        <AppText variant="caption">{members.length} {members.length === 1 ? "member" : "members"} plus you. Messages in this group are encrypted, and Epe Lawa holds the group's history key.</AppText>
         <Button label="Create group" loading={busy} disabled={!title.trim() || busy || (photo !== null && !photo.key)} onPress={() => void create()} fullWidth />
         <Button label="Back" variant="ghost" onPress={onBack} />
       </View>

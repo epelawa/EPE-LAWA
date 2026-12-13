@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const FEATURES: ReadonlyArray<readonly [string, string]> = [
-  ["The Village Square", "The General Group for everyone in Epe, private chats and community groups. Private chats and groups are end-to-end encrypted."],
+  ["The Village Square", "The General Group for everyone in Epe, private chats and community groups. Private chats and groups are encrypted, with a history key we hold so they restore on a new phone."],
   ["Live radio", "Radio Lagos, Guts FM and Eagle FM, playing in the background while you use your phone."],
   ["Alerts you choose", "Breaking news and the topics you follow, and nothing else."],
   ["Find your way", "The map, places to visit, businesses and events, with directions."],

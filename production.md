@@ -231,7 +231,7 @@ General answers:
 | Personal info → **Email address** | Yes | Optional (account) | Account management, Developer communications (only if subscribed) | Sign-in, account emails, newsletter only if confirmed |
 | Personal info → **User IDs** | Yes | Optional | Account management, App functionality | Account ID |
 | Location → **Precise location** | Yes, **processed ephemerally** | Optional (permission) | App functionality | Rounded to ~110 m on the phone and sent with a Map AI question; not stored with the account. Weather uses fixed places |
-| Messages → **Other in-app messages** | Yes | Optional | App functionality | Square posts and replies (public by design) **and private member-to-member messages** (visible only to the two members; kept until deleted or the account is deleted) |
+| Messages → **Other in-app messages** | Yes | Optional | App functionality | Square posts and replies (public by design) **and private member-to-member messages** (encrypted, and a history key is held by EPE LAWA so history can be restored on a new phone; kept until deleted or the account is deleted) |
 | Photos and videos → **Photos** | Yes | Optional | App functionality | Profile picture and business logo you choose (Photo Picker) |
 | App activity → **Other user-generated content** | Yes | Optional | App functionality | Business submissions, reports, Map AI questions and answer reports |
 | App activity → **App interactions** | Yes | Optional | App functionality, Analytics | Reactions, poll votes, Live likes, thread read marks, thread follows, member follows, article and thread view counts |

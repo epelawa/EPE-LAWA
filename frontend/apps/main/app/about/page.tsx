@@ -27,7 +27,7 @@ const destinations = [
 const values = [
   { title: "Clear sources", text: "Every story names where it comes from, and corrections are dated and visible." },
   { title: "Community first", text: "Built for the people of Epe Division and everyone connected to it, at home or abroad." },
-  { title: "Private by design", text: "Personal chats are end-to-end encrypted, and we never sell personal data." },
+  { title: "Private by design", text: "Personal chats are encrypted, with a history key we hold so they restore on a new phone, and we never sell personal data." },
 ];
 
 type PhotoEntry = { url?: string; alt?: string; credit?: string };

@@ -593,6 +593,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           <Row icon="people-outline" label="Community guidelines" onPress={() => router.push("/legal/guidelines")} />
           <Row icon="document-text-outline" label="Terms of use" onPress={() => router.push("/legal/terms")} />
           <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => router.push("/legal/privacy")} />
+          <Row icon="shield-outline" label="Child safety" onPress={() => open("/child-safety")} />
         </Group>
         ) : null}
 

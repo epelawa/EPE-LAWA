@@ -41,7 +41,7 @@ export default function ChatSafetyScreen() {
     await showDialog({
       title: match ? "Verified" : "The codes don't match",
       message: match
-        ? `Your chat with ${name} is end-to-end encrypted and nobody is in the middle.`
+        ? `This matches, so you are talking to ${name}'s phone directly. Epe Lawa still holds this chat's history key, so it can access this chat's history.`
         : `This isn't ${name}'s current code for you. Ask them to reopen this screen and scan again. If it still doesn't match, be careful what you share.`,
       actions: [{ id: "ok", label: "OK" }],
     });
@@ -66,7 +66,7 @@ export default function ChatSafetyScreen() {
         {groups.map((g, i) => <AppText key={i} variant="title" style={styles.group}>{g}</AppText>)}
       </View>
       <AppText variant="body" tone="soft" style={styles.center}>
-        To check that your chat with {name} is end-to-end encrypted, compare these numbers with the ones on their phone, or scan their code.
+        To check that you are talking to {name}'s own phone, compare these numbers with the ones on their phone, or scan their code.
       </AppText>
       <Button label="Scan their code" icon="qr-code-outline" onPress={() => setScan(true)} fullWidth />
       {data.changedAt && !acknowledged ? <Button label="I've checked it" variant="ghost" onPress={() => { acknowledgeSafetyChange(peer); setAcknowledged(true); }} /> : null}

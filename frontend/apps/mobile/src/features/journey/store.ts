@@ -5,10 +5,14 @@
  * - Location is used only while the Map page or a journey is open, held in
  *   memory, and never sent to EPE LAWA or stored. Routes come from public
  *   OpenStreetMap routers (only the two end points are sent to them).
- * - With "Allow all the time", guidance keeps going when the screen locks:
- *   Android shows a persistent "Journey in progress" notification (a
- *   foreground service) until the journey stops. Without it, guidance pauses
- *   in the background and resumes when the app is opened.
+ * - When the screen locks, guidance keeps going: Android runs a "Journey in
+ *   progress" foreground service (permission type `location`) with a visible
+ *   notification until the journey stops. Android does NOT request
+ *   ACCESS_BACKGROUND_LOCATION — Android treats a running foreground service as
+ *   foreground location access, so the journey keeps guiding with the screen off
+ *   without that permission. iOS keeps using "Allow all the time", which is
+ *   unchanged. Without either, guidance pauses in the background and resumes
+ *   when the app is opened.
  * - Spoken guidance (phone text-to-speech) with mute; re-route after leaving
  *   the route; arrival within ~50 m is announced and notified.
  * - Routes are cached on this phone for a week (end points rounded to ~100 m),
@@ -150,7 +154,12 @@ async function startWatch(): Promise<void> {
 
 let backgroundDeclined = false;
 
-/** The prominent disclosure shown before asking for location "all the time". */
+/**
+ * The prominent disclosure shown before asking for location "all the time" on iOS.
+ * Android never asks for background location: its journey guidance runs from a
+ * foreground service, which Google's location guidance counts as foreground
+ * access even with the screen off, so no background permission is needed.
+ */
 export const BACKGROUND_LOCATION_DISCLOSURE =
   "EPE LAWA collects your location to keep giving turn-by-turn directions for this journey even when the app is closed or not in use. " +
   "It is used only while a journey is running, stops when you arrive or tap Stop, and is not stored with your account or shared. " +
@@ -170,8 +179,13 @@ async function backgroundDisclosure(): Promise<boolean> {
 
 async function startBackground(destination: Destination): Promise<boolean> {
   try {
-    const bg = await Location.getBackgroundPermissionsAsync();
-    if (!bg.granted) return false;
+    // Android: the foreground service below is what keeps location flowing with the
+    // screen off, so no background-location grant is required or requested.
+    // iOS: unchanged — it needs the "Allow all the time" grant first.
+    if (Platform.OS !== "android") {
+      const bg = await Location.getBackgroundPermissionsAsync();
+      if (!bg.granted) return false;
+    }
     await Location.startLocationUpdatesAsync(JOURNEY_TASK, {
       accuracy: Location.LocationAccuracy.BestForNavigation,
       distanceInterval: 10,
@@ -252,13 +266,18 @@ export const useJourney = create<JourneyState>((set, get) => ({
     if (get().destination !== destination) return;
     lastRouteAt = Date.now();
     set({ route, offline, phase: "active" });
-    // Background guidance needs "Allow all the time". Google Play requires a prominent
-    // disclosure, accepted by the member, before the system request: shown each time we
-    // would ask, and a "Not now" is respected for the rest of the session.
+    // Guidance with the screen locked. Android uses a foreground service
+    // (`location` type) and deliberately never asks for background location, so
+    // there is no disclosure or system prompt. iOS still needs "Allow all the
+    // time", and Google Play requires a prominent disclosure accepted by the
+    // member before that system request: shown each time we would ask, and a
+    // "Not now" is respected for the rest of the session.
     let background = false;
     try {
-      const bg = await Location.getBackgroundPermissionsAsync();
-      if (!bg.granted && bg.canAskAgain && !backgroundDeclined && (await backgroundDisclosure())) await Location.requestBackgroundPermissionsAsync();
+      if (Platform.OS !== "android") {
+        const bg = await Location.getBackgroundPermissionsAsync();
+        if (!bg.granted && bg.canAskAgain && !backgroundDeclined && (await backgroundDisclosure())) await Location.requestBackgroundPermissionsAsync();
+      }
       background = await startBackground(destination);
     } catch {
       background = false;
@@ -267,7 +286,9 @@ export const useJourney = create<JourneyState>((set, get) => ({
       background,
       note: offline
         ? route.source === "straight" ? "You are offline: showing a straight line. Directions return when you are back online." : "You are offline: using the route saved on this phone."
-        : background ? null : "Guidance pauses when you leave the app. Allow location \"all the time\" for EPE LAWA to keep it going.",
+        : background ? null : Platform.OS === "android"
+          ? "Guidance pauses when you leave the app. Keep the journey notification running to continue with the screen off."
+          : "Guidance pauses when you leave the app. Allow location \"all the time\" for EPE LAWA to keep it going.",
     });
     get().onFix({ latitude: position.lat, longitude: position.lng });
     const first = route.steps[0]?.instruction ?? "Start your journey";

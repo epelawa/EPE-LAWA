@@ -76,7 +76,7 @@ function messageInfo(m: UiMessage, chat: ChatInfo | null | undefined, userId: st
     }
   }
   if (m.forwarded) lines.push("Forwarded");
-  if (chat?.e2ee) lines.push("End-to-end encrypted");
+  if (chat?.e2ee) lines.push("Encrypted chat");
   return lines.join("\n");
 }
 
@@ -1020,7 +1020,7 @@ function ChatScreen({ id }: { id: string }) {
   const networkLine = offline ? "Waiting for network…" : connection === "connecting" || slow ? "Connecting…" : null;
   const subtitle = networkLine ?? (typingNames.length
     ? `${typingNames.slice(0, 2).join(", ")} ${typingNames.length === 1 ? "is" : "are"} typing…`
-    : chat?.kind === "dm" ? lastSeen(chat.peer?.last_seen_at, now) ?? (chat.e2ee ? "End-to-end encrypted" : "")
+    : chat?.kind === "dm" ? lastSeen(chat.peer?.last_seen_at, now) ?? (chat.e2ee ? "Encrypted chat" : "")
     : chat?.kind === "saved" ? "Only you can see this"
     : chat ? `${chat.members_count} ${chat.members_count === 1 ? "member" : "members"}${chat.disappearing_seconds ? " · disappearing on" : ""}` : "");
 
@@ -1289,8 +1289,8 @@ function ChatScreen({ id }: { id: string }) {
 }
 
 function ChatIntro({ chat, title }: { chat: ChatInfo; title: string }) {
-  const note = chat.kind === "saved" ? "Keep notes, links and files here. End-to-end encrypted between your devices."
-    : chat.e2ee ? "Messages and calls in this chat are end-to-end encrypted. Only people in this chat can read them, not even Epe Lawa."
+  const note = chat.kind === "saved" ? "Keep notes, links and files here. Encrypted between your devices, and Epe Lawa holds this chat's history key so your notes restore on a new phone."
+    : chat.e2ee ? "Messages in this chat are encrypted. Epe Lawa holds this chat's history key so it can restore your messages on a new phone, which means Epe Lawa can access them."
     : chat.kind === "general" ? "Everyone in Epe Lawa is here. This room is encrypted in transit and at rest and moderated by Epe Lawa. Be kind."
     : "This channel is encrypted in transit and at rest. Only admins post here.";
   return (

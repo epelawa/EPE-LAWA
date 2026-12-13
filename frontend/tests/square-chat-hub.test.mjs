@@ -27,7 +27,7 @@ test("the website explains that chats live in the app and links to the store", (
   assert.match(square, /title: "Village Square"/);
   assert.match(square, /<GetTheApp \/>/);
   assert.doesNotMatch(square, /forum_threads|createClient/);
-  assert.match(read("frontend/apps/main/app/chats/page.tsx"), /end-to-end encrypted/);
+  assert.match(read("frontend/apps/main/app/chats/page.tsx"), /encrypted/);
   assert.match(read("frontend/apps/main/app/join/[code]/page.tsx"), /robots: \{ index: false, follow: false \}/);
   assert.match(read("frontend/apps/main/lib/app-store.ts"), /play\.google\.com\/store\/apps\/details\?id=\$\{ANDROID_PACKAGE\}/);
   // Profiles message through the app now.
