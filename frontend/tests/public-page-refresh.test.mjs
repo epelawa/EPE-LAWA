@@ -52,9 +52,15 @@ test("the migration is additive and bounded", () => {
   for (const table of ["stores", "products", "businesses", "business_photos"]) {
     assert.match(sql, new RegExp(`after insert or update or delete on public\\.${table}\\s+for each row`), table);
   }
-  assert.match(sql, /interval '20 seconds'/, "at most one immediate call per area every 20 seconds");
+  assert.match(sql, /interval '20 seconds'/, "at most one call per area every 20 seconds");
   assert.match(sql, /grant execute on function public\.public_refresh_consume\(text\) to service_role;/);
-  assert.match(sql, /revoke all on function public\.public_refresh_send\(boolean\) from public, anon, authenticated;/);
+  assert.match(sql, /revoke all on function public\.public_refresh_send\(\) from public, anon, authenticated;/);
+  // Never waits on a lock (a member's change or the shared minute job must not stall behind it), and
+  // a change still in flight keeps its own mark until a later send that happens after it commits.
+  assert.match(sql, /if not pg_try_advisory_xact_lock\(hashtext\('public\.public_refresh_send'\)\) then return; end if;/);
+  assert.doesNotMatch(sql, /for update|pg_advisory_xact_lock\(|lock table/i);
+  assert.match(sql, /insert into public\.public_refresh_marks \(area\) values \(tg_argv\[0\]\);/);
+  assert.match(sql, /Rollout order: deploy the website/);
   assert.match(sql, /exception when others then/, "a refresh failure never undoes the member's change");
   // No extra cron job and history rows: it rides on the existing every-minute live sweep job.
   assert.match(sql, /where jobname = 'epe-live-auto-end'/);

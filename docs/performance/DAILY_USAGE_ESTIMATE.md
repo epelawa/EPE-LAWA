@@ -102,9 +102,9 @@ growth and 50,000 a day would need.
 Each store or listing change sends 1 database → website call: 1 invocation, about 2–5 ms CPU and
 under 1 KB. The pages it marks stale (homepage, store and directory pages) rebuild once each on
 their next visit, about 30 ms CPU each. Today that is about 0–30 changes a day, under 0.5 % of any
-allowance. The worst case, with writes nonstop around the clock, is capped at 1 immediate call per
-change and at most 1 per area every 20 seconds, which is at most about 8,600 small calls a day. It
-adds no cron job and no cron history rows.
+allowance. The worst case, with writes nonstop around the clock, is capped at 1 call per area every
+20 seconds (2 areas), which is at most about 8,600 small calls a day. In Production it adds no cron
+job and no cron history rows.
 
 ## Worth doing before growth (not done here)
 
