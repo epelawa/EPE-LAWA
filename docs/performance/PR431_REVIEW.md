@@ -39,6 +39,11 @@ Remaining gap: store changes made in the Android app (open, edit, delete, staff 
 suspend) go straight to Supabase RPCs with no server hook, so the homepage "Stores" row can lag up
 to 5 minutes (was up to 60 s before the perf change). The store page itself reads live data.
 
+**Closed by migration `20270203090000_public_page_refresh.sql`:** table triggers on stores, products,
+businesses and business photos now ask the website (single-use code, `POST /api/public/refresh`) to
+mark the homepage, store and directory pages stale within seconds of the change committing,
+whoever made it. See `docs/00-master-plan.md`.
+
 ## Perf instrumentation
 
 `perfLog` writes `{perf,route,op,ms,outcome,cache?,category?,cid?}`; every string goes through a

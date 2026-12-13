@@ -2078,6 +2078,93 @@ test('20270130091000: storefronts — open, products, monthly fee, admin confirm
   assert.equal((await rows('select count(*)::int n from public.stores where business_id = $1', [biz]))[0].n, 0);
   assert.equal((await rows("select metadata->>'reason' r from public.audit_events where action = 'store.delete' and actor_kind = 'staff' and resource_id = $1", [biz]))[0].r, 'Duplicate store');
   assert.match(await asFails(U.m1, `select public.store_purge('${biz}')`) ?? '', /permission denied/);
+
+  // 20270203090000: store changes from any client (the app calls these RPCs directly) mark the
+  // public pages for a refresh; the website is called after commit (pg_net is absent here, so the
+  // marks simply stay). Updates that change nothing mark nothing.
+  const marked = async () => (await rows('select area, count(*)::int n from public.public_refresh_marks group by area order by area')).map((r) => `${r.area}:${r.n}`);
+  const resetRefresh = () => db.exec('delete from public.public_refresh_marks; update public.public_refresh_areas set last_sent_at = null;');
+  assert.equal((await rows("select count(*)::int n from pg_trigger where tgname in ('stores_public_refresh', 'products_public_refresh', 'businesses_public_refresh', 'business_photos_public_refresh') and not tgisinternal"))[0].n, 4);
+  await resetRefresh();
+  await db.query("update public.stores set about = 'x' where false");
+  await db.query('select public.store_maintenance()');
+  assert.deepEqual(await marked(), [], 'no rows changed, no refresh');
+  await as(U.m1, () => db.query(`select public.store_open('${biz}')`));
+  assert.deepEqual(await marked(), ['stores:1'], 'opening a store from the app marks the store pages, once per transaction');
+  await resetRefresh();
+  await as(U.m1, () => db.query(`select public.store_product_save('${biz}', null, '{"name":"Catfish","price_kobo":150000}'::jsonb)`));
+  assert.deepEqual(await marked(), ['stores:1'], 'a product saved from the app marks the store pages');
+  await resetRefresh();
+  await db.query("update public.businesses set updated_at = now() where id = $1", [biz]);
+  assert.deepEqual(await marked(), ['business:1'], 'listing changes mark the directory pages');
+  await db.exec(`begin; update public.businesses set updated_at = now() where id = '${biz}'; update public.businesses set updated_at = now() where id = '${biz}'; rollback;`);
+  assert.deepEqual(await marked(), ['business:1'], 'a rolled-back change leaves no mark');
+  // Nobody but the server can read the marks, spend a code or send a refresh.
+  for (const table of ['public_refresh_areas', 'public_refresh_marks', 'public_refresh_nonces']) {
+    assert.match(await asFails(U.m1, `select * from public.${table}`) ?? '', /permission denied/, table);
+  }
+  assert.match(await asFails(U.m1, "insert into public.public_refresh_marks (area) values ('stores')") ?? '', /permission denied/);
+  assert.match(await asFails(U.admin, 'select public.public_refresh_send()') ?? '', /permission denied/);
+  assert.match(await asFails(U.admin, 'select public.public_refresh_tick()') ?? '', /permission denied/);
+  assert.match(await asFails(U.admin, "select public.public_refresh_consume('" + 'c'.repeat(64) + "')") ?? '', /permission denied|service_role_required/);
+  await assert.rejects(db.query("insert into public.public_refresh_nonces (nonce, areas) values ('short', '{stores}')"));
+  await assert.rejects(db.query("insert into public.public_refresh_nonces (nonce, areas) values ('" + 'd'.repeat(64) + "', '{news}')"));
+  await as(U.admin, () => db.query(`select public.staff_store_delete('${biz}', 'Test clean-up')`));
+
+  // The send path, with a stand-in for pg_net that records the calls instead of making them.
+  await db.exec(`create schema net;
+    create table net.calls (url text, body jsonb);
+    create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint
+      language sql as $$ insert into net.calls values (url, body); select 1::bigint $$;
+    create function auth.role() returns text language sql stable
+      as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'none') $$;`);
+  try {
+    await resetRefresh();
+    await db.query('delete from public.public_refresh_nonces');
+    const calls = async () => rows('select url, body from net.calls');
+    // A store opened and two products added in one transaction: one call, nothing left waiting.
+    await as(U.m1, () => db.exec(`begin;
+      select public.store_open('${biz}');
+      select public.store_product_save('${biz}', null, '{"name":"Fish A","price_kobo":100000}'::jsonb);
+      select public.store_product_save('${biz}', null, '{"name":"Fish B","price_kobo":100000}'::jsonb);
+      commit;`));
+    let sent = await calls();
+    assert.equal(sent.length, 1, 'one call for the whole change');
+    assert.deepEqual(await marked(), []);
+    assert.match(sent[0].url, /^https:\/\/[a-z0-9.-]+\/api\/public\/refresh$/);
+    const nonce = sent[0].body.nonce;
+    assert.match(nonce, /^[a-f0-9]{64}$/);
+    // Further changes within 20 seconds wait; the minute job respects the same limit.
+    for (const name of ['C', 'D']) {
+      await as(U.m1, () => db.query(`select public.store_product_save('${biz}', null, '{"name":"Fish ${name}","price_kobo":100000}'::jsonb)`));
+    }
+    assert.equal((await calls()).length, 1, 'changes within 20 seconds wait');
+    assert.deepEqual(await marked(), ['stores:2']);
+    await db.query('select public.public_refresh_tick()');
+    assert.equal((await calls()).length, 1, 'the minute job keeps the 20-second limit');
+    await db.query("update public.public_refresh_areas set last_sent_at = now() - interval '21 seconds'");
+    await db.query('select public.public_refresh_tick()');
+    sent = await calls();
+    assert.equal(sent.length, 2, 'the minute job sends what was waiting');
+    assert.deepEqual(await marked(), []);
+    await db.query("update public.public_refresh_areas set last_sent_at = null");
+    await db.query('select public.public_refresh_tick()');
+    assert.equal((await calls()).length, 2, 'nothing waiting, nothing sent');
+    // The website spends each code once; unknown codes and codes over 10 minutes old fail.
+    await db.query("select set_config('request.jwt.claim.role', 'service_role', false)");
+    assert.deepEqual((await rows('select public.public_refresh_consume($1) a', [nonce]))[0].a, ['stores']);
+    assert.equal((await rows('select public.public_refresh_consume($1) a', [nonce]))[0].a, null, 'single use');
+    assert.equal((await rows('select public.public_refresh_consume($1) a', ['e'.repeat(64)]))[0].a, null);
+    const second = sent[1].body.nonce;
+    await db.query("update public.public_refresh_nonces set created_at = now() - interval '11 minutes' where nonce = $1", [second]);
+    assert.equal((await rows('select public.public_refresh_consume($1) a', [second]))[0].a, null, 'expired');
+    await db.query("select set_config('request.jwt.claim.role', '', false)");
+    assert.match(await fails("select public.public_refresh_consume('" + 'f'.repeat(64) + "')") ?? '', /service_role_required/);
+  } finally {
+    await db.query("select set_config('request.jwt.claim.role', '', false)");
+    await db.exec('drop schema net cascade; drop function auth.role();');
+  }
+  await as(U.admin, () => db.query(`select public.staff_store_delete('${biz}', 'Test clean-up')`));
 });
 
 test('20270129090000: news clean-up deletes last month\'s news and queues only unused pictures', async () => {
