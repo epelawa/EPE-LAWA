@@ -38,7 +38,7 @@ export async function exportChat(userId: string, info: ChatInfo, title: string):
     if (rows.length < PAGE) break;
   }
   const lines = exportLines(all.slice(0, EXPORT_MAX), userId);
-  const header = `${title} — exported from EPE LAWA on ${stamp.format(new Date())}\n${info.e2ee ? "End-to-end encrypted chat. This file is not encrypted: share it with care.\n" : ""}\n`;
+  const header = `${title} — exported from EPE LAWA on ${stamp.format(new Date())}\n${info.e2ee ? "Encrypted chat: messages in this chat are encrypted, and EPE LAWA holds this chat's history key so it can restore them on a new phone. This export file is not encrypted: share it with care.\n" : ""}\n`;
   const file = new File(Paths.cache, `EPE-LAWA-chat-${title.replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "export"}.txt`);
   if (file.exists) file.delete();
   file.create();

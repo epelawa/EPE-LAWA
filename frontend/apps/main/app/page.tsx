@@ -166,7 +166,7 @@ export default function Home() {
             <p className="home-kicker home-kicker--light">The EPE LAWA app</p>
             <h2 id="home-app-title">Epe Division in your pocket.</h2>
             <ul className="home-app__features">
-              {["Chats and community groups, end-to-end encrypted", "Live radio that keeps playing in the background", "Breaking-news alerts you choose", "The map, businesses and events, offline-friendly"].map((item) => <li key={item}><CheckIcon size={16} aria-hidden="true" /> {item}</li>)}
+              {["Chats and community groups, encrypted", "Live radio that keeps playing in the background", "Breaking-news alerts you choose", "The map, businesses and events, offline-friendly"].map((item) => <li key={item}><CheckIcon size={16} aria-hidden="true" /> {item}</li>)}
             </ul>
             <div className="home-app__actions">
               <a className="home-app__store" href={PLAY_STORE_URL} rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l9.2-9.7-9.2-9.7Zm10.6 8.3 2.7-2.8L6.6 1.4l8.6 9.2Zm0 2.8-8.6 9.2 11.3-6.4-2.7-2.8Zm5.6-3.2-2.4-1.4-3 3.2 3 3.2 2.4-1.4c.9-.5.9-1.9 0-3.6Z" /></svg><span><small>Get it on</small> Google Play</span></a>

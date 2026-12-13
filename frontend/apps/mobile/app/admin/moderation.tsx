@@ -245,7 +245,7 @@ function General({ data, done }: { data: ChatOverview; done: Done }) {
         </Section>
       ) : null}
 
-      <Section title="Word filters" note="Applies in the General Group and channels (encrypted chats can't be read by anyone but their members). Blocked words stop the message; flagged words let it through and file a report." count={data.filters.length}>
+      <Section title="Word filters" note="Applies in the General Group and channels (private and group chats are not word-filtered; members report instead). Blocked words stop the message; flagged words let it through and file a report." count={data.filters.length}>
         <TextField label="Word or phrase" value={phrase} onChangeText={setPhrase} maxLength={80} />
         <Actions>
           <Button size="sm" label="Block it" disabled={phrase.trim().length < 2} onPress={async () => { try { await staffRpc("staff_chat_word_filter", { p_phrase: phrase, p_action: "block" }); setPhrase(""); await done("Filter added"); } catch (e) { showToast(e instanceof Error ? e.message : "That did not save."); } }} />

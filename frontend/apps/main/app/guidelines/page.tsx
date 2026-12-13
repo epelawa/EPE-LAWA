@@ -99,6 +99,7 @@ export default function GuidelinesPage() {
         <li><strong>Comments:</strong> report them privately to the moderators from the comment itself.</li>
         <li><strong>Stories:</strong> every story has a correction form underneath it, on the website and in the app. An editor reviews each report, and dated corrections appear with the story.</li>
         <li><strong>Anything else:</strong> open a <Link href="/support">support ticket</Link>. Please do not include private information in public posts.</li>
+        <li><strong>Child safety:</strong> any content that sexualises or exploits a child is prohibited outright. Report it using the paths above, or see our <Link href="/child-safety">child safety standards</Link> for how we handle it and how to reach us directly.</li>
       </ul>
 
       <h2>10. Safety</h2>

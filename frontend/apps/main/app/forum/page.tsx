@@ -14,12 +14,12 @@ export const metadata: Metadata = pageMetadata({
 export default function SquarePage() {
   return (
     <InformationPage title="The Village Square is in the app" description="Chats and community groups for Epe Division, in the EPE LAWA app.">
-      <p>Talk with people across Epe Division in the <strong>General Group</strong>, chat privately, and create or join community groups. Private chats and groups are end-to-end encrypted.</p>
+      <p>Talk with people across Epe Division in the <strong>General Group</strong>, chat privately, and create or join community groups. Private chats and groups are encrypted, with a history key we hold so they restore on a new phone.</p>
       <ul className="square-features" aria-label="What the Village Square offers">
         <li><strong>General Group</strong><span>One conversation for everyone in Epe Division, kept civil by the community guidelines.</span></li>
         <li><strong>Private chats</strong><span>Message people you know, one to one.</span></li>
         <li><strong>Community groups</strong><span>Your street, school, church, mosque or trade, with an invite link you control.</span></li>
-        <li><strong>Encrypted end to end</strong><span>Private chats and groups are end-to-end encrypted in the app.</span></li>
+        <li><strong>Encrypted chats</strong><span>Private chats and groups are encrypted in the app, with a history key we hold so they restore on a new phone.</span></li>
       </ul>
       <GetTheApp />
       <h2>On the website meanwhile</h2>

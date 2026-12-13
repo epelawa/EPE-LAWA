@@ -148,7 +148,7 @@ export default function ChatInfoScreen() {
         </View>
 
         <Card>
-          <Row icon={chat.e2ee ? "lock-closed" : "shield-checkmark-outline"} label="Encryption" value={chat.e2ee ? "End-to-end encrypted. Tap to verify." : "Encrypted in transit and at rest"}
+          <Row icon={chat.e2ee ? "lock-closed" : "shield-checkmark-outline"} label="Encryption" value={chat.e2ee ? "Encrypted. Epe Lawa holds this chat's history key." : "Encrypted in transit and at rest"}
             onPress={chat.kind === "dm" && chat.peer ? () => router.push({ pathname: "/chat-safety/[user]", params: { user: chat.peer!.user_id, conversation: id } } as unknown as Href) : undefined} />
           {chat.kind !== "general" && chat.kind !== "channel" && (chat.kind !== "group" || admin) ? (
             <Row icon="timer-outline" label="Disappearing messages" value={DISAPPEARING_OPTIONS.find((o) => o.seconds === (chat.disappearing_seconds ?? 0))?.label ?? "Off"} onPress={() => void disappearingMenu()} />

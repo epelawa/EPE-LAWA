@@ -20,8 +20,8 @@ export default function PrivacyPage() {
         <h2>Key points</h2>
         <ul>
           <li><strong>We collect only what the service needs</strong> to run your account, chats, listings, stores and alerts.</li>
-          <li><strong>We do not sell personal data</strong>, show third-party advertising, or use analytics or advertising identifiers.</li>
-          <li><strong>All data is encrypted in transit.</strong> Personal and group chats are also end-to-end encrypted.</li>
+          <li><strong>We do not sell personal data</strong>, show third-party advertising, or use advertising identifiers. We do count visits to the website, using a random key kept in your browser rather than an IP address or your account, so we can tell how many people visited and never who they were.</li>
+          <li><strong>All data is encrypted in transit.</strong> Personal chats, groups and Saved Messages are encrypted, and we hold a history key so they can be restored on a new phone. The General chat and public channels are encrypted in transit and at rest.</li>
           <li><strong>Sensitive permissions are optional</strong> and are requested only when you use the feature that needs them.</li>
           <li><strong>You can delete your account and data at any time</strong>, in the app or at epelawa.com/delete-account.</li>
         </ul>
@@ -52,20 +52,21 @@ export default function PrivacyPage() {
 
       <h3>2.3 Location</h3>
       <ul>
-        <li><strong>Precise and approximate location (optional):</strong> used to show distances, answer Map AI questions, show "near me" results, share a location in a chat when you choose to, and give turn-by-turn directions. Before a Map AI question is sent, your position is rounded on your phone to about 10 metres in the app (about 110 metres on the website). We do not store your location history or link your location to your account.</li>
-        <li><strong>Location in the background (optional):</strong> only if you start a journey and choose "Allow all the time", the app continues to collect your location to keep giving directions when the app is closed or not in use. This happens only while a journey is running, a notification is shown the whole time, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared. You will see an explanation and be asked to agree before the system permission request appears.</li>
+        <li><strong>Location while using the app (Android and iOS):</strong> used to show distances, answer Map AI questions, show "near me" results, share a location in a chat when you choose to, and give turn-by-turn directions. Before a Map AI question is sent, your position is rounded on your phone to about 10 metres in the app (about 110 metres on the website). We do not store your location history or link your location to your account.</li>
+        <li><strong>Keeping a journey going with the screen locked (Android):</strong> when you start a journey, Android runs a visible foreground service with a "Journey in progress" notification, which keeps giving directions while your screen is locked or you are in another app. The app does not request Android's background location permission. The service runs only while a journey is active, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared.</li>
+        <li><strong>Keeping a journey going with the app closed (iOS):</strong> on iOS only, if you choose "Allow all the time", the app keeps giving directions when it is closed or not in use. This happens only while a journey is running, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared. You will see an explanation and be asked to agree before the system permission request appears.</li>
       </ul>
 
       <h3>2.4 Messages</h3>
       <ul>
-        <li><strong>Chats:</strong> messages, reactions and attachments you send in the Village Square. Personal chats, groups and Saved Messages are end-to-end encrypted (see section 4). The General chat and public channels are not end-to-end encrypted and can be read by our moderators.</li>
+        <li><strong>Chats:</strong> messages, reactions and attachments you send in the Village Square. Personal chats, groups and Saved Messages are encrypted, and we hold a history key for them (see section 4). The General chat and public channels are not encrypted that way: they are stored readable and our moderators can read them.</li>
         <li><strong>Support tickets and enquiries:</strong> your name, email address, topic and messages when you open a support ticket. {intake ? "When you use the contact, advertising or correction forms we also keep your name, email address, any phone number you choose to share and your message." : "When you suggest a correction to a story we keep your report and, if you are not signed in, the name and email address you give."}</li>
       </ul>
 
       <h3>2.5 Photos, videos, audio and files</h3>
       <ul>
         <li><strong>Photos and videos:</strong> only the images and videos you choose to upload, for example a profile photo, a post, a listing, a product or a chat attachment. Photos may be resized and compressed before upload.</li>
-        <li><strong>Voice notes:</strong> recordings you choose to send in a chat, end-to-end encrypted in personal and group chats.</li>
+        <li><strong>Voice notes:</strong> recordings you choose to send in a chat, encrypted in personal and group chats.</li>
         <li><strong>Spoken questions:</strong> when you speak a Map AI question, your phone converts the speech to text. We receive the text only, never the recording.</li>
         <li><strong>Files and documents:</strong> files you choose to send in a chat.</li>
       </ul>
@@ -95,7 +96,9 @@ export default function PrivacyPage() {
       </ul>
 
       <h3>2.10 Cookies and similar technologies</h3>
-      <p>The website uses essential session cookies to keep you signed in securely, and small storage entries for choices such as your alerts and cookie preferences. No analytics or tracking scripts, advertising cookies or third-party trackers are used on the website or in the app.</p>
+      <p>The website uses essential session cookies to keep you signed in securely, and small storage entries for choices such as your alerts and cookie preferences. We have no third-party analytics or advertising trackers and no advertising cookies, on the website or in the app.</p>
+      <p>We do measure how many people visit, so we know the site is being used. When you load a page your browser creates a random key that is saved in your browser's local storage and sends it to us at most once a day. We store only that key and the date, with a rule that counts it once per browser per day. The key is not your IP address, your account, your name or anything derived from them, and it is not linked to your account. Only staff with content, business-review or moderation permissions can read the result, and what they see is a count per day, never a list of keys.</p>
+      <p>Article view counts use the same random key, so we can tell that an article was read without recording who read it.</p>
 
       <h2>3. How we use your data</h2>
       <p>We use personal data only for the following purposes:</p>
@@ -108,8 +111,8 @@ export default function PrivacyPage() {
       </ul>
       <p>We do not use personal data for third-party advertising, we do not sell or rent it, and we do not use it to build advertising profiles.</p>
 
-      <h2>4. Chats and end-to-end encryption</h2>
-      <p>Messages, photos, videos, voice notes, files, stickers, locations and link previews in personal chats, groups and Saved Messages are encrypted on your phone before they are sent. So that your messages also appear on a new or replacement phone straight away, even if your other phone is lost or switched off, we also keep an encrypted copy of each message whose key we hold and give only to the people in that chat. Our staff do not access these copies, except when a member reports a message to us or where the law requires it. People who join a group later cannot see its earlier messages.</p>
+      <h2>4. Chats and encryption</h2>
+      <p>Messages, photos, videos, voice notes, files, stickers, locations and link previews in personal chats, groups and Saved Messages are encrypted on your phone before they are sent. So that your messages also appear on a new or replacement phone straight away, even if your other phone is lost or switched off, we also keep an encrypted copy of each message under a history key that EPE LAWA holds and gives only to the people in that chat. That means EPE LAWA <strong>can</strong> access and restore these chats: we can read the encrypted copy with the key we hold. Our staff do not open these copies in the ordinary course of business, only when a member reports a message to us or where the law requires it. People who join a group later cannot see its earlier messages.</p>
       <p>To deliver messages we process metadata: who is in each chat, who sent each message and when, delivery and read times, reactions, and the size and type of attachments.</p>
       <p>On your phone, recent messages, unsent messages and drafts are stored encrypted with a key held in your phone's secure keystore. When you sign out, the phone stays linked to your account so your chats are there when you sign back in; if a different account signs in on that phone, everything saved for you on it is wiped. Sealed copies addressed to a single phone are deleted from our servers after 30 days. A chat backup is sealed with a password you choose before it leaves your phone; we cannot open it or recover the password.</p>
       <p>"Delete for everyone" removes a message and its encrypted copy from our servers, and disappearing messages are erased when their timer ends. People may have saved, forwarded or screenshotted a message before it was deleted. If you report a message in an encrypted chat, its text is sent to our moderators with your report. "Export chat" creates an unencrypted file on your phone.</p>
@@ -119,7 +122,8 @@ export default function PrivacyPage() {
       <p>The app asks for each permission only when you first use the feature that needs it. Every permission is optional: if you refuse, the rest of the app keeps working. You can change your choice at any time in your phone's settings.</p>
       <ul>
         <li><strong>Location (while using the app):</strong> distances, Map AI, "near me" results, sharing a location in a chat, journeys and the Emergency help screen.</li>
-        <li><strong>Location (all the time):</strong> only to keep giving directions during an active journey when the app is closed or not in use, as described in section 2.3.</li>
+        <li><strong>Journey notification (Android):</strong> a foreground service with a visible "Journey in progress" notification, which keeps the directions running with the screen locked or another app open. Android background location permission is not requested.</li>
+        <li><strong>Location (all the time, iOS only):</strong> only to keep giving directions during an active journey when the app is closed or not in use, as described in section 2.3.</li>
         <li><strong>Camera:</strong> taking photos for your profile, posts, listings, products and chats, and scanning chat invite QR codes. Staff also use it to broadcast live news.</li>
         <li><strong>Photos and media:</strong> choosing photos and videos to upload. Only the items you pick are accessed.</li>
         <li><strong>Microphone and speech recognition:</strong> recording voice notes and asking Map AI a spoken question.</li>
@@ -160,7 +164,7 @@ export default function PrivacyPage() {
       <ul>
         <li>All data is encrypted in transit using HTTPS (TLS).</li>
         <li>Data is stored with providers that encrypt it at rest.</li>
-        <li>Personal and group chats are end-to-end encrypted, and data saved on your phone is encrypted with a key held in its secure keystore.</li>
+        <li>Personal and group chats are encrypted, and data saved on your phone is encrypted with a key held in its secure keystore.</li>
         <li>Passwords are stored only as one-way hashes, and phone numbers only as scrambled codes.</li>
         <li>Access to personal data is limited to authorised staff, staff actions are logged, and database access rules keep private data private.</li>
       </ul>

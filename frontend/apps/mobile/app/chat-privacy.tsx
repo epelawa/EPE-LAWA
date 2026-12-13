@@ -155,7 +155,7 @@ export default function ChatPrivacyScreen() {
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }} keyboardShouldPersistTaps="handled">
           <AppText variant="small" tone="muted" style={styles.intro}>
-            Choose who sees what. “People I follow” means members you follow in EPE LAWA. Your private chats stay end-to-end encrypted whatever you choose here.
+            Choose who sees what. “People I follow” means members you follow in EPE LAWA. Your private chats stay encrypted whatever you choose here, and Epe Lawa holds their history key.
           </AppText>
 
           <Group label="Who can see my personal info">

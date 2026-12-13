@@ -304,7 +304,7 @@ export default function SquareScreen() {
     return (
       <View style={styles.screen}>
         <PageHeader title="Square" subtitle="Chats and groups for Epe" />
-        <EmptyState icon="chatbubbles-outline" title="Chat with Epe" note="Sign in to join the General Group, message people and start groups. Private chats are end-to-end encrypted." actionLabel="Sign in" onAction={() => gate("/(tabs)/square")} />
+        <EmptyState icon="chatbubbles-outline" title="Chat with Epe" note="Sign in to join the General Group, message people and start groups. Private chats are encrypted, with a history key we hold." actionLabel="Sign in" onAction={() => gate("/(tabs)/square")} />
       </View>
     );
   }
