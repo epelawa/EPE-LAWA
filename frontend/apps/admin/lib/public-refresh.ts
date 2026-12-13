@@ -22,12 +22,16 @@ export type PublicArea =
   | "pages"
   | "map"
   | "ads"
+  | "stores"
   | "everything";
 
 const AREA_PATHS: Record<Exclude<PublicArea, "everything">, readonly string[]> = {
   // "[slug]" paths refresh every page of that kind (for example every story page).
   news: ["/", "/news", "/news/[slug]", "/news/author/[slug]", "/sitemap.xml"],
-  business: ["/", "/business-directory", "/business-directory/[slug]", "/business-directory/submit", "/map", "/sitemap.xml"],
+  // Store pages show the listing's name, logo, area and contacts too.
+  business: ["/", "/business-directory", "/business-directory/[slug]", "/business-directory/submit", "/map", "/stores", "/stores/[slug]", "/sitemap.xml"],
+  // Homepage "Shop local" row, the store directory and every store page.
+  stores: ["/", "/stores", "/stores/[slug]"],
   events: ["/", "/events", "/sitemap.xml"],
   people: ["/who-is-who", "/who-is-who/[slug]", "/sitemap.xml"],
   // The homepage "Out and about" section shows tourism places.
