@@ -30,7 +30,8 @@ const AREA_PATHS: Record<Exclude<PublicArea, "everything">, readonly string[]> =
   business: ["/", "/business-directory", "/business-directory/[slug]", "/business-directory/submit", "/map", "/sitemap.xml"],
   events: ["/", "/events", "/sitemap.xml"],
   people: ["/who-is-who", "/who-is-who/[slug]", "/sitemap.xml"],
-  tourism: ["/tourism", "/tourism/[slug]", "/sitemap.xml"],
+  // The homepage "Out and about" section shows tourism places.
+  tourism: ["/", "/tourism", "/tourism/[slug]", "/sitemap.xml"],
   history: ["/itan-ilu-mi"],
   radio: ["/", "/radio", "/radio/programmes", "/radio/reminders"],
   live: ["/", "/live"],

@@ -1,7 +1,7 @@
 import { compressImageToMaximum, THUMBNAIL_WEBP_EFFORT } from "@epelawa/image-optimizer/optimize";
 import { publicMediaUrl } from "../../../../lib/media";
 import { correlationId, perfLog, type PerfOutcome } from "../../../../lib/perf-log";
-import { ORIGINAL_REDIRECT_CACHE, THUMB_CACHE, TRANSIENT_REDIRECT_CACHE } from "../../../../lib/thumb-cache";
+import { ORIGINAL_REDIRECT_CACHE, THUMB_CACHE, TRANSIENT_REDIRECT_CACHE, thumbQueryProblem } from "../../../../lib/thumb-cache";
 
 /**
  * Data Saver pictures for the app: GET /api/media/thumb?key=<R2 key>&w=320|480|720[&q=70]
@@ -24,6 +24,9 @@ import { ORIGINAL_REDIRECT_CACHE, THUMB_CACHE, TRANSIENT_REDIRECT_CACHE } from "
  *   CDN-cached too. Before, it carried no Cache-Control, so every view of such a picture
  *   downloaded, decoded and re-encoded it again only to redirect.
  * - A temporary upstream failure (timeout, 5xx) redirects with a one-minute cache only.
+ * - Query strings other than the shapes real callers send are refused (lib/thumb-cache.ts
+ *   thumbQueryProblem): the CDN keys on the raw query, so `&x=1` or `w=0x140` would
+ *   otherwise each force a fresh fetch and resize of the same picture.
  */
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -44,12 +47,16 @@ export async function GET(request: Request) {
   const done = (outcome: PerfOutcome, category: string) =>
     perfLog({ route: "/api/media/thumb", op: "resize", ms: performance.now() - started, outcome, cache: "miss", category, cid });
 
-  const params = new URL(request.url).searchParams;
+  const url = new URL(request.url);
+  const invalid = () => Response.json({ error: "invalid" }, { status: 400, headers: { "Cache-Control": "public, max-age=3600" } });
+  // Only the exact shapes the app and storage desk send: each other spelling would be its own CDN entry.
+  if (thumbQueryProblem(url.search)) return invalid();
+  const params = url.searchParams;
   const key = params.get("key") ?? "";
   const width = Number(params.get("w"));
   const quality = params.has("q") ? Number(params.get("q")) : QUALITY;
   const source = key.length <= 400 ? publicMediaUrl(key) : null;
-  if (!source || !WIDTHS.has(width) || !QUALITIES.has(quality)) return Response.json({ error: "invalid" }, { status: 400, headers: { "Cache-Control": "public, max-age=3600" } });
+  if (!source || !WIDTHS.has(width) || !QUALITIES.has(quality)) return invalid();
   const original = (category: string) => { done("fallback", category); return redirect(source, ORIGINAL_REDIRECT_CACHE); };
   const transient = (category: string) => { done("fallback", category); return redirect(source, TRANSIENT_REDIRECT_CACHE); };
   try {
