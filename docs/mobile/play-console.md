@@ -25,8 +25,7 @@ Package: `com.epelawa.mobile` · version `1.0.0` · versionCode `12` · Expo SDK
 
 ## B. Data safety
 
-Mapped from the code. Existing partial table: `production.md`. Full detail in
-`docs/mobile/GOOGLE_PLAY_DATA_SAFETY_MAPPING.md` (see status note below).
+Mapped from the code. Existing partial table: `production.md` (Data safety section).
 
 | Category | Collected | Shared | Optional | Purpose | In transit | At rest | Deletion | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
