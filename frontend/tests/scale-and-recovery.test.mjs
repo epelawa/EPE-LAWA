@@ -252,6 +252,46 @@ test("the restore keeps to the app's objects and leaves Supabase's own alone", {
   }
 });
 
+test("a restore into an empty project skips drops of tables that are not there yet, and never shows row data", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const script = root + "scripts/ops/restore_plan.py";
+  const sql = [
+    "SET client_encoding = 'UTF8';",
+    "DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions;",
+    "DROP TRIGGER IF EXISTS auth_user_autoprofile ON auth.users;",
+    "DROP POLICY IF EXISTS \"it's\" ON public.\"Odd\";",
+    "DROP TABLE IF EXISTS public.tourism_submissions;",
+    "--",
+    "-- Data for Name: notes; Type: TABLE DATA; Schema: public; Owner: -",
+    "--",
+    "COPY public.notes (body) FROM stdin;",
+    "DROP POLICY IF EXISTS x ON public.y;",
+    "CREATE TABLE secret (a@b.test)",
+    "\\.",
+    "CREATE INDEX notes_idx ON public.notes USING btree (body);",
+    "",
+  ].join("\n");
+  const guarded = spawnSync("python3", [script, "guard-drops"], { input: sql, encoding: "utf8" });
+  assert.equal(guarded.status, 0, guarded.stderr);
+  const lines = guarded.stdout.split("\n");
+  assert.equal(lines[1], "do $restore$ begin if pg_catalog.to_regclass('public.tourism_submissions') is not null then execute 'DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions'; end if; end $restore$;");
+  assert.match(lines[2], /to_regclass\('auth\.users'\)/);
+  assert.equal(lines[3], "do $restore$ begin if pg_catalog.to_regclass('public.\"Odd\"') is not null then execute 'DROP POLICY IF EXISTS \"it''s\" ON public.\"Odd\"'; end if; end $restore$;");
+  assert.equal(lines[4], "DROP TABLE IF EXISTS public.tourism_submissions;");
+  // After the archive's first entry header nothing changes, row data included.
+  assert.equal(lines.slice(5).join("\n"), sql.split("\n").slice(5).join("\n"));
+  const dir = mkdtempSync(join(tmpdir(), "restore-at-"));
+  try {
+    writeFileSync(join(dir, "restore.sql"), sql);
+    const at = (line) => spawnSync("python3", [script, "statement-at", join(dir, "restore.sql"), String(line)], { encoding: "utf8" }).stdout.trim();
+    assert.equal(at(2), "DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions;");
+    assert.equal(at(10), "", "a row that looks like SQL is still a row");
+    assert.equal(at(11), "", "a row that looks like SQL is still a row");
+    assert.equal(at(13), "CREATE INDEX notes_idx ON public.notes USING btree (body);");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the Backups desk can start the restore test, on the website and in the app", () => {
   assert.match(read("frontend/apps/admin/lib/backup-dispatch.ts"), /"db-restore-drill\.yml"/);
   const actions = read("frontend/apps/admin/app/(protected)/backups/actions.ts");

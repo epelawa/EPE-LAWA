@@ -33,6 +33,15 @@ Commands (standard library only):
         DIR/plan.json (what is restored, what is skipped and why).
   cron-sql [--inactive] [--app-role postgres] < pg_restore -a -n cron -t job -f -
         SQL that makes the app role's scheduled jobs match the archive.
+  guard-drops < pg_restore --clean script > script
+        Makes the --clean drops of policies, triggers and rules skip a table that
+        does not exist yet (Supabase's supautils looks the table up before IF
+        EXISTS applies, so a restore into an empty project would stop). Only the
+        drop phase, before the archive's first "-- Name:" header, is touched;
+        everything after it, row data included, passes through byte for byte.
+  statement-at SCRIPT LINE
+        The schema statement on LINE of a restore script, for the error report;
+        prints nothing for a line inside a COPY block (row data).
   bootstrap-list --toc TOC --schema-sql SQL [--app-role postgres]
         Restore test only: Supabase's own auth/storage/realtime tables as the
         archive has them, so a throwaway database looks like a real project
@@ -392,6 +401,46 @@ def cron_sql(jobs, app_role, inactive):
     return "\n".join(out) + "\n", restored
 
 
+GUARDED_DROP = re.compile(rb"^DROP (POLICY|TRIGGER|RULE) IF EXISTS .+ ON (?P<table>(?:\"(?:[^\"]|\"\")+\"|[^\s.\"]+)\.(?:\"(?:[^\"]|\"\")+\"|[^\s.\";]+));\n?$")
+FIRST_ENTRY = re.compile(rb"^-- (?:Data for )?Name: ")
+
+
+def guard_drops(source, sink):
+    in_drops = True
+    for line in source:
+        if in_drops and FIRST_ENTRY.match(line):
+            in_drops = False
+        match = GUARDED_DROP.match(line) if in_drops else None
+        if match:
+            statement = line.rstrip(b"\n").rstrip(b";").replace(b"'", b"''")
+            table = match.group("table").replace(b"'", b"''")
+            sink.write(
+                b"do $restore$ begin if pg_catalog.to_regclass('" + table + b"') is not null then execute '"
+                + statement + b"'; end if; end $restore$;\n"
+            )
+        else:
+            sink.write(line)
+
+
+STATEMENT_START = re.compile(rb"^(CREATE|ALTER|DROP|COMMENT|TRUNCATE|truncate|do \$restore\$|select cron\.|SELECT pg_catalog\.setval)\b")
+
+
+def statement_at(source, wanted):
+    in_copy = False
+    for number, line in enumerate(source, 1):
+        if in_copy:
+            if line.rstrip(b"\r\n") == b"\\.":
+                in_copy = False
+            if number == wanted:
+                return None
+            continue
+        if number == wanted:
+            return line.rstrip(b"\r\n")[:200].decode("utf-8", "replace") if STATEMENT_START.match(line) else None
+        if line.startswith(b"COPY ") and line.rstrip(b"\r\n").endswith(b"FROM stdin;"):
+            in_copy = True
+    return None
+
+
 def write_list(path, entries):
     with open(path, "w", encoding="utf-8") as handle:
         for e in entries:
@@ -410,12 +459,26 @@ def main(argv):
     p_cron = sub.add_parser("cron-sql")
     p_cron.add_argument("--inactive", action="store_true")
     p_cron.add_argument("--app-role", default="postgres")
+    sub.add_parser("guard-drops")
+    p_at = sub.add_parser("statement-at")
+    p_at.add_argument("script")
+    p_at.add_argument("line", type=int)
     p_boot = sub.add_parser("bootstrap-list")
     p_boot.add_argument("--toc", required=True)
     p_boot.add_argument("--schema-sql", required=True)
     p_boot.add_argument("--app-role", default="postgres")
     args = parser.parse_args(argv[1:])
 
+    if args.command == "guard-drops":
+        guard_drops(sys.stdin.buffer, sys.stdout.buffer)
+        sys.stdout.buffer.flush()
+        return 0
+    if args.command == "statement-at":
+        with open(args.script, "rb") as handle:
+            found = statement_at(handle, args.line)
+        if found:
+            print(found)
+        return 0
     if args.command == "cron-sql":
         sql, _ = cron_sql(read_cron_jobs(sys.stdin), args.app_role, args.inactive)
         sys.stdout.write(sql)

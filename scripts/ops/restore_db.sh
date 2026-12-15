@@ -86,18 +86,26 @@ set +e
 {
   pg_restore --no-owner --no-privileges --use-list="$WORK/extensions.list" --file=- "$ARCHIVE"
   cat "$WORK/prelude.sql"
-  pg_restore --clean --if-exists --no-owner --no-privileges --use-list="$WORK/restore.list" --file=- "$ARCHIVE"
+  pg_restore --clean --if-exists --no-owner --no-privileges --use-list="$WORK/restore.list" --file=- "$ARCHIVE" \
+    | python3 "$HERE/restore_plan.py" guard-drops
   cat "$WORK/cron.sql"
-} | "${PSQL[@]}" --single-transaction -f - 2> "$WORK/psql.err" > /dev/null
+} | tee "$WORK/restore.sql" | "${PSQL[@]}" --single-transaction -f - 2> "$WORK/psql.err" > /dev/null
 STATUS=("${PIPESTATUS[@]}")
 set -e
-if [ "${STATUS[0]}" != 0 ] || [ "${STATUS[1]}" != 0 ]; then
+if [ "${STATUS[0]}" != 0 ] || [ "${STATUS[1]}" != 0 ] || [ "${STATUS[2]}" != 0 ]; then
   # Error lines only: DETAIL/CONTEXT/LINE can quote row data.
   grep -E '(ERROR|FATAL|error):' "$WORK/psql.err" | sed -E 's/^psql:<stdin>:/line /' | cut -c1-300 | head -n 20 > "$WORK/errors.txt" || true
+  # The failing statement too, but only a schema statement (never a row of data).
+  LINE=$(grep -m1 -oE '^psql:<stdin>:[0-9]+:' "$WORK/psql.err" | grep -oE '[0-9]+' || true)
+  if [ -n "$LINE" ]; then
+    STATEMENT=$(python3 "$HERE/restore_plan.py" statement-at "$WORK/restore.sql" "$LINE" | tr -cd '[:print:]' || true)
+    [ -n "$STATEMENT" ] && echo "statement: $STATEMENT" >> "$WORK/errors.txt"
+  fi
   head -n 1 "$WORK/errors.txt" | tr -cd '[:print:]' > "$WORK/first_error.txt"
   [ -s "$WORK/first_error.txt" ] || echo "the restore stopped (status ${STATUS[*]})" > "$WORK/first_error.txt"
   echo "Restore failed and was rolled back; nothing changed. Errors:" >&2
   cat "$WORK/errors.txt" >&2
   exit 1
 fi
+rm -f "$WORK/restore.sql" "$WORK/psql.err"
 echo "Restore finished in one transaction."
