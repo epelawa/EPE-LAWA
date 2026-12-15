@@ -51,6 +51,11 @@ const EPE_TOWNS = [
   "Imare", "Ladekin", "Ladugbo", "Mafo", "Mutaku", "Ologogoro", "Orugba", "Seidu", "Sekungba", "Shala", "Ajegbende", "Dagbayan",
   "Ese Ebute", "Igbonla", "Imeru", "Imope", "Odo Noforija", "Odogbawojo", "Odoragunsen", "Origanrigan", "Orita Eri",
   "Talara Oke", "Ajebo", "Egun", "Ideno", "Iganke", "Igbein", "Ikosi Beach", "Imoru",
+  // Areas, junctions and landmarks people give as "where I am" in Epe town and along the
+  // expressway, from the Map AI knowledge base (lib/epe-knowledge.ts, source-backed)
+  "Lagos Road", "Popo-Obadore", "Ajegunle", "Ogunmodi", "Epe T-Junction", "Epe Roundabout", "Ayetoro Roundabout", "Central Mosque Junction",
+  "Epe Marina", "Oluwo Fish Market", "Sandfill Bus Stop", "Michael Otedola Housing Estate", "LASUED", "LASU Epe campus", "YABATECH Epe campus",
+  "Orugbo-Ido", "Eleko Junction", "Abule Panshire", "Pan-Atlantic University",
 ];
 
 /** Lagos State's 20 local government areas. */

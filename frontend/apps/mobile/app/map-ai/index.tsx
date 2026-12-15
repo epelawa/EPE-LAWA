@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { AccessibilityInfo, ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { ScrollView } from "../../src/components/ui/scroll";
 import * as Location from "expo-location";
@@ -39,6 +39,7 @@ import { haptic } from "../../src/lib/haptics";
 import { siteLink } from "../../src/lib/config";
 import * as Clipboard from "expo-clipboard";
 import { ENTER_EASING, ENTER_MS } from "../../src/lib/motion";
+import { useKeyboardInset } from "../../src/lib/keyboard";
 
 /**
  * Map AI — a conversational guide to Epe. Location is permission-first: the
@@ -59,6 +60,10 @@ const SUGGESTIONS = [
 
 // The conversation is remembered: the server reads the last 10 turns (it accepts 12).
 const MAX_TURNS = 10;
+/** Every area in the list (the picker scrolls). */
+const AREA_PICKER_ALL = 1000;
+/** With the keyboard up the sheet shrinks, but the question box and a line of answer stay visible. */
+const MIN_SHEET_WITH_KEYBOARD = 140;
 const GPS_TIMEOUT_MS = 12_000;
 /** A position this recent is used as it is. */
 const FRESH_FIX_MS = 2 * 60_000;
@@ -67,6 +72,15 @@ const SEND_FIX_WAIT_MS = 6_000;
 
 export default function MapAiScreen() {
   const insets = useSafeAreaInsets();
+  // The question box floats just above the keyboard (Android edge-to-edge does not resize
+  // the window, so the keyboard used to cover it): same measurement as the chat composer.
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(rootRef);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const id = keyboard.inset.addListener(({ value }) => setKeyboardHeight(Math.round(value)));
+    return () => keyboard.inset.removeListener(id);
+  }, [keyboard.inset]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -398,7 +412,8 @@ export default function MapAiScreen() {
     }
   }, [setGps]);
 
-  const areas = searchAreas(areaQuery, 10);
+  // Nothing typed: every Epe Division area (Imokun, Poka, Lagos Road…), scrollable. Typing: the best 40 matches.
+  const areas = searchAreas(areaQuery, areaQuery.trim() ? 40 : AREA_PICKER_ALL);
   const needsLocation = messages.some((m) => m.role === "assistant" && m.reply?.needsLocation) && !location;
 
   // ---- Map + sheet --------------------------------------------------------
@@ -597,7 +612,7 @@ export default function MapAiScreen() {
   const layerName = { light: "Light map", streets: "Street map", satellite: "Satellite" } as const;
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <View ref={rootRef} style={styles.screen}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
         <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} />
@@ -639,7 +654,7 @@ export default function MapAiScreen() {
             <Ionicons name="layers-outline" size={22} color={colors.heading} />
           </Pressable>
         </View>
-        <Animated.View style={[styles.mapSide, { bottom: Animated.add(sheetHeight, spacing.md) }]} pointerEvents="box-none">
+        <Animated.View style={[styles.mapSide, { bottom: Animated.add(Animated.add(sheetHeight, keyboard.inset), spacing.md) }]} pointerEvents="box-none">
           {pins.length ? (
             <Pressable onPress={() => mapRef.current?.fit()} accessibilityRole="button" accessibilityLabel="Show all places" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
               <Ionicons name="scan-outline" size={21} color={colors.heading} />
@@ -663,7 +678,7 @@ export default function MapAiScreen() {
         <JourneyCard destination={destination} bottom={restingHeight + spacing.md} onStarted={() => snapTo(snaps.low)} />
 
         {/* The answer sheet */}
-        <Animated.View style={[styles.sheet, { height: sheetHeight, maxHeight: snaps.max }]}>
+        <Animated.View style={[styles.sheet, { height: sheetHeight, maxHeight: Math.max(MIN_SHEET_WITH_KEYBOARD, snaps.max - keyboardHeight), bottom: keyboard.inset }]}>
           <View {...pan.panHandlers}>
             <Pressable onPress={cycleSheet} accessibilityRole="adjustable" accessibilityLabel="Resize answer panel" accessibilityHint="Drag up or down, or tap to change the size" style={styles.handleArea}>
               <View style={styles.handle} />
@@ -825,7 +840,7 @@ export default function MapAiScreen() {
             {locationNote ? <AppText variant="caption" style={styles.mutedText}>{locationNote}</AppText> : null}
           </ScrollView>
 
-          <View style={[styles.composer, { paddingBottom: insets.bottom + spacing.sm }]}>
+          <View style={[styles.composer, { paddingBottom: (keyboard.open ? 0 : insets.bottom) + spacing.sm }]}>
             {voice.error ? <AppText variant="caption" style={styles.mutedText} onPress={voice.clearError}>{voice.error}</AppText> : null}
             {voice.state === "listening" ? (
               <View style={styles.listening} accessibilityLiveRegion="polite">
@@ -1029,7 +1044,7 @@ export default function MapAiScreen() {
           )}
         </View>
       </Sheet>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

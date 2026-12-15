@@ -14,7 +14,7 @@
  */
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../../theme";
@@ -42,6 +42,7 @@ export function Sheet({
   scroll?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
@@ -104,6 +105,9 @@ export function Sheet({
         style={[
           styles.sheet,
           { bottom: keyboard, paddingBottom: (keyboard ? spacing.md : Math.max(insets.bottom, spacing.lg)) + spacing.sm, transform: [{ translateY }] },
+          // Keyboard up: the sheet fits in the space above it, so the field being typed in
+          // (search boxes at the top of a list) never slides off the top of the screen.
+          keyboard ? { maxHeight: Math.max(200, windowHeight - keyboard - insets.top - spacing.md) } : null,
         ]}
       >
         <View {...pan.panHandlers} style={styles.handleArea}>
