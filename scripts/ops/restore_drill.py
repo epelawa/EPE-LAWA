@@ -10,6 +10,7 @@
                                 the app's tables, Supabase account/file tables,
                                 cron.job); the rest (Supabase's own service
                                 tables) goes to left_out.json with its row count
+  summary    result.json plan.json -> one line for the run page (names and counts only)
   compare    expected.json actual.tsv [left_out.json] -> JSON result: ok, tables,
                                 rows, mismatches (missing tables or different
                                 counts), left_out (service tables with rows)
@@ -117,6 +118,16 @@ def main(argv):
     if command == "count-sql":
         with open(argv[2], encoding="utf-8") as handle:
             print(count_sql(json.load(handle)))
+        return 0
+    if command == "summary":
+        with open(argv[2], encoding="utf-8") as handle:
+            result = json.load(handle)
+        with open(argv[3], encoding="utf-8") as handle:
+            plan = json.load(handle)
+        print(
+            f"{result['detail']} Plan: {plan['kept_entries']} entries replayed, {len(plan['data_tables'])} tables "
+            f"of rows, {len(plan['skipped'])} Supabase-owned entries left alone."
+        )
         return 0
     if command == "restorable":
         with open(argv[2], encoding="utf-8") as handle:
