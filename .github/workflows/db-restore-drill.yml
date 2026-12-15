@@ -202,7 +202,7 @@ jobs:
           COUNTS=$(python3 -c 'import json; r=json.load(open("drill/result.json")); p=json.load(open("drill/restore/plan.json")); print("ok", r["ok"], "tables", r["tables"], "rows", r["rows"], "mismatches", len(r["mismatches"]), "kept_entries", p["kept_entries"], "skipped_entries", len(p["skipped"]), "refilled", len(p["emptied_platform_tables"]), "extensions", len(p["extensions"]))' 2>&1 | tr -cd '[:alnum:] _.')
           echo "::error title=TEMP counts::${COUNTS:-empty}"
           LEFT=$(python3 -c 'import json; d=json.load(open("drill/result.json")); print(json.dumps(d.get("left_out", {}))[:900])' 2>&1 | tr -cd '[:print:]')
-          echo "::error title=TEMP left out::${LEFT:-empty}"
+          echo "::error title=TEMP left out::${COUNTS:-empty} LEFT ${LEFT:-empty}"
           exit 1
 
       - name: Record the result in the live database
