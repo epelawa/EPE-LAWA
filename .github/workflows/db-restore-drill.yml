@@ -18,9 +18,6 @@ on:
   schedule:
     # Sundays 03:30 Lagos time (02:30 UTC), after the nightly 01:00 UTC backup.
     - cron: "30 2 * * 0"
-  # TEMPORARY: verify the restore fix on its branch (results are not recorded off main).
-  push:
-    branches: [arena/9ca563d0-epe-lawa]
   workflow_dispatch:
     inputs:
       key:
@@ -198,12 +195,7 @@ jobs:
           }
           echo "DRILL_OK=1" >> "$GITHUB_ENV"
           # Table names and counts only.
-          SUMMARY_LINE=$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json 2>&1 | tr -cd '[:print:]' | cut -c1-900)
-          COUNTS=$(python3 -c 'import json; r=json.load(open("drill/result.json")); p=json.load(open("drill/restore/plan.json")); print("ok", r["ok"], "tables", r["tables"], "rows", r["rows"], "mismatches", len(r["mismatches"]), "kept_entries", p["kept_entries"], "skipped_entries", len(p["skipped"]), "refilled", len(p["emptied_platform_tables"]), "extensions", len(p["extensions"]))' 2>&1 | tr -cd '[:alnum:] _.')
-          echo "::error title=TEMP counts::${COUNTS:-empty}"
-          LEFT=$(python3 -c 'import json; d=json.load(open("drill/result.json")); print(json.dumps(d.get("left_out", {}))[:900])' 2>&1 | tr -cd '[:print:]')
-          echo "::error title=TEMP left out::${COUNTS:-empty} LEFT ${LEFT:-empty}"
-          exit 1
+          echo "::notice title=Restore test passed::$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json | tr -cd '[:print:]')"
 
       - name: Record the result in the live database
         # Runs from other branches (testing this workflow) never write to live.
