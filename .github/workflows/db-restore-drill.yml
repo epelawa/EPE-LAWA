@@ -198,7 +198,11 @@ jobs:
           }
           echo "DRILL_OK=1" >> "$GITHUB_ENV"
           # Table names and counts only.
-          echo "::warning title=TEMP restore test result::$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json)"
+          SUMMARY_LINE=$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json 2>&1 | tr -cd '[:print:]' | cut -c1-900)
+          echo "::error title=TEMP restore test result::${SUMMARY_LINE:-empty}"
+          LEFT=$(python3 -c 'import json; d=json.load(open("drill/result.json")); print(json.dumps(d.get("left_out", {}))[:900])' 2>&1 | tr -cd '[:print:]')
+          echo "::error title=TEMP left out::${LEFT:-empty}"
+          exit 1
 
       - name: Record the result in the live database
         # Runs from other branches (testing this workflow) never write to live.
