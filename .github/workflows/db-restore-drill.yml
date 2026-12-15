@@ -197,6 +197,14 @@ jobs:
             exit 1
           }
           echo "DRILL_OK=1" >> "$GITHUB_ENV"
+          # Table names and counts only.
+          python3 - <<'PY'
+          import json
+          r = json.load(open("drill/result.json"))
+          p = json.load(open("drill/restore/plan.json"))
+          print(f"::notice title=Restore test passed::{r['detail']} Plan: {p['kept_entries']} entries replayed, "
+                f"{len(p['data_tables'])} tables of rows, {len(p['skipped'])} Supabase-owned entries left alone.")
+          PY
 
       - name: Record the result in the live database
         # Runs from other branches (testing this workflow) never write to live.
