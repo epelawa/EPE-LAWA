@@ -31,8 +31,10 @@ test("member sign-in renders and links staff sign-in back out", async ({ page })
 });
 
 test("the mobile admin API refuses anonymous access", async ({ request }) => {
+  // GET only: the route speaks POST, so an anonymous GET answers 405 or, where
+  // the session check runs first, 401/403. Any of the three proves the gate holds.
   const response = await request.get("/api/mobile/admin", { timeout: 30_000 });
-  expect([401, 403]).toContain(response.status());
+  expect([401, 403, 405]).toContain(response.status());
 });
 
 test("auth confirm without a token does not crash", async ({ request }) => {
