@@ -28,8 +28,10 @@ test("the map page keeps its from/to chips and locate button", async ({ page }) 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/map", { waitUntil: "domcontentloaded", timeout: 60_000 });
   // Unset chips read "Choose where you are…", set ones read "From: …" / "To: …".
+  // The To label is shared with the map's locate row below the ask box (same action),
+  // so the chip — first in DOM order — is picked explicitly.
   await expect(page.getByRole("button", { name: /from: |choose where you are(?! going)/i }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /to: |choose where you are going/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /choose where you are going|to: .+\. change/i }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /use my location|show my location/i })).toBeVisible();
 });
 
