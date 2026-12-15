@@ -452,6 +452,51 @@ export default function MapAiScreen() {
   useEffect(() => () => { if (useJourney.getState().phase !== "active") void useJourney.getState().close(); }, []);
   const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
 
+  // While no journey runs, a light watcher keeps the "you" arrow moving with the person
+  // (the journey engine owns tracking once a journey starts). The position stays on the
+  // phone and feeds this screen only. Re-runs when the source changes, so a first fix
+  // (permission granted on open) also starts it.
+  const [liveHeading, setLiveHeading] = useState<number | null>(null);
+  useEffect(() => {
+    if (journeyPhase !== "idle") return undefined;
+    let cancelled = false;
+    let subscription: Location.LocationSubscription | null = null;
+    void (async () => {
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (!permission.granted || cancelled) return;
+        subscription = await Location.watchPositionAsync(
+          { accuracy: Location.LocationAccuracy.High, distanceInterval: 5, timeInterval: 4000 },
+          (fix) => {
+            // A spot the person set by hand on the map is never overwritten.
+            if (useMapLocation.getState().location?.pinned) return;
+            if (typeof fix.coords.latitude !== "number" || typeof fix.coords.longitude !== "number") return;
+            setGps(fix.coords.latitude, fix.coords.longitude);
+            const heading = typeof fix.coords.heading === "number" && Number.isFinite(fix.coords.heading) && fix.coords.heading >= 0 ? fix.coords.heading : null;
+            setLiveHeading(heading);
+          },
+        );
+      } catch {
+        // No location service: the map keeps the last known point.
+      }
+    })();
+    return () => { cancelled = true; void subscription?.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyPhase, setGps, location?.source]);
+
+  // An answer that names a place plans the journey at once: the Start button sits on the
+  // card without another tap (the journey preview asks for permission itself). Fired once
+  // per answer, so stopping a journey or reopening this answer never re-plans it.
+  const plannedFor = useRef("");
+  useEffect(() => {
+    if (journeyPhase !== "idle" || !destination) return;
+    const key = `${latestAnswerIndex}:${destination.lat.toFixed(5)}:${destination.lng.toFixed(5)}`;
+    if (plannedFor.current === key) return;
+    plannedFor.current = key;
+    void useJourney.getState().preview(destination);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyPhase, destination, latestAnswerIndex]);
+
   const { height: windowHeight } = useWindowDimensions();
   const [containerHeight, setContainerHeight] = useState(windowHeight);
   const snaps = useMemo(() => {
@@ -615,7 +660,7 @@ export default function MapAiScreen() {
     <View ref={rootRef} style={styles.screen}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
-        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} />
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} live={journeyPhase === "idle" && userPoint ? { lat: userPoint.lat, lng: userPoint.lng, heading: liveHeading } : null} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
