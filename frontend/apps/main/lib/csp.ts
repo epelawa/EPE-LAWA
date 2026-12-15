@@ -34,7 +34,13 @@ function connectOrigins(): string[] {
   const origins = ["'self'", ...STREAM_CONNECT, ...MAP_CONNECT];
   try {
     const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (raw && new URL(raw).protocol === "https:") origins.push(new URL(raw).origin);
+    if (raw && new URL(raw).protocol === "https:") {
+      const supabase = new URL(raw);
+      // Realtime connects over wss://, not https://, so the very same host needs its
+      // socket scheme too; without it the browser blocks every live subscription
+      // (listener counts, open-now updates) on the public pages with its own CSP.
+      origins.push(supabase.origin, `wss://${supabase.host}`);
+    }
   } catch {
     // An unusable Supabase URL must never widen or break the policy.
   }

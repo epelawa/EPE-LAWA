@@ -109,6 +109,18 @@ test("the security policy lets the page ask the road router, and nothing else ne
   }
 });
 
+test("the security policy lets Supabase realtime's wss:// socket through, same host only", () => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://igqmybuiovaxqmrteebd.supabase.co";
+  try {
+    const policy = contentSecurityPolicy(null);
+    assert.match(policy, /connect-src [^;]*https:\/\/igqmybuiovaxqmrteebd\.supabase\.co/);
+    assert.match(policy, /connect-src [^;]*wss:\/\/igqmybuiovaxqmrteebd\.supabase\.co/);
+    assert.doesNotMatch(policy, /wss:\/\/(?!(?:igqmybuiovaxqmrteebd)\.supabase\.co)/);
+  } finally {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  }
+});
+
 test("new and reopened conversations on the website start without a destination, like the app", () => {
   assert.match(assistant, /function newChat\(\)[\s\S]*?setGoal\(null\);/);
   assert.match(assistant, /function reopen\(entry: HistoryEntry\)[\s\S]*?setGoal\(null\);[\s\S]*?stopFollowing\(\);/);
