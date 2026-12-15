@@ -5,6 +5,7 @@ name: DB restore from R2
 # GitHub gates this job through the required-reviewer production-restore environment.
 # The workflow must finish uploading a safety archive before it can restore.
 # The replay is a single PostgreSQL transaction; a failed replay rolls back.
+# scripts/ops/restore_db.sh decides what may be replayed as the postgres role.
 # DATABASE_URL and R2 keys exist ONLY in GitHub Actions secrets.
 
 on:
@@ -55,6 +56,10 @@ jobs:
           for name in DATABASE_URL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET_PRIVATE; do
             if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
           done
+
+      - name: Check out repository
+        # For scripts/ops/restore_db.sh, the one restore path the weekly restore test also runs.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install PostgreSQL 17 client
         # The live database runs PostgreSQL 17. The runner's default client is
@@ -125,8 +130,10 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
-          pg_restore --clean --if-exists --no-owner --no-privileges \
-            --single-transaction --exit-on-error --dbname "$DATABASE_URL" "restore/${FILE}"
+          # Replays only what belongs to the app (Supabase's own objects stay as they
+          # are), in one transaction with ON_ERROR_STOP: a failed restore changes nothing.
+          # The same script is what the weekly restore test (db-restore-drill.yml) proves.
+          RESTORE_WORKDIR=restore/work scripts/ops/restore_db.sh "restore/${FILE}" "$DATABASE_URL"
           echo "Restore completed from ${FILE}"
 
       - name: Clean up local dump

@@ -1,6 +1,8 @@
 // Phase F: database time limits, the weekly restore test, usage alerts,
 // homepage photos on R2 and the load-test script.
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -97,11 +99,31 @@ const drill = read(".github/workflows/db-restore-drill.yml");
 const restore = read(".github/workflows/db-restore.yml");
 const backup = read(".github/workflows/db-backup.yml");
 
+const restoreScript = read("scripts/ops/restore_db.sh");
+const bootstrapScript = read("scripts/ops/restore_test_bootstrap.sh");
+
 test("the restore test replays backups exactly like the real restore, never into live", () => {
-  const flags = (text) => (text.match(/pg_restore --clean[^\n]*\n[^\n]*--single-transaction --exit-on-error/) ?? [""])[0].replace(/\\\s*\n\s*/g, " ").replace(/\s+/g, " ").match(/--[a-z-]+/g);
-  assert.deepEqual(flags(drill), flags(restore));
-  assert.match(drill, /--dbname "\$DRILL_DSN"/);
+  // One restore path: both workflows run scripts/ops/restore_db.sh.
+  assert.match(restore, /scripts\/ops\/restore_db\.sh "restore\/\$\{FILE\}" "\$DATABASE_URL"\n/);
+  assert.match(drill, /scripts\/ops\/restore_db\.sh "drill\/\$\{FILE\}" "\$DRILL_DSN" --test;/);
+  assert.doesNotMatch(restore, /pg_restore --clean/, "the live restore goes through the script");
+  assert.doesNotMatch(drill, /pg_restore --clean/, "the test goes through the script");
+  // The script: one transaction, stop at the first error, the app replayed with --clean,
+  // extensions never dropped, and no row data in the public log.
+  assert.match(restoreScript, /--single-transaction -f -/);
+  assert.match(restoreScript, /-v ON_ERROR_STOP=1/);
+  assert.match(restoreScript, /pg_restore --clean --if-exists --no-owner --no-privileges --use-list="\$WORK\/restore\.list"/);
+  assert.match(restoreScript, /pg_restore --no-owner --no-privileges --use-list="\$WORK\/extensions\.list"/);
+  assert.match(restoreScript, /grep -E '\(ERROR\|FATAL\|error\):'/);
+  assert.doesNotMatch(restoreScript, /cat "\$WORK\/psql\.err"/);
+  // The test's superuser step only ever touches a local throwaway database; postgres restores.
+  assert.match(bootstrapScript, /Refusing: the bootstrap only runs against a local throwaway database/);
+  assert.match(drill, /restore_test_bootstrap\.sh "drill\/\$\{FILE\}" "\$DRILL_ADMIN_DSN"/);
+  assert.match(drill, /echo "DRILL_ROLE=postgres"/);
+  assert.doesNotMatch(drill, /(restore_db|restore_test_bootstrap)\.sh[^\n]*DATABASE_URL/);
   assert.doesNotMatch(drill, /pg_restore[^\n]*DATABASE_URL/);
+  // Only runs from main write their result to live.
+  assert.match(drill, /if: always\(\) && github\.ref == 'refs\/heads\/main'/);
   assert.doesNotMatch(drill, /environment: production-restore/);
   assert.match(drill, /DRILL_IMAGE: supabase\/postgres:17\.\d+\.\d+\.\d+/);
   assert.match(drill, /cron: "30 2 \* \* 0"/);
@@ -124,6 +146,150 @@ test("the restore test's counter reads the archive and spots missing or short ta
   assert.deepEqual(JSON.parse(expected.stdout), { "auth.users": 1, "public.articles": 2, 'public."Odd ""Name"""': 0 });
   const truncated = spawnSync("python3", [script, "expected"], { input: "COPY public.a (id) FROM stdin;\n1\n", encoding: "utf8" });
   assert.notEqual(truncated.status, 0, "an archive cut off mid-table is an error");
+});
+
+test("the restore keeps to the app's objects and leaves Supabase's own alone", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const script = root + "scripts/ops/restore_plan.py";
+  // A table of contents as pg_restore --list prints it for this project (trimmed).
+  const toc = [
+    "; Archive created at 2026-12-13 13:59:14 UTC",
+    "14; 2615 18709 SCHEMA - archive postgres",
+    "10; 2615 17640 SCHEMA - auth supabase_admin",
+    "9; 2615 17602 SCHEMA - extensions postgres",
+    "4; 3079 18006 EXTENSION - btree_gist ",
+    "3115; 0 0 COMMENT - EXTENSION btree_gist ",
+    "534; 1255 18671 FUNCTION public auth_user_autoprofile() postgres",
+    "290; 1255 17678 FUNCTION auth uid() supabase_auth_admin",
+    "246; 1259 18710 TABLE archive forum_posts postgres",
+    "227; 1259 17641 TABLE auth users supabase_auth_admin",
+    "240; 1259 18656 TABLE public profiles postgres",
+    "3107; 0 18710 TABLE DATA archive forum_posts postgres",
+    "3090; 0 17649 TABLE DATA auth identities supabase_auth_admin",
+    "3093; 0 17671 TABLE DATA auth schema_migrations supabase_auth_admin",
+    "3089; 0 17641 TABLE DATA auth users supabase_auth_admin",
+    "3200; 0 17690 TABLE DATA storage vector_indexes supabase_storage_admin",
+    "3101; 0 17728 TABLE DATA cron job supabase_admin",
+    "3102; 0 18656 TABLE DATA public profiles postgres",
+    "3098; 0 17712 TABLE DATA realtime messages supabase_realtime_admin",
+    "3122; 0 0 SEQUENCE SET auth refresh_tokens_id_seq supabase_auth_admin",
+    "2930; 2620 18672 TRIGGER auth users auth_user_autoprofile supabase_auth_admin",
+    "2931; 2620 17709 TRIGGER storage objects update_objects_updated_at supabase_storage_admin",
+    "3082; 3256 18695 POLICY storage objects chat_media_member_read supabase_storage_admin",
+    "3091; 3256 18699 POLICY cron job cron_job_policy supabase_admin",
+    "3085; 6104 17748 PUBLICATION - supabase_realtime postgres",
+    "3086; 6104 17749 PUBLICATION - supabase_realtime_messages_publication supabase_admin",
+    "3088; 6106 18725 PUBLICATION TABLE public supabase_realtime profiles postgres",
+    "2876; 3466 17747 EVENT TRIGGER - pgrst_drop_watch supabase_admin",
+    "2877; 3466 17750 EVENT TRIGGER - ensure_rls postgres",
+  ].join("\n");
+  const schemaSql = [
+    "-- Name: users auth_user_autoprofile; Type: TRIGGER; Schema: auth; Owner: -",
+    "CREATE TRIGGER auth_user_autoprofile AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.auth_user_autoprofile();",
+    "-- Name: objects update_objects_updated_at; Type: TRIGGER; Schema: storage; Owner: -",
+    "CREATE TRIGGER update_objects_updated_at BEFORE UPDATE ON storage.objects FOR EACH ROW EXECUTE FUNCTION storage.update_updated_at_column();",
+  ].join("\n");
+  const target = ["table\tauth.users", "table\tauth.identities", "sequence\tauth.refresh_tokens_id_seq", "fk\tauth.identities>auth.users"].join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "restore-plan-"));
+  try {
+    writeFileSync(join(dir, "toc.txt"), toc);
+    writeFileSync(join(dir, "schema.sql"), schemaSql);
+    writeFileSync(join(dir, "target.tsv"), target);
+    const run = spawnSync("python3", [script, "plan", "--toc", join(dir, "toc.txt"), "--schema-sql", join(dir, "schema.sql"), "--target", join(dir, "target.tsv"), "--out", dir], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const list = readFileSync(join(dir, "restore.list"), "utf8");
+    const plan = JSON.parse(readFileSync(join(dir, "plan.json"), "utf8"));
+    const has = (text) => list.split("\n").some((line) => line.includes(text));
+    // The object that failed on 6 and 13 Dec, and everything else Supabase owns, stays out.
+    for (const text of ["pgrst_drop_watch", "SCHEMA - auth", "SCHEMA - extensions", "FUNCTION auth uid()", "TABLE auth users supabase", "update_objects_updated_at", "cron_job_policy", "TABLE DATA auth schema_migrations", "TABLE DATA storage vector_indexes", "TABLE DATA cron job", "TABLE DATA realtime messages", "supabase_realtime_messages_publication", "EXTENSION"]) {
+      assert.ok(!has(text), `${text} must not be replayed`);
+    }
+    // The app: its schemas in full, its trigger and policy on Supabase tables, its event trigger, account rows.
+    for (const text of ["SCHEMA - archive", "FUNCTION public auth_user_autoprofile()", "TABLE public profiles", "TABLE DATA archive forum_posts", "TABLE DATA auth users", "TABLE DATA auth identities", "SEQUENCE SET auth refresh_tokens_id_seq", "TRIGGER auth users auth_user_autoprofile", "POLICY storage objects chat_media_member_read", "PUBLICATION TABLE public supabase_realtime profiles", "EVENT TRIGGER - ensure_rls"]) {
+      assert.ok(has(text), `${text} must be replayed`);
+    }
+    // Supabase keeps its foreign keys while rows load: users before identities.
+    assert.ok(list.indexOf("TABLE DATA auth users") < list.indexOf("TABLE DATA auth identities"));
+    assert.deepEqual(plan.app_schemas, ["archive", "public"]);
+    assert.deepEqual(plan.emptied_platform_tables, ["auth.identities", "auth.users"]);
+    assert.equal(plan.cron_jobs, true);
+    assert.match(readFileSync(join(dir, "extensions.list"), "utf8"), /EXTENSION - btree_gist/);
+    const prelude = readFileSync(join(dir, "prelude.sql"), "utf8");
+    assert.match(prelude, /truncate table auth\.identities, auth\.users cascade;/);
+    assert.match(prelude, /create publication %I', 'supabase_realtime'/);
+    // Scheduled jobs: recreated through pg_cron, quoted safely, paused in the restore test.
+    const cronData = [
+      "COPY cron.job (jobid, schedule, command, nodename, nodeport, database, username, active, jobname) FROM stdin;",
+      "1\t* * * * *\tselect 'it''s'\\nfrom x\tlocalhost\t5432\tpostgres\tpostgres\tt\tepe-tick",
+      "2\t0 3 * * *\tselect 2\tlocalhost\t5432\tpostgres\tpostgres\tf\tepe-paused",
+      "3\t0 4 * * *\tselect 3\tlocalhost\t5432\tpostgres\tsomeone_else\tt\tother",
+      "\\.",
+    ].join("\n");
+    const live = spawnSync("python3", [script, "cron-sql"], { input: cronData, encoding: "utf8" });
+    assert.equal(live.status, 0, live.stderr);
+    assert.match(live.stdout, /select cron\.unschedule\(jobid\) from cron\.job where username = current_user;/);
+    assert.ok(live.stdout.includes("select cron.schedule_in_database('epe-tick', '* * * * *', 'select ''it''''s''\nfrom x', current_database(), null, true);"));
+    assert.ok(live.stdout.includes("'epe-paused', '0 3 * * *', 'select 2', current_database(), null, false);"));
+    assert.doesNotMatch(live.stdout, /'other'/);
+    const testRun = spawnSync("python3", [script, "cron-sql", "--inactive"], { input: cronData, encoding: "utf8" });
+    assert.equal(testRun.status, 0, testRun.stderr);
+    assert.doesNotMatch(testRun.stdout, /, true\);/, "the restore test never starts jobs");
+    // The test compares only what comes back, and lists the Supabase service tables it left alone.
+    const drillScript = root + "scripts/ops/restore_drill.py";
+    writeFileSync(join(dir, "expected.json"), JSON.stringify({ "public.profiles": 2, "archive.forum_posts": 1, "auth.users": 2, "auth.identities": 2, "auth.schema_migrations": 80, "cron.job": 2, "net._http_response": 0 }));
+    const split = spawnSync("python3", [drillScript, "restorable", join(dir, "expected.json"), join(dir, "plan.json"), join(dir, "left.json")], { encoding: "utf8" });
+    assert.equal(split.status, 0, split.stderr);
+    assert.deepEqual(Object.keys(JSON.parse(split.stdout)).sort(), ["archive.forum_posts", "auth.identities", "auth.users", "cron.job", "public.profiles"]);
+    writeFileSync(join(dir, "restorable.json"), split.stdout);
+    writeFileSync(join(dir, "actual.tsv"), "archive.forum_posts\t1\nauth.identities\t2\nauth.users\t2\ncron.job\t2\npublic.profiles\t2\n");
+    const compared = spawnSync("python3", [drillScript, "compare", join(dir, "restorable.json"), join(dir, "actual.tsv"), join(dir, "left.json")], { encoding: "utf8" });
+    assert.equal(compared.status, 0, compared.stderr);
+    const result = JSON.parse(compared.stdout);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.left_out, { "auth.schema_migrations": 80 });
+    assert.match(result.detail, /Left to Supabase as designed: 1 of its own service tables \(80 rows/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a restore into an empty project skips drops of tables that are not there yet, and never shows row data", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const script = root + "scripts/ops/restore_plan.py";
+  const sql = [
+    "SET client_encoding = 'UTF8';",
+    "DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions;",
+    "DROP TRIGGER IF EXISTS auth_user_autoprofile ON auth.users;",
+    "DROP POLICY IF EXISTS \"it's\" ON public.\"Odd\";",
+    "DROP TABLE IF EXISTS public.tourism_submissions;",
+    "--",
+    "-- Data for Name: notes; Type: TABLE DATA; Schema: public; Owner: -",
+    "--",
+    "COPY public.notes (body) FROM stdin;",
+    "DROP POLICY IF EXISTS x ON public.y;",
+    "CREATE TABLE secret (a@b.test)",
+    "\\.",
+    "CREATE INDEX notes_idx ON public.notes USING btree (body);",
+    "",
+  ].join("\n");
+  const guarded = spawnSync("python3", [script, "guard-drops"], { input: sql, encoding: "utf8" });
+  assert.equal(guarded.status, 0, guarded.stderr);
+  const lines = guarded.stdout.split("\n");
+  assert.equal(lines[1], "do $restore$ begin if pg_catalog.to_regclass('public.tourism_submissions') is not null then execute 'DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions'; end if; end $restore$;");
+  assert.match(lines[2], /to_regclass\('auth\.users'\)/);
+  assert.equal(lines[3], "do $restore$ begin if pg_catalog.to_regclass('public.\"Odd\"') is not null then execute 'DROP POLICY IF EXISTS \"it''s\" ON public.\"Odd\"'; end if; end $restore$;");
+  assert.equal(lines[4], "DROP TABLE IF EXISTS public.tourism_submissions;");
+  // After the archive's first entry header nothing changes, row data included.
+  assert.equal(lines.slice(5).join("\n"), sql.split("\n").slice(5).join("\n"));
+  const dir = mkdtempSync(join(tmpdir(), "restore-at-"));
+  try {
+    writeFileSync(join(dir, "restore.sql"), sql);
+    const at = (line) => spawnSync("python3", [script, "statement-at", join(dir, "restore.sql"), String(line)], { encoding: "utf8" }).stdout.trim();
+    assert.equal(at(2), "DROP POLICY IF EXISTS tourism_staff_queue ON public.tourism_submissions;");
+    assert.equal(at(10), "", "a row that looks like SQL is still a row");
+    assert.equal(at(11), "", "a row that looks like SQL is still a row");
+    assert.equal(at(13), "CREATE INDEX notes_idx ON public.notes USING btree (body);");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the Backups desk can start the restore test, on the website and in the app", () => {
