@@ -14,6 +14,11 @@ type Props = TextInputProps & {
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(function TextField({ label, hint, error, trailing, style, multiline, ...rest }, ref) {
   const [focused, setFocused] = useState(false);
   const scale = useTextScale();
+  // Password fields (hidden or shown with the eye button): the keyboard must never
+  // capitalise or "correct" what is typed, or the password saved and the one typed
+  // at sign-in stop matching. Callers can still override these explicitly.
+  const passwordField = rest.secureTextEntry !== undefined || /password/i.test(`${rest.autoComplete ?? ""} ${rest.textContentType ?? ""}`);
+  const passwordDefaults: Partial<TextInputProps> = passwordField ? { autoCapitalize: "none", autoCorrect: false, spellCheck: false } : {};
   return (
     <View style={styles.wrap}>
       <AppText variant="small" style={styles.label}>
@@ -27,6 +32,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
           style={[styles.input, { fontSize: Math.round(16 * scale) }, multiline && styles.inputMultiline, style]}
           maxFontSizeMultiplier={Math.max(1, 2 / scale)}
           multiline={multiline}
+          {...passwordDefaults}
           onFocus={(event) => {
             setFocused(true);
             rest.onFocus?.(event);

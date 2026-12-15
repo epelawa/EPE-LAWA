@@ -44,7 +44,8 @@ const SUPABASE_SURFACE = `
   create role authenticated nologin;
   create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, deleted_at timestamptz);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, deleted_at timestamptz,
+    encrypted_password text, last_sign_in_at timestamptz, updated_at timestamptz);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable
@@ -2326,4 +2327,26 @@ test('20270201090000: the Owner role is complete authority for every holder, and
   await as(U.journalist2, () => db.query(`select public.staff_business_transfer('${biz}', '${U.publisher}', 'Moved to the desk account')`));
   await as(U.journalist2, () => db.query(`select public.staff_business_transfer('${biz}', 'member_one', 'Back to the member who runs it')`));
   assert.equal((await rows('select owner_user_id::text o from public.businesses where id = $1', [biz]))[0].o, U.m1);
+});
+
+test('20270204090000: a used sign-up challenge sets the password the member chose, and nothing else can', async () => {
+  const hash = '$2a$10$' + 'a'.repeat(53);
+  const other = '$2a$10$' + 'b'.repeat(53);
+  const tokenHash = (n) => n.repeat(64);
+  await db.query("update auth.users set encrypted_password = 'random-from-admin-create' where id = $1", [U.m2]);
+  await db.query(`insert into public.auth_email_tokens (user_id, email, purpose, code_hash, expires_at, consumed_at, attempt_password_hash)
+    values ($1, 'member.two@example.invalid', 'signup', $2, now() + interval '10 minutes', now(), $3)`, [U.m2, tokenHash('c'), hash]);
+  await db.exec('set role service_role');
+  try {
+    // Only the hash bound to this account's just-used challenge is accepted.
+    assert.equal((await rows('select public.auth_signup_password_apply($1, $2) ok', [U.m2, other]))[0].ok, false);
+    assert.equal((await rows('select public.auth_signup_password_apply($1, $2) ok', [U.m1, hash]))[0].ok, false, 'another account cannot take it');
+    assert.equal((await rows('select public.auth_signup_password_apply($1, $2) ok', [U.m2, 'not-a-hash']))[0].ok, false);
+    assert.equal((await rows('select public.auth_signup_password_apply($1, $2) ok', [U.m2, hash]))[0].ok, true);
+  } finally {
+    await db.exec('reset role');
+  }
+  assert.equal((await rows('select encrypted_password p from auth.users where id = $1', [U.m2]))[0].p, hash);
+  // Members and visitors cannot call it at all.
+  assert.match(await asFails(U.m2, `select public.auth_signup_password_apply('${U.m2}', '${hash}')`) ?? '', /permission denied/);
 });
