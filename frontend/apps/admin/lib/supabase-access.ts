@@ -164,60 +164,86 @@ function sessionCookieEntries(
   return entries;
 }
 
+export type AdminAccessCheck = {
+  allowed: boolean;
+  userId: string | null;
+  /** Supabase could not be asked (network, timeout, 5xx, rate limit): not a "no". */
+  unavailable: boolean;
+  /** The access token itself was refused: the member has to sign in again. */
+  signedOut: boolean;
+};
+
+class TransientAccessError extends Error {}
+
+/** A fetch that turns network failures, 5xx and 429 into a retryable error. */
+async function accessFetch(input: string, init: RequestInit): Promise<Response> {
+  let resp: Response;
+  try {
+    resp = await fetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  } catch {
+    throw new TransientAccessError("network");
+  }
+  if (resp.status >= 500 || resp.status === 429) throw new TransientAccessError(String(resp.status));
+  return resp;
+}
+
+async function accessOnce(url: string, key: string, token: string): Promise<AdminAccessCheck> {
+  const denied = (userId: string | null, signedOut = false): AdminAccessCheck => ({ allowed: false, userId, unavailable: false, signedOut });
+  const headers = { Authorization: `Bearer ${token}`, apikey: key };
+  const userResp = await accessFetch(`${url}/auth/v1/user`, { headers });
+  if (!userResp.ok) return denied(null, userResp.status === 401 || userResp.status === 403);
+  const user = (await userResp.json()) as { id?: string; email_confirmed_at?: string | null };
+  const userId = user.id ?? null;
+  if (!userId || typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at) return denied(null);
+
+  const profileResp = await accessFetch(`${url}/rest/v1/staff_profiles`, { headers });
+  if (!profileResp.ok) return denied(null);
+  const profiles = (await profileResp.json()) as Array<{ user_id: string; is_active: boolean }>;
+  const profile = profiles.find((p) => p.user_id === userId);
+  if (!profile || !profile.is_active) return denied(null);
+
+  const capabilityResp = await accessFetch(`${url}/rest/v1/rpc/has_capability`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_capability: "admin.access" }),
+  });
+  if (!capabilityResp.ok) return denied(null);
+  if ((await capabilityResp.json()) === true) return { allowed: true, userId, unavailable: false, signedOut: false };
+  return { allowed: (await fetchStaffCapabilities(url, key, token)).length > 0, userId, unavailable: false, signedOut: false };
+}
+
 /**
  * Verifies a bearer token against Supabase Auth and checks the caller has an
- * active staff profile with the admin.access capability. Fails closed on any
- * error. Rejects non-publishable keys and insecure URLs before any network call.
+ * active staff profile with any staff capability (owners and every role).
+ * A Supabase hiccup is retried once and then reported as `unavailable`, never
+ * as "this account does not have admin access". Rejects non-publishable keys
+ * and insecure URLs before any network call.
+ */
+export async function checkAdminAccessForToken(token: string, attempts = 2): Promise<AdminAccessCheck> {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const none: AdminAccessCheck = { allowed: false, userId: null, unavailable: false, signedOut: false };
+  if (!isPublishableKey(key) || !isSecureUrl(url) || !url || !key) return none;
+  for (let attempt = 1; attempt <= Math.max(1, attempts); attempt += 1) {
+    try {
+      return await accessOnce(url, key, token);
+    } catch (error) {
+      if (!(error instanceof TransientAccessError)) return none;
+      if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+  return { ...none, unavailable: true };
+}
+
+/**
+ * Same check as checkAdminAccessForToken with a single try, as a plain yes/no.
+ * Fails closed on any error.
  */
 export async function getAdminAccessForToken(
   token: string,
 ): Promise<{ allowed: boolean; userId: string | null }> {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-
-  if (!isPublishableKey(key) || !isSecureUrl(url)) {
-    return { allowed: false, userId: null };
-  }
-  if (!url || !key) return { allowed: false, userId: null };
-
-  let userId: string | null = null;
-  try {
-    const userResp = await fetch(`${url}/auth/v1/user`, {
-      cache: "no-store",
-      headers: { Authorization: `Bearer ${token}`, apikey: key },
-    });
-    if (!userResp.ok) return { allowed: false, userId: null };
-    const user = (await userResp.json()) as { id?: string; email_confirmed_at?: string | null };
-    userId = user.id ?? null;
-    if (!userId || typeof user.email_confirmed_at !== "string" || !user.email_confirmed_at) {
-      return { allowed: false, userId: null };
-    }
-
-    const profileResp = await fetch(`${url}/rest/v1/staff_profiles`, {
-      cache: "no-store",
-      headers: { Authorization: `Bearer ${token}`, apikey: key },
-    });
-    if (!profileResp.ok) return { allowed: false, userId: null };
-    const profiles = (await profileResp.json()) as Array<{
-      user_id: string;
-      is_active: boolean;
-    }>;
-    const profile = profiles.find((p) => p.user_id === userId);
-    if (!profile || !profile.is_active) return { allowed: false, userId: null };
-
-    const capabilityResp = await fetch(`${url}/rest/v1/rpc/has_capability`, {
-      cache: "no-store",
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_capability: "admin.access" }),
-    });
-    if (!capabilityResp.ok) return { allowed: false, userId: null };
-    const hasAccess = (await capabilityResp.json()) === true;
-    if (hasAccess) return { allowed: true, userId };
-    return { allowed: (await fetchStaffCapabilities(url, key, token)).length > 0, userId };
-  } catch {
-    return { allowed: false, userId: null };
-  }
+  const { allowed, userId } = await checkAdminAccessForToken(token, 1);
+  return { allowed, userId };
 }
 
 /**
