@@ -164,7 +164,9 @@ jobs:
             # Error lines only: the run log is public.
             FIRST=$(grep -m1 -E '(ERROR|error):' drill/bootstrap.err | tr -cd '[:print:]' | cut -c1-300 || true)
             echo "FAIL_REASON=Setting up the test database stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
-            grep -E '(ERROR|error):' drill/bootstrap.err | cut -c1-300 | head -n 20 || true
+            echo "::error title=Restore test setup::${FIRST:-see the run log}"
+            # Schema statements only (no rows exist yet), so the failing command is safe to show.
+            grep -E '(ERROR|error):|^Command was:' drill/bootstrap.err | cut -c1-300 | head -n 20 || true
             exit 1
           fi
 
@@ -177,6 +179,7 @@ jobs:
               scripts/ops/restore_db.sh "drill/${FILE}" "$DRILL_DSN" --test; then
             FIRST=$(cut -c1-400 drill/restore/first_error.txt 2>/dev/null || true)
             echo "FAIL_REASON=The restore stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
+            echo "::error title=Restore test::${FIRST:-see the run log}"
             exit 1
           fi
 
