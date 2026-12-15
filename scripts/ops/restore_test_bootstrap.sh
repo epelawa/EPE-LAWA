@@ -50,6 +50,13 @@ do $$ begin
   end if;
 end $$;
 SQL
+# Owner roles a real project's services create themselves (supabase_realtime_admin
+# comes with Realtime, which a bare container does not run).
+awk '{print $NF}' "$WORK/bootstrap.list" | grep -E '^[a-z_][a-z0-9_]*$' | sort -u | while read -r role; do
+  "${PSQL[@]}" -v role="$role" <<'SQL'
+select format('create role %I nologin noinherit', :'role') where not exists (select 1 from pg_roles where rolname = :'role') \gexec
+SQL
+done
 # With owners (no --no-owner), so tables belong to Supabase's roles as on live.
 pg_restore --schema-only --no-privileges --single-transaction --exit-on-error \
   --use-list="$WORK/bootstrap.list" --dbname "$DSN" "$ARCHIVE"
