@@ -198,7 +198,7 @@ jobs:
           }
           echo "DRILL_OK=1" >> "$GITHUB_ENV"
           # Table names and counts only.
-          echo "::notice title=Restore test passed::$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json)"
+          echo "::warning title=TEMP restore test result::$(python3 scripts/ops/restore_drill.py summary drill/result.json drill/restore/plan.json)"
 
       - name: Record the result in the live database
         # Runs from other branches (testing this workflow) never write to live.
