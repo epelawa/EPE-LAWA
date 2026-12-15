@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useStepUp } from "../features/admin/step-up";
+import * as SecureStore from "expo-secure-store";
 import { withTimeout } from "../lib/with-timeout";
 import type { Session, Subscription } from "@supabase/supabase-js";
 import { rows, supabase } from "../lib/supabase";
@@ -127,8 +127,8 @@ export const useAuth = create<AuthStore>((set, get) => ({
       await releaseMemberDevice(get().session);
       // Chats leave memory; their sealed copy stays for this member (same phone next time).
       await wipeChats();
-      // Admin mode step-up ends with the sign-in (the server ties it to this session too).
-      await useStepUp.getState().clear();
+      // Older builds kept an admin step-up token here; admin mode no longer uses one.
+      await SecureStore.deleteItemAsync("epelawa.admin-step-up.v1").catch(() => undefined);
       await supabase().auth.signOut({ scope: "local" });
     } finally {
       set({ session: null, profile: null });

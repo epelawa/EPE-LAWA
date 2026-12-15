@@ -22,7 +22,14 @@ test("signup credentials are bound to their own challenge and set only after the
   const service = read("frontend/apps/main/lib/auth-email/service.ts");
   assert.match(service, /auth_signup_attempt_stage/);
   assert.match(service, /auth_signup_attempt_carry/);
-  assert.match(service, /password_hash: attempt\.passwordHash/);
+  // Supabase Auth's admin update ignores password_hash, so the hash is applied by a
+  // service-role function that only accepts the hash of this account's used challenge.
+  assert.doesNotMatch(service, /(?<![_a-z])password_hash: attempt\.passwordHash/);
+  assert.match(service, /db\.rpc\("auth_signup_password_apply", \{ p_user_id: userId, p_password_hash: attempt\.passwordHash \}\)/);
+  const apply = read("backend/supabase/migrations/20270204090000_signup_password_apply.sql");
+  assert.match(apply, /and t\.attempt_password_hash = p_password_hash/);
+  assert.match(apply, /revoke all on function public\.auth_signup_password_apply\(uuid, text\) from public, anon, authenticated;/);
+  assert.match(apply, /grant execute on function public\.auth_signup_password_apply\(uuid, text\) to service_role;/);
 });
 
 test("newsroom bulk publish executes exactly the confirmed ids and revisions", async () => {
@@ -102,20 +109,18 @@ test("swipe navigation: sections in bar order, sub-tabs hand over at the ends, c
   assert.match(mobile("src/components/ui/tab-bar.tsx"), /position\.interpolate/);
 });
 
-test("admin mode needs a staff step-up bound to the member and the sign-in session", () => {
-  const sql = read("backend/supabase/migrations/20270114095000_staff_step_up.sql");
-  assert.match(sql, /token_hash text not null unique check \(token_hash ~ '\^\[0-9a-f\]\{64\}\$'\)/);
-  assert.match(sql, /expires_at <= created_at \+ interval '12 hours'/);
-  assert.match(sql, /revoke all on public\.staff_step_up_sessions from public, anon, authenticated/);
-  const lib = read("frontend/apps/main/lib/staff-step-up.ts");
-  assert.match(lib, /row\.auth_session_id !== claims\.session_id/);
-  assert.match(lib, /STEP_UP_MAX_FAILURES = 5/);
+test("admin mode opens for every admin account with no step-up (owner, 2026-12-15)", () => {
   const route = read("frontend/apps/main/app/api/mobile/admin/route.ts");
-  assert.match(route, /checkStepUp\(userId, token, stepUpToken, action\.startsWith\("danger\."\) \? STEP_UP_FRESH_MS : undefined\)/);
-  assert.ok(route.indexOf("checkStepUp(") < route.indexOf("runWithStaffToken(token"), "the step-up is checked before any admin work");
+  assert.doesNotMatch(route, /checkStepUp|issueStepUp|staff-step-up|stepUpRequired/);
+  assert.match(route, /const access = await checkAdminAccessForToken\(token\);/);
+  // A Supabase hiccup is "try again", never "this account does not have admin access".
+  assert.ok(route.indexOf("access.unavailable") < route.indexOf("does not have admin access"));
+  // Older builds asking for a step-up get an instant yes and never show a prompt.
+  assert.match(route, /if \(action === "admin\.step-up"\) \{\n    return reply\(200, \{ ok: true, stepUp:/);
   const ui = read("frontend/apps/mobile/src/features/admin/ui.tsx");
-  assert.match(ui, /return <StepUpGate userId=\{userId\}>\{children\}<\/StepUpGate>;/);
-  assert.match(read("frontend/apps/mobile/src/stores/auth.ts"), /await useStepUp\.getState\(\)\.clear\(\);\s+await supabase\(\)\.auth\.signOut/);
+  assert.doesNotMatch(ui, /StepUpGate|confirmStepUp|Confirm it's you|12 hours/);
+  const api = read("frontend/apps/mobile/src/features/admin/api.ts");
+  assert.doesNotMatch(api, /stepUp|StepUp/);
 });
 
 test("sign-out detaches push with a release key, even offline or when the Expo token is slow", () => {

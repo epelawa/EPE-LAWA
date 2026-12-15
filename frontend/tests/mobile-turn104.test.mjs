@@ -6,20 +6,18 @@ import assert from "node:assert/strict";
 const root = fileURLToPath(new URL("../apps/", import.meta.url));
 const read = (p) => readFileSync(root + p, "utf8");
 
-test("admin mode: builds made before step-up are told to update, not asked to confirm", () => {
+test("admin mode: no step-up at all; older builds that still ask get an instant yes (owner, 2026-12-15)", () => {
   const route = read("main/app/api/mobile/admin/route.ts");
-  assert.match(route, /step === "missing" && !stepUpToken && body\.stepUpClient !== 1/);
-  assert.match(route, /reason: "update_app"/);
-  // The check itself is unchanged: no token still means no admin work.
-  assert.ok(route.indexOf('reason: "update_app"') < route.indexOf("runWithStaffToken(token"));
+  assert.doesNotMatch(route, /update_app|stepUpClient|checkStepUp/);
+  assert.ok(route.indexOf('action === "admin.step-up"') < route.indexOf("runWithStaffToken(token"));
   const api = read("mobile/src/features/admin/api.ts");
-  assert.equal([...api.matchAll(/stepUpClient: STEP_UP_CLIENT/g)].length, 3, "step-up, actions and queued actions all say the build knows step-up");
+  assert.doesNotMatch(api, /STEP_UP_CLIENT|useStepUp|StepUpRequired/);
 });
 
-test("admin mode: a lapsed step-up shows the confirm panel, keeps queued changes and never shows the raw server line", () => {
+test("admin mode: queued changes are kept when the server cannot check access, and never need a step-up", () => {
   const api = read("mobile/src/features/admin/api.ts");
-  assert.match(api, /if \(error instanceof StepUpRequired\) return "Admin mode timed out\. Enter your password to carry on\.";/);
-  assert.match(api, /if \(response\.data\?\.stepUpRequired === true\) \{\s+\/\/[^\n]*\n\s+await useStepUp\.getState\(\)\.clear\(\);\s+return "network";/);
+  assert.match(api, /if \(response\.status === 503\) return "network";/);
+  assert.match(api, /body: \{ \.\.\.item\.args, action: item\.name \}/);
 });
 
 test("home masthead: no glass pills behind the top icons or shortcuts", () => {

@@ -25,24 +25,13 @@ test("T148: an Owner is any active account holding the Owner role (or a founding
   assert.match(sql, /message = 'owner_role_exists'/);
 });
 
-test("T148: Google sign-ins open admin mode without a password, on the server and in the app", () => {
-  const sql = read(MIGRATION);
-  assert.match(sql, /check \(method in \('password', 'fresh_sign_in', 'google'\)\)/);
-  const lib = read("frontend/apps/main/lib/staff-step-up.ts");
-  assert.match(lib, /export function signsInWithGoogle\(claims: JwtClaims, providers/);
-  assert.match(lib, /if \(signsInWithGoogle\(claims, input\.providers\)\) \{\s+method = "google";\s+\} else if \(input\.password\)/);
-  assert.match(lib, /const GOOGLE_AMR = new Set\(\["oauth", "id_token"\]\)/);
+test("T148 + 2026-12-15: no admin account is ever asked for a password to open admin mode", () => {
+  // The step-up (and its Google exemption) is gone completely: every admin account goes straight in.
   const route = read("frontend/apps/main/app/api/mobile/admin/route.ts");
-  assert.match(route, /providers: providersOf\(data\.user\),/);
-  assert.doesNotMatch(route, /Confirm your password again/);
+  assert.doesNotMatch(route, /issueStepUp|checkStepUp|Confirm your password again/);
   const ui = read("frontend/apps/mobile/src/features/admin/ui.tsx");
-  const gate = ui.slice(ui.indexOf("function StepUpGate("), ui.indexOf("export function Section("));
-  assert.match(gate, /const google = useAuth\(\(s\) => signsInWithGoogle\(s\.session\)\);/);
-  // The Google branch returns before the password field is ever rendered.
-  const googleBranch = gate.indexOf("if (google) {");
-  assert.ok(googleBranch > 0 && googleBranch < gate.indexOf('label="Password"'), "Google accounts never see the password field");
-  assert.doesNotMatch(gate.slice(googleBranch, gate.indexOf("Confirm it's you")), /TextField|secureTextEntry/);
-  assert.doesNotMatch(gate, /Signed in with Google\? Sign out/);
+  assert.doesNotMatch(ui, /function StepUpGate\(|label="Password"|Open admin mode/);
+  assert.match(ui, /return <>\{children\}<\/>;/);
   assert.match(read("frontend/apps/mobile/src/stores/auth.ts"), /export function signsInWithGoogle\(session: Session \| null\): boolean/);
 });
 

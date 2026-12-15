@@ -1,6 +1,6 @@
 import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
-import { getAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
+import { checkAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
 import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
 import {
   addTicker, cameraWhip, cancelCameraUpload, clearTicker, createBroadcast, deleteBroadcast, deleteRecording, endBroadcast,
@@ -21,7 +21,7 @@ import { listBackups } from "../../../../../admin/lib/backup-r2";
 import { listBucket } from "../../../../../admin/lib/storage-r2";
 import { AREA_LABELS, areaOf } from "../../../../../admin/lib/storage-plan";
 import { formAdminClient } from "../../../../lib/form-server";
-import { STEP_UP_FRESH_MS, checkStepUp, issueStepUp, revokeStepUp } from "../../../../lib/staff-step-up";
+import { randomBytes } from "node:crypto";
 import { storeLogoDataUrl } from "../../../../lib/media-r2";
 import { aiDeskView, aiRunView, settingsView } from "../../../../lib/mobile-ai-desk";
 import { aiDeskOutcome } from "../../../../lib/ai/desk-results";
@@ -52,15 +52,6 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 function reply(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status, headers: NO_STORE });
-}
-
-/** Sign-in providers linked to the account (Supabase app_metadata and identities). */
-function providersOf(user: { app_metadata?: { provider?: unknown; providers?: unknown }; identities?: Array<{ provider?: string }> | null } | null | undefined): string[] {
-  if (!user) return [];
-  const listed = Array.isArray(user.app_metadata?.providers) ? (user.app_metadata.providers as unknown[]).filter((p): p is string => typeof p === "string") : [];
-  const single = typeof user.app_metadata?.provider === "string" ? [user.app_metadata.provider] : [];
-  const identities = (user.identities ?? []).map((identity) => identity.provider).filter((p): p is string => typeof p === "string");
-  return [...new Set([...listed, ...single, ...identities])];
 }
 
 function str(body: Record<string, unknown>, key: string, max = 2000): string {
@@ -441,43 +432,20 @@ export async function POST(request: Request): Promise<Response> {
   const action = body.action;
   if (typeof action !== "string" || !(MOBILE_ADMIN_ACTIONS as readonly string[]).includes(action)) return reply(400, { ok: false, message: "Unknown admin action." });
 
-  const access = await getAdminAccessForToken(token);
+  // Every admin account (owners and every staff role) is let straight in: no password,
+  // no step-up, no 12-hour window. The database still decides what each role may do.
+  const access = await checkAdminAccessForToken(token);
+  if (access.unavailable) return reply(503, { ok: false, message: "Admin mode could not be checked just now. Try again in a moment." });
+  if (access.signedOut) return reply(401, { ok: false, message: "Sign in again to use admin mode." });
   if (!access.allowed || !access.userId) return reply(403, { ok: false, message: "This account does not have admin access." });
   const userId = access.userId;
-  const stepUpToken = typeof body.stepUp === "string" ? body.stepUp : "";
 
-  // Step-up: admin mode needs a short-lived confirmation (password, or a sign-in in the
-  // last 10 minutes; Google accounts are confirmed by their Google sign-in) on top of the
-  // ordinary app session; danger-zone actions need a fresh one.
-  try {
-    if (action === "admin.step-up") {
-      const { data } = await formAdminClient().auth.admin.getUserById(userId);
-      const outcome = await issueStepUp({
-        userId,
-        accessToken: token,
-        email: data.user?.email ?? null,
-        password: typeof body.password === "string" ? body.password.slice(0, 200) : undefined,
-        device: str(body, "device", 120),
-        providers: providersOf(data.user),
-      });
-      return reply(outcome.ok ? 200 : outcome.reason === "locked" ? 429 : 401, outcome.ok ? { ok: true, stepUp: outcome.token, expiresAt: outcome.expiresAt } : { ok: false, stepUpRequired: true, reason: outcome.reason, message: outcome.message });
-    }
-    if (action === "admin.step-down") {
-      await revokeStepUp(userId, stepUpToken);
-      return reply(200, { ok: true });
-    }
-    const step = await checkStepUp(userId, token, stepUpToken, action.startsWith("danger.") ? STEP_UP_FRESH_MS : undefined);
-    if (step !== "ok") {
-      // Builds made before step-up never send a token and cannot show the confirm panel:
-      // tell them to update rather than asking for something they cannot do.
-      if (step === "missing" && !stepUpToken && body.stepUpClient !== 1) {
-        return reply(426, { ok: false, stepUpRequired: true, reason: "update_app", message: "Update EPE LAWA to the newest version to use admin mode. Your account is fine." });
-      }
-      return reply(401, { ok: false, stepUpRequired: true, reason: step, message: step === "stale" ? "Confirm it's you again to use the danger zone." : "Confirm it's you to use admin mode." });
-    }
-  } catch {
-    return reply(500, { ok: false, message: "Admin mode could not be checked. Try again in a moment." });
+  // Builds made before the step-up was removed still ask for one before showing admin
+  // mode: answer at once (nothing is checked or stored) so they never show a prompt.
+  if (action === "admin.step-up") {
+    return reply(200, { ok: true, stepUp: randomBytes(24).toString("base64url"), expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString() });
   }
+  if (action === "admin.step-down") return reply(200, { ok: true });
   try {
     return reply(200, await runWithStaffToken(token, async () => {
       // Each role sees only its own tools; the server checks the same thing.

@@ -93,7 +93,7 @@ test("mobile admin API: bearer token, admin access re-checked, unchanged website
   assert.equal(cleanAppLink("https://evil.example/x"), undefined);
   assert.equal(cleanAppLink("javascript:alert(1)"), undefined);
   const route = read("main/app/api/mobile/admin/route.ts");
-  assert.match(route, /getAdminAccessForToken\(token\)/);
+  assert.match(route, /checkAdminAccessForToken\(token\)/);
   assert.match(route, /runWithStaffToken\(token/);
   assert.match(route, /"cache-control": "no-store"/);
   assert.match(route, /allowedFor\(action as MobileAdminAction, body\)/);

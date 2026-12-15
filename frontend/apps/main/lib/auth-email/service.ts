@@ -248,9 +248,16 @@ export async function consumeLink(db: SupabaseClient, purpose: TokenPurpose, tok
  * whose challenge was just used (never those of a later or earlier attempt).
  */
 export async function markConfirmed(db: SupabaseClient, userId: string, attempt?: SignupAttempt): Promise<boolean> {
+  // Supabase Auth's admin update ignores `password_hash` (only admin create takes it),
+  // so the chosen password is applied by auth_signup_password_apply, which only accepts
+  // the hash bound to this account's just-used sign-up challenge.
+  if (attempt) {
+    const { data, error } = await db.rpc("auth_signup_password_apply", { p_user_id: userId, p_password_hash: attempt.passwordHash });
+    if (error || data !== true) return false;
+  }
   const { error } = await db.auth.admin.updateUserById(userId, {
     email_confirm: true,
-    ...(attempt ? { password_hash: attempt.passwordHash, ...(attempt.meta ? { user_metadata: attempt.meta } : {}) } : {}),
+    ...(attempt?.meta ? { user_metadata: attempt.meta } : {}),
   });
   return !error;
 }
