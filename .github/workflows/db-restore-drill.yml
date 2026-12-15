@@ -18,6 +18,9 @@ on:
   schedule:
     # Sundays 03:30 Lagos time (02:30 UTC), after the nightly 01:00 UTC backup.
     - cron: "30 2 * * 0"
+  # TEMPORARY: verify the restore fix on its branch (results are not recorded off main).
+  push:
+    branches: [arena/9ca563d0-epe-lawa]
   workflow_dispatch:
     inputs:
       key:
