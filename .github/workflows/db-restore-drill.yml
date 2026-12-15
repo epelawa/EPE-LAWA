@@ -4,10 +4,14 @@ name: DB restore test
 # database. Every Sunday (and on demand from the admin Backups desk) it:
 #   1. downloads the newest complete backup from R2 and checks its checksum,
 #   2. starts a throwaway database on the same Supabase Postgres build as live,
-#   3. replays the archive with exactly the command db-restore.yml uses on live,
-#   4. checks every table the archive holds is back with the same row count,
-#   5. records the result in the live database (ops_record_restore_drill), which
+#   3. shapes Supabase's own auth/storage/realtime tables like a real project's
+#      (scripts/ops/restore_test_bootstrap.sh; on live, Supabase's services do this),
+#   4. replays the archive as `postgres` with scripts/ops/restore_db.sh, the same
+#      script db-restore.yml runs on live (scheduled jobs come back paused here),
+#   5. checks every table the restore brings back has the archive's row count,
+#   6. records the result in the live database (ops_record_restore_drill), which
 #      shows on the Backups desk and alerts the admins when the test fails.
+#      Only runs from main record a result.
 # Nothing is ever restored into live; the only write there is one result row.
 
 on:
@@ -81,14 +85,25 @@ jobs:
           pg_isready -h 127.0.0.1 -p 54329 -U postgres
           # Supabase's init scripts finish after the server first accepts connections.
           sleep 10
-          if PGPASSWORD="$DRILL_PASSWORD" psql "host=127.0.0.1 port=54329 user=postgres dbname=postgres" -Atc "select 1" > /dev/null 2>&1; then
-            echo "DRILL_DSN=host=127.0.0.1 port=54329 user=postgres dbname=postgres" >> "$GITHUB_ENV"
-            echo "DRILL_ROLE=postgres" >> "$GITHUB_ENV"
-          else
-            echo "::warning::The postgres role could not sign in; restoring as supabase_admin instead."
-            echo "DRILL_DSN=host=127.0.0.1 port=54329 user=supabase_admin dbname=postgres" >> "$GITHUB_ENV"
-            echo "DRILL_ROLE=supabase_admin" >> "$GITHUB_ENV"
+          # The restore itself runs as postgres, the role a live restore has.
+          APP="host=127.0.0.1 port=54329 user=postgres dbname=postgres"
+          ADMIN="host=127.0.0.1 port=54329 user=supabase_admin dbname=postgres"
+          if ! PGPASSWORD="$DRILL_PASSWORD" psql "$APP" -Atc "select 1" > /dev/null 2>&1; then
+            echo "FAIL_REASON=The postgres role could not sign in to the test database." >> "$GITHUB_ENV"
+            exit 1
           fi
+          # The container's superuser shapes Supabase's own tables first (never used on live).
+          if ! PGPASSWORD="$DRILL_PASSWORD" psql "$ADMIN" -Atc "select 1" > /dev/null 2>&1; then
+            docker exec drilldb psql -h 127.0.0.1 -U supabase_admin -d postgres -q \
+              -c "alter role supabase_admin password '${DRILL_PASSWORD}'" > /dev/null 2>&1 || true
+          fi
+          if ! PGPASSWORD="$DRILL_PASSWORD" psql "$ADMIN" -Atc "select 1" > /dev/null 2>&1; then
+            echo "FAIL_REASON=The test database's superuser could not sign in." >> "$GITHUB_ENV"
+            exit 1
+          fi
+          echo "DRILL_DSN=$APP" >> "$GITHUB_ENV"
+          echo "DRILL_ADMIN_DSN=$ADMIN" >> "$GITHUB_ENV"
+          echo "DRILL_ROLE=postgres" >> "$GITHUB_ENV"
 
       - name: Configure AWS CLI for R2
         env:
@@ -139,25 +154,37 @@ jobs:
           pg_restore --data-only --file=- "drill/${FILE}" | python3 scripts/ops/restore_drill.py expected > drill/expected.json
           python3 -c 'import json,sys; d=json.load(open("drill/expected.json")); print(f"{len(d)} tables, {sum(d.values())} rows in the archive")'
 
+      - name: Shape Supabase's tables like a real project
+        run: |
+          set -euo pipefail
+          if ! PGPASSWORD="$DRILL_PASSWORD" scripts/ops/restore_test_bootstrap.sh "drill/${FILE}" "$DRILL_ADMIN_DSN" 2> drill/bootstrap.err; then
+            # Error lines only: the run log is public.
+            FIRST=$(grep -m1 -E '(ERROR|error):' drill/bootstrap.err | tr -cd '[:print:]' | cut -c1-300 || true)
+            echo "FAIL_REASON=Setting up the test database stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
+            grep -E '(ERROR|error):' drill/bootstrap.err | cut -c1-300 | head -n 20 || true
+            exit 1
+          fi
+
       - name: Restore with the production command
         run: |
           set -euo pipefail
-          # Same flags as db-restore.yml: one transaction, stop at the first error.
-          if ! PGPASSWORD="$DRILL_PASSWORD" pg_restore --clean --if-exists --no-owner --no-privileges \
-              --single-transaction --exit-on-error --dbname "$DRILL_DSN" "drill/${FILE}" 2> drill/restore.log; then
-            FIRST=$(grep -m1 -E 'error:' drill/restore.log | tr -cd '[:print:]' | cut -c1-400 || true)
-            echo "FAIL_REASON=The restore command stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
-            cat drill/restore.log
+          # scripts/ops/restore_db.sh is exactly what db-restore.yml runs on live.
+          # --test: scheduled jobs come back paused, so this database never runs them.
+          if ! PGPASSWORD="$DRILL_PASSWORD" RESTORE_WORKDIR=drill/restore \
+              scripts/ops/restore_db.sh "drill/${FILE}" "$DRILL_DSN" --test; then
+            FIRST=$(cut -c1-400 drill/restore/first_error.txt 2>/dev/null || true)
+            echo "FAIL_REASON=The restore stopped: ${FIRST:-see the run log}" >> "$GITHUB_ENV"
             exit 1
           fi
-          echo "Restore finished."
 
       - name: Compare row counts
         run: |
           set -euo pipefail
-          python3 scripts/ops/restore_drill.py count-sql drill/expected.json > drill/count.sql
+          # Only what the restore brings back; Supabase's service tables are listed, not compared.
+          python3 scripts/ops/restore_drill.py restorable drill/expected.json drill/restore/plan.json drill/left_out.json > drill/restorable.json
+          python3 scripts/ops/restore_drill.py count-sql drill/restorable.json > drill/count.sql
           PGPASSWORD="$DRILL_PASSWORD" psql "$DRILL_DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f drill/count.sql > drill/actual.tsv
-          python3 scripts/ops/restore_drill.py compare drill/expected.json drill/actual.tsv > drill/result.json
+          python3 scripts/ops/restore_drill.py compare drill/restorable.json drill/actual.tsv drill/left_out.json > drill/result.json
           cat drill/result.json
           python3 -c 'import json,sys; sys.exit(0 if json.load(open("drill/result.json"))["ok"] else 1)' || {
             echo "FAIL_REASON=$(python3 -c 'import json; print(json.load(open("drill/result.json"))["detail"])')" >> "$GITHUB_ENV"
@@ -166,7 +193,8 @@ jobs:
           echo "DRILL_OK=1" >> "$GITHUB_ENV"
 
       - name: Record the result in the live database
-        if: always()
+        # Runs from other branches (testing this workflow) never write to live.
+        if: always() && github.ref == 'refs/heads/main'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

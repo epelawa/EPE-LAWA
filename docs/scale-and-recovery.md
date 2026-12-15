@@ -26,14 +26,42 @@ or from **Admin → Backups → Run restore test** (website and app). It:
 
 1. picks the newest complete backup in R2 (dump + checksum) and verifies the checksum;
 2. starts a throwaway database from `supabase/postgres:17.11.0.011`, the same build as live;
-3. replays the archive with exactly the flags `db-restore.yml` uses on live
-   (`--clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error`);
-4. counts the rows of every table in the archive itself and checks each table is
-   back with the same count (`scripts/ops/restore_drill.py`);
-5. records the result with `ops_record_restore_drill()`. The Backups desk shows the
-   last eight tests, and a failure notifies every full admin at once.
+3. shapes Supabase's own `auth`, `storage` and `realtime` tables like the backup's
+   (`scripts/ops/restore_test_bootstrap.sh`, as the container's superuser). On a
+   real project Supabase's services do this themselves;
+4. restores the archive as `postgres` with `scripts/ops/restore_db.sh`, the same
+   script `db-restore.yml` runs on live. Scheduled jobs come back paused here;
+5. counts the rows of every table in the archive itself and checks every table the
+   restore brings back has the same count (`scripts/ops/restore_drill.py`);
+6. records the result with `ops_record_restore_drill()` (runs from `main` only). The
+   Backups desk shows the last eight tests, and a failure notifies every full admin.
 
 Nothing is ever restored into live; the only write there is the result row.
+
+### What a restore replays (`scripts/ops/restore_db.sh`)
+
+A backup is a full `pg_dump`, so it also holds objects Supabase owns: its event
+triggers (`pgrst_drop_watch`, …), the `auth`/`storage`/`realtime`/`cron` internals
+and the extensions. The `postgres` role may not drop those, which is why replaying
+the whole archive with `--clean` failed on 6 and 13 Dec 2026. The script, through
+`scripts/ops/restore_plan.py`, replays in **one transaction** (`ON_ERROR_STOP`; a
+failure changes nothing):
+
+| Part | How |
+|---|---|
+| App schemas (`public`, `archive`, `supabase_migrations`, any other schema `postgres` owns except `extensions`) | dropped and recreated in full, rows included |
+| Extensions | created if missing, never dropped |
+| Accounts and file records (`auth.*`, `storage.*` tables `postgres` may write) | emptied and refilled with the backup's rows, parents first |
+| The app's trigger and policies on Supabase tables (`auth_user_autoprofile`, chat policies on `storage.objects` / `realtime.messages`) | recreated with the app |
+| Scheduled jobs | recreated with `cron.schedule_in_database` (only pg_cron may write `cron.job`) |
+| Supabase's event triggers, functions, service bookkeeping (`auth.schema_migrations`, `storage.migrations`, `realtime`, `net`, `vault`, cron history) | left alone; the test lists any of these that held rows |
+
+A failed restore prints error lines only, never `DETAIL`/`CONTEXT` (they can quote
+row data and the run logs are public).
+
+Restoring an older backup over a database that has since gained objects which
+depend on app tables (a later migration) stops at the first such object and rolls
+back; re-apply that migration after restoring, or remove the object first.
 
 When the live database is upgraded, update `DRILL_IMAGE` in the workflow to the
 new version (Supabase dashboard → Settings → Infrastructure).
