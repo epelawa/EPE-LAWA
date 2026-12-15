@@ -432,6 +432,8 @@ export default function MapAssistant() {
   const [livePosition, setLivePosition] = useState<LivePosition | null>(null);
   const watchRef = useRef<number | null>(null);
   const mapHandle = useRef<LiveMapHandle | null>(null);
+  // Follow pressed before a location exists: the origin is fetched first, then following starts.
+  const pendingFollow = useRef<MapPoint & { name: string } | null>(null);
   const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -928,6 +930,18 @@ export default function MapAssistant() {
   const userPoint = useMemo<MapPoint | null>(() => (gpsOrigin ? { lat: gpsOrigin.latitude, lng: gpsOrigin.longitude } : null), [gpsOrigin?.latitude, gpsOrigin?.longitude]); // eslint-disable-line react-hooks/exhaustive-deps
   const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint]);
   const destinationPin = pins[0] ?? null;
+
+  // A Follow tap that arrived before any location: once the origin lands (GPS granted via
+  // requestOrigin), following starts by itself; a refusal clears the wish instead of nagging.
+  useEffect(() => {
+    if (originState === "denied" || originState === "unavailable" || originState === "timeout") { pendingFollow.current = null; return; }
+    if (!userPoint || !pendingFollow.current) return;
+    const target = pendingFollow.current;
+    pendingFollow.current = null;
+    startFollowing(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userPoint, originState]);
+
   const showMap = !lowData && !mapHidden && !mapFailed;
   const showOnMap = showMap ? (place: Place) => {
     if (typeof place.latitude !== "number" || typeof place.longitude !== "number") return;
@@ -1007,17 +1021,22 @@ export default function MapAssistant() {
           <Svg size={20}><path d="M6 6l12 12M18 6 6 18" /></Svg>
         </button>
       </div>
-      {destinationPin && (route || following) ? <div className={styles.routeCard} role="status">
+      {destinationPin && (route || following || !userPoint) ? <div className={styles.routeCard} role="status">
         <div className={styles.routeText}>
           {following ? <><strong>Following the way</strong><span>to {destinationPin.name}</span></>
-            : routeResult?.ok && typeof routeResult.seconds === "number" ? <><strong>{durationText(routeResult.seconds)} · {distanceText(routeResult.meters)}</strong><span>{`by road to ${route!.to.name}${routeResult.via ? ` via ${routeResult.via}` : ""}`}</span></>
-            : routeResult ? <><strong>{distanceText(routeResult.meters)} in a straight line</strong><span>to {route!.to.name} · the road route could not be drawn</span></>
-            : <><strong>Finding the road…</strong><span>to {route!.to.name}</span></>}
+            : route && routeResult?.ok && typeof routeResult.seconds === "number" ? <><strong>{durationText(routeResult.seconds)} · {distanceText(routeResult.meters)}</strong><span>{`by road to ${route.to.name}${routeResult.via ? ` via ${routeResult.via}` : ""}`}</span></>
+            : route && routeResult ? <><strong>{distanceText(routeResult.meters)} in a straight line</strong><span>to {route.to.name} · the road route could not be drawn</span></>
+            : route ? <><strong>Finding the road…</strong><span>to {route.to.name}</span></>
+            : <><strong>To {destinationPin.name}</strong><span>Share your location to see the way from where you are.</span></>}
         </div>
         {following ? <button type="button" className={styles.routeAction} onClick={stopFollowing}>Stop</button>
           : <>
-            {userPoint ? <button type="button" className={styles.routeAction} onClick={() => startFollowing(destinationPin)}>Follow</button> : null}
-            <a className={styles.routeLink} href={googleDirectionsUrl(route!)} target="_blank" rel="noopener noreferrer">Google Maps<span className="sr-only"> directions (opens in a new tab)</span></a>
+            <button type="button" className={styles.routeAction} disabled={originState === "prompting"}
+              onClick={() => { if (userPoint) startFollowing(destinationPin); else { pendingFollow.current = destinationPin; requestOrigin(); } }}
+              aria-label={userPoint ? `Follow the way to ${destinationPin.name}` : `Share my location and follow the way to ${destinationPin.name}`}>
+              {userPoint ? "Follow" : "Follow from my location"}
+            </button>
+            <a className={styles.routeLink} href={route ? googleDirectionsUrl(route) : directionsHref({ name: destinationPin.name, query: destinationPin.name, latitude: destinationPin.lat, longitude: destinationPin.lng }, null)} target="_blank" rel="noopener noreferrer">Google Maps<span className="sr-only"> directions (opens in a new tab)</span></a>
           </>}
       </div> : null}
     </div> : !lowData && mapHidden ? <button type="button" className={styles.mapShow} onClick={toggleMap}>
