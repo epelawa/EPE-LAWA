@@ -141,7 +141,6 @@ const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; 
   { icon: "route", label: "Best route from Lekki to Epe town", question: "What is the best route from Lekki to Epe town?" },
   { icon: "market", label: "Where is Oluwo Market?", question: "Where is Oluwo Market in Epe and how do I get there?" },
   { icon: "ride", label: "Bike or cab from Ajah to Epe?", question: "Bike, cab or bus from Ajah to Epe: which is better and how much?" },
-  { icon: "clock", label: "When does Epe Fish Market open?", question: "What time does Epe Fish Market open and close?" },
 ];
 
 /** Ten cool things to try, one tap each (owner request): real questions the assistant answers. */
@@ -166,6 +165,16 @@ const COOL_THINGS: ReadonlyArray<{ label: string; question: string }> = [
   { label: "Landmarks a newcomer should know", question: "Which landmarks should I know around Epe Garage?" },
   { label: "Cash out on the road", question: "Where can I withdraw cash near Epe market?" },
   { label: "Where the boats launch", question: "Where do fishermen launch boats on the lagoon near Epe?" },
+  { label: "Buy fish in bulk", question: "Which market around Epe is best for buying fish in bulk, and when is it busiest?" },
+  { label: "Which place is closer", question: "Is Poka closer to Epe town or to Ijebu-Ode?" },
+  { label: "Roads to the expressway", question: "Which roads connect Epe town to the Lekki–Epe Expressway?" },
+  { label: "What is at the waterfront", question: "What is at the Epe Marina waterfront and what can I do there?" },
+  { label: "The Epe bridge", question: "How long is the Epe bridge and which places does it join?" },
+  { label: "Market days", question: "Which markets around Epe hold on which days?" },
+  { label: "Crossing by water", question: "Can I travel from Epe to Ikorodu by water, and from where?" },
+  { label: "New estates and areas", question: "Which areas around Epe have new estates or developments?" },
+  { label: "Walk it landmark by landmark", question: "Describe the way from Epe Garage to the Local Government Secretariat, landmark by landmark." },
+  { label: "Last bus to Lagos", question: "Where do I board a bus to Lagos from Epe, and how late do they run?" },
 ];
 
 /** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */

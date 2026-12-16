@@ -115,7 +115,12 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
 
   const screen = mobile("app/map-ai/index.tsx");
   assert.match(screen, /QUICK_CATEGORIES\.map\(\(c\) =>/);
-  assert.match(screen, /Asked recently/);
+  // The welcome keeps it to three suggestions; past questions live only in Past conversations.
+  assert.doesNotMatch(screen, /Asked recently/);
+  assert.match(screen, /Recent questions live only in Past conversations/);
+  assert.match(screen, /title="Past conversations"/);
+  const suggestionsBlock = screen.slice(screen.indexOf("const SUGGESTIONS = ["), screen.indexOf("];", screen.indexOf("const SUGGESTIONS = [")));
+  assert.equal((suggestionsBlock.match(/",\n/g) ?? []).length + (suggestionsBlock.endsWith('"]') ? 1 : 0), 3, "the welcome shows exactly three suggestions");
   assert.match(screen, /history\.setPref\("mapLayer", next\)/);
   assert.match(screen, /\{ id: "save", label: saved \? "Remove from saved places" : "Save this place" \}/);
   assert.match(screen, /\{ id: "towns", label: "Jump to a town" \}/);
