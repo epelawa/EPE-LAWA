@@ -94,6 +94,21 @@ export default async function StoresPage({ searchParams }: Props) {
             })}
           </div>
         )}
+        <section className={styles.ten} aria-labelledby="stores-ten">
+          <h2 id="stores-ten">10 things you can do in stores</h2>
+          <ol className={styles.howTo} aria-label="Ten things you can do in stores">
+            <li><strong>Browse</strong> every store in Epe Division with photos and starting prices</li>
+            <li><strong>Search</strong> for a shop or a product, like “fish” or “generator”</li>
+            <li><strong>Sort</strong> stores by Newest, A–Z or Most products</li>
+            <li><strong>Open a store</strong> for its full products, price range and categories</li>
+            <li><strong>Search inside</strong> a store and sort its products by the lowest price</li>
+            <li><strong>Check availability</strong> with “In stock” filters and “Only N left” badges</li>
+            <li><strong>Message the seller</strong> on WhatsApp, by email or by phone</li>
+            <li><strong>Share</strong> a store with anyone on WhatsApp or anywhere else</li>
+            <li><strong>Check out</strong> with the seller in two easy steps</li>
+            <li><strong>Open your own store</strong> from the app: Me → Your store</li>
+          </ol>
+        </section>
         <section className={styles.sell} aria-labelledby="stores-sell">
           <div>
             <h2 id="stores-sell">Sell from your business listing</h2>
