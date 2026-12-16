@@ -41,7 +41,7 @@ describe("staff Google sign-in (PKCE + state)", () => {
     expect(readAdminOAuthCookie(start.cookieValue, now + 11 * 60 * 1000)).toBeNull();
     expect(readAdminOAuthCookie("not$valid")).toBeNull();
     expect(oauthStateMatches(start.pending.state, start.pending.state)).toBe(true);
-    expect(oauthStateMatches(start.pending.state, start.pending.state.slice(0, -1) + "x")).toBe(false);
+    expect(oauthStateMatches(start.pending.state, start.pending.state.slice(0, -1) + (start.pending.state.endsWith("x") ? "y" : "x"))).toBe(false);
     expect(oauthStateMatches(start.pending.state, null)).toBe(false);
     expect(verifierForReturn(start.pending, start.pending.state)).toBe(start.pending.verifier);
     expect(verifierForReturn(start.pending, "forged")).toBeNull();
