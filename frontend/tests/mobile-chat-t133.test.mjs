@@ -164,7 +164,7 @@ test("dark mode: white labels sit on fills made for them", () => {
 
 test("What's New lists the chat changes for members", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  for (const title of ["Read your chats with no data", "Hold a message for the full menu", "Blocked words stop before sending"]) {
+  for (const title of ["Read your chats with no data", "Hold a message for the full menu"]) {
     assert.ok(sheet.includes(title), title);
   }
 });

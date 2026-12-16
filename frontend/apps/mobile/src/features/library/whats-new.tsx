@@ -28,10 +28,14 @@ type Icon = keyof typeof Ionicons.glyphMap;
 
 /** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
 export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
-  { icon: "locate", title: "Map AI shows where you are", note: "Your arrow on the map moves with you as you go, even outside a journey. Ask about any place and the Start Journey button is already on the card — one tap and you're on your way." },
-  { icon: "cloud-offline", title: "Read your chats with no data", note: "Up to 300 of the latest messages in each chat stay on your phone, sealed with your phone's own key. Turn your data off and your chats still open at once — scroll back through weeks of history, like on WhatsApp. Anything new arrives when you're back online." },
+  { icon: "navigate", title: "Your arrow leads the way", note: "On the map, you are now an arrow that points the way you are moving — not just a dot. Ask about any place and the Start Journey button is already on the card; one tap and you're on your way." },
+  { icon: "cloud-offline", title: "Read your chats with no data", note: "Up to 300 of the latest messages in each chat stay on your phone, sealed with your phone's own key. Turn your data off and your chats still open at once — scroll back through weeks of history, like on WhatsApp." },
+  { icon: "newspaper", title: "News works with no data", note: "The news you've read before stays on your phone. Open the News page with data off and your stories are there straight away — no waiting — and anything new arrives when you're back online." },
+  { icon: "map", title: "Map AI remembers places offline", note: "Places you've asked about before answer instantly, even with data off — saved on your phone the first time you asked. Only brand-new questions need the network." },
   { icon: "hand-left", title: "Hold a message for the full menu", note: "Press and hold any message for quick reactions plus Reply, Copy text, Share, Reply privately, Message info, Forward, Select, Star, Pin, Edit, Delete for me and Delete for everyone — the same set you know from Telegram." },
-  { icon: "shield-checkmark", title: "Blocked words stop before sending", note: "Words the community rules block now stop a message on your phone before it goes out, in private and group chats too. You see a clear note instead of a message that quietly fails later." },
+  { icon: "checkmark-done", title: "See when they read your last message", note: "In your chat list, your own last message now shows a tick — and a double tick once the other person has read it, without opening the chat." },
+  { icon: "save", title: "Save branded screenshots to your phone", note: "The branded screenshot maker now has a Save button that puts the picture straight into your photos, plus 15 fresh looks to choose from — gradients, frames and a phone cutout that crops itself." },
+  { icon: "link", title: "Read the original story", note: "When a story first appeared somewhere else, a button at the bottom of the article takes you straight to the original report." },
 ];
 
 /** Longest wait for the after-splash update check before What's New may open. */
