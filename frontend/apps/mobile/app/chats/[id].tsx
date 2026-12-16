@@ -420,8 +420,12 @@ function ChatScreen({ id }: { id: string }) {
   const loadOlder = async (tapped = false) => {
     const c = chatRef.current;
     if (!hasOlder || loadingOlder.current || !messages.length || !c || !userId) return;
-    // Offline: earlier messages wait for the connection (the top of the list says so).
-    if (connectionSnapshot().status !== "online") return;
+    // Offline: everything this phone already kept is on screen; only earlier pages
+    // (still on the server) wait for the connection. A tap says so, plainly.
+    if (connectionSnapshot().status !== "online") {
+      if (tapped) showToast("You're offline. Earlier messages load when you're back online.", { icon: "cloud-offline-outline" });
+      return;
+    }
     // Scrolling near the top fires again and again; after a failure only a tap or a pause retries.
     if (!tapped && Date.now() < olderRetryAt.current) return;
     loadingOlder.current = true;
