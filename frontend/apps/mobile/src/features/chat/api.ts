@@ -34,6 +34,9 @@ export type InboxRow = {
   muted: boolean; muted_until: string | null; archived: boolean; pinned_at: string | null; locked: boolean;
   disabled: boolean; conversation_locked: boolean; post_policy: "all" | "admins"; last_message_at: string;
   last: { id: string; sender_id: string | null; kind: string; deleted: boolean; body: string | null; created_at: string; sender_name: string | null } | null;
+  /** Your own newest message in this chat, with its delivery/read state (20270205091000). */
+  last_mine?: { id: string; kind: string; body: string | null; created_at: string } | null;
+  mine_read?: boolean; mine_delivered?: boolean;
   unread: number; mentioned: boolean; members: number | null;
 };
 
