@@ -275,6 +275,21 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
         </>}
       </section>
 
+      <section className={styles.ten} aria-labelledby="directory-ten">
+        <h2 id="directory-ten">10 things you can do in the business directory</h2>
+        <ol className={styles.howTo} aria-label="Ten things you can do in the business directory">
+          <li><strong>Search</strong> by a name, a trade, an area or an address</li>
+          <li><strong>Browse by category</strong> with the icons, from food to fashion</li>
+          <li><strong>Filter by area</strong> — Epe town, Poka, Marina and more</li>
+          <li><strong>Show only “Open now”</strong> businesses by their real opening hours</li>
+          <li><strong>Trust the badge</strong> — show only businesses the desk verified</li>
+          <li><strong>Open a profile</strong> for photos, hours, contacts and the map</li>
+          <li><strong>Get directions</strong> or ask Map AI for the way there</li>
+          <li><strong>Reach out</strong> — WhatsApp or call the business in one tap</li>
+          <li><strong>Share</strong> a business with anyone on WhatsApp or anywhere else</li>
+          <li><strong>List or claim</strong> a business — submit a new one or claim yours</li>
+        </ol>
+      </section>
       <section className={styles.callout} aria-labelledby="directory-own">
         <div className={styles.calloutCopy}>
           <h2 id="directory-own">Run a business in Epe?</h2>
