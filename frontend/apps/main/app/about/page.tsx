@@ -9,6 +9,9 @@ import { publicDb } from "../../lib/supabase-public";
 import { renderInlineText } from "../../lib/structured-text";
 import styles from "./about.module.css";
 
+// Same public content for every visitor: rebuild at most every 60 minutes, CDN serves the rest.
+export const revalidate = 3600;
+
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description: "About EPE LAWA, a shared home for news, history, conversation, discovery and local life in Epe Division.",

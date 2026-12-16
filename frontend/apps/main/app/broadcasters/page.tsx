@@ -6,6 +6,9 @@ import { pageMetadata } from "../../lib/metadata";
 import { publicMediaUrl } from "../../lib/media";
 import styles from "./broadcasters.module.css";
 
+// Same public content for every visitor: rebuild at most every 5 minutes, CDN serves the rest.
+export const revalidate = 300;
+
 type Broadcaster = {
   id: string;
   name: string;

@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <InformationPage kicker="Legal" title="Terms of use" description={description}>
       <EditableLegal page="terms">
-      <p className="legal-date"><strong>Last updated:</strong> 10 December 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 16 December 2026</p>
 
       <aside className="legal-glance">
         <h2>At a glance</h2>
