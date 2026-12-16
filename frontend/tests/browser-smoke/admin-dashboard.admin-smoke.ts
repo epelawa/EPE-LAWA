@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { NEWS_HASHTAGS } from "../../apps/admin/lib/news-hashtags.ts";
 import { readAdminSessionFromCookies } from "../../apps/admin/lib/supabase-access.ts";
 
 const controlURL = `http://127.0.0.1:${process.env.ADMIN_SMOKE_CONTROL_PORT ?? "5444"}`;
@@ -178,10 +179,12 @@ test("staff routes render at each supported width and preset hashtags remain edi
   }
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/admin/newsroom/new");
-  // The preset list ships with 25 tags (lib/news-hashtags.ts); the count below tracks it.
-  const presets = page.locator("details").filter({ has: page.getByText("Browse 25 preset hashtags") });
+  // The preset list lives in lib/news-hashtags.ts and grew from 25 to 50 tags in #436;
+  // derive every pin here from that source so a future edit cannot go stale again.
+  const presetCount = NEWS_HASHTAGS.length;
+  const presets = page.locator("details").filter({ has: page.getByText(`Browse ${presetCount} preset hashtags`) });
   await presets.locator("summary").click();
-  await expect(presets.getByRole("button")).toHaveCount(25);
+  await expect(presets.getByRole("button")).toHaveCount(presetCount);
   await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("health");
   await expect(presets.getByRole("button", { name: "#Health", exact: true })).toBeVisible();
   await expect(presets.getByRole("button", { name: "#EpeNews", exact: true })).toHaveCount(0);
