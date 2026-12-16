@@ -202,6 +202,9 @@ export const clearChat = (id: string) => call<number>("chat_clear", { p_conversa
 export const deleteChat = (id: string) => call<void>("chat_leave", { p_conversation: id });
 /** Several messages at once (select mode, up to 200). Each is checked like a single delete. */
 export const deleteMessages = (ids: string[], forEveryone: boolean) => call<number>("chat_messages_delete", { p_messages: ids.slice(0, 200), p_for_everyone: forEveryone });
+
+/** The blocked-word phrases this phone checks before sealing a message (see blocked-words.ts). */
+export const fetchBlockedWords = () => call<string[]>("chat_blocked_words");
 /** Mark as unread: the latest message from someone else counts as new again. */
 export const markUnread = (id: string) => call<void>("chat_mark_unread", { p_conversation: id });
 /** Remove a friend (both follows go; the chat and any block stay as they are). */

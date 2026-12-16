@@ -1372,6 +1372,13 @@ test('Square chats: General Group for everyone, DM rules, E2EE envelopes only, r
   // Word filters and the post policy in the General Group.
   await db.query("insert into public.chat_word_filters (phrase, action) values ('forbiddenword', 'block')");
   assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'This has ForbiddenWord in it', null, null, null, false, null, null)`) ?? '', /blocked_words/);
+  // 20270205090000: the phrases for the member-side check on their own phone. Members
+  // get block phrases only — flag ones stay server-side — and never the table itself.
+  await db.query("insert into public.chat_word_filters (phrase, action) values ('flaggedword', 'flag')");
+  assert.deepEqual(await as(U.m1, async () => (await rows('select public.chat_blocked_words() w'))[0].w), ['forbiddenword']);
+  await db.query("delete from public.chat_word_filters where action = 'flag'");
+  assert.match(await asFails(U.m1, 'select phrase from public.chat_word_filters') ?? '', /permission denied/);
+  assert.match(await asFails(null, 'select public.chat_blocked_words()') ?? '', /permission denied/);
   await db.query("update public.chat_conversations set post_policy = 'admins' where id = $1", [general]);
   assert.match(await asFails(U.m1, `select public.chat_send('${general}', 'text', 'Hello all', null, null, null, false, null, null)`) ?? '', /admins_only/);
   await db.query("update public.chat_conversations set post_policy = 'all' where id = $1", [general]);
