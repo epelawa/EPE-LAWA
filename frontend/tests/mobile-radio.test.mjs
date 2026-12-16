@@ -110,3 +110,17 @@ test("expo-audio is registered as a config plugin for background playback", () =
   assert.ok(appConfig.includes('"expo-audio"'), "expo-audio plugin missing from app.json");
   assert.ok(pkg.dependencies["expo-audio"], "expo-audio missing from dependencies");
 });
+
+test("the radio screen shows what is on air, up next, and the Thursday alert path", () => {
+  const queries = mobile("src/features/radio/queries.ts");
+  // nextSlotOn wraps around the week and sorts by day, then start time.
+  assert.match(queries, /export function nextSlotOn/);
+  assert.match(queries, /a\.day_of_week - b\.day_of_week \|\|/);
+  assert.match(queries, /for \(let step = 1; step <= 7; step \+= 1\)/);
+  const screen = mobile("app/(tabs)/radio/index.tsx");
+  assert.match(screen, /nextSlotOn\(schedule\.data, today, nowMinute\)/);
+  assert.match(screen, /Up next · /);
+  // The Thursday alert card deep-links to the notification settings (push radio topic).
+  assert.match(screen, /thursdayShow/);
+  assert.match(screen, /router\.push\("\/notifications"\)/);
+});

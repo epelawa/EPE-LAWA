@@ -6,6 +6,7 @@ import Link from "./admin-link";
 import { useRouter } from "next/navigation";
 import { LiveField, validateField, type FieldRules } from "@epelawa/ui";
 import { createArticle, createArticleWithFeedback } from "../lib/actions";
+import NewsSourceLinkField from "./news-source-link-field";
 import { adminRouterHref, adminHref } from "../lib/admin-path";
 import { normalizeExternalNewsCoverUrl } from "../../main/lib/news-cover-url.mjs";
 import { ARTICLE_TAG_INPUT_LIMIT, ARTICLE_TAG_LIMIT, NEWS_HASHTAGS, articleTags, articleTagsError, suggestNewsHashtags } from "../lib/news-hashtags";
@@ -175,6 +176,7 @@ export default function NewsArticleComposer({ categories, authors, coverUploadAv
           <LiveField label="Headline" value={title} rules={COMPOSER_RULES.title} onChange={onComposerChange}><input id="title" name="title" maxLength={200} value={title} onChange={onComposerChange} placeholder="Give your story a headline" /></LiveField>
           <LiveField label="Summary" optional hint="Shown alongside your story in the news listing." value={summary} rules={COMPOSER_RULES.summary} onChange={onComposerChange}><textarea id="summary" name="summary" rows={2} maxLength={1000} value={summary} onChange={onComposerChange} placeholder="Introduce the story in a sentence or two" /></LiveField>
           <LiveField label="Article content" hint="Plain text only · Separate paragraphs with a blank line." value={body} rules={COMPOSER_RULES.body} onChange={onComposerChange}><textarea id="body" name="body" rows={10} maxLength={100000} placeholder="Write your story here. Leave a blank line between paragraphs." value={body} onChange={onComposerChange} /></LiveField><div className={styles.writingMeta}><span>Plain text only · Separate paragraphs with a blank line</span><span aria-live="polite">{wordCount.toLocaleString()} words{wordCount ? ` · about ${readingMinutes} min read` : ""}</span></div>
+          <NewsSourceLinkField idPrefix="new-article" />
           <LiveField label="Hashtags" optional hint="Choose presets or enter your own, separated by commas. Up to 12 per article." value={tags} rules={{ maxLength: ARTICLE_TAG_INPUT_LIMIT }} onChange={onComposerChange}><input id="tags" name="tags" maxLength={ARTICLE_TAG_INPUT_LIMIT} value={tags} onChange={onComposerChange} placeholder="e.g., EpeNews, CommunityNews, LocalNews" /></LiveField>
           <details className={styles.suggestedTags}>
             <summary>Browse {NEWS_HASHTAGS.length} preset hashtags</summary>

@@ -115,7 +115,12 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
 
   const screen = mobile("app/map-ai/index.tsx");
   assert.match(screen, /QUICK_CATEGORIES\.map\(\(c\) =>/);
-  assert.match(screen, /Asked recently/);
+  // The welcome keeps it to three suggestions; past questions live only in Past conversations.
+  assert.doesNotMatch(screen, /Asked recently/);
+  assert.match(screen, /Recent questions live only in Past conversations/);
+  assert.match(screen, /title="Past conversations"/);
+  const suggestionsBlock = screen.slice(screen.indexOf("const SUGGESTIONS = ["), screen.indexOf("];", screen.indexOf("const SUGGESTIONS = [")));
+  assert.equal((suggestionsBlock.match(/",\n/g) ?? []).length + (suggestionsBlock.endsWith('"]') ? 1 : 0), 3, "the welcome shows exactly three suggestions");
   assert.match(screen, /history\.setPref\("mapLayer", next\)/);
   assert.match(screen, /\{ id: "save", label: saved \? "Remove from saved places" : "Save this place" \}/);
   assert.match(screen, /\{ id: "towns", label: "Jump to a town" \}/);
@@ -131,7 +136,7 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
   assert.match(picker, /accessibilityLabel="Clear recent destinations"/);
 });
 
-test("What's New mentions the three member-facing changes", () => {
+test("What's New mentions the member-facing map changes", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  for (const title of ["Your chat privacy, your choice", "A tidier Square", "Map AI shortcuts"]) assert.ok(sheet.includes(title), title);
+  assert.ok(sheet.includes("Your arrow leads the way"), "the live arrow and one-tap Start Journey");
 });

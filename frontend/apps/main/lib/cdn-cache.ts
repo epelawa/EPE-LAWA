@@ -15,6 +15,13 @@ const CDN_LIST_PAGES: readonly RegExp[] = [
   /^\/map\/contribute\/?$/,
   // The Village Square page (chats live in the app).
   /^\/forum\/?$/,
+  // Stores, the gallery, broadcasters, about and careers are public and identical
+  // for every visitor, so the CDN carries them between rebuilds too.
+  /^\/stores\/?$/,
+  /^\/gallery\/?$/,
+  /^\/broadcasters\/?$/,
+  /^\/about\/?$/,
+  /^\/careers\/?$/,
 ];
 
 /** Fresh for 60 s, then served stale for up to 5 minutes while one request rebuilds it. */

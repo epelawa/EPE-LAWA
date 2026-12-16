@@ -125,7 +125,7 @@ test("message tools: double-tap ❤️, reply privately, info, share, export, ch
   assert.match(mobile("app/chat-info/[id].tsx"), /label=\{exporting \? "Exporting…" : "Export chat"\}/);
   const exporter = mobile("src/features/chat/export.ts");
   assert.match(exporter, /EXPORT_MAX = 1000/);
-  assert.match(exporter, /This file is not encrypted/);
+  assert.match(exporter, /This export file is not encrypted/);
   assert.match(mobile("src/features/chat/components/composer.tsx"), /characters left/);
 });
 
@@ -162,9 +162,9 @@ test("dark mode: white labels sit on fills made for them", () => {
   assert.match(mobile("src/features/listings/order-card.tsx"), /dotDone: \{ backgroundColor: colors\.successFill/);
 });
 
-test("What's New lists the T133 changes for members", () => {
+test("What's New lists the chat changes for members", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  for (const title of ["Messages that never go missing", "Chats without signal", "Big, lively emoji", "Find friends from your contacts", "Who's in the group", "Update automatically"]) {
+  for (const title of ["Read your chats with no data", "Hold a message for the full menu"]) {
     assert.ok(sheet.includes(title), title);
   }
 });

@@ -32,9 +32,11 @@ type Props = {
   onSetHere?: (point: MapPoint) => void;
   /** Journey mode overlay: route line, destination and the live marker. */
   journey?: JourneyOverlay | null;
+  /** Idle tracking: the person's position while no journey runs (light watcher on the screen). */
+  live?: (MapPoint & { heading: number | null }) | null;
 };
 
-export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, onSetHere, journey }, ref) {
+export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({ pins, user, route, layer, padBottom, onRoute, onPinPress, onSetHere, journey, live }, ref) {
   // Map pans and pinches never change section.
   useSectionSwipeLock("map");
   const web = useRef<WebHandle | null>(null);
@@ -64,7 +66,7 @@ export const AskMapView = forwardRef<MapViewHandle, Props>(function AskMapView({
     run({ type: "journey", line: journey?.line ? journey.line.map((p) => [p.lat, p.lng] as [number, number]) : null, destination: journey?.destination ?? null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, lineKey, run]);
-  const me = journey?.me ?? null;
+  const me = journey?.me ?? live ?? null;
   useEffect(() => {
     if (ready && me) run({ type: "me", lat: me.lat, lng: me.lng, heading: me.heading, follow: Boolean(journey?.follow) });
     // eslint-disable-next-line react-hooks/exhaustive-deps

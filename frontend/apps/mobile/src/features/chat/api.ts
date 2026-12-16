@@ -34,6 +34,9 @@ export type InboxRow = {
   muted: boolean; muted_until: string | null; archived: boolean; pinned_at: string | null; locked: boolean;
   disabled: boolean; conversation_locked: boolean; post_policy: "all" | "admins"; last_message_at: string;
   last: { id: string; sender_id: string | null; kind: string; deleted: boolean; body: string | null; created_at: string; sender_name: string | null } | null;
+  /** Your own newest message in this chat, with its delivery/read state (20270205091000). */
+  last_mine?: { id: string; kind: string; body: string | null; created_at: string } | null;
+  mine_read?: boolean; mine_delivered?: boolean;
   unread: number; mentioned: boolean; members: number | null;
 };
 
@@ -202,6 +205,9 @@ export const clearChat = (id: string) => call<number>("chat_clear", { p_conversa
 export const deleteChat = (id: string) => call<void>("chat_leave", { p_conversation: id });
 /** Several messages at once (select mode, up to 200). Each is checked like a single delete. */
 export const deleteMessages = (ids: string[], forEveryone: boolean) => call<number>("chat_messages_delete", { p_messages: ids.slice(0, 200), p_for_everyone: forEveryone });
+
+/** The blocked-word phrases this phone checks before sealing a message (see blocked-words.ts). */
+export const fetchBlockedWords = () => call<string[]>("chat_blocked_words");
 /** Mark as unread: the latest message from someone else counts as new again. */
 export const markUnread = (id: string) => call<void>("chat_mark_unread", { p_conversation: id });
 /** Remove a friend (both follows go; the chat and any block stay as they are). */

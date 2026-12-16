@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { NEWS_HASHTAGS } from "../../apps/admin/lib/news-hashtags.ts";
 import { readAdminSessionFromCookies } from "../../apps/admin/lib/supabase-access.ts";
 
 const controlURL = `http://127.0.0.1:${process.env.ADMIN_SMOKE_CONTROL_PORT ?? "5444"}`;
@@ -149,7 +150,8 @@ test("failed permission checks produce unavailable state, not guessed access or 
 
 test("staff routes render at each supported width and preset hashtags remain editable", async ({ page, request }) => {
   // 37 routes, each a cold `next dev` compile (4-6s on a 2-CPU runner) plus layout checks.
-  test.setTimeout(600_000);
+  // 900s: the full route loop plus the composer flow needs headroom when CI runners are slow.
+  test.setTimeout(900_000);
   await setMode(request, "workspace");
   await addSyntheticStaffSession(page);
   const widths = [320, 375, 768, 1024, 1440];
@@ -177,11 +179,14 @@ test("staff routes render at each supported width and preset hashtags remain edi
   }
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/admin/newsroom/new");
-  const presets = page.locator("details").filter({ has: page.getByText("Browse 150 preset hashtags") });
+  // The preset list lives in lib/news-hashtags.ts and grew from 25 to 50 tags in #436;
+  // derive every pin here from that source so a future edit cannot go stale again.
+  const presetCount = NEWS_HASHTAGS.length;
+  const presets = page.locator("details").filter({ has: page.getByText(`Browse ${presetCount} preset hashtags`) });
   await presets.locator("summary").click();
-  await expect(presets.getByRole("button")).toHaveCount(150);
-  await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("presidency");
-  await expect(presets.getByRole("button", { name: "#Presidency", exact: true })).toBeVisible();
+  await expect(presets.getByRole("button")).toHaveCount(presetCount);
+  await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("health");
+  await expect(presets.getByRole("button", { name: "#Health", exact: true })).toBeVisible();
   await expect(presets.getByRole("button", { name: "#EpeNews", exact: true })).toHaveCount(0);
   await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("");
   const tag = presets.getByRole("button", { name: "#EpeNews", exact: true });
@@ -211,8 +216,12 @@ test("staff routes render at each supported width and preset hashtags remain edi
   await preview.getByRole("button", { name: "Close preview" }).click();
   await page.getByRole("button", { name: "Publish article" }).click();
   await expect(page.getByRole("button", { name: "Publishing article…" })).toBeDisabled();
-  await expect(page.getByRole("heading", { level: 1, name: "Synthetic story" })).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/newsroom\/33333333-3333-4333-8333-333333333333\?created=1$/);
+  // After publish the client navigates to /admin/newsroom/[id], which `next dev`
+  // compiles here for the first time (the loop only visits static routes) on a
+  // 2-CPU runner already ~12 minutes into cold compiles; the default 12s expect
+  // budget is not enough, so these two waits carry their own.
+  await expect(page.getByRole("heading", { level: 1, name: "Synthetic story" })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/admin\/newsroom\/33333333-3333-4333-8333-333333333333\?created=1$/, { timeout: 60_000 });
   await expectNoHorizontalOverflow(page, 320);
 });
 

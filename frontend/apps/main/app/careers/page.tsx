@@ -6,6 +6,9 @@ import { pageMetadata } from "../../lib/metadata";
 import ApplicationForm from "./application-form";
 import styles from "./careers.module.css";
 
+// Same public content for every visitor: rebuild at most every 60 minutes, CDN serves the rest.
+export const revalidate = 3600;
+
 type Job = {
   id: string;
   slug: string;

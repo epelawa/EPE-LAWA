@@ -7,6 +7,9 @@ import { EmptyPanel, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, T
 import GalleryLightboxGrid, { type LightboxPhoto } from "./lightbox-grid";
 import styles from "./gallery.module.css";
 
+// Same public content for every visitor: rebuild at most every 5 minutes, CDN serves the rest.
+export const revalidate = 300;
+
 export const metadata: Metadata = pageMetadata({ title: "Gallery", description: "A source-credited visual archive of Epe.", path: "/gallery" });
 
 type GalleryPhoto = {

@@ -168,6 +168,20 @@
 .suggestion:hover { border-color: #9fc0ef; background: #f6f9fe; }
 .suggestion:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
 .suggestionIcon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgb(71 127 224 / .12); color: #2f5fc4; }
+/* Ten cool things to try: a numbered, tappable list in the same calm card style. */
+.coolList { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: min(100%, 560px); margin: 2px 0 0; padding: 0; list-style: none; }
+.coolItem { margin: 0; }
+.coolButton {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 44px; padding: 8px 12px;
+  border: 1px solid #e3e9f2; border-radius: 12px;
+  background: #fff; color: #16233c;
+  font: inherit; font-size: .86rem; font-weight: 600; line-height: 1.35; text-align: left;
+  cursor: pointer;
+}
+.coolButton:hover { border-color: #9fc0ef; background: #f6f9fe; }
+.coolButton:focus-visible { outline: 3px solid #477fe0; outline-offset: 2px; }
+.coolNumber { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: rgb(71 127 224 / .12); color: #2f5fc4; font-size: .78rem; font-weight: 800; }
 .recent { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: min(100%, 560px); margin-top: 6px; }
 .recentLabel { width: 100%; color: #5a6a87; font-size: .7rem; font-weight: 800; letter-spacing: normal; text-transform: none; }
 .chip {
@@ -554,6 +568,10 @@
 .root .recentLabel { color: var(--ask-muted); font-size: .74rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 .root .suggestion { flex-direction: row; align-items: center; gap: 14px; min-height: 56px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--ask-card); color: var(--ask-text); font-size: .94rem; font-weight: 500; }
 .root .suggestion:hover { background: var(--ask-raised); }
+.root .coolButton { border: 0; border-radius: 14px; background: var(--ask-card); color: var(--ask-text); font-size: .9rem; font-weight: 500; }
+.root .coolButton:hover { background: var(--ask-raised); }
+.root .coolButton:focus-visible { outline-color: var(--ask-accent); }
+.root .coolNumber { background: rgb(71 127 224 / .16); color: var(--ask-accent); }
 .root .suggestion:focus-visible { outline-color: var(--ask-accent); }
 .root .suggestionIcon { width: 28px; height: 28px; border-radius: 50%; background: transparent; color: var(--ask-accent); }
 .root .chip { border-color: var(--ask-line); background: var(--ask-card); color: var(--ask-text); }
@@ -669,7 +687,7 @@
   .root .mapLocate { width: 48px; height: 48px; border-radius: 16px; }
 }
 @media (forced-colors: active) {
-  .category, .tripChip, .root .suggestion { border: 1px solid CanvasText; }
+  .category, .tripChip, .root .suggestion, .coolButton { border: 1px solid CanvasText; }
 }
 
 /* T147: the one-line question box never wraps its hint onto a second, clipped line. */

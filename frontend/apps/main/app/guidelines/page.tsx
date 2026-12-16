@@ -17,7 +17,7 @@ export default function GuidelinesPage() {
   return (
     <InformationPage kicker="Community" title="Community and editorial guidelines" description="How we report, share community history, list businesses and stores, and treat one another.">
       <EditableLegal page="guidelines">
-      <p className="legal-date"><strong>Last updated:</strong> 10 December 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 16 December 2026</p>
 
       <aside className="legal-glance">
         <h2>The short version</h2>

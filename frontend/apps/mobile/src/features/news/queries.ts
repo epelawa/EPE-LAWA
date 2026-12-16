@@ -5,6 +5,7 @@
  */
 import { rows, run, supabase } from "../../lib/supabase";
 import type { ArticleCategory, ArticleDetail, NewsListItem, RelatedArticle } from "./types";
+import { cachedArticle, cachedBody, cachedBreaking, cachedCategories, cachedFeed, offlineSearch, rememberArticle, rememberBody, rememberBreaking, rememberCategories, rememberFeedPage } from "./offline";
 
 export const NEWS_PAGE_SIZE = 12;
 
@@ -37,6 +38,21 @@ export function periodSince(period: string, now = new Date()): string | null {
 }
 
 export async function fetchNewsFeed(offset: number, category = "", period = ""): Promise<NewsListItem[]> {
+  try {
+    const items = await fetchNewsFeedPage(offset, category, period);
+    rememberFeedPage(category, period, offset, items);
+    return items;
+  } catch (error) {
+    // Data off (or a flaky moment): the stories already on this phone open at
+    // once, exactly like chats do. Nothing cached for this feed: fail properly.
+    const all = await cachedFeed(category, period);
+    const slice = all.slice(offset, offset + NEWS_PAGE_SIZE);
+    if (slice.length) return slice;
+    throw error;
+  }
+}
+
+async function fetchNewsFeedPage(offset: number, category = "", period = ""): Promise<NewsListItem[]> {
   let query = supabase().from("published_articles").select(FEED_COLUMNS);
   if (/^[a-z0-9-]{1,60}$/.test(category)) query = query.eq("category_slug", category);
   const since = periodSince(period);
@@ -51,23 +67,39 @@ export async function fetchNewsFeed(offset: number, category = "", period = ""):
 }
 
 export async function fetchBreakingNews(now = new Date()): Promise<NewsListItem[]> {
-  return rows<NewsListItem>(
-    "breaking_news",
-    supabase()
-      .from("published_articles")
-      .select(FEED_COLUMNS)
-      .eq("is_breaking", true)
-      .gt("breaking_until", now.toISOString())
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(10),
-  );
+  try {
+    const items = await rows<NewsListItem>(
+      "breaking_news",
+      supabase()
+        .from("published_articles")
+        .select(FEED_COLUMNS)
+        .eq("is_breaking", true)
+        .gt("breaking_until", now.toISOString())
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .limit(10),
+    );
+    rememberBreaking(items);
+    return items;
+  } catch (error) {
+    const saved = await cachedBreaking();
+    if (saved.length) return saved;
+    throw error;
+  }
 }
 
 export async function fetchArticleCategories(): Promise<ArticleCategory[]> {
-  return rows<ArticleCategory>(
-    "article_categories",
-    supabase().from("categories").select("slug,label").eq("is_active", true).order("sort_order").order("label").limit(30),
-  );
+  try {
+    const items = await rows<ArticleCategory>(
+      "article_categories",
+      supabase().from("categories").select("slug,label").eq("is_active", true).order("sort_order").order("label").limit(30),
+    );
+    rememberCategories(items);
+    return items;
+  } catch (error) {
+    const saved = await cachedCategories();
+    if (saved.length) return saved;
+    throw error;
+  }
 }
 
 export async function searchNews(query: string, offset: number, category = "", period = ""): Promise<NewsListItem[]> {
@@ -87,14 +119,26 @@ export async function searchNews(query: string, offset: number, category = "", p
 export async function fetchArticleBySlug(slug: string): Promise<ArticleDetail | null> {
   const clean = slug.trim().slice(0, 160);
   if (!clean) return null;
-  return run<ArticleDetail>(
-    "article",
-    supabase()
-      .from("published_articles")
-      .select(`${FEED_COLUMNS},seo_title,seo_description,cover_credit,cover_caption,author_slug`)
-      .eq("slug", clean)
-      .maybeSingle(),
-  );
+  try {
+    const detail = await run<ArticleDetail>(
+      "article",
+      supabase()
+        .from("published_articles")
+        .select(`${FEED_COLUMNS},seo_title,seo_description,cover_credit,cover_caption,author_slug,source_url`)
+        .eq("slug", clean)
+        .maybeSingle(),
+    );
+    if (detail) {
+      const saved = await cachedArticle(clean).catch(() => null);
+      rememberArticle(clean, detail, saved?.body ?? null);
+    }
+    return detail;
+  } catch (error) {
+    // The story this phone read before still opens with data off.
+    const saved = await cachedArticle(clean).catch(() => null);
+    if (saved) return saved.detail;
+    throw error;
+  }
 }
 
 /**
@@ -103,17 +147,25 @@ export async function fetchArticleBySlug(slug: string): Promise<ArticleDetail | 
  * first, so staff RLS can never leak draft content into the app.
  */
 export async function fetchPublishedArticleBody(articleId: string): Promise<unknown | null> {
-  const publication = await run<{ published_version_id: string | null }>(
-    "article_body",
-    supabase().from("articles").select("published_version_id").eq("id", articleId).maybeSingle(),
-  );
-  const publishedVersionId = publication?.published_version_id;
-  if (typeof publishedVersionId !== "string") return null;
-  const version = await run<{ body: unknown }>(
-    "article_body",
-    supabase().from("article_versions").select("body").eq("article_id", articleId).eq("id", publishedVersionId).maybeSingle(),
-  );
-  return version?.body ?? null;
+  try {
+    const publication = await run<{ published_version_id: string | null }>(
+      "article_body",
+      supabase().from("articles").select("published_version_id").eq("id", articleId).maybeSingle(),
+    );
+    const publishedVersionId = publication?.published_version_id;
+    if (typeof publishedVersionId !== "string") return null;
+    const version = await run<{ body: unknown }>(
+      "article_body",
+      supabase().from("article_versions").select("body").eq("article_id", articleId).eq("id", publishedVersionId).maybeSingle(),
+    );
+    const body = version?.body ?? null;
+    rememberBody(articleId, body);
+    return body;
+  } catch (error) {
+    const saved = await cachedBody(articleId).catch(() => null);
+    if (saved !== null) return saved;
+    throw error;
+  }
 }
 
 export async function fetchRelatedArticles(slug: string, category: string | null): Promise<RelatedArticle[]> {

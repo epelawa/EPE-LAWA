@@ -141,7 +141,40 @@ const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; 
   { icon: "route", label: "Best route from Lekki to Epe town", question: "What is the best route from Lekki to Epe town?" },
   { icon: "market", label: "Where is Oluwo Market?", question: "Where is Oluwo Market in Epe and how do I get there?" },
   { icon: "ride", label: "Bike or cab from Ajah to Epe?", question: "Bike, cab or bus from Ajah to Epe: which is better and how much?" },
-  { icon: "clock", label: "When does Epe Fish Market open?", question: "What time does Epe Fish Market open and close?" },
+];
+
+/** Ten cool things to try, one tap each (owner request): real questions the assistant answers. */
+const COOL_THINGS: ReadonlyArray<{ label: string; question: string }> = [
+  { label: "Watch the map follow you", question: "How do I get to Epe Marina?" },
+  { label: "See your live dot with the places", question: "Where is Oluwo Fish Market?" },
+  { label: "Compare bike, cab and bus", question: "Bike, cab or bus from Epe to Ikorodu: which is best and how much?" },
+  { label: "Find the nearest hospital fast", question: "Where is the nearest hospital to me and how far is it?" },
+  { label: "Ask with a spelling that is not perfect", question: "How do I get to Noforija from Epe town?" },
+  { label: "Tour a town before you go", question: "Tell me about Epe Marina: what is there and what can I do?" },
+  { label: "Plan a night errand", question: "Which pharmacy in Epe opens at night?" },
+  { label: "Check the rain before a trip", question: "Is it going to rain in Epe town today?" },
+  { label: "Measure a long journey", question: "How far is Epe from Murtala Muhammed Airport, Lagos?" },
+  { label: "Learn the towns along a road", question: "Which towns and villages are on the road between Epe and Ijebu-Ode?" },
+  { label: "Know the fare before you leave", question: "How much is a keke from Epe garage to Noforija?" },
+  { label: "Board from the right stop", question: "Where is the nearest bus stop or motor park to me, and which routes board from it?" },
+  { label: "Compare two ways to a town", question: "What are two ways to get from Epe to Ijebu-Ode, and which one is faster?" },
+  { label: "Find schools around an area", question: "Are there secondary schools around Epe town?" },
+  { label: "Mosque or church nearby", question: "Where is the nearest mosque and the nearest church to me?" },
+  { label: "Check when a place opens", question: "What time does Epe General Hospital open?" },
+  { label: "See what an area is like", question: "What is Epe Marina like for a first visit on a weekend?" },
+  { label: "Landmarks a newcomer should know", question: "Which landmarks should I know around Epe Garage?" },
+  { label: "Cash out on the road", question: "Where can I withdraw cash near Epe market?" },
+  { label: "Where the boats launch", question: "Where do fishermen launch boats on the lagoon near Epe?" },
+  { label: "Buy fish in bulk", question: "Which market around Epe is best for buying fish in bulk, and when is it busiest?" },
+  { label: "Which place is closer", question: "Is Poka closer to Epe town or to Ijebu-Ode?" },
+  { label: "Roads to the expressway", question: "Which roads connect Epe town to the Lekki–Epe Expressway?" },
+  { label: "What is at the waterfront", question: "What is at the Epe Marina waterfront and what can I do there?" },
+  { label: "The Epe bridge", question: "How long is the Epe bridge and which places does it join?" },
+  { label: "Market days", question: "Which markets around Epe hold on which days?" },
+  { label: "Crossing by water", question: "Can I travel from Epe to Ikorodu by water, and from where?" },
+  { label: "New estates and areas", question: "Which areas around Epe have new estates or developments?" },
+  { label: "Walk it landmark by landmark", question: "Describe the way from Epe Garage to the Local Government Secretariat, landmark by landmark." },
+  { label: "Last bus to Lagos", question: "Where do I board a bus to Lagos from Epe, and how late do they run?" },
 ];
 
 /** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
@@ -432,6 +465,8 @@ export default function MapAssistant() {
   const [livePosition, setLivePosition] = useState<LivePosition | null>(null);
   const watchRef = useRef<number | null>(null);
   const mapHandle = useRef<LiveMapHandle | null>(null);
+  // Follow pressed before a location exists: the origin is fetched first, then following starts.
+  const pendingFollow = useRef<MapPoint & { name: string } | null>(null);
   const [lowDataAuto, setLowDataAuto] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -928,6 +963,18 @@ export default function MapAssistant() {
   const userPoint = useMemo<MapPoint | null>(() => (gpsOrigin ? { lat: gpsOrigin.latitude, lng: gpsOrigin.longitude } : null), [gpsOrigin?.latitude, gpsOrigin?.longitude]); // eslint-disable-line react-hooks/exhaustive-deps
   const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint]);
   const destinationPin = pins[0] ?? null;
+
+  // A Follow tap that arrived before any location: once the origin lands (GPS granted via
+  // requestOrigin), following starts by itself; a refusal clears the wish instead of nagging.
+  useEffect(() => {
+    if (originState === "denied" || originState === "unavailable" || originState === "timeout") { pendingFollow.current = null; return; }
+    if (!userPoint || !pendingFollow.current) return;
+    const target = pendingFollow.current;
+    pendingFollow.current = null;
+    startFollowing(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userPoint, originState]);
+
   const showMap = !lowData && !mapHidden && !mapFailed;
   const showOnMap = showMap ? (place: Place) => {
     if (typeof place.latitude !== "number" || typeof place.longitude !== "number") return;
@@ -1007,17 +1054,22 @@ export default function MapAssistant() {
           <Svg size={20}><path d="M6 6l12 12M18 6 6 18" /></Svg>
         </button>
       </div>
-      {destinationPin && (route || following) ? <div className={styles.routeCard} role="status">
+      {destinationPin && (route || following || !userPoint) ? <div className={styles.routeCard} role="status">
         <div className={styles.routeText}>
           {following ? <><strong>Following the way</strong><span>to {destinationPin.name}</span></>
-            : routeResult?.ok && typeof routeResult.seconds === "number" ? <><strong>{durationText(routeResult.seconds)} · {distanceText(routeResult.meters)}</strong><span>{`by road to ${route!.to.name}${routeResult.via ? ` via ${routeResult.via}` : ""}`}</span></>
-            : routeResult ? <><strong>{distanceText(routeResult.meters)} in a straight line</strong><span>to {route!.to.name} · the road route could not be drawn</span></>
-            : <><strong>Finding the road…</strong><span>to {route!.to.name}</span></>}
+            : route && routeResult?.ok && typeof routeResult.seconds === "number" ? <><strong>{durationText(routeResult.seconds)} · {distanceText(routeResult.meters)}</strong><span>{`by road to ${route.to.name}${routeResult.via ? ` via ${routeResult.via}` : ""}`}</span></>
+            : route && routeResult ? <><strong>{distanceText(routeResult.meters)} in a straight line</strong><span>to {route.to.name} · the road route could not be drawn</span></>
+            : route ? <><strong>Finding the road…</strong><span>to {route.to.name}</span></>
+            : <><strong>To {destinationPin.name}</strong><span>Share your location to see the way from where you are.</span></>}
         </div>
         {following ? <button type="button" className={styles.routeAction} onClick={stopFollowing}>Stop</button>
           : <>
-            {userPoint ? <button type="button" className={styles.routeAction} onClick={() => startFollowing(destinationPin)}>Follow</button> : null}
-            <a className={styles.routeLink} href={googleDirectionsUrl(route!)} target="_blank" rel="noopener noreferrer">Google Maps<span className="sr-only"> directions (opens in a new tab)</span></a>
+            <button type="button" className={styles.routeAction} disabled={originState === "prompting"}
+              onClick={() => { if (userPoint) startFollowing(destinationPin); else { pendingFollow.current = destinationPin; requestOrigin(); } }}
+              aria-label={userPoint ? `Follow the way to ${destinationPin.name}` : `Share my location and follow the way to ${destinationPin.name}`}>
+              {userPoint ? "Follow" : "Follow from my location"}
+            </button>
+            <a className={styles.routeLink} href={route ? googleDirectionsUrl(route) : directionsHref({ name: destinationPin.name, query: destinationPin.name, latitude: destinationPin.lat, longitude: destinationPin.lng }, null)} target="_blank" rel="noopener noreferrer">Google Maps<span className="sr-only"> directions (opens in a new tab)</span></a>
           </>}
       </div> : null}
     </div> : !lowData && mapHidden ? <button type="button" className={styles.mapShow} onClick={toggleMap}>
@@ -1068,6 +1120,15 @@ export default function MapAssistant() {
             <span>{item.label}</span>
           </button>)}
         </div>
+        <span className={styles.recentLabel}>10 cool things to try</span>
+        <ol className={styles.coolList} role="group" aria-label="Ten cool things to try">
+          {COOL_THINGS.map((item, index) => <li key={item.label} className={styles.coolItem}>
+            <button type="button" className={styles.coolButton} onClick={() => void ask(item.question)}>
+              <span className={styles.coolNumber} aria-hidden="true">{index + 1}</span>
+              <span>{item.label}</span>
+            </button>
+          </li>)}
+        </ol>
         {!location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} /> : null}
       </li> : <li className="sr-only"><h1 id="map-assistant-title">Epe directions assistant</h1></li>}
 

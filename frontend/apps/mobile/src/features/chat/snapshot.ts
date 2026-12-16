@@ -1,11 +1,15 @@
 /**
- * The last screenful of each chat, so opening a chat you've seen before shows its
+ * The recent history of each chat, so opening a chat you've seen before shows its
  * messages at once while the newest ones load in the background. The skeleton is
  * only for a chat this phone has never opened.
  *
  * Kept in memory for this session and, between launches, as a sealed document in
  * the same on-device vault as the encrypted-chat keys (AES-256-GCM, key in the
  * Keychain / Keystore). Signing out wipes the vault, and with it every snapshot.
+ *
+ * The copy is deep on purpose (WhatsApp-style): with data off for weeks, a chat
+ * still opens with months of messages to scroll through, because every page the
+ * phone saw online is merged in and the newest 300 are kept sealed on disk.
  */
 import type { ChatInfo } from "./api";
 import type { UiMessage } from "./engine";
@@ -14,8 +18,8 @@ import { withTimeout } from "../../lib/with-timeout";
 
 export type ChatSnapshot = { info: ChatInfo | null; messages: UiMessage[]; at: number };
 
-/** Enough to fill a tall phone twice; older pages load from the server on scroll. */
-export const SNAPSHOT_SIZE = 40;
+/** How many of the newest messages per chat stay on the phone for offline reading. */
+export const SNAPSHOT_SIZE = 300;
 /** Reading it must never hold the screen up: past this, open as if there were none. */
 const READ_BUDGET_MS = 1_200;
 const SAVE_DELAY_MS = 800;

@@ -37,6 +37,18 @@ const ARROW = 14;
 const BUBBLE_MAX = 340;
 const DIM = "rgba(9, 16, 36, 0.72)";
 
+/** The step meter: one small dot per step; the current one stretches into a pill. */
+function Meter({ index, total }: { index: number; total: number }) {
+  if (total <= 1) return null;
+  return (
+    <View style={styles.meter} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: Math.min(total, 12) }, (_, i) => (
+        <View key={i} style={[styles.meterDot, i === index ? styles.meterOn : i < index ? styles.meterDone : null]} />
+      ))}
+    </View>
+  );
+}
+
 type Shown =
   | { kind: "point"; rect: Rect; target: TourTarget; index: number; total: number }
   | { kind: "preview"; preview: TourPreview; index: number; total: number };
@@ -74,6 +86,7 @@ export function CoachTour() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [bubbleHeight, setBubbleHeight] = useState(150);
   const fade = useRef(new Animated.Value(0)).current;
+  const lift = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
 
   // The guide is starting: fetch the previews now so the first one is ready in time.
@@ -131,15 +144,19 @@ export function CoachTour() {
   useEffect(() => {
     if (!shown) return;
     fade.setValue(0);
+    lift.setValue(reduce ? 1 : 0);
     Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    if (!reduce) Animated.timing(lift, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     if (reduce) return;
     const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [shown, reduce, fade, pulse]);
+  }, [shown, reduce, fade, lift, pulse]);
 
   if (!active || !shown) return null;
 
+  // Entrance for the tip bubble and preview card: fade plus a small rise.
+  const bubbleLift = { opacity: fade, transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
   const { index, total } = shown;
   const last = index >= total - 1;
   const next = () => {
@@ -169,15 +186,18 @@ export function CoachTour() {
         <StatusBar style="light" hidden={false} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade }]}>
           <Pressable style={[StyleSheet.absoluteFill, styles.dimFull]} onPress={next} accessible={false} />
-          <View style={[styles.bubble, styles.previewCard, { width: cardWidth, maxHeight: screen.height - spacing.xl * 2 }]} accessibilityViewIsModal>
+          <Animated.View style={[styles.bubble, styles.previewCard, bubbleLift, { width: cardWidth, maxHeight: screen.height - spacing.xl * 2 }]} accessibilityViewIsModal>
             <Suspense fallback={<View style={{ height: PREVIEW_SPACE }} />}>
               <TourPreviewView key={shown.preview.kind} kind={shown.preview.kind} width={previewWidth} reduce={reduce} />
             </Suspense>
-            <AppText variant="caption" tone="accent" style={styles.previewCount}>{`${index + 1} of ${total}`}</AppText>
+            <View style={[styles.countRow, styles.previewCount]}>
+              <Meter index={index} total={total} />
+              <AppText variant="caption" tone="accent">{`${index + 1} of ${total}`}</AppText>
+            </View>
             <AppText variant="subtitle" accessibilityRole="header">{shown.preview.title}</AppText>
             <AppText variant="small" tone="muted">{shown.preview.body}</AppText>
             {actions}
-          </View>
+          </Animated.View>
         </Animated.View>
       </Modal>
     );
@@ -193,8 +213,8 @@ export function CoachTour() {
     ? Math.min(hole.x + hole.width + spacing.md, screen.width - spacing.lg - bubbleWidth)
     : Math.min(Math.max(spacing.lg, rect.x + rect.width / 2 - bubbleWidth / 2), screen.width - spacing.lg - bubbleWidth);
   const arrowX = arrowLeft(hole, bubbleLeft, bubbleWidth, ARROW);
-  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
-  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] });
+  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] });
+  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] });
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={skip}>
@@ -211,17 +231,20 @@ export function CoachTour() {
           <Animated.View pointerEvents="none" style={[styles.pulse, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: holeRadius, opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />
         )}
 
-        <View
-          style={[styles.bubble, { left: bubbleLeft, top: place.top, width: bubbleWidth }]}
+        <Animated.View
+          style={[styles.bubble, bubbleLift, { left: bubbleLeft, top: place.top, width: bubbleWidth }]}
           onLayout={(event) => setBubbleHeight(Math.ceil(event.nativeEvent.layout.height))}
           accessibilityViewIsModal
         >
           {beside ? null : <View style={[styles.arrow, place.side === "below" ? styles.arrowTop : styles.arrowBottom, { left: arrowX }]} />}
-          <AppText variant="caption" tone="accent">{`${index + 1} of ${total}`}</AppText>
+          <View style={styles.countRow}>
+            <Meter index={index} total={total} />
+            <AppText variant="caption" tone="accent">{`${index + 1} of ${total}`}</AppText>
+          </View>
           <AppText variant="subtitle" accessibilityRole="header">{target.title}</AppText>
           <AppText variant="small" tone="muted">{target.body}</AppText>
           {actions}
-        </View>
+        </Animated.View>
       </Animated.View>
     </Modal>
   );
@@ -230,9 +253,9 @@ export function CoachTour() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   dim: { position: "absolute", backgroundColor: DIM },
-  ring: { position: "absolute", borderWidth: 2, borderColor: colors.white },
-  pulse: { position: "absolute", borderWidth: 2, borderColor: colors.iceBlue },
-  bubble: { position: "absolute", backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.xs, ...shadow.raised },
+  ring: { position: "absolute", borderWidth: 2, borderColor: colors.white, shadowColor: colors.iceBlue, shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
+  pulse: { position: "absolute", borderWidth: 3, borderColor: colors.iceBlue },
+  bubble: { position: "absolute", backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.raised },
   arrow: { position: "absolute", width: ARROW, height: ARROW, backgroundColor: colors.surface, transform: [{ rotate: "45deg" }] },
   arrowTop: { top: -ARROW / 2 },
   arrowBottom: { bottom: -ARROW / 2 },
@@ -241,5 +264,10 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   dimFull: { backgroundColor: DIM },
   previewCard: { position: "relative" },
+  countRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  meter: { flexDirection: "row", alignItems: "center", gap: 5, flex: 1 },
+  meterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.hairline },
+  meterDone: { backgroundColor: colors.silver },
+  meterOn: { width: 18, backgroundColor: colors.cobalt },
   previewCount: { marginTop: spacing.sm },
 });

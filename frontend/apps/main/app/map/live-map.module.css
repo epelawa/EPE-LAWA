@@ -21,6 +21,8 @@
 
 .canvas :global(.epe-me) { position: relative; width: 20px; height: 20px; border-radius: 10px; background: #1a56db; border: 3px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 8px rgb(26 86 219 / .22), 0 2px 6px rgb(10 16 35 / .4); transform: translate(-10px, -10px); }
 .canvas :global(.epe-me.heading::after) { content: ""; position: absolute; left: 1px; top: -14px; border: 6px solid transparent; border-bottom: 9px solid #1a56db; }
+.canvas :global(.epe-me-arrow) { width: 34px; height: 34px; filter: drop-shadow(0 2px 5px rgb(10 16 35 / .5)); }
+.canvas :global(.epe-me-arrow svg) { width: 34px; height: 34px; display: block; }
 
 .canvas :global(.epe-bubble) { transform: translate(-50%, -120%); padding: 5px 9px; border-radius: 8px; background: #1a56db; color: #fff; box-shadow: 0 3px 10px rgb(0 0 0 / .35); font-size: 13px; line-height: 1.2; white-space: nowrap; width: max-content; }
 .canvas :global(.epe-bubble b) { display: flex; align-items: center; gap: 5px; font-size: 15px; }
@@ -29,5 +31,5 @@
 .canvas :global(.epe-bubble.straight) { background: #5a6a86; }
 
 @media (forced-colors: active) {
-  .canvas :global(.epe-pin-dot), .canvas :global(.epe-me), .canvas :global(.epe-bubble) { forced-color-adjust: none; }
+  .canvas :global(.epe-pin-dot), .canvas :global(.epe-me), .canvas :global(.epe-me-arrow), .canvas :global(.epe-bubble) { forced-color-adjust: none; }
 }

@@ -10,6 +10,7 @@ import { adminHref } from "../../../../lib/admin-path";
 import { articlePublicationState } from "../../../../lib/article-publication-state";
 import NewsroomToast from "../../../../components/newsroom-toast";
 import NewsCoverUrlFields from "../../../../components/news-cover-url-fields";
+import NewsSourceLinkField from "../../../../components/news-source-link-field";
 import { coverUploadState } from "../../../../lib/media-r2";
 import { publishedNewsCover } from "../../../../../main/lib/published-news-cover";
 import { absoluteUrl } from "../../../../../main/lib/site";
@@ -35,6 +36,7 @@ type ArticleVersion = {
   created_by: string;
   seo_title: string | null;
   seo_description: string | null;
+  source_url: string | null;
   cover_url: string | null;
   cover_alt: string | null;
   cover_credit: string | null;
@@ -107,7 +109,7 @@ export default async function EditArticlePage({
       id, slug, revision, current_version_id, published_version_id, published_at, is_breaking, breaking_until,
         current_version:article_versions!current_version_id(
         id,title,summary,body,state,version_number,author_id,category_id,created_by,seo_title,seo_description,
-        cover_url,cover_alt,cover_credit,cover_source_url,cover_license_url,cover_caption
+        source_url,cover_url,cover_alt,cover_credit,cover_source_url,cover_license_url,cover_caption
       )
     `).eq("id", id).maybeSingle(),
     supabase.from("categories").select("id,label").eq("is_active", true).order("sort_order").limit(100),
@@ -181,6 +183,7 @@ export default async function EditArticlePage({
               { title: "Story details", content: <>
               <div className="ui-field"><label className="label" htmlFor="title">Headline</label><input id="title" name="title" className="input" maxLength={200} required defaultValue={version.title} /></div>
               <div className="ui-field"><label className="label" htmlFor="summary">Summary</label><textarea id="summary" name="summary" className="input" rows={3} maxLength={1000} defaultValue={version.summary ?? ""} /></div>
+              <NewsSourceLinkField idPrefix="edit-article" initial={version.source_url ?? ""} />
               <div className="ui-field"><label className="label" htmlFor="body">Article body</label><textarea id="body" name="body" className="input" rows={14} maxLength={100000} required defaultValue={bodyForEditor(version.body)} /><p className="ui-meta">Use plain text with a blank line between paragraphs, or the structured document already shown.</p></div>
               </> },
               { title: "Author", content: <>

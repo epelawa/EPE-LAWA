@@ -6,7 +6,7 @@ import { colors, spacing } from "../../../theme";
 import { AppText } from "../../../components/ui/text";
 import type { InboxRow } from "../api";
 import { badgeText, inboxTime } from "../format";
-import { matchRange, previewIcon } from "../inbox-tools";
+import { matchRange, previewBody, previewIcon } from "../inbox-tools";
 import { ChatAvatar } from "./chat-avatar";
 
 /**
@@ -23,13 +23,20 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
 }) {
   const last = row.last;
   const mine = Boolean(myId && last && last.sender_id === myId && last.kind !== "system" && row.kind !== "saved");
-  const body = last && !last.deleted ? last.body ?? (row.e2ee ? "Encrypted message" : "Message") : null;
+  // WhatsApp-style ticks on your own last message: one = sent, double grey = delivered,
+  // double blue = read (a DM peer's receipt choice is honoured by the server).
+  const read = Boolean(mine && row.mine_read);
+  const delivered = read || Boolean(mine && row.mine_delivered);
+  // Even a message with no text (or a kind that isn't text) names itself, so a preview is never blank.
+  const body = last && !last.deleted ? previewBody(last.kind, last.body, row.e2ee) : null;
   const icon = last && !last.deleted && last.kind !== "system" ? previewIcon(last.kind, body) : null;
+  // A chat whose name is missing (left group, deleted account) still shows a name.
+  const chatTitle = row.title.replace(/\s+/g, " ").trim() || (row.kind === "dm" ? "Chat" : row.kind === "saved" ? "Saved messages" : "Group");
   // A message deleted for everyone leaves no trace here (the server skips it too).
   const preview = !last || last.deleted ? (row.kind === "general" ? "Everyone in Epe Lawa is here. Say hello!" : row.kind === "saved" ? "Notes, links and files for yourself" : "No messages yet")
     : `${mine ? "You: " : row.kind !== "dm" && last.sender_name && last.kind !== "system" ? `${last.sender_name}: ` : ""}${body}`;
   const draftText = draft?.replace(/\s+/g, " ").trim();
-  const label = `${selected ? "Selected. " : ""}${row.title}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
+  const label = `${selected ? "Selected. " : ""}${chatTitle}${online ? ", online" : ""}${row.unread ? `, ${row.unread} unread` : ""}${row.mentioned ? ", mentioned you" : ""}${row.muted ? ", muted" : ""}. ${draftText ? `Draft: ${draftText}` : preview}`;
   const hit = highlight ? matchRange(row.title, highlight) : null;
   return (
     <Pressable onPressIn={() => { void readSnapshot(row.id).catch(() => null); }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [styles.row, { backgroundColor: background }, selected && styles.selected, pressed && styles.pressed]} accessibilityRole={selected === undefined ? "button" : "checkbox"} accessibilityState={selected === undefined ? undefined : { checked: selected }} accessibilityLabel={label} accessibilityHint={selected !== undefined ? "Tap to select or unselect" : onLongPress ? "Long-press to select" : undefined}>
@@ -40,10 +47,10 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
       <View style={styles.flex}>
         <View style={styles.rowTop}>
           <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>
-            {hit ? <>{row.title.slice(0, hit[0])}<AppText variant="subtitle" style={styles.hit}>{row.title.slice(hit[0], hit[1])}</AppText>{row.title.slice(hit[1])}</> : row.title}
+            {hit ? <>{chatTitle.slice(0, hit[0])}<AppText variant="subtitle" style={styles.hit}>{chatTitle.slice(hit[0], hit[1])}</AppText>{chatTitle.slice(hit[1])}</> : chatTitle}
           </AppText>
           {row.peer?.verified ? <Ionicons name="checkmark-circle" size={14} color={colors.cobalt} /> : null}
-          <AppText variant="caption" tone={row.unread && !row.muted ? "accent" : "muted"}>{last ? inboxTime(last.created_at) : ""}</AppText>
+          <AppText variant="caption" tone={row.unread && !row.muted ? "accent" : "muted"}>{last && !Number.isNaN(new Date(last.created_at).getTime()) ? inboxTime(last.created_at) : ""}</AppText>
         </View>
         <View style={styles.rowTop}>
           {row.e2ee && row.kind !== "saved" && !last ? <Ionicons name="lock-closed" size={12} color={colors.inkMuted} /> : null}
@@ -51,8 +58,9 @@ export function InboxItem({ row, onPress, onLongPress, background = colors.cloud
             <AppText variant="small" numberOfLines={1} style={styles.flex}><AppText variant="small" style={styles.draft}>Draft: </AppText>{draftText}</AppText>
           ) : (
             <>
+              {mine ? <Ionicons name={delivered ? "checkmark-done" : "checkmark"} size={14} color={read ? colors.cobalt : colors.silver} accessibilityLabel={read ? "Read" : delivered ? "Delivered" : "Sent"} /> : null}
               {icon ? <Ionicons name={icon} size={14} color={colors.inkMuted} /> : null}
-              <AppText variant="small" tone="muted" numberOfLines={1} style={styles.flex}>{preview}</AppText>
+              <AppText variant="small" tone={row.unread ? "default" : "muted"} numberOfLines={1} style={[styles.flex, row.unread ? styles.previewStrong : null]}>{preview}</AppText>
             </>
           )}
           {row.muted ? <Ionicons name="notifications-off" size={14} color={colors.silver} /> : null}
@@ -72,6 +80,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   hit: { fontWeight: "800", color: colors.royalSteel },
   draft: { color: colors.danger, fontWeight: "600" },
+  previewStrong: { fontWeight: "600" },
   pressed: { backgroundColor: colors.mist },
   selected: { backgroundColor: colors.mist },
   check: { position: "absolute", right: -3, bottom: -3, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.success, borderWidth: 2, borderColor: colors.cloud, alignItems: "center", justifyContent: "center" },

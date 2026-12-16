@@ -41,7 +41,10 @@ test("F: every iOS permission the app uses has its own explanation, plus backgro
   for (const name of ["expo-local-authentication", "expo-camera", "expo-contacts", "expo-apple-authentication"]) assert.ok(plugin(name), `${name} plugin listed`);
   const location = plugin("expo-location")[1];
   assert.equal(location.isIosBackgroundLocationEnabled, true, "journey guidance continues with the screen locked");
-  assert.equal(location.isAndroidBackgroundLocationEnabled, true);
+  // Android never requests background location: a running foreground service counts as
+  // foreground access with the screen off (see src/features/journey/store.ts), so Google
+  // Play sees no ACCESS_BACKGROUND_LOCATION permission at all.
+  assert.equal(location.isAndroidBackgroundLocationEnabled, false);
   assert.equal(location.isAndroidForegroundServiceEnabled, true, "Android journey notification stays");
   assert.equal(plugin("expo-audio")[1].enableBackgroundPlayback, true, "radio keeps playing when the phone locks");
   assert.equal(app.ios.privacyManifests.NSPrivacyTracking, false);

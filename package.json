@@ -24,7 +24,8 @@
     "audit:ci": "node scripts/audit/run.mjs --fail-on=medium",
     "ux:audit": "node scripts/ux-audit.mjs",
     "test:node": "tsx --conditions=react-server --test frontend/tests/*.test.mjs backend/tests/*.test.mjs",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "test:production": "playwright test --config=playwright.production.config.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.14",

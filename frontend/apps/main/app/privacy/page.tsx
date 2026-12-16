@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <InformationPage kicker="Legal" title="Privacy policy" description={description}>
       <EditableLegal page="privacy">
-      <p className="legal-date"><strong>Last updated:</strong> 10 December 2026</p>
+      <p className="legal-date"><strong>Last updated:</strong> 16 December 2026</p>
 
       <aside className="legal-glance">
         <h2>Key points</h2>

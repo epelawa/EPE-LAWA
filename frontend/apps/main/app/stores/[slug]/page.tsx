@@ -118,6 +118,22 @@ export default async function StorePageView({ params }: Props) {
             })}
           </div>
         )}
+
+        <section className={styles.ten} aria-labelledby="store-page-ten">
+          <h2 id="store-page-ten">On this store page</h2>
+          <ol className={styles.howTo} aria-label="Ten things you can do on a store page">
+            <li><strong>Read the store&apos;s own story</strong> — what it sells and where it is</li>
+            <li><strong>See the price range</strong> across everything it offers, before you ask</li>
+            <li><strong>Jump to a category</strong> with the chips above the products</li>
+            <li><strong>Check availability</strong> — &quot;In stock&quot; counts and &quot;Out of stock&quot; badges</li>
+            <li><strong>Order a single product</strong> with its own ready-made WhatsApp message</li>
+            <li><strong>WhatsApp the seller</strong> — &quot;I found your store on epelawa.com&quot; starts the chat</li>
+            <li><strong>Call or email</strong> when a product has no WhatsApp order</li>
+            <li><strong>Get directions</strong> to the store&apos;s area</li>
+            <li><strong>Share the store</strong> with anyone on WhatsApp or anywhere else</li>
+            <li><strong>Open your own store</strong> from the app: Me → Your store</li>
+          </ol>
+        </section>
       </div>
     </PageFrame>
   );

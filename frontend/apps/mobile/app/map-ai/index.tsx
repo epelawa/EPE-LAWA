@@ -15,6 +15,7 @@ import { AskAnswer, ask, pinsFor, routeFor } from "../../src/features/map-ai/ask
 import { AskMapView, type MapViewHandle, type RouteResult } from "../../src/features/map-ai/map-view";
 import type { MapLayer, MapPin, MapPoint } from "../../src/features/map-ai/map-html";
 import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
+import { findCachedAnswer, rememberAnswer } from "../../src/features/map-ai/answer-cache";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { JourneyBanner, JourneyCard } from "../../src/features/journey/journey-ui";
 import { useJourney } from "../../src/features/journey/store";
@@ -30,7 +31,7 @@ import { answerText as plainAnswer, findSavedAnswers, historyBucket, newConversa
 import { useOffline } from "../../src/hooks/use-offline";
 import { onlineManager, useQuery } from "@tanstack/react-query";
 import { useMapPlaces } from "../../src/features/map-ai/places";
-import { distanceMeters, pointLink, QUICK_CATEGORIES, recentQuestions, tripWeatherLine, weatherTownFor } from "../../src/features/map-ai/map-tools";
+import { distanceMeters, pointLink, QUICK_CATEGORIES, tripWeatherLine, weatherTownFor } from "../../src/features/map-ai/map-tools";
 import { distanceText } from "../../src/features/map-ai/ask-answer";
 import { fetchForecast, WEATHER_PLACES } from "../../src/features/weather/forecast";
 import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
@@ -55,7 +56,6 @@ const SUGGESTIONS = [
   "How do I get to Epe General Hospital?",
   "Find the nearest pharmacy",
   "How much is a keke from Epe garage to Lagos Road?",
-  "Where can I eat fresh fish in Epe?",
 ];
 
 // The conversation is remembered: the server reads the last 10 turns (it accepts 12).
@@ -338,11 +338,22 @@ export default function MapAiScreen() {
           },
         });
       } catch {
-        if (!controller.signal.aborted) setError("The assistant could not answer just now. Please try again.");
+        if (!controller.signal.aborted) {
+          // Data off (or a bad moment): a place asked about before still answers,
+          // from the copy saved on this phone the first time it was asked.
+          const saved = await findCachedAnswer(text).catch(() => null);
+          if (saved) {
+            setMessages((prev) => [...prev, { role: "assistant", text: `${saved.text}\n\n(Saved on this phone from your earlier ask — shown while offline.)`, reply: saved.reply }]);
+            haptic.success();
+          } else {
+            setError("You're offline, and you haven't asked this here before. Reconnect and try again.");
+          }
+        }
       } finally {
         abortRef.current = null;
         const reply = finalReply as AssistantReply | null;
         if (reply) {
+          rememberAnswer(text, reply.answer, reply);
           setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
           // A gentle tap and a spoken cue when the answer is ready (for screen readers too).
           haptic.success();
@@ -451,6 +462,51 @@ export default function MapAiScreen() {
   // Leaving Map AI ends a preview; a running journey keeps guiding (with its notification).
   useEffect(() => () => { if (useJourney.getState().phase !== "active") void useJourney.getState().close(); }, []);
   const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
+
+  // While no journey runs, a light watcher keeps the "you" arrow moving with the person
+  // (the journey engine owns tracking once a journey starts). The position stays on the
+  // phone and feeds this screen only. Re-runs when the source changes, so a first fix
+  // (permission granted on open) also starts it.
+  const [liveHeading, setLiveHeading] = useState<number | null>(null);
+  useEffect(() => {
+    if (journeyPhase !== "idle") return undefined;
+    let cancelled = false;
+    let subscription: Location.LocationSubscription | null = null;
+    void (async () => {
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (!permission.granted || cancelled) return;
+        subscription = await Location.watchPositionAsync(
+          { accuracy: Location.LocationAccuracy.High, distanceInterval: 5, timeInterval: 4000 },
+          (fix) => {
+            // A spot the person set by hand on the map is never overwritten.
+            if (useMapLocation.getState().location?.pinned) return;
+            if (typeof fix.coords.latitude !== "number" || typeof fix.coords.longitude !== "number") return;
+            setGps(fix.coords.latitude, fix.coords.longitude);
+            const heading = typeof fix.coords.heading === "number" && Number.isFinite(fix.coords.heading) && fix.coords.heading >= 0 ? fix.coords.heading : null;
+            setLiveHeading(heading);
+          },
+        );
+      } catch {
+        // No location service: the map keeps the last known point.
+      }
+    })();
+    return () => { cancelled = true; void subscription?.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyPhase, setGps, location?.source]);
+
+  // An answer that names a place plans the journey at once: the Start button sits on the
+  // card without another tap (the journey preview asks for permission itself). Fired once
+  // per answer, so stopping a journey or reopening this answer never re-plans it.
+  const plannedFor = useRef("");
+  useEffect(() => {
+    if (journeyPhase !== "idle" || !destination) return;
+    const key = `${latestAnswerIndex}:${destination.lat.toFixed(5)}:${destination.lng.toFixed(5)}`;
+    if (plannedFor.current === key) return;
+    plannedFor.current = key;
+    void useJourney.getState().preview(destination);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyPhase, destination, latestAnswerIndex]);
 
   const { height: windowHeight } = useWindowDimensions();
   const [containerHeight, setContainerHeight] = useState(windowHeight);
@@ -606,7 +662,6 @@ export default function MapAiScreen() {
     staleTime: 30 * 60_000,
   });
   const weatherLine = goalTown && tripForecast.data ? tripWeatherLine(goalTown.name.replace(/ town$/, ""), tripForecast.data.hours) : null;
-  const recent = useMemo(() => recentQuestions(history.conversations, 3), [history.conversations]);
 
   const layerOrder: MapLayer[] = ["light", "streets", "satellite"];
   const layerName = { light: "Light map", streets: "Street map", satellite: "Satellite" } as const;
@@ -615,7 +670,7 @@ export default function MapAiScreen() {
     <View ref={rootRef} style={styles.screen}>
       <StatusBar style="dark" />
       <View style={styles.flex} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
-        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} />
+        <AskMapView ref={mapRef} pins={pins} user={userPoint} route={journeyPhase === "active" ? null : route} layer={layer} padBottom={restingHeight} onRoute={setRouteResult} onPinPress={(name) => void onPinPress(name)} onSetHere={(point) => void onMapHold(point)} journey={journeyOverlay} live={journeyPhase === "idle" && userPoint ? { lat: userPoint.lat, lng: userPoint.lng, heading: liveHeading } : null} />
 
         {/* Map controls */}
         <View style={[styles.mapTop, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -714,15 +769,8 @@ export default function MapAiScreen() {
                     </Pressable>
                   ))}
                 </View>
-                {recent.length ? <AppText variant="label" style={styles.introLabel}>Asked recently</AppText> : null}
-                {recent.map((question) => (
-                  <Pressable key={`recent-${question}`} onPress={() => void send(question)} accessibilityRole="button" accessibilityLabel={`Ask again: ${question}`} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-                    <Ionicons name="time-outline" size={20} color={ask.accent} />
-                    <AppText variant="body" style={[styles.flex, styles.lightText]} numberOfLines={2}>{question}</AppText>
-                    <Ionicons name="arrow-up-outline" size={16} color={ask.muted} style={styles.diagonal} />
-                  </Pressable>
-                ))}
-                {recent.length ? <AppText variant="label" style={styles.introLabel}>Try asking</AppText> : null}
+                {/* Recent questions live only in Past conversations (the clock icon above). */}
+                <AppText variant="label" style={styles.introLabel}>Try asking</AppText>
                 {SUGGESTIONS.map((suggestion) => (
                   <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
                     <Ionicons name="navigate-circle-outline" size={20} color={ask.accent} />

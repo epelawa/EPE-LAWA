@@ -67,6 +67,23 @@ export function previewIcon(kind: string | undefined, body: string | null | unde
   return null;
 }
 
+/**
+ * The preview line for a message, even when its text is empty or it isn't text
+ * at all: a photo says "Photo", a voice note "Voice message", and an encrypted
+ * message with no readable text says "Encrypted message" (never a blank row).
+ */
+export function previewBody(kind: string | undefined, body: string | null | undefined, e2ee: boolean): string {
+  const text = (body ?? "").replace(/\s+/g, " ").trim();
+  if (text) return text;
+  if (kind === "image") return "Photo";
+  if (kind === "video") return "Video";
+  if (kind === "voice") return "Voice message";
+  if (kind === "document") return "Document";
+  if (kind === "location") return "Location";
+  if (kind === "poll") return "Poll";
+  return e2ee ? "Encrypted message" : "Message";
+}
+
 /** 950 → "950", 1200 → "1.2k", 25000 → "25k". */
 export function compactCount(n: number): string {
   if (n < 1000) return String(n);

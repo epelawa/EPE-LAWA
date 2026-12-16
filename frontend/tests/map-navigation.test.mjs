@@ -29,7 +29,7 @@ test('the find-your-way page is the assistant chat with a short intro and four e
   assert.match(assistant, /Routes, fares, opening hours and places anywhere in Epe Division, shown on the map\. English, Yorùbá and Pidgin all work\./);
   assert.match(assistant, /const QUICK_CATEGORIES/);
   assert.match(assistant, /const SUGGESTIONS: ReadonlyArray<\{ icon: "route" \| "market" \| "ride" \| "clock"/);
-  assert.equal((assistant.match(/\{ icon: "(route|market|ride|clock)", label:/g) ?? []).length, 4);
+  assert.equal((assistant.match(/\{ icon: "(route|market|ride|clock)", label:/g) ?? []).length, 3);
   // T146: the suggestions are the app's one-column "Try asking" rows.
   assert.match(assistantCss, /\.suggestions \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(assistant, /<form className=\{styles\.form\} onSubmit=\{submit\}/);

@@ -307,6 +307,9 @@
       "path": "/chats"
     },
     {
+      "path": "/child-safety"
+    },
+    {
       "path": "/join/:code"
     },
     {
