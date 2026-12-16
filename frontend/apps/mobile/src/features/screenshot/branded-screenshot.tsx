@@ -7,10 +7,11 @@
  * (no permission prompt). Older Android phones are not detected, because the
  * app never asks for access to your photos just for this.
  */
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, Easing, Image, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ScreenCapture from "expo-screen-capture";
 import * as Sharing from "expo-sharing";
@@ -26,9 +27,30 @@ import { usePrefs } from "../library/prefs";
 const LOGO = require("../../../assets/brand-logo.png");
 /** The offer slides away by itself after this long. */
 const OFFER_MS = 7000;
-/** The brand gradient behind the framed screenshot. */
-const FRAME_GRADIENT = ["#0A1023", "#1B2C5C", "#2F4A8A"] as const;
 const ACCENT = "#E8212A";
+
+/**
+ * Fifteen looks for the branded frame. `frame` decides how the screenshot sits:
+ * "cutout" keeps the phone bezel, "crop" is a tall centred cut (4:5) with no
+ * bezel, "wide" a 16:9 cut — the picture always crops itself to fit, centred.
+ */
+export const TEMPLATES: { id: string; label: string; gradient: readonly [string, string, string]; accent: string; frame: "cutout" | "crop" | "wide"; light?: boolean }[] = [
+  { id: "midnight", label: "Midnight", gradient: ["#0A1023", "#1B2C5C", "#2F4A8A"], accent: ACCENT, frame: "cutout" },
+  { id: "royal", label: "Royal", gradient: ["#101A3C", "#294B91", "#477FE0"], accent: "#E8212A", frame: "cutout" },
+  { id: "deepsea", label: "Deep sea", gradient: ["#021B2E", "#084A6B", "#0E7FA5"], accent: "#F4B740", frame: "crop" },
+  { id: "ember", label: "Ember", gradient: ["#1C0A0E", "#5A1520", "#8E2231"], accent: "#F4B740", frame: "cutout" },
+  { id: "forest", label: "Forest", gradient: ["#07160F", "#0E3A24", "#1C6A40"], accent: "#F4B740", frame: "crop" },
+  { id: "sand", label: "Sand", gradient: ["#F7EFE0", "#EAD9B8", "#D9BE8C"], accent: "#294B91", frame: "wide", light: true },
+  { id: "slate", label: "Slate", gradient: ["#111827", "#1F2A44", "#37435F"], accent: "#7FA8F0", frame: "crop" },
+  { id: "ocean", label: "Ocean", gradient: ["#04263B", "#0B5E8C", "#18A0CF"], accent: "#FFD166", frame: "cutout" },
+  { id: "dusk", label: "Dusk", gradient: ["#1A1030", "#3B2064", "#6D3FB0"], accent: "#F4B740", frame: "crop" },
+  { id: "clay", label: "Clay", gradient: ["#2A1510", "#5C2A1D", "#8C4430"], accent: "#FFD166", frame: "cutout" },
+  { id: "mono", label: "Mono", gradient: ["#0B0F1C", "#131A2C", "#1C2540"], accent: "#FFFFFF", frame: "crop" },
+  { id: "paper", label: "Paper", gradient: ["#FFFFFF", "#F1F4FA", "#DCE6F7"], accent: "#294B91", frame: "wide", light: true },
+  { id: "harbour", label: "Harbour", gradient: ["#0A1B2A", "#143B52", "#1F6E8C"], accent: "#E8212A", frame: "wide" },
+  { id: "meadow", label: "Meadow", gradient: ["#12290E", "#1E4A17", "#2F7A24"], accent: "#FFFFFF", frame: "cutout" },
+  { id: "gold", label: "Gold", gradient: ["#241A05", "#4A3608", "#8A6B14"], accent: "#FFFFFF", frame: "crop" },
+];
 
 type Shot = { uri: string; width: number; height: number };
 
@@ -41,6 +63,8 @@ export function BrandedScreenshot() {
   const [offer, setOffer] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [template, setTemplate] = useState(TEMPLATES[0]!);
   const slide = useRef(new Animated.Value(0)).current;
   const frame = useRef<ComponentRef<typeof View>>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,12 +131,34 @@ export function BrandedScreenshot() {
     }
   };
 
+  /** Straight into the phone's photos — no share sheet in the way. */
+  const save = async () => {
+    if (!frame.current) return;
+    setSaving(true);
+    capturing.current = true;
+    try {
+      const uri = await captureRef(frame as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, result: "tmpfile" });
+      await MediaLibrary.saveToLibraryAsync(uri);
+      haptic.success();
+      showToast("Saved to your photos", { icon: "checkmark-circle-outline" });
+      setEditing(false);
+    } catch {
+      showToast("That screenshot couldn't be saved. Try again, or use Share.");
+    } finally {
+      capturing.current = false;
+      setSaving(false);
+    }
+  };
+
   if (!shot) return null;
 
-  // The branded image: screenshot ratio kept, framed with room for the logo and the footer.
+  // The branded image: the screenshot crops itself (centred) to the template's
+  // shape — a phone cutout keeps its bezel, a crop or wide cut has none.
   const previewWidth = Math.min(window.width - spacing.xl * 2, 360);
-  const shotWidth = previewWidth * 0.72;
-  const shotHeight = shotWidth * (shot.height / shot.width);
+  const shotWidth = previewWidth * (template.frame === "wide" ? 0.86 : 0.72);
+  const rawRatio = shot.height / shot.width;
+  const frameRatio = template.frame === "cutout" ? Math.min(rawRatio, 2.05) : template.frame === "crop" ? 1.25 : 9 / 16;
+  const shotHeight = shotWidth * frameRatio;
 
   return (
     <>
@@ -147,28 +193,54 @@ export function BrandedScreenshot() {
             <View style={styles.headSpacer} />
           </View>
 
+          <View style={styles.picker}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerRow}>
+              {TEMPLATES.map((option) => (
+                <Pressable
+                  key={option.id}
+                  onPress={() => { haptic.select(); setTemplate(option); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Look: ${option.label}${template.id === option.id ? ", selected" : ""}`}
+                  style={({ pressed }) => [styles.chip, template.id === option.id && styles.chipOn, pressed && styles.pressed]}
+                >
+                  <LinearGradient colors={option.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chipSwatch} />
+                  <AppText fixedSize style={styles.chipLabel}>{option.label}</AppText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+
           <View style={styles.stage}>
             {/* Everything inside this view becomes the image. */}
             <View ref={frame} collapsable={false} style={[styles.frame, { width: previewWidth }]}>
-              <LinearGradient colors={FRAME_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <LinearGradient colors={template.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
               <View style={styles.glow} />
               <View style={styles.logoPill}>
                 <Image source={LOGO} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
               </View>
-              <View style={[styles.device, { width: shotWidth + 12, height: shotHeight + 12 }]}>
-                <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: 18 }} resizeMode="cover" accessibilityLabel="Your screenshot" />
-              </View>
+              {template.frame === "cutout" ? (
+                <View style={[styles.device, { width: shotWidth + 12, height: shotHeight + 12 }]}>
+                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: 18 }} resizeMode="cover" accessibilityLabel="Your screenshot" />
+                </View>
+              ) : (
+                <View style={[styles.plain, { width: shotWidth + 10, height: shotHeight + 10 }]}>
+                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: template.frame === "wide" ? 10 : 14 }} resizeMode="cover" accessibilityLabel="Your screenshot" />
+                </View>
+              )}
               <View style={styles.footer}>
-                <View style={styles.footerRule} />
-                <AppText fixedSize style={styles.tagline}>The voice of Epe Division</AppText>
-                <AppText fixedSize style={styles.site}>epelawa.com · Get the app</AppText>
+                <View style={[styles.footerRule, { backgroundColor: template.accent }]} />
+                <AppText fixedSize style={[styles.tagline, template.light && styles.taglineDark]}>The voice of Epe Division</AppText>
+                <AppText fixedSize style={[styles.site, template.light && styles.siteDark]}>epelawa.com · Get the app</AppText>
               </View>
             </View>
           </View>
 
           <View style={styles.editorActions}>
-            <Button label={busy ? "Preparing…" : "Save or share"} icon="share-outline" loading={busy} onPress={() => void share()} fullWidth />
-            <AppText variant="caption" style={styles.editorNote}>Pick “Save image” or “Save to Photos” to keep it, or send it straight to WhatsApp.</AppText>
+            <View style={styles.buttonRow}>
+              <Button label={saving ? "Saving…" : "Save"} icon="download-outline" loading={saving} onPress={() => void save()} />
+              <Button label={busy ? "Preparing…" : "Share"} icon="share-outline" loading={busy} variant="secondary" onPress={() => void share()} />
+            </View>
+            <AppText variant="caption" style={styles.editorNote}>Save puts the picture straight into your photos. Share sends it to WhatsApp, Instagram and more.</AppText>
           </View>
         </View>
       </Modal>
@@ -197,10 +269,20 @@ const styles = StyleSheet.create({
   logoPill: { backgroundColor: "#FFFFFF", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 16 },
   logo: { width: 112, height: 46 },
   device: { borderRadius: 24, backgroundColor: "#0B0F1C", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
+  plain: { borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.24)" },
   footer: { alignItems: "center", marginTop: 16, gap: 2 },
   footerRule: { width: 28, height: 3, borderRadius: 2, backgroundColor: ACCENT, marginBottom: 6 },
   tagline: { color: "#FFFFFF", fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
+  taglineDark: { color: "#101A2E" },
   site: { color: "rgba(255,255,255,0.75)", fontSize: 11, fontWeight: "600", letterSpacing: 0.5 },
+  siteDark: { color: "rgba(16,26,46,0.7)" },
+  picker: { width: "100%", maxWidth: 520, alignSelf: "center", marginBottom: spacing.xs },
+  pickerRow: { gap: spacing.sm, paddingHorizontal: spacing.sm },
+  chip: { alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
+  chipOn: { borderColor: "#7FA8F0", backgroundColor: "rgba(127,168,240,0.16)" },
+  chipSwatch: { width: 34, height: 22, borderRadius: 6 },
+  chipLabel: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   editorActions: { gap: spacing.sm, width: "100%", maxWidth: 480, alignSelf: "center" },
+  buttonRow: { flexDirection: "row", gap: spacing.sm },
   editorNote: { color: "rgba(255,255,255,0.7)", textAlign: "center" },
 });

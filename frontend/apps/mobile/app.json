@@ -172,6 +172,13 @@
     "plugins": [
       "./plugins/with-android-size",
       "./plugins/with-notification-channel-names",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "EPE LAWA saves the branded screenshots you make into your photos. Nothing else in your photo library is read.",
+          "photoPermission": "Allow EPE LAWA to choose photos and videos you pick for uploads."
+        }
+      ],
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
