@@ -79,7 +79,10 @@ const TARGETS: Target[] = [
     label: "WhatsApp",
     icon: "logo-whatsapp",
     color: "#1FA855",
-    run: (r) => openOr(`whatsapp://send?text=${enc(caption(r))}`, `https://wa.me/?text=${enc(caption(r))}`),
+    // wa.me opens the WhatsApp app straight into the chat picker (the link preview
+    // shows the story's cover). The custom scheme is tried only as a fallback:
+    // modern WhatsApp builds ignore whatsapp://send, which is why sharing looked broken.
+    run: (r) => openOr(`https://wa.me/?text=${enc(caption(r))}`, `whatsapp://send?text=${enc(caption(r))}`),
   },
   {
     id: "facebook",
