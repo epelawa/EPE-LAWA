@@ -172,5 +172,6 @@ test("Plerdy is removed: no head script, no CSP origin, no privacy claim (Turn 2
     readFile(new URL("../apps/main/lib/csp.ts", import.meta.url), "utf8"),
   ]);
   for (const source of [layout, banner, privacy, csp]) assert.doesNotMatch(source, /plerdy/i);
-  assert.match(privacy, /No analytics or tracking scripts/);
+  // The privacy page states this in plain language since the copy rewrite (T146).
+  assert.match(privacy, /no third-party analytics or advertising trackers/);
 });

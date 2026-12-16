@@ -177,11 +177,12 @@ test("staff routes render at each supported width and preset hashtags remain edi
   }
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/admin/newsroom/new");
-  const presets = page.locator("details").filter({ has: page.getByText("Browse 150 preset hashtags") });
+  // The preset list ships with 25 tags (lib/news-hashtags.ts); the count below tracks it.
+  const presets = page.locator("details").filter({ has: page.getByText("Browse 25 preset hashtags") });
   await presets.locator("summary").click();
-  await expect(presets.getByRole("button")).toHaveCount(150);
-  await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("presidency");
-  await expect(presets.getByRole("button", { name: "#Presidency", exact: true })).toBeVisible();
+  await expect(presets.getByRole("button")).toHaveCount(25);
+  await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("health");
+  await expect(presets.getByRole("button", { name: "#Health", exact: true })).toBeVisible();
   await expect(presets.getByRole("button", { name: "#EpeNews", exact: true })).toHaveCount(0);
   await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("");
   const tag = presets.getByRole("button", { name: "#EpeNews", exact: true });

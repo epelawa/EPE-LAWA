@@ -63,5 +63,5 @@ test("same phone after sign-out; history from the cloud copy; no 'waiting for th
   const sql = read("backend/supabase/migrations/20270129091000_chat_cloud_history_tools.sql");
   assert.match(sql, /replace\(v_def, 'case when v_has_approved then null else now\(\) end', 'now\(\)'\)/, "new phones never wait for approval");
   assert.match(sql, /x\.created_at >= v_joined - interval '1 minute' or x\.sender_id = v_uid/, "newcomers don't get older history");
-  assert.match(read("frontend/apps/main/app/privacy/page.tsx"), /we also keep an encrypted copy of each message whose key we hold/);
+  assert.match(read("frontend/apps/main/app/privacy/page.tsx"), /we also keep an encrypted copy of each message under a history key/);
 });
