@@ -63,6 +63,8 @@ test("public News selects only columns verified on published_articles", () => {
     "id", "slug", "published_at", "is_breaking", "breaking_until", "title", "summary", "body",
     "seo_title", "seo_description", "cover_url", "cover_alt", "cover_credit", "cover_caption",
     "author_name", "author_slug", "category_slug", "category_label", "tags",
+    // The published version's original-report link (20270205092000, schema-tested).
+    "source_url",
   ]);
   const selections = [...listing.matchAll(/\.from\("published_articles"\)\s*\.select\("([^"]+)"\)/g),
     ...article.matchAll(/\.from\("published_articles"\)\s*\.select\("([^"]+)"\)/g),

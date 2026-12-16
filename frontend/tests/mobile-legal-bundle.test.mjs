@@ -32,7 +32,7 @@ test("Admin edits become the page itself: editors open with the full written pag
   for (const page of ["terms", "privacy", "guidelines"]) {
     assert.ok(isFullPageText(texts[page]), `${page} text is a full page`);
     const parsed = pageTextToBlocks(texts[page]);
-    assert.equal(parsed.updated, "10 December 2026", `${page} date`);
+    assert.equal(parsed.updated, "16 December 2026", `${page} date`);
     // Round trip: text → blocks → text is stable, so saving without changes changes nothing.
     assert.equal(blocksToPageText(parsed.blocks, parsed.updated), texts[page], `${page} round trip`);
   }
