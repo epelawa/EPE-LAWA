@@ -118,6 +118,9 @@
 .extras { display: grid; gap: 4px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--wash); font-size: .875rem; color: #293650; }
 .extras > * { margin: 0; }
 .extras > * + * { padding-top: 4px; border-top: 1px solid var(--line); }
+.sourceRow { display: grid; gap: 4px; justify-items: start; }
+.sourceButton { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--blue); font-weight: 700; text-decoration: none; }
+.sourceButton:hover, .sourceButton:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .extras p { margin: 0; padding: 8px 0; }
 .extras summary { display: flex; min-height: 44px; align-items: center; color: var(--blue); font-size: .875rem; font-weight: 750; cursor: pointer; }
 

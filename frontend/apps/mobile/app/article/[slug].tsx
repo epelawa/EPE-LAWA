@@ -31,6 +31,8 @@ import { loadPositions, recordReadingDay, savePosition } from "../../src/feature
 import { CommentSection } from "../../src/features/news/comment-section";
 import { CorrectionPrompt } from "../../src/features/news/correction-sheet";
 import { recordView } from "../../src/features/news/comments";
+import { MediaViewer } from "../../src/features/chat/components/message-parts";
+import { savedImageUrl } from "../../src/features/data/images";
 
 /** Cover height ÷ width: 16:9 at the widest, 4:5 at the tallest, 3:2 until the photo loads. */
 const COVER_RATIO_MIN = 9 / 16;
@@ -45,6 +47,8 @@ export default function ArticleScreen() {
   // The cover box takes the photo's own shape, so it shows whole instead of being cropped
   // or stretched. Very tall or very wide photos are capped and shown uncropped ("contain").
   const [coverRatio, setCoverRatio] = useState<number | null>(null);
+  /** Tapping the cover: the whole photo, full screen, not the cropped hero. */
+  const [coverViewer, setCoverViewer] = useState(false);
   const coverFits = coverRatio === null || (coverRatio >= COVER_RATIO_MIN && coverRatio <= COVER_RATIO_MAX);
   const heroHeight = Math.round(width * Math.min(COVER_RATIO_MAX, Math.max(COVER_RATIO_MIN, coverRatio ?? COVER_RATIO_DEFAULT)));
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -198,10 +202,16 @@ export default function ArticleScreen() {
         onMomentumScrollEnd={(event) => trackScroll(event.nativeEvent.contentOffset.y)}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl }}
       >
-        <Animated.View style={[styles.hero, { height: heroHeight, transform: [{ translateY: heroTranslate }, { scale: heroScale }] }]}>
-          <CoverImage uri={story.cover_url} alt={story.cover_alt} style={StyleSheet.absoluteFill} thumb={720} fit={coverFits ? "cover" : "contain"} onSize={(w, h) => setCoverRatio(h / w)} />
-          <LinearGradient colors={["rgba(10,16,35,0.45)", "rgba(10,16,35,0)", "rgba(10,16,35,0)"]} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
-        </Animated.View>
+        <Pressable onPress={() => { haptic.tap(); setCoverViewer(true); }} accessibilityRole="imagebutton" accessibilityLabel="View the cover photo full size">
+          <Animated.View style={[styles.hero, { height: heroHeight, transform: [{ translateY: heroTranslate }, { scale: heroScale }] }]}>
+            <CoverImage uri={story.cover_url} alt={story.cover_alt} style={StyleSheet.absoluteFill} thumb={720} fit={coverFits ? "cover" : "contain"} onSize={(w, h) => setCoverRatio(h / w)} />
+            <LinearGradient colors={["rgba(10,16,35,0.45)", "rgba(10,16,35,0)", "rgba(10,16,35,0)"]} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
+            <View style={styles.heroZoom} pointerEvents="none">
+              <Ionicons name="expand-outline" size={13} color={colors.white} />
+              <AppText variant="caption" style={styles.heroZoomText}>View photo</AppText>
+            </View>
+          </Animated.View>
+        </Pressable>
 
         <View style={styles.sheet}>
           <View style={styles.badges}>
@@ -277,6 +287,20 @@ export default function ArticleScreen() {
             <IconButton icon={saved ? "bookmark" : "bookmark-outline"} label={saved ? "Remove from saved" : "Save story"} tone="light" onPress={toggleSave} />
             <IconButton icon="share-social" label="Share story" tone="dark" onPress={share} />
           </View>
+          {story.source_url ? (
+            <Pressable
+              onPress={() => { haptic.tap(); void openInApp(story.source_url as string).catch(() => undefined); }}
+              accessibilityRole="link"
+              style={styles.sourceRow}
+            >
+              <Ionicons name="newspaper-outline" size={16} color={colors.royalSteel} />
+              <View style={styles.flex}>
+                <AppText variant="small" tone="accent" style={styles.bold}>Read the original story</AppText>
+                <AppText variant="caption">This report is based on a story by another newsroom.</AppText>
+              </View>
+              <Ionicons name="open-outline" size={16} color={colors.royalSteel} />
+            </Pressable>
+          ) : null}
           <Pressable onPress={openOnWebsite} accessibilityRole="link" style={styles.webRow}>
             <Ionicons name="globe-outline" size={16} color={colors.royalSteel} />
             <AppText variant="small" tone="accent" style={styles.bold}>
@@ -299,6 +323,9 @@ export default function ArticleScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+
+      {/* The cover photo, whole and full screen (tap the hero). */}
+      <MediaViewer item={coverViewer && story.cover_url ? { uri: safeImageUrl(savedImageUrl(story.cover_url, 720, false)) ?? story.cover_url, video: false } : null} onClose={() => setCoverViewer(false)} />
 
       {resumeY !== null ? (
         <View pointerEvents="box-none" style={[styles.resumeWrap, { bottom: insets.bottom + spacing.lg }]}>
@@ -351,6 +378,8 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   loading: { gap: spacing.md, paddingTop: spacing.lg },
   hero: { backgroundColor: colors.navy, overflow: "hidden" },
+  heroZoom: { position: "absolute", right: spacing.md, bottom: spacing.md, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.sm, minHeight: 30, borderRadius: radius.pill, backgroundColor: "rgba(10,16,35,0.55)" },
+  heroZoomText: { color: colors.white },
   sheet: {
     marginTop: -radius.xl,
     backgroundColor: colors.surface,
@@ -373,6 +402,7 @@ const styles = StyleSheet.create({
   resumeWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 30 },
   resume: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.midnight, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.pill, minHeight: 44 },
   webLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md },
+  sourceRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.cloud, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm },
   webRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 44 },
   topButton: { position: "absolute", right: spacing.lg, zIndex: 22 },
   toast: { position: "absolute", alignSelf: "center", backgroundColor: colors.navy, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, zIndex: 23 },

@@ -10,6 +10,7 @@ import { newsArticlePath, publicNewsArticleUrl } from "../../../lib/news-urls";
 import { absoluteUrl, siteUrl } from "../../../lib/site";
 import { publishedNewsCover } from "../../../lib/published-news-cover";
 import { readPublishedArticleBody } from "../../../lib/published-article-body";
+import { detectNewsPlatform } from "../../../lib/news-source";
 import { formatLagosDateTime, formatPublishedDate } from "../../../lib/dates";
 import { ArticleBody } from "../../../lib/editorial-body";
 import { loadArticleEngagement, type ArticleEngagement } from "../../../lib/article-engagement";
@@ -42,6 +43,7 @@ type PublishedArticle = {
   cover_alt: string | null;
   cover_credit: string | null;
   cover_caption: string | null;
+  source_url: string | null;
   author_name: string;
   author_slug: string;
   category_slug: string;
@@ -64,7 +66,7 @@ const loadArticle = cache(async (slug: string): Promise<ArticleResult> => {
     const supabase = publicDb();
     const { data, error } = await supabase
       .from("published_articles")
-      .select("id,slug,title,summary,published_at,is_breaking,breaking_until,seo_title,seo_description,cover_url,cover_alt,cover_credit,cover_caption,author_name,author_slug,category_slug,category_label,tags")
+      .select("id,slug,title,summary,published_at,is_breaking,breaking_until,seo_title,seo_description,cover_url,cover_alt,cover_credit,cover_caption,source_url,author_name,author_slug,category_slug,category_label,tags")
       .eq("slug", slug)
       .maybeSingle();
     if (error) {
@@ -251,6 +253,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         </aside>
 
         <div className={`${a.extras} ${a.column}`}>
+          {article.source_url ? (
+            <p className={a.sourceRow}>
+              <a className={a.sourceButton} href={article.source_url} target="_blank" rel="noopener noreferrer nofollow">
+                Read the original{detectNewsPlatform(article.source_url) ? ` at ${detectNewsPlatform(article.source_url)}` : ""} <span aria-hidden="true">↗</span>
+              </a>
+              <span className="ui-meta">This story is based on a report by another newsroom.</span>
+            </p>
+          ) : null}
           <CorrectionForm articleId={article.id} articleTitle={article.title} />
           <details><summary>Save this story for offline reading</summary><OfflineArticleDownload article={{ slug: article.slug, title: article.title, summary: article.summary, publishedAt: article.published_at, author: article.author_name, category: article.category_label, sourceUrl: articleUrl }} /></details>
         </div>

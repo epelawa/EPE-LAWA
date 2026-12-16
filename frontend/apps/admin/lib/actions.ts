@@ -34,6 +34,7 @@ type ArticleFields = CoverFields & {
   categoryId: string;
   seoTitle: string | null;
   seoDescription: string | null;
+  sourceUrl: string | null;
 };
 
 function rawText(formData: FormData, name: string): string {
@@ -186,6 +187,20 @@ function invalidCover(formData: FormData): boolean {
   if (upload) return uploadedCoverMetadata(formData).state === "error";
   return coverFields(formData) === null;
 }
+/** The "original story link" must be a public HTTPS address (the editor hints; the server gates). */
+function invalidSource(formData: FormData): boolean {
+  const source = rawText(formData, "sourceUrl");
+  return source !== "" && !/^https:\/\/[^\s]+$/.test(source);
+}
+/** Keep the story's original-report link in step with the saved version (20270205092000). Never fails the save. */
+async function setArticleSource(supabase: Awaited<ReturnType<typeof createStaffClient>>, articleId: string, sourceUrl: string | null): Promise<void> {
+  try {
+    const { error } = await supabase.rpc("article_source_set", { p_article_id: articleId, p_source_url: sourceUrl });
+    if (error) console.error("article source set failed", { code: error.code });
+  } catch (error) {
+    console.error("article source set failed", { code: queryErrorCode(error) });
+  }
+}
 function articleBody(value: string): Record<string, unknown> | null {
   const source = value.trim();
   if (!source) return null;
@@ -229,6 +244,7 @@ function articleFields(formData: FormData): ArticleFields | null {
     categoryId,
     seoTitle: text(formData, "seoTitle", 70) || null,
     seoDescription: text(formData, "seoDescription", 200) || null,
+    sourceUrl: text(formData, "sourceUrl", 500) || null,
     ...cover,
   };
 }
@@ -258,6 +274,8 @@ async function createArticleCore(formData: FormData): Promise<{ status: "error" 
   const categoryId = text(formData, "categoryId", 64);
   const seoTitle = text(formData, "seoTitle", 70) || null;
   const seoDescription = text(formData, "seoDescription", 200) || null;
+  const sourceUrl = text(formData, "sourceUrl", 500) || null;
+  if (sourceUrl && !/^https:\/\/[^\s]+$/.test(sourceUrl)) return { status: "error", message: "The original story link must be a public HTTPS address." };
   const tagsRaw = rawText(formData, "tags");
   const tagError = articleTagsError(tagsRaw);
   if (tagError) return { status: "error", message: tagError };
@@ -312,6 +330,7 @@ async function createArticleCore(formData: FormData): Promise<{ status: "error" 
     return { status: "error", message: errorCode === "22023" ? "Check the cover details and try again." : "The article was not saved. Check your access and try again." };
   }
   revalidatePath(adminHref("/newsroom"));
+  if (sourceUrl) await setArticleSource(supabase, articleId, sourceUrl);
   return { status: "success", articleId };
 }
 
@@ -349,6 +368,7 @@ function editFailure(code: string | null, uncertain: boolean): EditResult {
 async function saveDraftCore(formData: FormData): Promise<EditResult> {
   const requestedArticleId = text(formData, "articleId", 64);
   if (invalidCover(formData)) return { status: "error", message: "Check the cover photo: its link, and any source or licence link, must be public HTTPS addresses." };
+  if (invalidSource(formData)) return { status: "error", message: "The original story link must be a public HTTPS address." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const coverUpload = await coverUploadFile(formData);
@@ -389,6 +409,7 @@ async function saveDraftCore(formData: FormData): Promise<EditResult> {
   }
   revalidatePath(adminHref(`/newsroom/${fields.articleId}`));
   revalidatePath(adminHref("/newsroom"));
+  await setArticleSource(supabase, fields.articleId, fields.sourceUrl);
   return { status: "success", articleId: fields.articleId, outcome: "saved", revision: savedRevision };
 }
 
@@ -412,6 +433,7 @@ async function autoPublishArticle(supabase: Awaited<ReturnType<typeof createClie
 async function reviseArticleCore(formData: FormData): Promise<EditResult> {
   const requestedArticleId = text(formData, "articleId", 64);
   if (invalidCover(formData)) return { status: "error", message: "Check the cover photo: its link, and any source or licence link, must be public HTTPS addresses." };
+  if (invalidSource(formData)) return { status: "error", message: "The original story link must be a public HTTPS address." };
   const fields = articleFields(formData);
   if (!fields) return { status: "error", message: "Check the headline, body, author and category. Reload if the revision is invalid." };
   const revisionUpload = await coverUploadFile(formData);
@@ -449,6 +471,7 @@ async function reviseArticleCore(formData: FormData): Promise<EditResult> {
   }
   revalidatePath(adminHref(`/newsroom/${fields.articleId}`));
   revalidatePath(adminHref("/newsroom"));
+  await setArticleSource(supabase, fields.articleId, fields.sourceUrl);
   return { status: "success", articleId: fields.articleId, outcome: "revised" };
 }
 

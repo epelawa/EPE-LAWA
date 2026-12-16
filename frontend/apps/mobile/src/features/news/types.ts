@@ -40,6 +40,8 @@ export type ArticleDetail = NewsListItem & {
   author_slug: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  /** The other newsroom's report this story is based on, when editors added one (20270205092000). */
+  source_url: string | null;
 };
 
 export type RelatedArticle = Pick<
