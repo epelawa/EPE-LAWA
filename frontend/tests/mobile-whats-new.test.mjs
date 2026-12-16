@@ -24,7 +24,7 @@ test("What's New opens only after the splash has finished, on a clear Home", () 
 test("What's New lists members' changes only, never admin or newsroom tools", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
   const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
-  for (const title of ["Calmer when the signal drops", "Unread count on Square", "Instant swipes", "Full story photos"]) {
+  for (const title of ["Map AI shows where you are", "Read your chats with no data", "Hold a message for the full menu", "Blocked words stop before sending"]) {
     assert.ok(list.includes(title), title);
   }
   assert.doesNotMatch(list, /admin|Admin|newsroom|Newsroom|draft|upload|staff/);

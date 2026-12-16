@@ -131,7 +131,7 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
   assert.match(picker, /accessibilityLabel="Clear recent destinations"/);
 });
 
-test("What's New mentions the three member-facing changes", () => {
+test("What's New mentions the member-facing map changes", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  for (const title of ["Your chat privacy, your choice", "A tidier Square", "Map AI shortcuts"]) assert.ok(sheet.includes(title), title);
+  assert.ok(sheet.includes("Map AI shows where you are"), "the live position and one-tap Start Journey");
 });

@@ -128,11 +128,11 @@ test("the new previews follow the guide's rules: hand, loops, native driver, sti
 
 // ---- H: What's New -------------------------------------------------------------
 
-test("What's New lists the T142 changes for members, and its older notes match the app", () => {
+test("What's New lists the current update for members, newest first", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
   const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
-  for (const title of ["Chats open instantly", "A lighter app", "A fuller app tour"]) assert.ok(list.includes(title), title);
-  assert.ok(list.indexOf("Chats open instantly") < list.indexOf("Stores"), "newest first");
+  for (const title of ["Map AI shows where you are", "Read your chats with no data", "Hold a message for the full menu", "Blocked words stop before sending"]) assert.ok(list.includes(title), title);
+  assert.ok(list.indexOf("Map AI shows where you are") < list.indexOf("Blocked words stop before sending"), "newest first");
   // Section swipes are on by default (T135); nothing tells members to turn them on.
   assert.match(mobile("src/features/gestures/store.ts"), /GESTURE_DEFAULTS: GesturePrefs = \{ sections: true/);
   assert.doesNotMatch(list, /off unless you turn it on|Turn on swiping between sections/);
