@@ -73,6 +73,8 @@ begin
       ) as item
       from public.chat_members m
       join public.chat_conversations c on c.id = m.conversation_id and c.removed_at is null
+        -- A chat the member deleted stays out of the list until a newer message (20270130090000).
+        and (m.hidden_at is null or coalesce(c.last_message_at, c.created_at) > m.hidden_at)
       left join public.profiles peer on c.kind = 'dm' and peer.deleted_at is null
         and peer.user_id = case when c.dm_low = v_uid then c.dm_high else c.dm_low end
       left join lateral (

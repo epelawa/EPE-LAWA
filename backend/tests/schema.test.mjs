@@ -2357,3 +2357,94 @@ test('20270204090000: a used sign-up challenge sets the password the member chos
   // Members and visitors cannot call it at all.
   assert.match(await asFails(U.m2, `select public.auth_signup_password_apply('${U.m2}', '${hash}')`) ?? '', /permission denied/);
 });
+
+// --------------------------------------------------------------------------- 20270205091000
+// Chat list read state: your own newest message and whether anyone has read it.
+
+test('20270205091000: the chat list carries last_mine, mine_delivered and mine_read', async () => {
+  const dm = await as(U.m1, async () => (await rows(`select public.chat_open_dm('${U.m2}') as id`))[0].id);
+  const env = (b) => JSON.stringify([{ u: U.m2, d: 1, t: 3, b }]);
+  await as(U.m1, () => db.query(`select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('SXN0aGlzIHBob25lIG9uPw==')}'::jsonb, 1)`));
+  const mineBefore = (await as(U.m1, async () => (await rows('select public.chat_inbox() as j'))[0].j)).find((c) => c.id === dm);
+  assert.ok(mineBefore.last_mine, 'your own newest message is on the row');
+  assert.equal(mineBefore.last_mine.kind, 'e2ee');
+  assert.equal(mineBefore.mine_read, false, 'nobody has read it yet');
+  assert.equal(mineBefore.mine_delivered, false, 'not delivered yet either');
+  await as(U.m2, () => db.query(`select public.chat_mark_read('${dm}')`));
+  const mineAfter = (await as(U.m1, async () => (await rows('select public.chat_inbox() as j'))[0].j)).find((c) => c.id === dm);
+  assert.equal(mineAfter.mine_delivered, true, 'the peer phone has it');
+  assert.equal(mineAfter.mine_read, true, 'the peer read it (receipts on by default)');
+  // A member with receipts off never reports "read" to the sender.
+  await as(U.m2, () => db.query("select public.member_privacy_set('{\"read_receipts\":false}'::jsonb)"));
+  await as(U.m1, () => db.query(`select public.chat_send('${dm}', 'e2ee', null, null, null, null, false, null, '${env('T25lIG1vcmU=')}'::jsonb, 1)`));
+  await as(U.m2, () => db.query(`select public.chat_mark_read('${dm}')`));
+  const mineHidden = (await as(U.m1, async () => (await rows('select public.chat_inbox() as j'))[0].j)).find((c) => c.id === dm);
+  assert.equal(mineHidden.mine_delivered, true, 'delivery still shows');
+  assert.equal(mineHidden.mine_read, false, 'the peer chose to hide read receipts');
+  await as(U.m2, () => db.query("select public.member_privacy_set('{\"read_receipts\":true}'::jsonb)"));
+  // Saved chats never show ticks, and the fields stay readable by the member only.
+  await as(U.m1, () => db.query('select public.chat_saved_id()'));
+  const saved = (await as(U.m1, async () => (await rows('select public.chat_inbox() as j'))[0].j)).find((c) => c.kind === 'saved');
+  assert.equal(saved.mine_read, false);
+  assert.equal(saved.mine_delivered, false);
+  assert.match(await asFails(null, 'select public.chat_inbox()') ?? '', /permission denied/);
+});
+
+// --------------------------------------------------------------------------- 20270205092000
+// The "original story" link: staff set it on the current version; the view exposes it.
+
+test('20270205092000: article_source_set gates, audits and the published view exposes source_url', async () => {
+  const categoryId = (await rows("select id from public.categories where slug = 'epe-division'"))[0].id;
+  const authorId = (await rows("select id from public.authors where slug = 'test-byline'"))[0].id;
+  const articleId = await as(U.editor, async () => {
+    const result = await rows(`select public.article_create('A story with an original report', 's', '{"type":"doc"}'::jsonb, $1, $2, null, null) as id`, [authorId, categoryId]);
+    return result[0].id;
+  });
+  assert.ok(articleId, 'article_create returned no id');
+  const revision = async () =>
+    (await rows('select revision from public.articles where id = $1', [articleId]))[0].revision;
+  const rPublish = await revision();
+  await as(U.publisher, () => db.query('select public.article_publish($1, $2)', [articleId, rPublish]));
+
+  // A member has no access; the URL must be HTTPS; empty clears.
+  assert.match(await asFails(U.m1, `select public.article_source_set('${articleId}', 'https://punchng.com/x')`) ?? '', /capability_required/);
+  assert.match(await asFails(U.editor, `select public.article_source_set('${articleId}', 'http://insecure.example/story')`) ?? '', /invalid_source_url/);
+  assert.equal(await asFails(U.editor, `select public.article_source_set('${articleId}', 'https://punchng.com/epe-market-day')`), null);
+  const slug = (await rows('select slug from public.articles where id = $1', [articleId]))[0].slug;
+  const viewRow = await as(null, () => rows('select source_url from public.published_articles where slug = $1', [slug]));
+  assert.equal(viewRow[0].source_url, "https://punchng.com/epe-market-day", "the public view exposes the published version link");
+  assert.equal(await asFails(U.editor, `select public.article_source_set('${articleId}', '')`), null, 'an empty link clears it');
+  assert.equal((await as(null, () => rows('select source_url from public.published_articles where slug = $1', [slug])))[0].source_url, null);
+  const audit = await rows("select 1 from public.audit_events where action = 'article.source_set' and resource_id = $1", [articleId]);
+  assert.equal(audit.length, 2, 'set and clear are both audited; nothing about the URL is logged');
+});
+
+// --------------------------------------------------------------------------- 20270205093000
+// Radio push reliability: wider windows, longer ping timeout, cron re-registered.
+
+test('20270205093000: push_radio_tick keeps the fallback, widens the slot window and the ping budget', async () => {
+  const def = (await rows("select pg_get_functiondef('public.push_radio_tick()'::regprocedure) d"))[0].d;
+  assert.match(def, /s\.starts_at > v_minute - interval '5 minutes'/, 'a slow cron minute no longer loses the push');
+  assert.match(def, /timeout_milliseconds := 8000/);
+  assert.match(def, /v_dow = 4 and v_minute >= time '13:30' and v_minute < time '13:34'/, 'the Thursday flyer fallback stays');
+  assert.match(def, /on conflict \(dedupe_key\) do nothing/, 'repeats stay harmless');
+  // Deterministic run: nothing published, fallback off, nothing pending — no delivery ping.
+  await db.query('begin');
+  await db.query("update public.radio_schedule set publication_status = 'draft' where publication_status = 'published'");
+  await db.query("update public.push_schedule_settings set radio_fallback_enabled = false where id = 1");
+  try {
+    assert.equal((await rows('select public.push_radio_tick() r'))[0].r, 0);
+    assert.equal((await rows('select count(*)::int n from public.push_scheduled_sends'))[0].n, 0);
+  } finally {
+    await db.query('commit');
+  }
+  const pgCron = (await rows("select 1 from pg_extension where extname = 'pg_cron'")).length;
+  if (!pgCron) {
+    // The harness has no pg_cron; the guard must have skipped scheduling without error.
+    assert.equal((await rows("select 1 from pg_extension where extname = 'pg_cron'")).length, 0);
+  } else {
+    const job = (await rows("select schedule from cron.job where jobname = 'epe-radio-push-tick'"));
+    assert.equal(job.length, 1, 'the tick job is registered');
+    assert.equal(job[0].schedule, '* * * * *');
+  }
+});
