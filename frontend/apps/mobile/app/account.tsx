@@ -200,7 +200,15 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
 
   const confirmSignOutEverywhere = async () => {
     const ok = await confirmDialog({ title: "Sign out everywhere?", message: "This signs your account out of every phone and browser, including this one. Use it if you've lost a device or shared your password.", confirmLabel: "Sign out everywhere", destructive: true, icon: "shield-checkmark-outline" });
-    if (ok) void signOutEverywhere().then(() => forgetSavedLogin()).then(() => signOut().then(() => router.replace("/(tabs)/home")));
+    if (!ok) return;
+    // Global sign-out first, then the local tidy-up: even if a step fails offline,
+    // the phone still ends on Home signed out (the store's own guard runs in finally).
+    try {
+      await signOutEverywhere();
+      await forgetSavedLogin();
+    } catch { /* a failed server call must not leave the phone stuck */ }
+    await signOut().catch(() => undefined);
+    router.replace("/(tabs)/home");
   };
 
   const confirmForgetLogin = async () => {

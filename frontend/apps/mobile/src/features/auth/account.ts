@@ -42,6 +42,9 @@ export function requestPasswordReset(email: string): Promise<AccountResult> {
 export async function completePasswordReset(email: string, code: string, password: string): Promise<AccountResult & { signedIn?: boolean }> {
   const result = await call("reset_complete", { email: normalise(email), token: code.replace(/\s/g, ""), password });
   if (!result.ok) return result;
+  // The remembered password on this phone is the old one by definition: drop it so
+  // the next launch never auto-fills a password that can no longer work.
+  await import("./remember").then((m) => m.forgetSavedLogin()).catch(() => undefined);
   const { error } = await supabase().auth.signInWithPassword({ email: normalise(email), password }).catch(() => ({ error: true }));
   return { ...result, signedIn: !error };
 }
