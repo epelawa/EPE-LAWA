@@ -144,6 +144,20 @@ const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; 
   { icon: "clock", label: "When does Epe Fish Market open?", question: "What time does Epe Fish Market open and close?" },
 ];
 
+/** Ten cool things to try, one tap each (owner request): real questions the assistant answers. */
+const COOL_THINGS: ReadonlyArray<{ label: string; question: string }> = [
+  { label: "Watch the map follow you", question: "How do I get to Epe Marina?" },
+  { label: "See your live dot with the places", question: "Where is Oluwo Fish Market?" },
+  { label: "Compare bike, cab and bus", question: "Bike, cab or bus from Epe to Ikorodu: which is best and how much?" },
+  { label: "Find the nearest hospital fast", question: "Where is the nearest hospital to me and how far is it?" },
+  { label: "Ask with a spelling that is not perfect", question: "How do I get to Noforija from Epe town?" },
+  { label: "Tour a town before you go", question: "Tell me about Epe Marina: what is there and what can I do?" },
+  { label: "Plan a night errand", question: "Which pharmacy in Epe opens at night?" },
+  { label: "Check the rain before a trip", question: "Is it going to rain in Epe town today?" },
+  { label: "Measure a long journey", question: "How far is Epe from Murtala Muhammed Airport, Lagos?" },
+  { label: "Learn the towns along a road", question: "Which towns and villages are on the road between Epe and Ijebu-Ode?" },
+];
+
 /** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
 const QUICK_CATEGORIES: ReadonlyArray<{ key: string; label: string; question: string }> = [
   { key: "hospital", label: "Hospital", question: "Where is the nearest hospital to me?" },
@@ -1087,6 +1101,15 @@ export default function MapAssistant() {
             <span>{item.label}</span>
           </button>)}
         </div>
+        <span className={styles.recentLabel}>10 cool things to try</span>
+        <ol className={styles.coolList} role="group" aria-label="Ten cool things to try">
+          {COOL_THINGS.map((item, index) => <li key={item.label} className={styles.coolItem}>
+            <button type="button" className={styles.coolButton} onClick={() => void ask(item.question)}>
+              <span className={styles.coolNumber} aria-hidden="true">{index + 1}</span>
+              <span>{item.label}</span>
+            </button>
+          </li>)}
+        </ol>
         {!location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} /> : null}
       </li> : <li className="sr-only"><h1 id="map-assistant-title">Epe directions assistant</h1></li>}
 
