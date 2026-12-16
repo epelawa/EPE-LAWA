@@ -183,8 +183,21 @@ test("staff routes render at each supported width and preset hashtags remain edi
   // derive every pin here from that source so a future edit cannot go stale again.
   const presetCount = NEWS_HASHTAGS.length;
   const presets = page.locator("details").filter({ has: page.getByText(`Browse ${presetCount} preset hashtags`) });
-  await presets.locator("summary").click();
-  await expect(presets.getByRole("button")).toHaveCount(presetCount);
+  // `next dev` restarts itself when it nears its memory threshold (see admin-app-proxy.mjs),
+  // usually right after the 37-route loop's compiles; a browser that reloads between the
+  // summary click and the count assertion finds the details server-rendered closed again.
+  // Same behaviour, fresh attempt: reload, open, count — twice is enough for one restart.
+  let presetsOpen = false;
+  for (let attempt = 0; attempt < 2 && !presetsOpen; attempt += 1) {
+    if (attempt > 0) await page.goto("/admin/newsroom/new");
+    await presets.locator("summary").click();
+    try {
+      await expect(presets.getByRole("button")).toHaveCount(presetCount);
+      presetsOpen = true;
+    } catch {
+      if (attempt === 1) throw new Error("Preset hashtag details stayed closed with zero buttons after two open attempts.");
+    }
+  }
   await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("health");
   await expect(presets.getByRole("button", { name: "#Health", exact: true })).toBeVisible();
   await expect(presets.getByRole("button", { name: "#EpeNews", exact: true })).toHaveCount(0);
