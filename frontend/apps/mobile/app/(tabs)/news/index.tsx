@@ -4,6 +4,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../../../src/components/ui/scroll";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isOfflineFailure, searchCached } from "../../../src/lib/offline-search";
+import { offlineSearch } from "../../../src/features/news/offline";
 import { colors, radius, spacing } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
@@ -44,16 +45,20 @@ export default function NewsScreen() {
 
   const categories = useQuery({ queryKey: ["news", "categories"], queryFn: fetchArticleCategories, staleTime: 30 * 60 * 1000 });
   const saver = useDataSaverEnabled();
-  const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: saver ? false : 5 * 60 * 1000 });
+  const breaking = useQuery({ queryKey: ["news", "breaking"], queryFn: () => fetchBreakingNews(), refetchInterval: saver ? false : 15 * 60 * 1000, staleTime: 10 * 60 * 1000 });
 
   const feed = useInfiniteQuery({
     queryKey: ["news", "feed", category, period, searching ? search : ""],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => (searching
-      ? searchNews(search, pageParam, category, period).catch((error: unknown) => {
-          // Offline: search the stories already on this phone instead of failing.
+      ? searchNews(search, pageParam, category, period).catch(async (error: unknown) => {
+          // Offline: search the stories already on this phone — the saved feeds
+          // first (they survive a restart), then anything still in memory.
           if (pageParam === 0 && isOfflineFailure(error)) {
-            return searchCached<NewsListItem>(queryClient, ["news", "home", "article"], search, ["title", "excerpt", "summary", "category", "category_name"], (v) => typeof v.title === "string" && typeof v.slug === "string");
+            const saved = await offlineSearch(search);
+            const memory = searchCached<NewsListItem>(queryClient, ["news", "home", "article"], search, ["title", "excerpt", "summary", "category", "category_name"], (v) => typeof v.title === "string" && typeof v.slug === "string");
+            const seen = new Set(saved.map((item) => item.slug));
+            return [...saved, ...memory.filter((item) => !seen.has(item.slug))];
           }
           throw error;
         })

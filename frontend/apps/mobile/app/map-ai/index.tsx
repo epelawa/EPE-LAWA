@@ -15,6 +15,7 @@ import { AskAnswer, ask, pinsFor, routeFor } from "../../src/features/map-ai/ask
 import { AskMapView, type MapViewHandle, type RouteResult } from "../../src/features/map-ai/map-view";
 import type { MapLayer, MapPin, MapPoint } from "../../src/features/map-ai/map-html";
 import { askMapAssistant, reportMapAnswer, type AnswerReportReason } from "../../src/features/map-ai/client";
+import { findCachedAnswer, rememberAnswer } from "../../src/features/map-ai/answer-cache";
 import { useMapLocation } from "../../src/features/map-ai/location";
 import { JourneyBanner, JourneyCard } from "../../src/features/journey/journey-ui";
 import { useJourney } from "../../src/features/journey/store";
@@ -56,6 +57,10 @@ const SUGGESTIONS = [
   "Find the nearest pharmacy",
   "How much is a keke from Epe garage to Lagos Road?",
   "Where can I eat fresh fish in Epe?",
+  "Are there secondary schools around Epe town?",
+  "Where is the nearest mosque and the nearest church to me?",
+  "What time does Epe General Hospital open?",
+  "What are two ways to get from Epe to Ijebu-Ode?",
 ];
 
 // The conversation is remembered: the server reads the last 10 turns (it accepts 12).
@@ -338,11 +343,22 @@ export default function MapAiScreen() {
           },
         });
       } catch {
-        if (!controller.signal.aborted) setError("The assistant could not answer just now. Please try again.");
+        if (!controller.signal.aborted) {
+          // Data off (or a bad moment): a place asked about before still answers,
+          // from the copy saved on this phone the first time it was asked.
+          const saved = await findCachedAnswer(text).catch(() => null);
+          if (saved) {
+            setMessages((prev) => [...prev, { role: "assistant", text: `${saved.text}\n\n(Saved on this phone from your earlier ask — shown while offline.)`, reply: saved.reply }]);
+            haptic.success();
+          } else {
+            setError("You're offline, and you haven't asked this here before. Reconnect and try again.");
+          }
+        }
       } finally {
         abortRef.current = null;
         const reply = finalReply as AssistantReply | null;
         if (reply) {
+          rememberAnswer(text, reply.answer, reply);
           setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
           // A gentle tap and a spoken cue when the answer is ready (for screen readers too).
           haptic.success();
