@@ -149,7 +149,8 @@ test("failed permission checks produce unavailable state, not guessed access or 
 
 test("staff routes render at each supported width and preset hashtags remain editable", async ({ page, request }) => {
   // 37 routes, each a cold `next dev` compile (4-6s on a 2-CPU runner) plus layout checks.
-  test.setTimeout(600_000);
+  // 900s: the full route loop plus the composer flow needs headroom when CI runners are slow.
+  test.setTimeout(900_000);
   await setMode(request, "workspace");
   await addSyntheticStaffSession(page);
   const widths = [320, 375, 768, 1024, 1440];
