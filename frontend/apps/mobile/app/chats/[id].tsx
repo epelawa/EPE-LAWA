@@ -32,6 +32,7 @@ import {
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
 } from "../../src/features/chat/api";
 import { dropConversation, editContent, forget, remember, resolveMessages, sendContent, type UiMessage } from "../../src/features/chat/engine";
+import { findBlockedPhrase } from "../../src/features/chat/blocked-words";
 import { answerRequests, askForMissing } from "../../src/features/chat/resend";
 import { cancelQueued, claimChat, dropOutbox, markOutbox, outboxIdle, putOutbox, readOutbox, releaseChat, sendQueued, type OutboxItem } from "../../src/features/chat/outbox";
 import { saveReceivedSticker } from "../../src/features/chat/stickers";
@@ -607,6 +608,14 @@ function ChatScreen({ id }: { id: string }) {
   const send = async (outgoing: Outgoing) => {
     if (!userId) return;
     haptic.tap();
+    // Blocked words stop before anything is sealed, queued or sent — private and
+    // group chats too, where only phones can read the text. The list is cached on
+    // this phone, so the check also answers with data off.
+    if (await findBlockedPhrase(outgoing.content.body)) {
+      haptic.warning();
+      showToast("That message uses a word the community rules block, so it was not sent.", { icon: "shield-checkmark" });
+      return;
+    }
     if (editing) {
       const target = editing;
       const c = liveInfoRef.current;
