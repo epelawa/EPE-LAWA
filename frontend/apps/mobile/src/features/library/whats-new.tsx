@@ -36,6 +36,7 @@ export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: tru
   { icon: "checkmark-done", title: "See when they read your last message", note: "In your chat list, your own last message now shows a tick — and a double tick once the other person has read it, without opening the chat." },
   { icon: "save", title: "Save branded screenshots to your phone", note: "The branded screenshot maker now has a Save button that puts the picture straight into your photos, plus 15 fresh looks to choose from — gradients, frames and a phone cutout that crops itself." },
   { icon: "link", title: "Read the original story", note: "When a story first appeared somewhere else, a button at the bottom of the article takes you straight to the original report." },
+  { icon: "radio", title: "The radio tells you what's next", note: "The player now shows the programme coming up, and the Radio page has a Thursday 1:30 pm alert — get a notification the moment the show goes on air, even with the app closed." },
 ];
 
 /** Longest wait for the after-splash update check before What's New may open. */
