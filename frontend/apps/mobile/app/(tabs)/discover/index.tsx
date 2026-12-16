@@ -7,7 +7,7 @@ import { isOfflineFailure, searchCached } from "../../../src/lib/offline-search"
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, radius, spacing, tileGradients } from "../../../src/theme";
+import { colors, radius, shadow, spacing, tileGradients } from "../../../src/theme";
 import { AppText } from "../../../src/components/ui/text";
 import { Chip } from "../../../src/components/ui/chip";
 import { PageHeader } from "../../../src/components/ui/page-header";
@@ -104,7 +104,6 @@ export default function DiscoverScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.white} />
         </LinearGradient>
       </Pressable>
-      {segment === "businesses" && !q && !category ? <View style={styles.bleed}><SponsoredCarousel inset={spacing.lg} /></View> : null}
       {segment === "businesses" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
           <Chip label="All" selected={!category} onPress={() => setCategory("")} />
@@ -113,6 +112,7 @@ export default function DiscoverScreen() {
           ))}
         </ScrollView>
       ) : null}
+      {segment === "businesses" && !q && !category ? <View style={styles.bleed}><SponsoredCarousel inset={spacing.lg} /></View> : null}
     </View>
   );
 
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   listHeader: { gap: spacing.md, marginBottom: spacing.md },
   bleed: { marginHorizontal: -spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, padding: spacing.md },
+  mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, ...shadow.raised },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";
