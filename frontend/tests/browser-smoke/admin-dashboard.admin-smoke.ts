@@ -164,16 +164,6 @@ test("staff routes render at each supported width and preset hashtags remain edi
     "/logs", "/map-corrections", "/storage", "/support", "/support/00000000-0000-0000-0000-000000000000",
   ];
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // Console capture for the composer diagnostics below: Next dev logs hydration
-  // mismatches and chunk failures here, and only the browser sees them.
-  const consoleLines: string[] = [];
-  page.on("console", (message) => {
-    const text = message.text().replace(/\s+/g, " ").trim();
-    if (/hydrat|mismatch|did not match|error|Error|warning|chunk|reload/i.test(text)) {
-      consoleLines.push(`${message.type()}: ${text.slice(0, 260)}`);
-    }
-  });
-  page.on("pageerror", (error) => consoleLines.push(`pageerror: ${String(error).replace(/\s+/g, " ").slice(0, 260)}`));
   for (const [index, route] of routes.entries()) {
     const width = widths[index % widths.length];
     await page.setViewportSize({ width, height: 900 });
@@ -194,30 +184,7 @@ test("staff routes render at each supported width and preset hashtags remain edi
   const presetCount = NEWS_HASHTAGS.length;
   const presets = page.locator("details").filter({ has: page.getByText(`Browse ${presetCount} preset hashtags`) });
   await presets.locator("summary").click();
-  try {
-    await expect(presets.getByRole("button")).toHaveCount(presetCount);
-  } catch (error) {
-    // Self-diagnostics (owner, turn 27): dump the live details state plus every
-    // hydration-related console line so one CI run explains the failure without guessing.
-    const state = await page.evaluate((expected) => {
-      const all = Array.from(document.querySelectorAll("details"));
-      const summaryText = (d: Element) => (d.querySelector("summary")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-      return {
-        url: location.href,
-        devOverlay: Boolean(document.querySelector("nextjs-portal")),
-        detailsCount: all.length,
-        details: all.slice(0, 6).map((d) => ({
-          summary: summaryText(d),
-          open: (d as HTMLDetailsElement).open,
-          buttons: d.querySelectorAll("button").length,
-          hasExpectedText: (d.textContent ?? "").includes(`Browse ${expected} preset hashtags`),
-        })),
-        bodyTextHasBrowse: (document.body.textContent ?? "").includes(`Browse ${expected} preset hashtags`),
-      };
-    }, presetCount).catch((e: unknown) => ({ evaluateError: String(e).slice(0, 200) }));
-    await page.screenshot({ path: "test-results/admin-smoke/composer-failure.png", fullPage: true }).catch(() => undefined);
-    throw new Error(`${String(error).slice(0, 400)} | DIAGNOSTICS ${JSON.stringify(state)} | CONSOLE ${consoleLines.slice(-25).join(" ~~ ")}`);
-  }
+  await expect(presets.getByRole("button")).toHaveCount(presetCount);
   await presets.getByRole("searchbox", { name: "Search preset hashtags" }).fill("health");
   await expect(presets.getByRole("button", { name: "#Health", exact: true })).toBeVisible();
   await expect(presets.getByRole("button", { name: "#EpeNews", exact: true })).toHaveCount(0);
@@ -249,8 +216,12 @@ test("staff routes render at each supported width and preset hashtags remain edi
   await preview.getByRole("button", { name: "Close preview" }).click();
   await page.getByRole("button", { name: "Publish article" }).click();
   await expect(page.getByRole("button", { name: "Publishing article…" })).toBeDisabled();
-  await expect(page.getByRole("heading", { level: 1, name: "Synthetic story" })).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/newsroom\/33333333-3333-4333-8333-333333333333\?created=1$/);
+  // After publish the client navigates to /admin/newsroom/[id], which `next dev`
+  // compiles here for the first time (the loop only visits static routes) on a
+  // 2-CPU runner already ~12 minutes into cold compiles; the default 12s expect
+  // budget is not enough, so these two waits carry their own.
+  await expect(page.getByRole("heading", { level: 1, name: "Synthetic story" })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/admin\/newsroom\/33333333-3333-4333-8333-333333333333\?created=1$/, { timeout: 60_000 });
   await expectNoHorizontalOverflow(page, 320);
 });
 
