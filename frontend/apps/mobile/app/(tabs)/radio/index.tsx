@@ -11,9 +11,10 @@ import { EmptyState, ErrorState, SkeletonRow } from "../../../src/components/ui/
 import { useTabContentPadding } from "../../../src/components/ui/tab-bar";
 import { STATIONS, stationLabel } from "../../../src/features/radio/stations";
 import { currentStation, isActive, statusMessage, useRadioStore } from "../../../src/features/radio/store";
-import { DAY_NAMES, formatTime, slotOnAir, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
+import { DAY_NAMES, formatTime, nextSlotOn, slotOnAir, slotsForDay, useRadioSchedule } from "../../../src/features/radio/queries";
 import { lagosDay } from "../../../src/lib/dates";
 import { haptic } from "../../../src/lib/haptics";
+import { useRouter } from "expo-router";
 import { HEADER_NUDGE } from "../../../src/components/ui/detail-header";
 
 function lagosMinute(now = new Date()): number {
@@ -78,6 +79,7 @@ function useSleepLabel(sleepAt: number | null): string | null {
 }
 
 export default function RadioScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const bottomPadding = useTabContentPadding();
   const snapshot = useRadioStore();
@@ -92,7 +94,12 @@ export default function RadioScreen() {
   const active = isActive(snapshot.status);
   const busy = snapshot.status === "connecting" || snapshot.status === "slow";
   const slots = schedule.data ? slotsForDay(schedule.data, day) : [];
-  const onAir = schedule.data ? slotOnAir(schedule.data, today, lagosMinute()) : null;
+  const nowMinute = lagosMinute();
+  const onAir = schedule.data ? slotOnAir(schedule.data, today, nowMinute) : null;
+  // "Up next": the next published programme on any day (wraps around the week).
+  const upNext = schedule.data ? nextSlotOn(schedule.data, today, nowMinute) : null;
+  // The Thursday show has its own push alert; this card deep-links to the settings.
+  const thursdayShow = schedule.data?.some((slot) => slot.day_of_week === 4 && slot.starts_at.startsWith("13:30")) ?? false;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -146,6 +153,22 @@ export default function RadioScreen() {
           {station.frequency}
           {onAir ? `  ·  ${onAir.programme}` : ""}
         </AppText>
+        {upNext ? (
+          <Pressable
+            onPress={() => {
+              haptic.select();
+              setDay(upNext.day);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Up next: ${upNext.slot.programme}, ${DAY_NAMES[upNext.day]} at ${formatTime(upNext.slot.starts_at)}. Opens the schedule.`}
+            style={({ pressed }) => [styles.upNext, pressed && styles.pressed]}
+          >
+            <Ionicons name="time-outline" size={13} color={colors.iceBlue} />
+            <AppText variant="small" tone="inverse" style={styles.center}>
+              {`Up next · ${DAY_NAMES[upNext.day]} ${formatTime(upNext.slot.starts_at)} — ${upNext.slot.programme}`}
+            </AppText>
+          </Pressable>
+        ) : null}
         <AppText variant="small" tone="inverse" style={[styles.center, styles.status]} accessibilityLiveRegion="polite">
           {statusMessage(snapshot)}
         </AppText>
@@ -196,6 +219,23 @@ export default function RadioScreen() {
       </View>
 
       <View style={styles.body}>
+        {thursdayShow ? (
+          <Pressable
+            onPress={() => { haptic.select(); router.push("/notifications"); }}
+            accessibilityRole="button"
+            accessibilityLabel="Get the alert when the Thursday 1:30 pm show goes on air"
+            style={({ pressed }) => [styles.reminderCard, pressed && styles.pressed]}
+          >
+            <View style={styles.reminderIcon}>
+              <Ionicons name="notifications-outline" size={18} color={colors.royalSteel} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="subtitle">Thursday 1:30 pm alert</AppText>
+              <AppText variant="caption">Get a notification the moment the show goes on air — even with the app closed.</AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.silver} />
+          </Pressable>
+        ) : null}
         <AppText variant="label" tone="accent">
           Stations
         </AppText>
@@ -289,6 +329,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "700" },
   center: { textAlign: "center" },
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
+  upNext: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.12)" },
   player: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm, borderBottomLeftRadius: radius.xl + 6, borderBottomRightRadius: radius.xl + 6 },
   liveRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   liveBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)" },
@@ -300,6 +341,8 @@ const styles = StyleSheet.create({
   status: { opacity: 0.9, marginTop: spacing.xs },
   stop: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.16)", marginTop: spacing.sm },
   sleepCard: { marginHorizontal: spacing.lg, marginTop: spacing.lg, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  reminderCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  reminderIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.mist },
   sleepHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   sleepIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mist, alignItems: "center", justifyContent: "center" },
   sleepChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

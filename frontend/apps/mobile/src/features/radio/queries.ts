@@ -76,3 +76,16 @@ function minutes(value: string): number {
 export function slotOnAir(slots: ScheduleSlot[], day: number, minuteOfDay: number): ScheduleSlot | null {
   return slots.find((slot) => slot.day_of_week === day && minutes(slot.starts_at) <= minuteOfDay && minuteOfDay < minutes(slot.ends_at)) ?? null;
 }
+
+/** The next published slot after the given Lagos day/minute (wraps around the week), with its day. */
+export function nextSlotOn(slots: ScheduleSlot[], day: number, minuteOfDay: number): { slot: ScheduleSlot; day: number } | null {
+  const ordered = [...slots].sort((a, b) => a.day_of_week - b.day_of_week || minutes(a.starts_at) - minutes(b.starts_at));
+  const laterToday = ordered.find((slot) => slot.day_of_week === day && minutes(slot.starts_at) > minuteOfDay);
+  if (laterToday) return { slot: laterToday, day };
+  for (let step = 1; step <= 7; step += 1) {
+    const probe = (day + step) % 7;
+    const first = ordered.find((slot) => slot.day_of_week === probe);
+    if (first) return { slot: first, day: probe };
+  }
+  return null;
+}
