@@ -156,6 +156,16 @@ const COOL_THINGS: ReadonlyArray<{ label: string; question: string }> = [
   { label: "Check the rain before a trip", question: "Is it going to rain in Epe town today?" },
   { label: "Measure a long journey", question: "How far is Epe from Murtala Muhammed Airport, Lagos?" },
   { label: "Learn the towns along a road", question: "Which towns and villages are on the road between Epe and Ijebu-Ode?" },
+  { label: "Know the fare before you leave", question: "How much is a keke from Epe garage to Noforija?" },
+  { label: "Board from the right stop", question: "Where is the nearest bus stop or motor park to me, and which routes board from it?" },
+  { label: "Compare two ways to a town", question: "What are two ways to get from Epe to Ijebu-Ode, and which one is faster?" },
+  { label: "Find schools around an area", question: "Are there secondary schools around Epe town?" },
+  { label: "Mosque or church nearby", question: "Where is the nearest mosque and the nearest church to me?" },
+  { label: "Check when a place opens", question: "What time does Epe General Hospital open?" },
+  { label: "See what an area is like", question: "What is Epe Marina like for a first visit on a weekend?" },
+  { label: "Landmarks a newcomer should know", question: "Which landmarks should I know around Epe Garage?" },
+  { label: "Cash out on the road", question: "Where can I withdraw cash near Epe market?" },
+  { label: "Where the boats launch", question: "Where do fishermen launch boats on the lagoon near Epe?" },
 ];
 
 /** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
