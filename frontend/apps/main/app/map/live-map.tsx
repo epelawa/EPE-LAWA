@@ -235,13 +235,22 @@ export default function LiveMap({ pins, user, route, layer, live, follow, handle
     return () => { done = true; window.clearTimeout(timer); controller.abort(); };
   }, [ready, routeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Following: the live dot (with its heading) stays in view.
+  // Following: the live marker (arrow when moving, dot otherwise) stays in view.
   useEffect(() => {
     const L = leafletRef.current, map = mapRef.current;
     if (!ready || !L || !map) return;
     if (!live) { liveMarkerRef.current?.remove(); liveMarkerRef.current = null; return; }
-    const dot = element("div", typeof live.heading === "number" ? "epe-me heading" : "epe-me");
-    if (typeof live.heading === "number") dot.style.transform = `translate(-10px, -10px) rotate(${Math.round(live.heading)}deg)`;
+    if (typeof live.heading === "number") {
+      const arrow = element("div", "epe-me-arrow");
+      arrow.style.transform = `translate(-17px, -17px) rotate(${Math.round(live.heading)}deg)`;
+      arrow.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6 19.4 20c.3.8-.6 1.6-1.4 1.1L12 17.6l-6 3.5c-.8.5-1.7-.3-1.4-1.1Z" fill="#1a56db" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+      const arrowIcon = L.divIcon({ html: arrow, className: "", iconSize: [0, 0] });
+      if (!liveMarkerRef.current) liveMarkerRef.current = L.marker([live.lat, live.lng], { icon: arrowIcon, interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(map);
+      else { liveMarkerRef.current.setLatLng([live.lat, live.lng]); liveMarkerRef.current.setIcon(arrowIcon); }
+      if (follow) map.panTo([live.lat, live.lng], { animate: true, duration: 0.5 });
+      return;
+    }
+    const dot = element("div", "epe-me");
     const icon = L.divIcon({ html: dot, className: "", iconSize: [0, 0] });
     if (!liveMarkerRef.current) liveMarkerRef.current = L.marker([live.lat, live.lng], { icon, interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(map);
     else { liveMarkerRef.current.setLatLng([live.lat, live.lng]); liveMarkerRef.current.setIcon(icon); }

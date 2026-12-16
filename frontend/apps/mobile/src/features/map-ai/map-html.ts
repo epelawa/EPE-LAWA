@@ -96,6 +96,8 @@ export function mapHtml(initialLayer: MapLayer): string {
   .light .pin-label { color: #0A1023; text-shadow: 0 0 3px #fff, 0 0 6px #fff; }
   .me { width: 20px; height: 20px; border-radius: 10px; background: #1A56DB; border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(26,86,219,.22), 0 2px 6px rgba(10,16,35,.4); transform: translate(-10px, -10px); }
   .me.heading::after { content: ""; position: absolute; left: 4px; top: -11px; border: 6px solid transparent; border-bottom: 9px solid #1A56DB; }
+  .me-arrow { width: 34px; height: 34px; transform: translate(-17px, -17px); filter: drop-shadow(0 2px 5px rgba(10,16,35,.5)); }
+  .me-arrow svg { width: 34px; height: 34px; display: block; }
   .bubble { transform: translate(-50%, -120%); background: #1A56DB; color: #fff; border-radius: 8px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-size: 13px; line-height: 1.2; white-space: nowrap; }
   .bubble b { display: flex; align-items: center; gap: 5px; font-size: 15px; }
   .bubble svg { width: 16px; height: 16px; fill: #fff; }
@@ -173,11 +175,19 @@ export function mapHtml(initialLayer: MapLayer): string {
   var journeyLayer = L.layerGroup().addTo(map);
   var meMarker = null;
   var journeyOn = false;
+  var NAV_ARROW = '<svg viewBox="0 0 24 24"><path d="M12 1.6 19.4 20c.3.8-.6 1.6-1.4 1.1L12 17.6l-6 3.5c-.8.5-1.7-.3-1.4-1.1Z" fill="#1A56DB" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   function meIcon(heading) {
-    var dot = document.createElement("div");
-    dot.className = "me" + (typeof heading === "number" ? " heading" : "");
-    if (typeof heading === "number") dot.style.transform = "translate(-10px, -10px) rotate(" + Math.round(heading) + "deg)";
-    return L.divIcon({ html: dot, className: "", iconSize: [0, 0] });
+    if (typeof heading !== "number") {
+      var dot = document.createElement("div");
+      dot.className = "me";
+      return L.divIcon({ html: dot, className: "", iconSize: [0, 0] });
+    }
+    // Moving: a proper navigation arrow that points the way you go (journeys and idle).
+    var arrow = document.createElement("div");
+    arrow.className = "me-arrow";
+    arrow.style.transform = "translate(-17px, -17px) rotate(" + Math.round(heading) + "deg)";
+    arrow.innerHTML = NAV_ARROW;
+    return L.divIcon({ html: arrow, className: "", iconSize: [0, 0] });
   }
   var padBottom = 0;
   var lastBounds = null;
