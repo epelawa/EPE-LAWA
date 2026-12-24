@@ -520,7 +520,7 @@ Everything that can live in the repository is done; the remaining steps need App
 5. Vercel env `APPLE_TEAM_ID` (10 characters) so Universal Links work (§15).
 6. GitHub → Settings → Variables → `ASC_APP_ID` = the app's Apple ID (App Store Connect → App Information).
 7. Actions → **iOS release build** → Run workflow (tick *testflight* to upload). It uses the same version as the newest Android release; EAS raises the build number.
-8. App Store Connect: export compliance (the app uses standard encryption, including end-to-end encrypted chats), App Privacy answers (match the Play Data safety form, §9.7), screenshots (6.7" and 6.5" iPhone; iPad as the app supports tablets), review notes with a demo account, then TestFlight testers and review.
+8. App Store Connect: export compliance (the app uses standard encryption, including end-to-end encrypted chats), App Privacy answers (match the Play Data safety form, §9.7), screenshots (6.7" and 6.5" iPhone; iPad as the app supports tablets), review notes with a demo account, then TestFlight testers and review. Every listing field (name, subtitle, description, keywords, privacy answers, screenshot list) is pre-written in `docs/app-store-listing.md` — paste, adjust, upload real screenshots.
 
 ### Reference facts
 - Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)
