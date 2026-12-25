@@ -6,9 +6,11 @@ import { useEffect } from "react";
 import { EmptyPanel, PageFrame, PageIntro } from "../components/design-system";
 import FocusedPageControls from "../components/focused-page-controls";
 import styles from "./page-error.module.css";
+import { isChunkLoadError, retryPage } from "../lib/page-recovery";
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const pathname = usePathname();
+  const staleAsset = isChunkLoadError(error);
   // Tell the owner (Admin → App problems). Short and anonymous; never blocks the page.
   useEffect(() => {
     const body = JSON.stringify({ reports: [{ platform: "web", version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "web", place: "page", message: `${error.name}: ${error.message}${error.digest ? ` (${error.digest})` : ""}`, stack: error.stack?.slice(0, 2000) ?? null, screen: pathname }] });
@@ -24,16 +26,16 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         </div>
         <PageIntro
           title="This page couldn’t be loaded."
-          description="Something interrupted the request. Your next step is still simple."
+          description={staleAsset ? "Part of the website could not be downloaded. Reload to request the current page." : "Something interrupted the request. Your next step is still simple."}
         />
         <EmptyPanel
           title="Try once more, or take another route."
           icon={false}
-          description="No private error details are shown here. If the problem continues, see whether contact intake is currently available."
+          description={staleAsset ? "Check your connection before reloading. Unsaved changes on this page may be lost. Reloading does not sign you out or clear saved data." : "No private error details are shown here. If the problem continues, see whether contact intake is currently available."}
           actions={
             <>
-              <button type="button" className="btn-primary" onClick={() => reset()}>
-                Try again
+              <button type="button" className="btn-primary" onClick={() => retryPage(error, reset, () => window.location.reload())}>
+                {staleAsset ? "Reload page" : "Try again"}
               </button>
               <Link className="btn-secondary" href="/">
                 Go to the homepage

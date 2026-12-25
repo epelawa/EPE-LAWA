@@ -39,7 +39,7 @@ import { clearCachedFiles } from "../src/lib/cache-manager";
 import { AppLockRows, AutoUpdateRow, ChatBackupGroup, DownloadDataRow, StorageRows, UpdateNoticesRow } from "../src/features/settings/sections";
 import { t, type TextKey } from "../src/lib/i18n";
 import { useAdminMode } from "../src/features/admin/mode";
-import { currentAppBuild, currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
+import { currentAppVersion, useAppUpdate } from "../src/features/app-update/store";
 import { openStore } from "../src/features/app-update/update-prompt";
 import { useTour } from "../src/features/tour/store";
 import { useDataSaverEnabled } from "../src/features/data/saver";
@@ -615,7 +615,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
         {hub || show("about") ? (
         <Pressable onLongPress={Platform.OS === "android" ? () => void showSignature() : undefined} accessibilityHint="Long press to show this app's signing fingerprint">
           <AppText variant="caption" style={styles.version}>
-            EPE LAWA for Android · version {installedVersion}{currentAppBuild() ? ` (build ${currentAppBuild()})` : ""}
+            EPE LAWA · Version {installedVersion}
           </AppText>
         </Pressable>
         ) : null}

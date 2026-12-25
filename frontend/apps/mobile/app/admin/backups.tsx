@@ -40,7 +40,7 @@ function Backups() {
   if (!allowed) return <AdminScreen title="Backups"><Empty icon="lock-closed-outline" title="Not part of your role" /></AdminScreen>;
   const labelBad = Boolean(label) && !/^[a-zA-Z0-9 _-]{0,60}$/.test(label);
   return (
-    <AdminScreen title="Backups" subtitle="Copies of the database" onRefresh={() => Promise.all([list.refetch(), ops.refetch()])}>
+    <AdminScreen title="Backups" subtitle="Weekly and on-demand database copies" onRefresh={() => Promise.all([list.refetch(), ops.refetch()])}>
       {can(capabilities, "backup.read") ? (
         <Section title="Health & restore tests" note="Checked hourly; full admins get a notification when a number crosses a level. Every Sunday the newest backup is restored into a throwaway database to prove it works.">
           {ops.isLoading ? <Loading /> : ops.error ? <Failed error={ops.error} onRetry={() => void ops.refetch()} /> : ops.data ? (

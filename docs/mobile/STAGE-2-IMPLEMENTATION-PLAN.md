@@ -1,3 +1,6 @@
+> Historical snapshot: Eagle FM was subsequently removed at the owner’s request.
+> See `docs/platform-upgrade/DELIVERY_TRACKER.md` for current delivery status.
+
 # STAGE 2 — Mobile Implementation Plan (EPE LAWA Android)
 
 **Status:** Plan complete; no implementation in this PR.

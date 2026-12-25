@@ -108,7 +108,6 @@ export default function Home() {
             <ul className="home-radio__stations" aria-label="Stations on EPE LAWA Radio">
               <li><strong>Radio Lagos</strong> 107.5 FM</li>
               <li><strong>Guts FM</strong> 104.9 FM</li>
-              <li><strong>Eagle FM</strong> 102.5 FM</li>
             </ul>
           </div>
           <Link href="/radio" className="home-radio__action">{t(lang, "home.radio.cta")} <ArrowRightIcon size={17} aria-hidden="true" /></Link>
@@ -262,7 +261,7 @@ async function HomeNews({ storiesPromise, renderedAt, lang }: { storiesPromise: 
                   <Link className="home-front__card home-front__card--radio" href="/radio">
                     <span className="home-kicker home-kicker--light">Listen now</span>
                     <strong>EPE LAWA Radio</strong>
-                    <span>Radio Lagos, Guts FM and Eagle FM, live in your browser.</span>
+                    <span>Radio Lagos and Guts FM, live in your browser.</span>
                     <span className="home-front__go">Open the player <ArrowRightIcon size={15} aria-hidden="true" /></span>
                   </Link>
                   <Link className="home-front__card" href="/itan-ilu-mi">
@@ -279,7 +278,7 @@ async function HomeNews({ storiesPromise, renderedAt, lang }: { storiesPromise: 
                 <Link className="home-front__card home-front__card--radio" href="/radio">
                   <span className="home-kicker home-kicker--light">Listen now</span>
                   <strong>EPE LAWA Radio</strong>
-                  <span>Radio Lagos, Guts FM and Eagle FM, live in your browser.</span>
+                  <span>Radio Lagos and Guts FM, live in your browser.</span>
                   <span className="home-front__go">Open the player <ArrowRightIcon size={15} aria-hidden="true" /></span>
                 </Link>
                 <Link className="home-front__card" href="/itan-ilu-mi">

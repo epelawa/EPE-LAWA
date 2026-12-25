@@ -7,7 +7,7 @@
  * (no permission prompt). Older Android phones are not detected, because the
  * app never asks for access to your photos just for this.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,7 +15,8 @@ import * as MediaLibrary from "expo-media-library";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ScreenCapture from "expo-screen-capture";
 import * as Sharing from "expo-sharing";
-import { captureRef, captureScreen } from "react-native-view-shot";
+import { File, Paths } from "expo-file-system";
+import { captureRef, captureScreen, releaseCapture } from "react-native-view-shot";
 import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
 import { showToast } from "../../components/ui/dialog";
@@ -23,6 +24,7 @@ import { colors, radius, shadow, spacing } from "../../theme";
 import { haptic } from "../../lib/haptics";
 import { useReduceMotion } from "../../lib/motion";
 import { usePrefs } from "../library/prefs";
+import { screenshotExportSize, screenshotFilename, screenshotSize } from "./export-core";
 
 const LOGO = require("../../../assets/brand-logo.png");
 /** The offer slides away by itself after this long. */
@@ -30,9 +32,9 @@ const OFFER_MS = 7000;
 const ACCENT = "#E8212A";
 
 /**
- * Fifteen looks for the branded frame. `frame` decides how the screenshot sits:
- * "cutout" keeps the phone bezel, "crop" is a tall centred cut (4:5) with no
- * bezel, "wide" a 16:9 cut — the picture always crops itself to fit, centred.
+ * Fifteen looks for the branded frame. Legacy frame keys select the bezel
+ * treatment only: every look now preserves the complete source aspect ratio.
+ * No template is allowed to crop the screenshot to a decorative shape.
  */
 export const TEMPLATES: { id: string; label: string; gradient: readonly [string, string, string]; accent: string; frame: "cutout" | "crop" | "wide"; light?: boolean }[] = [
   { id: "midnight", label: "Midnight", gradient: ["#0A1023", "#1B2C5C", "#2F4A8A"], accent: ACCENT, frame: "cutout" },
@@ -64,6 +66,10 @@ export function BrandedScreenshot() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [imageReady, setImageReady] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
+  const frameLayout = useRef({ width: 0, height: 0 });
+  const lastExportAt = useRef(0);
   const [template, setTemplate] = useState(TEMPLATES[0]!);
   const slide = useRef(new Animated.Value(0)).current;
   const frame = useRef<ComponentRef<typeof View>>(null);
@@ -78,19 +84,31 @@ export function BrandedScreenshot() {
   const onScreenshot = useCallback(async () => {
     // The branded frame itself is being captured: not a new screenshot.
     if (capturing.current || editing) return;
+    capturing.current = true;
+    let uri: string | null = null;
     try {
       // A fresh copy of what is on screen (the system screenshot isn't readable without photo access).
-      const uri = await captureScreen({ format: "jpg", quality: 0.92, result: "tmpfile" });
-      setShot({ uri, width: window.width, height: window.height });
+      uri = await captureScreen({ format: "jpg", quality: 0.92, result: "tmpfile" });
+      const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        Image.getSize(uri!, (width, height) => resolve({ width, height }), reject);
+      });
+      screenshotSize(size.width, size.height, 1); // Validate decoded dimensions.
+      setImageReady(false);
+      setShot({ uri, ...size });
       setOffer(true);
       slide.setValue(0);
       Animated.timing(slide, { toValue: 1, duration: reduce ? 0 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       if (hideTimer.current) clearTimeout(hideTimer.current);
       hideTimer.current = setTimeout(hideOffer, OFFER_MS);
     } catch {
+      if (uri) releaseCapture(uri);
       // Nothing to offer (a secure screen, or the app is in the background).
+    } finally {
+      capturing.current = false;
     }
-  }, [editing, hideOffer, reduce, slide, window.height, window.width]);
+  }, [editing, hideOffer, reduce, slide]);
+
+  useEffect(() => () => { if (shot) releaseCapture(shot.uri); }, [shot]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -113,52 +131,67 @@ export function BrandedScreenshot() {
     setEditing(true);
   };
 
-  const share = async () => {
-    if (!frame.current) return;
-    setBusy(true);
-    capturing.current = true;
+  // Copy into a clearly named file on both platforms. view-shot's fileName
+  // option only applies on Android; its default temp basename leaks into Shares.
+  const exportFrame = async (): Promise<File> => {
+    const dimensions = screenshotExportSize(frameLayout.current.width, frameLayout.current.height);
+    const uri = await captureRef(frame as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, result: "tmpfile", ...dimensions });
+    lastExportAt.current = Math.max(Date.now(), lastExportAt.current + 1);
+    const file = new File(Paths.cache, screenshotFilename(new Date(lastExportAt.current)));
     try {
-      const uri = await captureRef(frame as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, result: "tmpfile" });
-      if (!(await Sharing.isAvailableAsync())) { showToast("Sharing isn't available on this phone."); return; }
-      haptic.success();
-      await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Save or share your screenshot", UTI: "public.png" });
-      setEditing(false);
-    } catch {
-      showToast("That screenshot couldn't be made. Try again.");
+      await new File(uri).copy(file);
+      return file;
+    } catch (error) {
+      try { if (file.exists) await file.delete(); } catch { /* Best-effort cleanup. */ }
+      throw error;
     } finally {
-      capturing.current = false;
-      setBusy(false);
+      releaseCapture(uri);
     }
   };
 
-  /** Straight into the phone's photos — no share sheet in the way. */
-  const save = async () => {
-    if (!frame.current) return;
-    setSaving(true);
+  const exportScreenshot = async (destination: "save" | "share") => {
+    // Ref guard protects against rapid taps before React commits loading state.
+    if (!frame.current || !imageReady || !logoReady || capturing.current) return;
     capturing.current = true;
+    if (destination === "save") setSaving(true); else setBusy(true);
+    let file: File | null = null;
     try {
-      const uri = await captureRef(frame as unknown as Parameters<typeof captureRef>[0], { format: "png", quality: 1, result: "tmpfile" });
-      await MediaLibrary.saveToLibraryAsync(uri);
+      if (destination === "share" && !(await Sharing.isAvailableAsync())) {
+        showToast("Sharing isn't available on this phone.");
+        return;
+      }
+      file = await exportFrame();
+      if (destination === "save") {
+        await MediaLibrary.saveToLibraryAsync(file.uri);
+        showToast("Saved to your photos", { icon: "checkmark-circle-outline" });
+      } else {
+        await Sharing.shareAsync(file.uri, { mimeType: "image/png", dialogTitle: "Save or share your screenshot", UTI: "public.png" });
+        // Android may return after handing off the URI, before the receiving app
+        // reads it. Keep successful shares in disposable cache until cache cleanup.
+        file = null;
+      }
       haptic.success();
-      showToast("Saved to your photos", { icon: "checkmark-circle-outline" });
       setEditing(false);
     } catch {
-      showToast("That screenshot couldn't be saved. Try again, or use Share.");
+      showToast(destination === "save" ? "That screenshot couldn't be saved. Try again, or use Share." : "That screenshot couldn't be made. Try again.");
     } finally {
+      try { if (file?.exists) await file.delete(); } catch { /* Optional cache cleanup. */ }
       capturing.current = false;
+      setBusy(false);
       setSaving(false);
     }
   };
 
   if (!shot) return null;
 
-  // The branded image: the screenshot crops itself (centred) to the template's
-  // shape — a phone cutout keeps its bezel, a crop or wide cut has none.
-  const previewWidth = Math.min(window.width - spacing.xl * 2, 360);
-  const shotWidth = previewWidth * (template.frame === "wide" ? 0.86 : 0.72);
-  const rawRatio = shot.height / shot.width;
-  const frameRatio = template.frame === "cutout" ? Math.min(rawRatio, 2.05) : template.frame === "crop" ? 1.25 : 9 / 16;
-  const shotHeight = shotWidth * frameRatio;
+  // Use decoded image pixels, not window dimensions (which exclude system UI
+  // differently across devices). The preview scrolls rather than cropping or
+  // shrinking tall screenshots to fit the editor's remaining height.
+  const previewWidth = Math.max(120, Math.min(window.width - spacing.lg * 2, 440));
+  const imageSize = screenshotSize(shot.width, shot.height, previewWidth - 40);
+  const shotWidth = imageSize.width;
+  const shotHeight = imageSize.height;
+  const exporting = busy || saving;
 
   return (
     <>
@@ -198,6 +231,7 @@ export function BrandedScreenshot() {
               {TEMPLATES.map((option) => (
                 <Pressable
                   key={option.id}
+                  disabled={exporting}
                   onPress={() => { haptic.select(); setTemplate(option); }}
                   accessibilityRole="button"
                   accessibilityLabel={`Look: ${option.label}${template.id === option.id ? ", selected" : ""}`}
@@ -210,21 +244,21 @@ export function BrandedScreenshot() {
             </ScrollView>
           </View>
 
-          <View style={styles.stage}>
+          <ScrollView style={styles.stage} contentContainerStyle={styles.stageContent} removeClippedSubviews={false}>
             {/* Everything inside this view becomes the image. */}
-            <View ref={frame} collapsable={false} style={[styles.frame, { width: previewWidth }]}>
+            <View ref={frame} collapsable={false} onLayout={({ nativeEvent }) => { frameLayout.current = nativeEvent.layout; }} style={[styles.frame, { width: previewWidth }]}>
               <LinearGradient colors={template.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
               <View style={styles.glow} />
               <View style={styles.logoPill}>
-                <Image source={LOGO} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
+                <Image source={LOGO} style={styles.logo} resizeMode="contain" onLoad={() => setLogoReady(true)} accessibilityIgnoresInvertColors />
               </View>
               {template.frame === "cutout" ? (
                 <View style={[styles.device, { width: shotWidth + 12, height: shotHeight + 12 }]}>
-                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: 18 }} resizeMode="cover" accessibilityLabel="Your screenshot" />
+                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: 18 }} resizeMode="contain" onLoad={() => setImageReady(true)} onError={() => { setImageReady(false); showToast("The screenshot could not be loaded. Please take it again."); }} accessibilityLabel="Your complete screenshot" />
                 </View>
               ) : (
                 <View style={[styles.plain, { width: shotWidth + 10, height: shotHeight + 10 }]}>
-                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: template.frame === "wide" ? 10 : 14 }} resizeMode="cover" accessibilityLabel="Your screenshot" />
+                  <Image source={{ uri: shot.uri }} style={{ width: shotWidth, height: shotHeight, borderRadius: template.frame === "wide" ? 10 : 14 }} resizeMode="contain" onLoad={() => setImageReady(true)} onError={() => { setImageReady(false); showToast("The screenshot could not be loaded. Please take it again."); }} accessibilityLabel="Your complete screenshot" />
                 </View>
               )}
               <View style={styles.footer}>
@@ -233,12 +267,12 @@ export function BrandedScreenshot() {
                 <AppText fixedSize style={[styles.site, template.light && styles.siteDark]}>epelawa.com · Get the app</AppText>
               </View>
             </View>
-          </View>
+          </ScrollView>
 
           <View style={styles.editorActions}>
             <View style={styles.buttonRow}>
-              <Button label={saving ? "Saving…" : "Save"} icon="download-outline" loading={saving} onPress={() => void save()} />
-              <Button label={busy ? "Preparing…" : "Share"} icon="share-outline" loading={busy} variant="secondary" onPress={() => void share()} />
+              <Button label={saving ? "Saving…" : "Save"} icon="download-outline" loading={saving} disabled={exporting || !imageReady || !logoReady} onPress={() => void exportScreenshot("save")} />
+              <Button label={busy ? "Preparing…" : "Share"} icon="share-outline" loading={busy} variant="secondary" disabled={exporting || !imageReady || !logoReady} onPress={() => void exportScreenshot("share")} />
             </View>
             <AppText variant="caption" style={styles.editorNote}>Save puts the picture straight into your photos. Share sends it to WhatsApp, Instagram and more.</AppText>
           </View>
@@ -263,7 +297,8 @@ const styles = StyleSheet.create({
   editorHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   editorTitle: { color: "#FFFFFF" },
   headSpacer: { width: 26 },
-  stage: { flex: 1, alignItems: "center", justifyContent: "center" },
+  stage: { flex: 1 },
+  stageContent: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingVertical: spacing.md },
   frame: { alignItems: "center", paddingTop: 22, paddingBottom: 20, borderRadius: 28, overflow: "hidden" },
   glow: { position: "absolute", width: 320, height: 320, borderRadius: 160, top: -120, right: -140, backgroundColor: "rgba(255,255,255,0.08)" },
   logoPill: { backgroundColor: "#FFFFFF", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 16 },

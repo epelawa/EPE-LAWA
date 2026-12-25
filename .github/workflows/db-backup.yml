@@ -4,9 +4,9 @@ name: DB backup to R2
 # Neither the Next.js server nor the browser ever receives DATABASE_URL.
 
 on:
-  # Every night at 02:00 Lagos time (01:00 UTC), plus on demand from the admin site.
+  # Weekly on Sundays at 02:00 Lagos time (01:00 UTC), plus on demand.
   schedule:
-    - cron: "0 1 * * *"
+    - cron: "0 1 * * 0"
   workflow_dispatch:
     inputs:
       label:

@@ -1,0 +1,91 @@
+# Two-phase delivery tracker
+
+Base: main `07602b84`; working branch `arena/f2c16d2e-epe-lawa`.
+
+The owner approved implementation of the following two phases. This tracker is
+not a declaration that either phase is complete. No automatic merge or store
+build; no production data deletion merely to test a control.
+
+## Phase 1 — security, repairs, reliability and foundation
+
+- [ ] Close the credential incident where provider/GitHub permissions permit;
+      retain evidence and explicit external blockers.
+- [ ] Verify merged CI, diagnose failures, preserve security/lockfile gates.
+- [x] Remove Eagle FM from runtime website/mobile/relay and current product copy
+      (repository implementation; installed apps/hosted relay need rollout).
+- [x] Version-only member-facing app footer; internal build IDs retained
+      (repository implementation; requires an approved future app build).
+- [ ] Diagnose website chunk failures and chat device initialization timeouts.
+- [ ] Durable clearing of old problem reports without suppressing new incidents.
+- [x] Audit screenshot source layout and implement full-aspect geometry/named exports.
+      Native device/export visual verification remains outstanding.
+- [ ] Audit weather location/provider/freshness; improve accuracy honestly.
+- [ ] Smooth, accessible bottom-navigation indicator.
+- [ ] Audit unused-file cleanup; owner-only separate all-content/all-backup R2
+      deletion workflows with explicit scope and audit/progress/failure safeguards.
+- [x] Weekly database backup schedule and updated labels/docs in repository; existing
+      on-demand/safety backups and restore verification preserved. Takes effect on main.
+- [ ] Confirmation-dialog user deletion rather than typing an email; permissions
+      and protected-account rules preserved.
+- [ ] Expand offline support, automatic data saving, bounded retries, safe queues,
+      state restoration and stress/regression testing.
+- [ ] Storage/download controls, connection/sync status, redacted reporting and
+      undo where appropriate; reuse existing implementations before adding systems.
+- [ ] Measure and reduce Vercel Fluid cost; real Redis public-read integration and
+      independent CDN/secondary-origin failover require provider access and budget.
+- [ ] Audit native Supabase API dependencies; no privileged credentials in clients.
+- [ ] Rendered web/admin/mobile UI/accessibility audit and shared-pattern fixes.
+- [ ] SEO/crawlability/structured data/sitelink eligibility and accurate AI discovery;
+      no guaranteed ranking or search-result layout.
+- [ ] Privacy-preserving breached-password enforcement using supported auth controls.
+- [ ] Language-aware Ably answers/cache (English/Pidgin/Yorùbá, other supported
+      languages); preserve routing accuracy and explicit language choices.
+- [ ] Executed verification, honest limitations and reviewable PR.
+
+## Phase 2 — managed experiences, engagement and release
+
+- Managed announcements/video with secure embeds, targeting, scheduling,
+  dismissal/replay and privacy-conscious analytics.
+- Managed What's New history, categories/media/reads and platform/version matching.
+- Extend existing tours: editable safe content, optional video, completion/replay;
+  restrained contextual help and gesture guidance with user controls.
+- Extend existing admin/media workflows and homepage featured-content management.
+- Discovery/search/events/notifications/profiles/preferences improvements.
+- Optional private birthday settings/consented greetings and controlled check-ins
+  (50 recipients/day is at most 350/week, not an unlimited weekly guarantee).
+- Operational health dashboard; supported Play update flow, not silent arbitrary
+  installation/relaunch; platform-appropriate iOS handling.
+- Final UI polish, isolated migration/RLS tests, real-device/browser/accessibility,
+  outage/recovery/security/performance checks, explicit release approval.
+
+## Execution notes
+
+### Initial audit
+
+- Source still includes Eagle station constants, selectors, home/promotional copy
+  and an independent `infra/radio-relay` service. Those all need removal together.
+- Member account footer explicitly appends a build number and labels iOS Android.
+- Database backup workflow schedules daily; changing chat backups is unrelated.
+- Branded screenshots deliberately crop to fixed template ratios using `cover`
+  and infer source dimensions from the window rather than captured image pixels.
+  Export names come directly from the view-shot temp file.
+- Data Saver already exists and automatically enables on cellular by default;
+  extend/audit it rather than introduce a second preference engine.
+
+Results and remaining blockers will be appended with executed checks, not presumed
+completion. Historical audit documents remain historical evidence, not live claims.
+
+### Batch 1 — implemented and locally checked
+
+- Main CI `51833037929` and mobile quality `51833037953` at base `07602b84`
+  reported success when inspected. This is baseline evidence, not this PR’s CI.
+- Chunk errors now offer an explicit full-document reload with an unsaved-work
+  warning. Ordinary errors keep reset(). No automatic reload or storage clearing.
+  Historical asset-retention/deployment-skew cause is not proven or fully fixed.
+- Radio source removal covers web/mobile home/promo/player constants and relay
+  configuration; unknown/removed station selections do not interrupt web playback.
+- Screenshot audit and exact validation/rollout limits:
+  [PHASE1_BATCH1_REPORT.md](PHASE1_BATCH1_REPORT.md).
+- Full rendered UI audit, native device verification, production key/privacy
+  remediation, chat initialization, durable error clearing, destructive controls,
+  weather/navigation and the rest of Phase 1 are not marked complete.

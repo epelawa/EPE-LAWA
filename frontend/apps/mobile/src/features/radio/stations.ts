@@ -2,7 +2,7 @@
  * Radio station records for the mobile app.
  *
  * These mirror the public website's station constants exactly
- * (frontend/apps/main/lib/eagle-radio.ts, guts-radio.ts, radio-lagos.ts).
+ * (frontend/apps/main/lib/guts-radio.ts, radio-lagos.ts).
  * Every stream URL is grounded in what the station's own public player uses —
  * no invented URLs. Keep the two in sync when the website changes a source.
  */
@@ -25,17 +25,7 @@ export const GUTS_STATION = {
   note: null,
 };
 
-export const EAGLE_STATION = {
-  id: "eagle" as const,
-  name: "Eagle FM",
-  frequency: "102.5 FM",
-  /** Eagle FM's own site player points at this public Zeno.fm stream (same source as the website). */
-  streamUrl: "https://stream.zeno.fm/tqfux3rznv8uv",
-  /** Eagle's stream has been slow to respond before; say so plainly instead of hiding it. */
-  note: "Eagle's own player uses this public stream; availability can vary.",
-};
-
-export const STATIONS = [LAGOS_STATION, GUTS_STATION, EAGLE_STATION] as const;
+export const STATIONS = [LAGOS_STATION, GUTS_STATION] as const;
 
 export type StationId = (typeof STATIONS)[number]["id"];
 
@@ -44,7 +34,6 @@ export type RadioStation = (typeof STATIONS)[number];
 const STATIONS_BY_ID: Record<StationId, RadioStation> = {
   lagos: LAGOS_STATION,
   guts: GUTS_STATION,
-  eagle: EAGLE_STATION,
 };
 
 export function stationById(id: StationId): RadioStation {
@@ -65,5 +54,5 @@ export function lowDataUrl(station: RadioStation, base: string | null): string |
 }
 
 /** Nominal stream bitrates (kbit/s) — only used to estimate usage where the phone cannot count bytes. */
-export const STREAM_KBPS: Record<StationId, number> = { lagos: 192, guts: 128, eagle: 128 };
+export const STREAM_KBPS: Record<StationId, number> = { lagos: 192, guts: 128 };
 export const LOW_DATA_KBPS = 32;
