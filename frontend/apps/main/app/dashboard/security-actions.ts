@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "../../lib/supabase";
+import { newPasswordBreachProblem } from "../../lib/password-breach";
+import { mapAuthProviderError } from "../auth/auth-error";
 import { formRateAllowance, formRateMessage } from "../../lib/form-server";
 
 export type MemberPasswordState = {
@@ -43,9 +45,11 @@ export async function changeMemberPassword(_state: MemberPasswordState, data: Fo
     if (verifyError) {
       return { status: "error", message: "That current password is not correct. No change was made." };
     }
+    const breach = await newPasswordBreachProblem(newPassword);
+    if (breach) return { status: "error", message: breach };
     const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
     if (updateError) {
-      return { status: "error", message: "Your password could not be changed. Please try again later." };
+      return { status: "error", message: mapAuthProviderError(updateError, "recovery") };
     }
     return {
       status: "success",

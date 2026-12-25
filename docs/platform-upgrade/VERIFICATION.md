@@ -48,3 +48,11 @@ clock-lifecycle test (updated file 4/4 pass). Typecheck 6/6, web/admin builds 2/
 synthetic directory browser 5/5, credential-guard Python 8/8, tracked scanner zero.
 Live/native/concurrency limits and migration-before-deploy orders are explicit in
 the report. Phase 1 and Phase 2 remain incomplete.
+
+## Phase 1 batch 4
+
+[PHASE1_BATCH4_REPORT.md](PHASE1_BATCH4_REPORT.md): final Node 1,128 pass/1 skip/0
+fail; Vitest 88 files/454 tests pass; typecheck 6/6; web/admin builds 2/2. Thirty new
+password-check/action tests pass against synthetic boundaries. HIBP live egress,
+provider-wide direct Auth enforcement, actual client/staff-invite flows and pending
+legacy signup challenge rollout remain explicit blockers. No production writes.

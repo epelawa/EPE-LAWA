@@ -10,6 +10,7 @@ import { admitSigninAttempt, normaliseSigninEmail, recordSigninOutcome, signinBu
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../lib/member-handle";
 import { handleResendSignupVerification, handleVerifyEmailOtp, OTP_TTL_SECONDS, RESEND_SECONDS, type AuthState, type ResendResult } from "../../lib/auth-otp";
 import { passwordProblem } from "../../lib/password-policy";
+import { newPasswordBreachProblem } from "../../lib/password-breach";
 import { nameProblem } from "../../lib/live-validation";
 import { createVerifiedProfileDirect } from "../../lib/member-profile-repair";
 import {
@@ -78,6 +79,8 @@ export async function signUp(_state: AuthState, data: FormData): Promise<AuthSta
   const invalid = signupValidationError({ email, password, handle, displayName });
   if (invalid) return fail(invalid.message, invalid.field);
   if (!(await formRateAllowance("auth_signup"))) return fail(await formRateMessage());
+  const breach = await newPasswordBreachProblem(password);
+  if (breach) return fail(breach, "password");
   const availability = await checkHandleAvailability(handle);
   if (availability === "taken") return fail("That handle is already in use. Choose another handle.", "handle");
   if (availability !== "available") return fail("Handle availability could not be checked because account setup is temporarily unavailable. Please try again later.");
@@ -309,8 +312,10 @@ export async function updatePassword(_state: AuthState, data: FormData): Promise
     const weak = passwordProblem(password, { email: user.email ?? "" });
     if (weak) return { status: "error", message: weak };
     if (!(await formRateAllowance("auth_password_change"))) return { status: "error", message: await formRateMessage() };
+    const breach = await newPasswordBreachProblem(password);
+    if (breach) return { status: "error", message: breach, fieldErrors: { password: breach } };
     const { error } = await supabase.auth.updateUser({ password });
-    if (error) return { status: "error", message: genericError };
+    if (error) return { status: "error", message: mapAuthProviderError(error, "recovery") };
     // Sign out every other device that had the old password; this one stays signed in.
     await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
     if (user.email) {
@@ -395,6 +400,8 @@ export async function completePasswordReset(_state: AuthState, data: FormData): 
     const db = authAdmin();
     const state = await peekLink(db, purpose, token);
     if (state !== "ok") return { status: "error", message: state === "unavailable" ? "Password reset is temporarily unavailable. Please try again in a minute." : "This link has expired or was already used. Request a new one." };
+    const breach = await newPasswordBreachProblem(password);
+    if (breach) return { status: "error", message: breach, fieldErrors: { password: breach } };
     const used = await consumeLink(db, purpose, token);
     if (used.status !== "ok") return { status: "error", message: "This link has expired or was already used. Request a new one." };
     const weak = passwordProblem(password, { email: used.email });

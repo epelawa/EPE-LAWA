@@ -125,3 +125,29 @@ remain unfinished. Full tests: Node 1,128 pass/1 skip; Vitest 423 pass, then add
 clock lifecycle check passed in its 4-test file; typecheck 6/6, builds 2/2. No production
 migration/deletion/deployment, native/store build or merge. All unchecked items and
 Phase 2 remain active; batches are not additional phases.
+
+### Next batch audit — breached-password coverage
+
+Read-only provider configuration confirms `password_hibp_enabled` is false. The
+connected auth-update tool does not expose that setting; no provider setting was
+changed. The custom signup flow stages a password hash and later applies it via
+its existing service-only RPC, so a provider toggle alone would not cover all
+signup paths. Work planned: bounded server-side padded range checks before new
+signup attempts and web/mobile resets/changes, no password/full digest sent to the
+breach service, no request/password logging, field-specific explanations that a
+list match is not proof this account was breached, and explicit unavailable state
+rather than silently treating an outage as a clean result. Provider-wide direct
+Auth API coverage and live service validation remain separate release blockers.
+
+### Batch 4 — breached-password application coverage
+
+See [PHASE1_BATCH4_REPORT.md](PHASE1_BATCH4_REPORT.md). Bounded, padded server-side
+range checks now gate new passwords on web/mobile signup, reset, staff invitation
+and change flows, with no password/full digest sent to the lookup provider. Reset
+codes/links are not spent on listed/unavailable refusal. Thirty new targeted tests
+pass; final full suite Node 1,128 pass/1 skip and Vitest 454 pass; typecheck 6/6 and
+web/admin builds 2/2. Provider-wide direct Auth enforcement remains off and requires
+a supported provider setting/entitlement review; live endpoint/client validation
+and pre-rollout pending challenge expiry are unresolved. No production setting,
+migration/deletion/deployment, native/store build, plan change or merge. All other
+unchecked Phase 1 items and Phase 2 remain active.

@@ -38,7 +38,7 @@ export default function SecurityCard({ email, memberSince }: { email: string; me
             required
             aria-describedby="security-new-password-help"
           />
-          <small id="security-new-password-help">At least 10 characters.</small>
+          <small id="security-new-password-help">At least 10 characters. On submit, we check breach lists using only a short hash prefix—not your password.</small>
         </div>
         <div className={styles.field}>
           <label htmlFor="security-confirm-password">Confirm new password</label>

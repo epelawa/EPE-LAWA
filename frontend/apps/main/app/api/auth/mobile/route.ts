@@ -3,6 +3,8 @@ import { deleteOwnedAvatar } from "../../../../lib/avatar-ownership";
 import { formRateAllowance, formRateMessage } from "../../../../lib/form-server";
 import { availabilityFromRpc, isValidHandle, normalizeHandle } from "../../../../lib/member-handle";
 import { passwordProblem } from "../../../../lib/password-policy";
+import { newPasswordBreachProblem, PASSWORD_CHECK_UNAVAILABLE } from "../../../../lib/password-breach";
+import { mapAuthProviderError } from "../../../auth/auth-error";
 import { nameProblem } from "../../../../lib/live-validation";
 import { createClient, publicConfig } from "../../../../lib/supabase";
 import { recordSigninOutcome } from "../../../../../admin/lib/signin-throttle";
@@ -144,6 +146,8 @@ export async function POST(request: Request) {
     const displayName = clean(parsed?.displayName, 60);
     const problem = signupProblem({ email, password, handle, displayName });
     if (problem) return reply(400, { error: problem.message, field: problem.field });
+    const breach = await newPasswordBreachProblem(password);
+    if (breach) return reply(breach === PASSWORD_CHECK_UNAVAILABLE ? 503 : 400, { error: breach, field: "password" });
     const availability = await handleAvailability(handle);
     if (availability === "taken") return reply(400, { error: "That handle is already in use. Choose another handle.", field: "handle" });
     if (availability !== "available") return reply(503, { error: "Handle availability could not be checked because account setup is temporarily unavailable. Please try again later." });
@@ -226,6 +230,8 @@ async function resetComplete(parsed: Record<string, unknown>) {
   if (!(await formRateAllowance("auth_otp", 10))) return reply(429, { error: await formRateMessage() });
   try {
     const db = authAdmin();
+    const breach = await newPasswordBreachProblem(password);
+    if (breach) return reply(breach === PASSWORD_CHECK_UNAVAILABLE ? 503 : 400, { error: breach, field: "password" });
     const result = await consumeResetCode(db, email, token);
     if (result.status === "expired") return reply(400, { error: "This code has expired. Ask for a new code and try again.", field: "code" });
     if (result.status === "locked") return reply(429, { error: "Too many wrong tries for this code. Ask for a new code and try again.", field: "code" });
@@ -235,7 +241,7 @@ async function resetComplete(parsed: Record<string, unknown>) {
     }
     if (result.status !== "ok") return reply(503, { error: "Password reset is temporarily unavailable. Please try again in a minute." });
     const { error } = await db.auth.admin.updateUserById(result.userId, { password, email_confirm: true });
-    if (error) return reply(503, { error: "Your new password could not be saved. Ask for a new code and try again." });
+    if (error) return reply(503, { error: mapAuthProviderError(error, "recovery") });
     // Same as the website's reset: every old session ends, the lock lifts, the owner is told.
     await revokeSessions(db, result.userId).catch(() => undefined);
     await recordSigninOutcome(email, "verified");
@@ -260,8 +266,10 @@ async function changePassword(request: Request, parsed: Record<string, unknown>)
   if (!(await passwordMatches(user.email, current))) return reply(400, { error: "That current password is not correct. No change was made.", field: "currentPassword" });
   try {
     const db = authAdmin();
+    const breach = await newPasswordBreachProblem(next);
+    if (breach) return reply(breach === PASSWORD_CHECK_UNAVAILABLE ? 503 : 400, { error: breach, field: "newPassword" });
     const { error } = await db.auth.admin.updateUserById(user.id, { password: next });
-    if (error) return reply(503, { error: "Your password could not be changed. Please try again later." });
+    if (error) return reply(503, { error: mapAuthProviderError(error, "recovery") });
     // Old sessions everywhere (and the check session above) end; the app signs straight back in.
     await revokeSessions(db, user.id).catch(() => undefined);
     await recordSigninOutcome(user.email, "verified");
