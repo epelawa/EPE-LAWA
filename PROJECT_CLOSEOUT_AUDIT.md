@@ -93,20 +93,39 @@ remains**, so it can be worked through item by item until the project winds up.
 
 ### E. Repo-side tasks (I can do these — say which to start)
 
-- **E1.** Configure Dependabot for real (`.github/dependabot.yml` is still the
-  untouched template) — GitHub Actions + npm ecosystems, weekly.
-- **E2.** Migration bookkeeping: mirror the 27 historical ledger-only rows into
-  `backend/supabase/migrations/` (or an archive note) so the file count matches the
-  live ledger. Head is in sync; this is hygiene only.
-- **E3.** Offline fallbacks for Map AI routes (§14 nice-to-have).
+- **E1. ✅ DONE (this branch).** Dependabot configured for real — weekly
+  github-actions + npm for the root workspace and every package manifest,
+  minor/patch grouped.
+- **E2. ✅ DONE (this branch).** `backend/supabase/migrations/LEDGER_RECONCILIATION.md`:
+  251 live ledger rows vs 224 repo files fully explained (91 matched + 160
+  tooling-era rows whose SQL is preserved in the ledger/backups, full manifest
+  included). Decision recorded: repo files stay the canonical rebuild source; no
+  SQL duplication. (The original "27 rows" estimate was wrong — the live diff
+  found 160; see the doc.)
+- **E3. ✅ DONE (this branch).** Map AI directions work offline: every successful
+  router answer is saved on the phone (capped at 10, one week) and on failure the
+  map redraws the saved road route, dashed + grey, labelled "saved route
+  (offline)", with no travel time invented (`ok:false, seconds:null`). Journey
+  mode already had its own week-long route cache — parity is now complete. Test:
+  `frontend/tests/mobile-map-ai-map.test.mjs`.
 
 ### F. Explicitly deferred (not close-out blockers)
 
-- **F1.** Calls in the Square — decided "not now".
-- **F2.** Real listing prices — seeded plans are priced 0 until an admin sets prices
-  when payments go live.
-- **F3.** Verify the email digest actually sends (Resend key is live; end-to-end
-  send is unconfirmed) — fold into launch-week checks.
+- **F1.** Calls in the Square — decided "not now". ✅ Confirmed still deferred
+  (2026-11-26) — no code exists or is planned for this release.
+- **F2.** Real listing prices — ✅ verified live (2026-11-26): "1 day" is ₦2,000
+  and active; 1 week → 12 months are priced 0 until the owner sets real prices in
+  Admin when payments go live. Owner business decision; nothing to change in code.
+- **F3.** ✅ VERIFIED (2026-11-26), no action needed now: the Resend email
+  pipeline **works in production** — last 10 days show enquiry 8 sent / 7
+  delivered, support 4 sent / 3 delivered (plus 1 bounce + 1 delay, normal), and a
+  signup code delivered 15 Dec (`auth_email_events`). The **weekly digest send is
+  intentionally dormant**: the admin digest pages were withdrawn by the owner
+  (commit `43835ed`) and `frontend/tests/digest-send.test.mjs` guards the shared
+  mailer as dormant. When it is ever revived, note: `sendWeeklyDigest` calls
+  `staff_digest_snapshot` through the service role, which `has_capability` (owner
+  or staff grants only) refuses — a service-role snapshot variant must be added
+  first, then a cron route following the `news-retention` pattern.
 
 ---
 

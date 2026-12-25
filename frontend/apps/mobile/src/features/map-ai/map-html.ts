@@ -224,15 +224,55 @@ export function mapHtml(initialLayer: MapLayer): string {
     bubble(L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2), km(meters), "straight line", true);
     send({ type: "route", ok: false, seconds: null, meters: meters, via: "" });
   }
+  // Saved routes (on this phone, like journey mode keeps its own): a successful
+  // router answer is stored here so that, when the phone is offline or the
+  // router cannot be reached, the same trip can still show the last real road
+  // route — clearly labelled as saved, never presented as a live answer.
+  function routeKey(route) {
+    var r = function (v) { return Math.round(v * 1000) / 1000; };
+    return r(route.from.lat) + "," + r(route.from.lng) + ">" + r(route.to.lat) + "," + r(route.to.lng);
+  }
+  function savedRoutesRead(route) {
+    try {
+      var all = JSON.parse(localStorage.getItem("epeSavedRoutes") || "{}");
+      var hit = all[routeKey(route)];
+      if (!hit || !hit.line || hit.line.length < 2 || Date.now() - (hit.at || 0) > 7 * 86400000) return null;
+      return hit;
+    } catch (e) { return null; }
+  }
+  function savedRoutesPut(route, line, meters, seconds, via) {
+    try {
+      var all = JSON.parse(localStorage.getItem("epeSavedRoutes") || "{}");
+      all[routeKey(route)] = { at: Date.now(), line: line, meters: meters, seconds: seconds, via: via };
+      var keys = Object.keys(all).sort(function (a, b) { return (all[b].at || 0) - (all[a].at || 0); });
+      while (keys.length > 10) delete all[keys.pop()];
+      localStorage.setItem("epeSavedRoutes", JSON.stringify(all));
+    } catch (e) { /* Storage may be unavailable; the straight line still works. */ }
+  }
+  function savedRoute(route, hit) {
+    var line = hit.line.filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); });
+    if (line.length < 2) { straightLine(route); return; }
+    // A saved route is drawn dashed and grey so it can never be mistaken for a live router answer.
+    L.polyline(line, { color: "#fff", weight: 11, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
+    L.polyline(line, { color: "#5A6A86", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round", dashArray: "2 9" }).addTo(overlay);
+    bubble(line[Math.floor(line.length / 2)], hit.seconds ? minutes(hit.seconds) : km(hit.meters), "saved route (offline)", true);
+    lastBounds = lastBounds ? lastBounds.extend(L.latLngBounds(line)) : L.latLngBounds(line);
+    fit();
+    send({ type: "route", ok: false, seconds: null, meters: hit.meters, via: String(hit.via || "") });
+  }
   function drawRoute(route) {
     var token = ++routeToken;
     var url = "https://router.project-osrm.org/route/v1/driving/" + route.from.lng + "," + route.from.lat + ";" + route.to.lng + "," + route.to.lat + "?overview=full&geometries=geojson&alternatives=false&steps=false";
-    var timer = setTimeout(function () { if (token === routeToken) { routeToken++; straightLine(route); } }, 8000);
+    var timer = setTimeout(function () { if (token === routeToken) { routeToken++; var hit = savedRoutesRead(route); if (hit) savedRoute(route, hit); else straightLine(route); } }, 8000);
     fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
       if (token !== routeToken) return;
       clearTimeout(timer);
       var best = data && data.routes && data.routes[0];
-      if (!best || !best.geometry || !best.geometry.coordinates || best.geometry.coordinates.length < 2) { straightLine(route); return; }
+      if (!best || !best.geometry || !best.geometry.coordinates || best.geometry.coordinates.length < 2) {
+        var miss = savedRoutesRead(route);
+        if (miss) { savedRoute(route, miss); return; }
+        straightLine(route); return;
+      }
       var line = best.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
       // High-contrast route on the light map: white casing under a strong blue line.
       L.polyline(line, { color: "#fff", weight: 11, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(overlay);
@@ -241,8 +281,9 @@ export function mapHtml(initialLayer: MapLayer): string {
       lastBounds = lastBounds ? lastBounds.extend(L.latLngBounds(line)) : L.latLngBounds(line);
       fit();
       var via = (best.legs && best.legs[0] && best.legs[0].summary) || "";
+      savedRoutesPut(route, line, best.distance, best.duration, String(via));
       send({ type: "route", ok: true, seconds: best.duration, meters: best.distance, via: String(via) });
-    }).catch(function () { if (token === routeToken) { clearTimeout(timer); straightLine(route); } });
+    }).catch(function () { if (token === routeToken) { clearTimeout(timer); var hit = savedRoutesRead(route); if (hit) savedRoute(route, hit); else straightLine(route); } });
   }
 
   window.__epeMap = function (command) {

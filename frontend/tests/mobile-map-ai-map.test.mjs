@@ -75,3 +75,22 @@ test("map tiles need no API key and fall back instead of showing a broken map", 
   assert.match(page, /failed >= 6 && loaded === 0/, "a failing provider switches to the backup style");
   assert.match(page, /OpenStreetMap<\/a> contributors/, "OpenStreetMap attribution stays visible");
 });
+
+test("offline map routes reuse the phone's saved route and say so", () => {
+  const page = html.mapHtml("light");
+  // A successful router answer is saved on this phone (like journey mode does).
+  assert.match(page, /localStorage\.getItem\("epeSavedRoutes"/);
+  assert.match(page, /localStorage\.setItem\("epeSavedRoutes"/);
+  assert.match(page, /while \(keys\.length > 10\)/, "the saved-route cache is capped");
+  // Every router failure path (no route, timeout, network error) checks the saved route first.
+  const fallbacks = page.match(/= savedRoutesRead\(route\)/g) ?? [];
+  assert.equal(fallbacks.length, 3, "no-route, timeout and catch paths all try the saved route");
+  assert.match(page, /saved route \(offline\)/, "a saved route is labelled honestly, never shown as live");
+  assert.match(page, /dashArray: "2 9"/, "a saved route is drawn dashed so it cannot be mistaken for a live answer");
+  // A saved route never invents travel time: the app still receives ok:false / seconds:null.
+  assert.match(page, /ok: false, seconds: null, meters: hit\.meters/);
+  // Storage content is untrusted: parse wrapped, points filtered, stale entries dropped.
+  assert.match(page, /try \{[\s\S]*?JSON\.parse\(localStorage\.getItem\("epeSavedRoutes"[\s\S]*?\} catch \(e\) \{ return null; \}/);
+  assert.match(page, /7 \* 86400000/, "saved routes expire after a week, matching journey mode");
+  assert.match(page, /line\.filter\(function \(p\) \{ return Array\.isArray\(p\) && isFinite\(p\[0\]\) && isFinite\(p\[1\]\); \}\)/);
+});
