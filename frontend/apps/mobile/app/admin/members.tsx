@@ -2,15 +2,15 @@
  * Admin mode → Members. Search member accounts by email or handle, send one a
  * private message, make them staff with one of the preset roles, or delete the
  * account for good. Super admins find and message members; making staff and
- * deleting accounts are the owner's (typing the member's email confirms).
+ * deleting accounts are the owner's (an explicit dialog confirms the target).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { TextField } from "../../src/components/ui/text-field";
-import { showToast } from "../../src/components/ui/dialog";
+import { confirmDialog, showToast } from "../../src/components/ui/dialog";
 import { haptic } from "../../src/lib/haptics";
 import { supabase } from "../../src/lib/supabase";
 import { adminErrorText, staffRpc } from "../../src/features/admin/api";
@@ -60,11 +60,11 @@ function Members() {
 }
 
 function MemberCard({ member, owner, roles, onChanged }: { member: Member; owner: boolean; roles: StaffRole[]; onChanged: () => void }) {
-  const [mode, setMode] = useState<"none" | "message" | "staff" | "delete">("none");
+  const [mode, setMode] = useState<"none" | "message" | "staff">("none");
   const [roleId, setRoleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const deleting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,17 +86,31 @@ function MemberCard({ member, owner, roles, onChanged }: { member: Member; owner
   }
 
   async function remove() {
-    setBusy(true);
-    setError(null);
-    const { error: failure } = await supabase().rpc("admin_member_delete", { p_user_id: member.user_id, p_confirm_email: confirm.trim() });
-    setBusy(false);
-    if (failure) {
-      setError(roleChangeError(failure.message));
-      return;
+    if (deleting.current || busy || !owner) return;
+    deleting.current = true;
+    try {
+      const confirmed = await confirmDialog({
+        title: "Delete this account permanently?",
+        message: `${member.display_name || "Member"} (${member.email}) will lose their account. Posts and comments remain without their name; site records move to you. This cannot be undone.`,
+        confirmLabel: "Delete account",
+        destructive: true,
+      });
+      if (!confirmed) return;
+      setBusy(true);
+      setError(null);
+      // Preserve the database's target/email consistency check, owner permission,
+      // protected-account checks and audit trail; no manual typing is needed.
+      const { error: failure } = await supabase().rpc("admin_member_delete", { p_user_id: member.user_id, p_confirm_email: member.email });
+      if (failure) { setError(roleChangeError(failure.message)); return; }
+      haptic.success();
+      showToast("Account deleted", { icon: "checkmark-circle-outline" });
+      onChanged();
+    } catch (failure) {
+      setError(adminErrorText(failure));
+    } finally {
+      deleting.current = false;
+      setBusy(false);
     }
-    haptic.success();
-    showToast("Account deleted", { icon: "checkmark-circle-outline" });
-    onChanged();
   }
 
   async function makeStaff() {
@@ -123,7 +137,7 @@ function MemberCard({ member, owner, roles, onChanged }: { member: Member; owner
         <Actions>
           <Button label="Message" size="sm" variant="secondary" icon="mail-outline" onPress={() => setMode("message")} />
           {owner ? <Button label="Make staff" size="sm" variant="secondary" icon="shield-checkmark-outline" onPress={() => setMode("staff")} /> : null}
-          {owner ? <Button label="Delete account" size="sm" variant="ghost" icon="trash-outline" onPress={() => setMode("delete")} /> : null}
+          {owner ? <Button label="Delete account" size="sm" variant="ghost" icon="trash-outline" loading={busy} disabled={busy} onPress={() => void remove()} /> : null}
         </Actions>
       ) : null}
       {mode === "message" ? (
@@ -147,16 +161,7 @@ function MemberCard({ member, owner, roles, onChanged }: { member: Member; owner
           </Actions>
         </View>
       ) : null}
-      {mode === "delete" ? (
-        <View style={adminStyles.gap}>
-          <AppText variant="small" tone="muted">This deletes the account for good. Their posts and comments stay without their name; stories and records they made for the site move to you. This cannot be undone.</AppText>
-          <TextField label="Type the member's email to confirm" value={confirm} onChangeText={setConfirm} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" error={error} />
-          <Actions>
-            <Button label="Delete permanently" size="sm" variant="danger" loading={busy} disabled={confirm.trim().toLowerCase() !== member.email.toLowerCase()} onPress={() => void remove()} />
-            <Button label="Cancel" size="sm" variant="ghost" onPress={() => { setMode("none"); setError(null); setConfirm(""); }} />
-          </Actions>
-        </View>
-      ) : null}
+      {mode === "none" && error ? <AppText variant="small" tone="danger">{error}</AppText> : null}
     </Card>
   );
 }

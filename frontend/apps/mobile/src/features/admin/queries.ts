@@ -92,9 +92,9 @@ export function roleChangeError(message: string | undefined): string {
     case "staff_profile_required":
       return "This person is not staff any more.";
     case "member_delete_forbidden":
-      return "This account cannot be deleted (it is you or an owner account).";
+      return "This account is protected, was already deleted, or changed since the list loaded. Refresh and try again.";
     case "member_not_found":
-      return "Already deleted, or the email did not match.";
+      return "This account was already deleted or changed. Refresh the member list and try again.";
     default:
       return "That did not save. Check your connection and try again.";
   }

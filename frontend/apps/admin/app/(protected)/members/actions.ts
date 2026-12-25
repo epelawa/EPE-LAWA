@@ -20,7 +20,7 @@ export async function deleteMember(form: FormData) {
   const db = await createStaffClient();
   const id = String(form.get("user_id") ?? "");
   const email = String(form.get("confirm_email") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !email) return await redirect(adminHref("/members?status=delete-confirm"));
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !email || form.get("confirmed") !== "yes") return await redirect(adminHref("/members?status=delete-confirm"));
   const { error } = await db.rpc("admin_member_delete", { p_user_id: id, p_confirm_email: email });
   if (error) {
     const reason = error.message === "forbidden" ? "delete-denied"

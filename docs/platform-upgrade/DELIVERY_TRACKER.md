@@ -11,22 +11,26 @@ build; no production data deletion merely to test a control.
 - [ ] Close the credential incident where provider/GitHub permissions permit;
       retain evidence and explicit external blockers.
 - [ ] Verify merged CI, diagnose failures, preserve security/lockfile gates.
+      Batch-1 PR checks passed except skipped services/pending Vercel; recheck new commits.
 - [x] Remove Eagle FM from runtime website/mobile/relay and current product copy
       (repository implementation; installed apps/hosted relay need rollout).
 - [x] Version-only member-facing app footer; internal build IDs retained
       (repository implementation; requires an approved future app build).
 - [ ] Diagnose website chunk failures and chat device initialization timeouts.
 - [ ] Durable clearing of old problem reports without suppressing new incidents.
+      Batch-2 protocol/migration tested locally; rollout/legacy-client limits remain.
 - [x] Audit screenshot source layout and implement full-aspect geometry/named exports.
       Native device/export visual verification remains outstanding.
 - [ ] Audit weather location/provider/freshness; improve accuracy honestly.
-- [ ] Smooth, accessible bottom-navigation indicator.
+- [x] Repair discontinuous bottom-navigation highlight in repository. Stable animated
+      coordinates and interruption cleanup; native motion/accessibility verification pending.
 - [ ] Audit unused-file cleanup; owner-only separate all-content/all-backup R2
       deletion workflows with explicit scope and audit/progress/failure safeguards.
 - [x] Weekly database backup schedule and updated labels/docs in repository; existing
       on-demand/safety backups and restore verification preserved. Takes effect on main.
-- [ ] Confirmation-dialog user deletion rather than typing an email; permissions
-      and protected-account rules preserved.
+- [x] Confirmation-dialog user deletion rather than typing an email; permissions
+      and protected-account rules preserved (repository implementation tested;
+      authenticated real-browser/mobile verification and rollout pending).
 - [ ] Expand offline support, automatic data saving, bounded retries, safe queues,
       state restoration and stress/regression testing.
 - [ ] Storage/download controls, connection/sync status, redacted reporting and
@@ -89,3 +93,19 @@ completion. Historical audit documents remain historical evidence, not live clai
 - Full rendered UI audit, native device verification, production key/privacy
   remediation, chat initialization, durable error clearing, destructive controls,
   weather/navigation and the rest of Phase 1 are not marked complete.
+
+### Batch 2 — diagnostic delivery, chat recovery, deletion confirmation, navigation
+
+See [PHASE1_BATCH2_REPORT.md](PHASE1_BATCH2_REPORT.md) for the audit, exact checks,
+new migration, rollout order and remaining limits. Website error delivery requires
+`20270206090000_error_report_delivery.sql` before deploying the route. Timestamped
+old deliveries cannot undo a clear; new event IDs/occurrences can be reported.
+Legacy installed binaries lack the timestamp protocol and cannot be distinguished
+retroactively. Chat now accepts late setup success on a live screen and coalesces
+screen retries; it does not change encryption or prove the historical timeout's
+root cause. No production deletion/migration or native/store build was performed.
+
+Next source audits identified missing-weather-values becoming zero, download time
+being presented as weather freshness, and existing unused-storage jobs that must
+remain separate from the requested owner-only content/backup purges. Those repairs,
+all other unchecked Phase 1 items and the complete Phase 2 remain outstanding.

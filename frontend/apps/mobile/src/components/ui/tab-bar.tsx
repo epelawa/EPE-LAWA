@@ -226,29 +226,41 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   const widths = useRef(new Map<string, Animated.Value>()).current;
   for (const [index, item] of items.entries()) if (!widths.has(item.key)) widths.set(item.key, new Animated.Value(targets[index]));
   const fade = useRef(new Animated.Value(1)).current;
+  // Stable indicator coordinates are independent of the selected tab's width
+  // object. Switching that object/sum during render made the highlight jump to
+  // the new slot before the widths had even started their transition.
+  const targetLeft = geometry.pillPadding + targets.slice(0, activeIndex).reduce((sum, value) => sum + value, 0);
+  const targetWidth = targets[activeIndex] ?? 0;
+  const highlightLeft = useRef(new Animated.Value(targetLeft)).current;
+  const highlightWidth = useRef(new Animated.Value(targetWidth)).current;
   const signature = `${items.map((item) => item.key).join("|")}:${activeIndex}:${Math.round(inner)}:${Math.round(wide)}`;
   const previous = useRef<string | null>(null);
   useEffect(() => {
     const first = previous.current === null || previous.current.split(":")[0] !== signature.split(":")[0] || inner === 0;
     previous.current = signature;
-    const values = items.map((item) => widths.get(item.key)!);
+    const values = [...items.map((item) => widths.get(item.key)!), highlightLeft, highlightWidth];
+    const destinations = [...targets, targetLeft, targetWidth];
     if (first) {
-      values.forEach((value, index) => value.setValue(targets[index]));
+      values.forEach((value, index) => value.setValue(destinations[index]));
+      fade.setValue(1);
       return;
     }
     if (reduce) {
-      Animated.timing(fade, { toValue: 0, duration: 90, useNativeDriver: false }).start(() => {
-        values.forEach((value, index) => value.setValue(targets[index]));
+      Animated.timing(fade, { toValue: 0, duration: 90, useNativeDriver: false }).start(({ finished }) => {
+        if (!finished) return;
+        values.forEach((value, index) => value.setValue(destinations[index]));
         Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: false }).start();
       });
-      return;
+      return () => fade.stopAnimation();
     }
-    Animated.parallel(values.map((value, index) => Animated.timing(value, { toValue: targets[index], duration: MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }))).start();
+    fade.setValue(1);
+    const animation = Animated.parallel(values.map((value, index) => Animated.timing(value, { toValue: destinations[index], duration: MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false })));
+    animation.start();
+    // A rapid tap/rotation starts from the displayed frame, never an old callback.
+    return () => animation.stop();
   }, [signature, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const values = items.map((item) => widths.get(item.key)!);
-  let left: Animated.Value | ReturnType<typeof Animated.add> = new Animated.Value(geometry.pillPadding);
-  for (const value of values.slice(0, activeIndex)) left = Animated.add(left, value);
   const font = labelFont(geometry, textScale);
   const itemHeight = NAV.height - geometry.pillPadding * 2;
   const pillTarget = useTourTarget("nav.pill");
@@ -256,7 +268,7 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   return (
     <View {...pillTarget} style={[styles.pill, { width, paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
       {glass ? <GlassFill /> : null}
-      {inner > 0 ? <Animated.View style={[styles.highlight, { top: geometry.pillPadding, bottom: geometry.pillPadding, borderRadius: itemHeight / 2, left, width: values[activeIndex], opacity: fade }]} /> : null}
+      {inner > 0 ? <Animated.View style={[styles.highlight, { top: geometry.pillPadding, bottom: geometry.pillPadding, borderRadius: itemHeight / 2, left: highlightLeft, width: highlightWidth, opacity: fade }]} /> : null}
       <View style={[styles.row, { height: itemHeight }]}>
         {items.map((item, index) => {
           const focused = index === activeIndex;
