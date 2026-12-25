@@ -57,6 +57,14 @@ jobs:
         run: pnpm exec expo config --type public
 
       - name: Dependency compatibility (Expo SDK)
+        # Offline on purpose: the bundled bundledNativeModules.json ships with the
+        # SDK and is the same table EAS resolves against. Online mode re-throws any
+        # api.expo.dev fetch failure (a runner TLS blip then fails the whole gate),
+        # and its live "emergency versions" can drift under a green tree. The
+        # offline run still validates every versioned dependency and exits
+        # non-zero on a real mismatch (EXPO_OFFLINE skips only the remote fetch).
+        env:
+          EXPO_OFFLINE: "1"
         run: pnpm exec expo install --check
 
       - name: Build configuration validation
