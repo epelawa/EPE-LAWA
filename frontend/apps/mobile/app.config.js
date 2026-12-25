@@ -3,7 +3,8 @@
  *
  * Android push needs Firebase: when `google-services.json` from the Firebase
  * console (Project settings → Your apps → Android app com.epelawa.mobile) is
- * present — committed next to this file, or provided to EAS as a file
+ * present — placed next to this file locally (it is gitignored: it carries an
+ * API key and must never be committed), or provided to EAS as a file
  * environment variable named GOOGLE_SERVICES_JSON — Expo wires the Google
  * services Gradle plugin and Firebase Messaging into the native build itself.
  * No hand-edited build.gradle is needed (or possible) in an Expo project.

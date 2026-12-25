@@ -59,7 +59,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 | Logging | **PASS** | No `console.log` in `src/` outside dev guards (grep in this audit); the app never logs message content (design rule enforced by test pins) |
 | Input sanitisation | **PASS** | All writes go through RLS + `security definer` RPCs with typed checks; schema suite (68) exercises SQLi-shaped inputs server-side |
 | Dependency vulnerabilities | **PASS** | `pnpm audit --prod` → **"No known vulnerabilities found"** (run in this audit against `registry.npmjs.org`) |
-| `google-services.json` | **PASS w/ note** | Tracked file contains only public Firebase identifiers (project `epelawa2026`, package-scoped API key). Firebase Android API keys are not secrets (Google-documented); P3 recommendation: restrict the key by SHA-256 in Google Cloud Console (manual, one click) |
+| `google-services.json` | **PASS** | The file is **gitignored and never committed** (it carries a package-scoped Firebase API key; removed from the repo and history 2026-12-25 after a secret-scanning alert). Provide it locally or to EAS as the `GOOGLE_SERVICES_JSON` file env var — see `app.config.js`. The build succeeds without it (push then arrives with a later build). P3: restrict the key by SHA-256 in Google Cloud Console (manual, one click) |
 | Cleartext traffic | **PASS** | No `usesCleartextTraffic`, no `networkSecurityConfig` needed; default platform policy applies (cleartext blocked on targetSdk 28+) |
 
 **Unresolved critical findings: none.**

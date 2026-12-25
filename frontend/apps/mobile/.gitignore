@@ -1,3 +1,8 @@
 .expo/
 dist/
 !.env.example
+
+# Firebase Android config — contains an API key. Never commit it.
+# Provide it locally (this file, gitignored) or to EAS as the
+# GOOGLE_SERVICES_JSON file environment variable. See app.config.js.
+google-services.json
