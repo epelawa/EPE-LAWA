@@ -111,7 +111,7 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
     { time: "2026-11-26T16:00", temperature: 27, rainChance: 20 },
   ];
   assert.equal(tools.tripWeatherLine("Poka", hours, now), "Rain likely in Poka in the next 3 hours (70%)");
-  assert.equal(tools.tripWeatherLine("Poka", hours.map((h) => ({ ...h, rainChance: 5 })), now), "Poka 29° · dry for the next 3 hours");
+  assert.equal(tools.tripWeatherLine("Poka", hours.map((h) => ({ ...h, rainChance: 5 })), now), "Poka 29° · low rain chance (5%) over the next 3 hours");
 
   const screen = mobile("app/map-ai/index.tsx");
   assert.match(screen, /QUICK_CATEGORIES\.map\(\(c\) =>/);

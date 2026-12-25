@@ -2491,3 +2491,22 @@ test('diagnostics preserve occurrence time, deduplicate delivery retries and res
   assert.equal((await rows('select count(*)::int n from public.app_error_clear_boundaries'))[0].n, 0);
   await db.query('truncate public.app_error_reports');
 });
+
+test('storage job opening is service-only and the database refuses overlapping workers', async () => {
+  await db.query('delete from public.storage_jobs');
+  assert.match(await asFails(U.admin, "select public.storage_job_open('cleanup','public',null)") ?? '', /permission denied/);
+  const first = (await rows("select public.storage_job_open('cleanup','public',null) id"))[0].id;
+  assert.ok(first);
+  assert.equal((await rows("select public.storage_job_open('compress','private',null) id"))[0].id, null);
+  await assert.rejects(db.query("insert into public.storage_jobs(kind,scope) values('compress','public')"), /duplicate key/);
+  await db.query("update public.storage_jobs set status='success' where id=$1", [first]);
+  const second = (await rows("select public.storage_job_open('compress','private',null) id"))[0].id;
+  assert.ok(second);
+  assert.notEqual(first, second);
+  await db.query("update public.storage_jobs set started_at=clock_timestamp()-interval '11 minutes' where id=$1", [second]);
+  const third = (await rows("select public.storage_job_open('cleanup','public+private:check',null) id"))[0].id;
+  assert.ok(third);
+  assert.equal((await rows('select status from public.storage_jobs where id=$1', [second]))[0].status, 'failed');
+  await assert.rejects(db.query("select public.storage_job_open('purge','all',null)"), /invalid_storage_job/);
+  await db.query('delete from public.storage_jobs');
+});

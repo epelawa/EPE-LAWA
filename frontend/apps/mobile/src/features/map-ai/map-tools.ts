@@ -4,6 +4,7 @@
  * distances, arrival time, share links, saved places / recent destinations,
  * the nearest weather town and the rain line for a trip.
  */
+import { modelTime } from "../weather/core";
 import type { Conversation } from "./history-core";
 
 export type QuickCategory = { key: string; label: string; icon: string; question: string };
@@ -120,15 +121,16 @@ export function weatherTownFor<T extends Town>(towns: readonly T[], target: Plac
   return best;
 }
 
-type Hour = { time: string; temperature: number; rainChance: number };
+type Hour = { time: string; temperature: number | null; rainChance: number | null };
 
-/** "Rain likely in Eredo in the next 3 hours (70%)" or "Eredo 29° · dry for the next 3 hours". */
+/** Probabilistic trip guidance only with three consecutive, valid hourly forecasts. */
 export function tripWeatherLine(town: string, hours: readonly Hour[], now = Date.now()): string | null {
-  // Open-Meteo hours are Lagos local times like "2026-11-26T14:00"; Lagos is UTC+1 all year.
-  const lagosHour = new Date(now + 3600_000).toISOString().slice(0, 13);
-  const ahead = hours.filter((h) => h.time.slice(0, 13) >= lagosHour).slice(0, 3);
-  if (!ahead.length) return null;
-  const chance = Math.max(...ahead.map((h) => h.rainChance));
+  const start = Math.floor(now / 3600_000) * 3600_000;
+  const ahead = [0, 1, 2].map((offset) => hours.find((h) => modelTime(h.time) === start + offset * 3600_000));
+  if (ahead.some((h) => !h || h.rainChance === null || !Number.isFinite(h.rainChance) || h.rainChance < 0 || h.rainChance > 100)) return null;
+  const chance = Math.max(...ahead.map((h) => h!.rainChance!));
   if (chance >= 50) return `Rain likely in ${town} in the next 3 hours (${Math.round(chance)}%)`;
-  return `${town} ${Math.round(ahead[0]!.temperature)}° · ${chance >= 25 ? `${Math.round(chance)}% chance of rain` : "dry"} for the next 3 hours`;
+  const temp = ahead[0]!.temperature;
+  const temperature = temp !== null && Number.isFinite(temp) ? ` ${Math.round(temp)}°` : "";
+  return `${town}${temperature} · ${chance >= 25 ? `${Math.round(chance)}% chance of rain` : `low rain chance (${Math.round(chance)}%)`} over the next 3 hours`;
 }

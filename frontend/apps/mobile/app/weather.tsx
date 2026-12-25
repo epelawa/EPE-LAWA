@@ -5,7 +5,7 @@
  * Data comes straight from Open-Meteo (free, no key), cached 30 minutes and
  * available offline — the EPE LAWA server is never touched.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "../src/components/ui/scroll";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +20,9 @@ import { DetailHeader, DETAIL_BAR_HEIGHT } from "../src/components/ui/detail-hea
 import { EmptyState, Skeleton } from "../src/components/ui/state-views";
 import { describeWeather } from "../src/features/weather/queries";
 import { aqiLabel, compass, dayLabel, fetchForecast, hourLabel, weatherAdvice, WEATHER_PLACES, type Forecast, type WeatherPlace } from "../src/features/weather/forecast";
+import { formatMeasurement as value, lagosDate, usableLocationFix, forecastQueryKey, weatherFreshness } from "../src/features/weather/core";
+import { useWeatherClock } from "../src/features/weather/use-weather-clock";
+import { withTimeout } from "../src/lib/with-timeout";
 import { haptic } from "../src/lib/haptics";
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -29,9 +32,12 @@ export default function WeatherScreen() {
   const [place, setPlace] = useState<WeatherPlace>(WEATHER_PLACES[0]!);
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState("");
+  const locationAttempt = useRef(0);
+  const locationBusy = useRef(false);
+  useEffect(() => () => { locationAttempt.current += 1; locationBusy.current = false; }, []);
 
   const forecast = useQuery({
-    queryKey: ["weather", "forecast", place.id, place.latitude.toFixed(2), place.longitude.toFixed(2)],
+    queryKey: forecastQueryKey(place),
     queryFn: () => fetchForecast(place),
     staleTime: 30 * 60_000,
     gcTime: 24 * 60 * 60_000,
@@ -39,30 +45,40 @@ export default function WeatherScreen() {
   });
 
   const useMyLocation = useCallback(async () => {
+    if (locationBusy.current) return;
+    const attempt = ++locationAttempt.current;
+    locationBusy.current = true;
+    setLocating(true);
     setNote("");
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
+      if (attempt !== locationAttempt.current) return;
       if (status !== "granted") {
         setNote("Location is off for EPE LAWA. Pick a town instead.");
         return;
       }
-      setLocating(true);
-      const fix = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.Low }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
-      ]);
-      const position = fix ?? (await Location.getLastKnownPositionAsync().catch(() => null));
-      if (!position) {
-        setNote("We couldn’t find your location. Pick a town instead.");
+      const fix = await withTimeout<Location.LocationObject | null>(
+        Location.getCurrentPositionAsync({ accuracy: Location.LocationAccuracy.Low }), 8000, null,
+      );
+      if (attempt !== locationAttempt.current) return;
+      const position = usableLocationFix(fix) ? fix : await withTimeout<Location.LocationObject | null>(
+        Location.getLastKnownPositionAsync({ maxAge: 15 * 60_000, requiredAccuracy: 10_000 }), 2500, null,
+      );
+      if (attempt !== locationAttempt.current) return;
+      if (!position || !usableLocationFix(position)) {
+        setNote("We couldn’t get a recent approximate location. Pick a town instead.");
         return;
       }
       haptic.select();
-      // Rounded to ~1 km — enough for weather, never a precise fix.
-      setPlace({ id: "me", name: "Your location", latitude: Math.round(position.coords.latitude * 100) / 100, longitude: Math.round(position.coords.longitude * 100) / 100 });
+      // Rounded to ~1 km. Never store this query in the offline disk snapshot.
+      setPlace({ id: "me", name: "Approximate location", latitude: Math.round(position.coords.latitude * 100) / 100, longitude: Math.round(position.coords.longitude * 100) / 100 });
     } catch {
-      setNote("Location services are unavailable. Pick a town instead.");
+      if (attempt === locationAttempt.current) setNote("Location services are unavailable. Pick a town instead.");
     } finally {
-      setLocating(false);
+      if (attempt === locationAttempt.current) {
+        locationBusy.current = false;
+        setLocating(false);
+      }
     }
   }, []);
 
@@ -79,11 +95,18 @@ export default function WeatherScreen() {
           <Chip label={locating ? "Locating…" : "My location"} icon="locate" selected={place.id === "me"} onPress={() => void useMyLocation()} />
           {WEATHER_PLACES.map((p) => (
             <Chip key={p.id} label={p.name} selected={place.id === p.id} onPress={() => {
+                locationAttempt.current += 1;
+                locationBusy.current = false;
+                setLocating(false);
+                setNote("");
                 haptic.select();
                 setPlace(p);
               }} />
           ))}
         </ScrollView>
+        <AppText variant="caption" tone="muted" style={styles.note}>
+          Model estimates, not a local station reading. My location sends an approximate point directly to Open-Meteo for this forecast; Home always shows Epe town.
+        </AppText>
         {note ? (
           <AppText variant="caption" tone="muted" style={styles.note}>
             {note}
@@ -96,7 +119,10 @@ export default function WeatherScreen() {
         ) : null}
 
         {data ? (
-          <ForecastView data={data} />
+          <>
+            {forecast.isError ? <AppText variant="small" tone="danger" accessibilityRole="alert" style={styles.note}>Refresh failed. Showing the saved forecast below; pull down to try again.</AppText> : null}
+            <ForecastView data={data} />
+          </>
         ) : forecast.isError ? (
           <EmptyState
             icon="cloud-offline-outline"
@@ -118,12 +144,17 @@ export default function WeatherScreen() {
 }
 
 function ForecastView({ data }: { data: Forecast }) {
+  const clock = useWeatherClock();
   const now = data.current;
   const sky = describeWeather(now.code, now.isDay);
-  const today = data.days[0];
-  const advice = weatherAdvice(data);
-  const updated = new Date(data.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const range = data.days.length ? { min: Math.min(...data.days.map((d) => d.low)), max: Math.max(...data.days.map((d) => d.high)) } : { min: 0, max: 1 };
+  const today = data.days.find((day) => day.date === lagosDate(clock));
+  const advice = weatherAdvice(data, clock);
+  const freshness = weatherFreshness(data.currentAt, data.fetchedAt, clock);
+  const days = data.days.filter((day) => day.date >= lagosDate(clock));
+  const air = data.air?.currentAt != null && clock - data.air.currentAt <= 3 * 3600_000 ? data.air : null;
+  const temps = days.flatMap((day) => [day.low, day.high]).filter((t): t is number => t !== null);
+  const range = temps.length ? { min: Math.min(...temps), max: Math.max(...temps) } : { min: 0, max: 1 };
+  const compact = (n: number | null, unit: string) => n === null ? "—" : value(n, unit);
 
   return (
     <View style={styles.pad}>
@@ -140,13 +171,13 @@ function ForecastView({ data }: { data: Forecast }) {
               {sky.label}
             </AppText>
             <AppText variant="small" tone="inverseMuted">
-              Feels like {Math.round(now.feelsLike)}°{today ? `  ·  H ${Math.round(today.high)}°  L ${Math.round(today.low)}°` : ""}
+              Feels like {value(now.feelsLike, "°")}{today ? `  ·  H ${value(today.high, "°")}  L ${value(today.low, "°")}` : ""}
             </AppText>
           </View>
           <Ionicons name={sky.icon as Icon} size={86} color={now.isDay ? "#FDE68A" : "#CBD5E1"} />
         </View>
         <AppText variant="caption" tone="inverseMuted">
-          Updated {updated} · Open-Meteo
+          {freshness.label} · Open-Meteo
         </AppText>
       </LinearGradient>
 
@@ -162,22 +193,23 @@ function ForecastView({ data }: { data: Forecast }) {
       </View>
 
       <AppText variant="label" tone="accent" style={styles.section}>
-        Next 24 hours
+        Hourly forecast · WAT
       </AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
-        {data.hours.map((hour, index) => {
+        {!data.hours.length ? <AppText variant="small" tone="muted">Hourly forecast unavailable.</AppText> : null}
+        {data.hours.map((hour) => {
           const s = describeWeather(hour.code, hour.isDay);
           return (
-            <View key={hour.time} style={[styles.hour, index === 0 && styles.hourNow]} accessible accessibilityLabel={`${index === 0 ? "Now" : hourLabel(hour.time)}: ${Math.round(hour.temperature)} degrees, ${s.label}, ${hour.rainChance}% rain`}>
-              <AppText variant="caption" style={index === 0 ? styles.hourNowText : undefined}>
-                {index === 0 ? "Now" : hourLabel(hour.time)}
+            <View key={hour.time} style={styles.hour} accessible accessibilityLabel={`${hour.time.slice(0, 10)} ${hourLabel(hour.time)} WAT: ${value(hour.temperature, " degrees")}, ${s.label}, rain chance ${value(hour.rainChance, "%")}`}>
+              <AppText variant="caption">
+                {hourLabel(hour.time)} WAT
               </AppText>
-              <Ionicons name={s.icon as Icon} size={22} color={index === 0 ? colors.white : hour.isDay ? colors.warning : colors.royalSteel} />
-              <AppText variant="subtitle" style={index === 0 ? styles.hourNowText : undefined}>
-                {Math.round(hour.temperature)}°
+              <Ionicons name={s.icon as Icon} size={22} color={hour.isDay ? colors.warning : colors.royalSteel} />
+              <AppText variant="subtitle">
+                {compact(hour.temperature, "°")}
               </AppText>
-              <AppText variant="caption" style={[styles.rainSmall, index === 0 && styles.hourNowText, hour.rainChance < 20 && styles.hidden]}>
-                {hour.rainChance}%
+              <AppText variant="caption" style={styles.rainSmall}>
+                {compact(hour.rainChance, "%")}
               </AppText>
             </View>
           );
@@ -185,34 +217,35 @@ function ForecastView({ data }: { data: Forecast }) {
       </ScrollView>
 
       <AppText variant="label" tone="accent" style={styles.section}>
-        7-day forecast
+        Forecast · up to 7 days
       </AppText>
       <View style={styles.card}>
-        {data.days.map((day, index) => {
+        {!days.length ? <AppText variant="small" tone="muted">Daily forecast unavailable.</AppText> : null}
+        {days.map((day, index) => {
           const s = describeWeather(day.code, true);
           const span = Math.max(1, range.max - range.min);
           return (
-            <View key={day.date} style={[styles.day, index > 0 && styles.dayRule]} accessible accessibilityLabel={`${dayLabel(day.date, index)}: ${s.label}, high ${Math.round(day.high)}, low ${Math.round(day.low)}, ${day.rainChance}% rain`}>
+            <View key={day.date} style={[styles.day, index > 0 && styles.dayRule]} accessible accessibilityLabel={`${dayLabel(day.date, index, clock)}: ${s.label}, high ${value(day.high)}, low ${value(day.low)}, rain chance ${value(day.rainChance, "%")}`}>
               <AppText variant="body" style={styles.dayName}>
-                {dayLabel(day.date, index)}
+                {dayLabel(day.date, index, clock)}
               </AppText>
               <Ionicons name={s.icon as Icon} size={20} color={colors.royalSteel} />
-              <AppText variant="caption" style={[styles.dayRain, day.rainChance < 20 && styles.hidden]}>
-                {day.rainChance}%
+              <AppText variant="caption" style={styles.dayRain}>
+                {compact(day.rainChance, "%")}
               </AppText>
               <AppText variant="small" tone="muted" style={styles.dayLow}>
-                {Math.round(day.low)}°
+                {compact(day.low, "°")}
               </AppText>
               <View style={styles.track}>
-                <LinearGradient
+                {day.low !== null && day.high !== null ? <LinearGradient
                   colors={["#60A5FA", "#F59E0B"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={[styles.bar, { left: `${((day.low - range.min) / span) * 100}%`, width: `${Math.max(8, ((day.high - day.low) / span) * 100)}%` }]}
-                />
+                  style={[styles.bar, { left: `${((day.low - range.min) / span) * 100}%`, width: `${Math.max(1, ((day.high - day.low) / span) * 100)}%` }]}
+                /> : null}
               </View>
               <AppText variant="small" style={styles.dayHigh}>
-                {Math.round(day.high)}°
+                {compact(day.high, "°")}
               </AppText>
             </View>
           );
@@ -223,14 +256,14 @@ function ForecastView({ data }: { data: Forecast }) {
         Details
       </AppText>
       <View style={styles.grid}>
-        <Tile icon="water-outline" label="Humidity" value={`${Math.round(now.humidity)}%`} />
-        <Tile icon="navigate-outline" label="Wind" value={`${Math.round(now.wind)} km/h ${compass(now.windDirection)}`} note={`Gusts ${Math.round(now.gusts)} km/h`} />
-        <Tile icon="sunny-outline" label="UV index" value={now.uv === null ? "—" : String(Math.round(now.uv))} note={today?.uvMax ? `Peak ${Math.round(today.uvMax)} today` : undefined} />
-        <Tile icon="leaf-outline" label="Air quality" value={aqiLabel(data.air?.aqi ?? null)} note={data.air?.aqi != null ? `AQI ${Math.round(data.air.aqi)}` : undefined} />
+        <Tile icon="water-outline" label="Humidity" value={value(now.humidity, "%")} />
+        <Tile icon="navigate-outline" label="Wind" value={`${value(now.wind, " km/h")} ${compass(now.windDirection)}`} note={`Gusts ${value(now.gusts, " km/h")}`} />
+        <Tile icon="sunny-outline" label="UV index" value={now.uv === null ? "—" : String(Math.round(now.uv))} note={today?.uvMax != null ? `Peak ${Math.round(today.uvMax)} today` : undefined} />
+        <Tile icon="leaf-outline" label="Air quality" value={aqiLabel(air?.aqi ?? null)} note={air?.aqi != null ? `AQI ${Math.round(air.aqi)}` : undefined} />
         <Tile icon="partly-sunny-outline" label="Sunrise" value={today?.sunrise ? today.sunrise.slice(11, 16) : "—"} note={today?.sunset ? `Sunset ${today.sunset.slice(11, 16)}` : undefined} />
-        <Tile icon="umbrella-outline" label="Rain today" value={today ? `${today.rainMm.toFixed(1)} mm` : "—"} note={today ? `${today.rainChance}% chance` : undefined} />
-        <Tile icon="speedometer-outline" label="Pressure" value={`${Math.round(now.pressure)} hPa`} />
-        <Tile icon="eye-outline" label="Visibility" value={now.visibilityKm === null ? "—" : `${Math.round(now.visibilityKm)} km`} note={`Cloud ${Math.round(now.cloudCover)}%`} />
+        <Tile icon="umbrella-outline" label="Rain today" value={value(today?.rainMm, " mm", 1)} note={today ? `${value(today.rainChance, "%")} chance` : undefined} />
+        <Tile icon="speedometer-outline" label="Pressure" value={value(now.pressure, " hPa")} />
+        <Tile icon="eye-outline" label="Visibility" value={now.visibilityKm === null ? "—" : `${Math.round(now.visibilityKm)} km`} note={`Cloud ${value(now.cloudCover, "%")}`} />
       </View>
     </View>
   );
@@ -272,10 +305,7 @@ const styles = StyleSheet.create({
   section: { marginTop: spacing.sm },
   hours: { gap: spacing.sm, paddingRight: spacing.lg },
   hour: { width: 64, alignItems: "center", gap: 6, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  hourNow: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
-  hourNowText: { color: colors.white },
   rainSmall: { color: colors.royalSteel, fontWeight: "700" },
-  hidden: { opacity: 0 },
   day: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
   dayRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   dayName: { width: 78 },

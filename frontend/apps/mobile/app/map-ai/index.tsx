@@ -33,6 +33,8 @@ import { onlineManager, useQuery } from "@tanstack/react-query";
 import { useMapPlaces } from "../../src/features/map-ai/places";
 import { distanceMeters, pointLink, QUICK_CATEGORIES, tripWeatherLine, weatherTownFor } from "../../src/features/map-ai/map-tools";
 import { distanceText } from "../../src/features/map-ai/ask-answer";
+import { forecastQueryKey, weatherFreshness } from "../../src/features/weather/core";
+import { useWeatherClock } from "../../src/features/weather/use-weather-clock";
 import { fetchForecast, WEATHER_PLACES } from "../../src/features/weather/forecast";
 import { speak as readAloud, stopSpeaking, useVoiceQuestion } from "../../src/features/map-ai/voice";
 import { relativeTime } from "../../src/lib/dates";
@@ -656,12 +658,14 @@ export default function MapAiScreen() {
   // Trip weather: rain soon at the destination town (Open-Meteo, cached like the Weather page).
   const goalTown = useMemo(() => weatherTownFor(WEATHER_PLACES, goal ? { label: goal.label, latitude: goal.latitude, longitude: goal.longitude } : null), [goal]);
   const tripForecast = useQuery({
-    queryKey: goalTown ? ["weather", "forecast", goalTown.id, goalTown.latitude.toFixed(2), goalTown.longitude.toFixed(2)] : ["weather", "forecast", "none"],
+    queryKey: goalTown ? forecastQueryKey(goalTown) : ["weather", "forecast-v2", "none"],
     queryFn: () => fetchForecast(goalTown!),
     enabled: Boolean(goalTown) && !offline,
     staleTime: 30 * 60_000,
   });
-  const weatherLine = goalTown && tripForecast.data ? tripWeatherLine(goalTown.name.replace(/ town$/, ""), tripForecast.data.hours) : null;
+  const weatherClock = useWeatherClock();
+  const weatherLine = goalTown && tripForecast.data && !weatherFreshness(tripForecast.data.currentAt, tripForecast.data.fetchedAt, weatherClock).old
+    ? tripWeatherLine(goalTown.name.replace(/ town$/, ""), tripForecast.data.hours, weatherClock) : null;
 
   const layerOrder: MapLayer[] = ["light", "streets", "satellite"];
   const layerName = { light: "Light map", streets: "Street map", satellite: "Satellite" } as const;

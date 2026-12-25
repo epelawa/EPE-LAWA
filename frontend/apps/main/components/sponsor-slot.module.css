@@ -1,12 +1,17 @@
 /* A sponsored placement must read as an ad (dashed edge + "Sponsored") and its
    CTA must read as a button. Glass is not used here: this is inline content. */
 .slot {
+  min-width: 0;
+  max-width: 100%;
   width: min(var(--content-max), calc(100% - var(--gutter) * 2));
   margin: var(--ep-space-6, 24px) auto;
 }
 .slot + .slot { margin-top: var(--ep-space-12, 48px); }
 .link {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: var(--ep-space-2, 8px);
   align-content: start;
   padding: var(--ep-space-6, 24px);
@@ -31,6 +36,7 @@
 .action {
   display: inline-flex;
   width: fit-content;
+  max-width: 100%;
   min-height: var(--ep-touch-min, 44px);
   align-items: center;
   justify-content: space-between;
@@ -69,9 +75,9 @@
 .logoFallback { padding: 3px; object-fit: contain; background: #000000; }
 .compact .logo, .compact .logoFallback { width: 40px; height: 40px; }
 @media (min-width: 640px) {
-  .link:has(.logo), .link:has(.logoFallback) { grid-template-columns: auto 1fr; align-items: start; }
+  .link:has(.logo), .link:has(.logoFallback) { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 }
-.copy { display: grid; gap: var(--ep-space-2, 8px); }
+.copy { display: grid; min-width: 0; overflow-wrap: anywhere; gap: var(--ep-space-2, 8px); }
 .link:has(.logo), .link:has(.logoFallback) { column-gap: var(--ep-space-4, 16px); }
 
 /* Auto-rotating lineup with manual fallbacks: arrows, dots, swipe. */

@@ -109,3 +109,19 @@ Next source audits identified missing-weather-values becoming zero, download tim
 being presented as weather freshness, and existing unused-storage jobs that must
 remain separate from the requested owner-only content/backup purges. Those repairs,
 all other unchecked Phase 1 items and the complete Phase 2 remain outstanding.
+
+### Batch 3 — weather integrity, directory sizing, storage prerequisites
+
+See [PHASE1_BATCH3_REPORT.md](PHASE1_BATCH3_REPORT.md) for exact audit findings,
+executed tests and limitations. Weather now preserves missing values, distinguishes
+model/download times, advances saved-age labels, validates/rounds optional GPS and
+excludes GPS queries from disk snapshots. Native/live-provider verification remains.
+Directory sizing has a failing-before/passing-after long-sponsor browser regression;
+5/5 local directory tests passed. Prior live-audit overflow is not yet reverified.
+Storage jobs now use an atomic service-only RPC and reject incomplete inventories;
+apply `20270206091000_atomic_storage_job_open.sql` after draining workers and before
+deploying the opener. Owner-only content/backup purges and writer/backup fencing
+remain unfinished. Full tests: Node 1,128 pass/1 skip; Vitest 423 pass, then additional
+clock lifecycle check passed in its 4-test file; typecheck 6/6, builds 2/2. No production
+migration/deletion/deployment, native/store build or merge. All unchecked items and
+Phase 2 remain active; batches are not additional phases.

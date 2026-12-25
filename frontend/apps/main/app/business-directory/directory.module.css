@@ -98,7 +98,7 @@
 
 /* Map AI banner + sponsored carousel (the app's Discover header). */
 .hero nav[aria-label="Discover"] { margin-bottom: clamp(14px, 2.5vw, 22px); }
-.discoverTop { display: grid; gap: 14px; margin-top: clamp(20px, 3vw, 28px); }
+.discoverTop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: clamp(20px, 3vw, 28px); }
 .discoverTop > aside { width: 100%; margin: 0; }
 
 /* T147: hero with the directory at a glance, category icons and counts, richer empty state, numbered pages. */
@@ -162,7 +162,7 @@
 /* The "10 things" summary (mirrors the stores page styles). */
 .ten { margin-top: clamp(32px, 5vw, 48px); padding: clamp(18px, 3vw, 26px); border: 1px solid var(--ep-border-subtle); border-radius: 12px; background: var(--ep-surface); }
 .ten h2 { margin: 0; font-size: clamp(1.15rem, 1vw + .9rem, 1.4rem); }
-.ten .howTo { margin-top: 12px; padding: 0; list-style: none; counter-reset: how; font-size: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 20px; }
+.ten .howTo { margin-top: 12px; padding: 0; list-style: none; counter-reset: how; font-size: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px 20px; }
 .ten .howTo li { display: inline-flex; align-items: center; gap: 8px; counter-increment: how; color: var(--ep-text-muted); }
 .ten .howTo li::before { content: counter(how); display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ep-color-navy); color: #fff; font-size: 12px; font-weight: 700; }
 .ten .howTo strong { color: var(--ep-text); }
