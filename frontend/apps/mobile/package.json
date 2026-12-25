@@ -55,7 +55,7 @@
     "expo-speech-recognition": "~58.1.2",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
-    "expo-task-manager": "~58.0.15",
+    "expo-task-manager": "~59.0.2",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
     "msrcrypto": "1.5.8",
