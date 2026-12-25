@@ -1,8 +1,6 @@
-# Dependabot version updates (configured 2026-11-26 — the file was the untouched
-# template before this). The pnpm workspace is covered by the root lockfile:
-# Dependabot's npm ecosystem reads pnpm-lock.yaml, so each package manifest gets
-# its own entry and updates land as PRs against the shared lockfile.
-# Weekly, Mondays; minor+patch are grouped so security majors stay visible.
+# One npm entry for the pnpm workspace/shared lockfile; nested entries produced
+# duplicate PRs and conflicting lockfile edits. Major framework/SDK migrations
+# are reviewed as coordinated upgrades, not independent package bumps.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -10,129 +8,30 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       actions:
-        patterns:
-          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
-  # Root workspace (pnpm lockfile owner): main website app, admin, mobile, packages.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       minor-and-patch:
         update-types:
           - "minor"
           - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/apps/main"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
+    ignore:
+      # Expo/React Native, Next/React, Tailwind and TypeScript majors need a
+      # compatibility migration with web + native regression tests.
+      - dependency-name: "*"
         update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/apps/admin"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/apps/mobile"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/packages/ui"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/packages/image-optimizer"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/frontend/apps/mobile/modules/epe-traffic"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/backend/packages/auth"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/backend/packages/editorial"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/backend/packages/http-security"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
+          - "version-update:semver-major"
+      # This dependency has a local patch keyed by its exact version. Upgrade
+      # it together with patches/react-native-tab-view@4.3.5.patch manually.
+      - dependency-name: "react-native-tab-view"

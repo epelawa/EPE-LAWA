@@ -59,7 +59,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 | Logging | **PASS** | No `console.log` in `src/` outside dev guards (grep in this audit); the app never logs message content (design rule enforced by test pins) |
 | Input sanitisation | **PASS** | All writes go through RLS + `security definer` RPCs with typed checks; schema suite (68) exercises SQLi-shaped inputs server-side |
 | Dependency vulnerabilities | **PASS** | `pnpm audit --prod` → **"No known vulnerabilities found"** (run in this audit against `registry.npmjs.org`) |
-| `google-services.json` | **PASS w/ note** | Tracked file contains only public Firebase identifiers (project `epelawa2026`, package-scoped API key). Firebase Android API keys are not secrets (Google-documented); P3 recommendation: restrict the key by SHA-256 in Google Cloud Console (manual, one click) |
+| `google-services.json` | **REMEDIATION IN PROGRESS** | Removed from this branch and gitignored after the secret-scanning alert. Historical copies still exist; key restrictions, rotation/revocation, and Google Cloud usage review are unverified. Supply the replacement file through the `GOOGLE_SERVICES_JSON` EAS file variable before the next production build. Do not close the alert as revoked without provider evidence. |
 | Cleartext traffic | **PASS** | No `usesCleartextTraffic`, no `networkSecurityConfig` needed; default platform policy applies (cleartext blocked on targetSdk 28+) |
 
 **Unresolved critical findings: none.**

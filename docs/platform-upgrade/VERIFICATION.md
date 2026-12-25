@@ -1,0 +1,41 @@
+# Initial containment slice — executed verification
+
+This records the current branch's security/plan slice, not acceptance of the complete platform upgrade.
+
+## Local checks executed
+
+| Check | Result |
+|---|---|
+| `npx -y pnpm@10.34.9 install --frozen-lockfile` | Passed; no lockfile change needed |
+| `npx -y pnpm@10.34.9 typecheck` | 6 successful tasks / 6 |
+| `npx -y pnpm@10.34.9 build` | 2 successful tasks / 2: main website and admin. No EAS/Android/iOS build |
+| `npx -y pnpm@10.34.9 test` (after web/admin builds) | Node: 1,114 total, 1,113 passed, 1 skipped, 0 failed. Vitest: 80 files, 391 tests passed |
+| `python3 -m unittest discover -s scripts/security -p 'test_*.py' -v` | 8 passed, including actual temporary-Git history/worktree/redaction behavior |
+| Targeted `node --experimental-strip-types --test frontend/tests/mobile-firebase-config.test.mjs frontend/tests/mobile-recovery-session.test.mjs` | 14 passed (also included in the full Node suite; not additional unique tests) |
+| `npx -y pnpm@10.34.9 audit --audit-level=high` | No known vulnerabilities found at execution time |
+| Credential guard, tracked working files | 0 finding locations; targeted-pattern scan, not proof of absence of all secrets |
+| Credential guard, reachable local history | **1 finding location**: historical Firebase config blob `714da984a626`; exit 1 as expected. No matched value printed. Historical cleanup remains open |
+| `git diff --check` | Clean |
+
+The build-generated `frontend/apps/main/next-env.d.ts` path change was restored rather than included as unrelated source churn. Logs remain in ignored `.cache/platform-upgrade/`, not committed. Historical scan results do not include un-fetched remote branches, hidden PR refs, LFS/release artifacts or external logs.
+
+## CI investigation and PR handling
+
+- Latest inspected main CI run `51826919776` and mobile quality run `51826919770` succeeded at base commit `62d992d6`. This does not establish that every historical workflow run is green.
+- PR #443's CI verify job `160227024060` and production audit failed at **Install dependencies**. Browser smoke also failed at install; its screenshot-upload failure followed the absence of a running browser test. These are not evidence that Sharp broke rendering.
+- `gh pr view 443 --json files` and its patch show only `frontend/packages/image-optimizer/package.json` changed, from Sharp `^0.35.5` to `^0.35.6`; the shared `pnpm-lock.yaml` was not updated.
+- Reproduced that exact mismatch in an ignored scratch directory containing copied workspace manifests/lockfile/patches, without changing branches: `pnpm install --frozen-lockfile --ignore-scripts --lockfile-only` exits 1 with `ERR_PNPM_OUTDATED_LOCKFILE`, explicitly naming Sharp's mismatched specifiers.
+- Root workspace PR #457 did include the shared lockfile. This supports consolidating the overlapping nested npm entries to one root pnpm-workspace update entry. It does **not** prove every other failed PR has the same cause.
+- PRs #443–#465 were closed rather than automatically merged. Some were minor/patch updates, not all major upgrades. Closing was conservative backlog triage, not successful dependency validation or remediation of their failed runs. Further dependency PRs can appear until the changed configuration reaches main.
+- No CI gate was disabled. Frozen lockfile, supply-chain settings, application tests, dependency audit and CodeQL remain in place. This slice adds a pre-install credential guard. Major framework/SDK upgrades now require coordinated manual version-update review; dependency security audit remains enabled.
+
+Remote checks for this slice must be read from its PR before merge. No result is presumed from the locally passing checks.
+
+## Explicitly not verified or delivered yet
+
+- Google key restrictions/abuse history/rotation/revocation, repository privacy or historical purge.
+- A comprehensive secret scanner, production-log/artifact audit, or a guarantee that every possible credential is absent.
+- Browser screenshots/keyboard/screen-reader/320px review or real Android/iOS device tests in this slice.
+- Managed announcements/video, managed What's New, editable tour content or additional feature parity: these remain phased backlog items.
+- Provisioned Redis, independent CDN/DNS or failover host; no outage simulation or measured RTO/RPO.
+- Any deployed production database/schema change or app-store build/submission.

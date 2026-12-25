@@ -138,7 +138,12 @@ it gave you before (saved on your phone), marked "may be out of date".
   separated by a comma. Then redeploy. Check that
   `https://epelawa.com/.well-known/assetlinks.json` lists them.
 - **Google sign-in directly on the phone** needs both SHA-1 fingerprints added to the
-  Android app in Firebase, and a fresh `google-services.json` in the app build. Until
-  then, the app uses the secure Google page.
+  Android app in Firebase, and a fresh `google-services.json` in the app build
+  (the file is gitignored — it is never committed; place it next to
+  `frontend/apps/mobile/app.config.js` locally or set the `GOOGLE_SERVICES_JSON`
+  file env var for EAS). Android uses the native Google sheet; if it is not
+  configured correctly, members can use email sign-in instead. Configure the
+  Firebase file before the next Android production build: remote EAS production
+  builds now stop if it is missing, rather than silently losing push support.
 - **Changes to the app** (everything above that happens in the app) reach phones only
   after a new app build is installed.

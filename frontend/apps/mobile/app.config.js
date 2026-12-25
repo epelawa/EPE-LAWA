@@ -3,12 +3,14 @@
  *
  * Android push needs Firebase: when `google-services.json` from the Firebase
  * console (Project settings → Your apps → Android app com.epelawa.mobile) is
- * present — committed next to this file, or provided to EAS as a file
+ * present — placed next to this file locally (it is gitignored: it carries an
+ * API key and must never be committed), or provided to EAS as a file
  * environment variable named GOOGLE_SERVICES_JSON — Expo wires the Google
  * services Gradle plugin and Firebase Messaging into the native build itself.
  * No hand-edited build.gradle is needed (or possible) in an Expo project.
- * Without the file the build still succeeds; the app then explains that
- * alerts arrive with a later update instead of failing silently.
+ * Development/config checks still work without the file. Remote Android
+ * production builds fail closed if it is missing, so a release cannot silently
+ * lose working push notifications after the file was removed from Git.
  */
 const fs = require("fs");
 const path = require("path");
@@ -35,6 +37,14 @@ function withGoogleIosScheme(config) {
 module.exports = ({ config }) => {
   const local = path.join(__dirname, "google-services.json");
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON || (fs.existsSync(local) ? "./google-services.json" : undefined);
+  // EAS secret file variables materialize on the remote builder, not necessarily
+  // during local config evaluation. Check only there, and never log the path/value.
+  const androidProductionBuild = process.env.EAS_BUILD === "true"
+    && process.env.EAS_BUILD_PLATFORM === "android"
+    && /^production(?:-|$)/.test(process.env.EAS_BUILD_PROFILE || "");
+  if (androidProductionBuild && (!googleServicesFile || !fs.existsSync(path.resolve(__dirname, googleServicesFile)))) {
+    throw new Error("Android production builds require the GOOGLE_SERVICES_JSON EAS file variable. Configure it before building; never commit the file.");
+  }
   const withAndroid = googleServicesFile ? { ...config, android: { ...config.android, googleServicesFile } } : config;
   return withGoogleIosScheme(withAndroid);
 };

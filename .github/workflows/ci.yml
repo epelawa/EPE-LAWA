@@ -27,6 +27,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Credential guard (redacted)
+        run: |
+          python3 -m unittest discover -s scripts/security -p 'test_*.py' -v
+          python3 scripts/security/scan_secrets.py
+
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
