@@ -53,3 +53,18 @@ android-signing/
 *.jks
 *.keystore
 credentials.json
+
+# Credential-bearing mobile/provider files: inject from build secret storage.
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.jks
+*.keystore
+*.p12
+
+# Python credential-guard test cache
+__pycache__/
+*.pyc
+
+# Local audit/build scratch (never repository content)
+.cache/

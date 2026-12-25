@@ -1,5 +1,12 @@
 # EPE LAWA — Project close-out audit: everything still left
 
+> Historical audit, not a current security clearance or a project-closure decision.
+> The active platform-upgrade program is tracked in
+> [the phased implementation plan](docs/platform-upgrade/IMPLEMENTATION_PLAN.md).
+> A Firebase client configuration exposure remains open: see
+> [the incident record](docs/platform-upgrade/SECURITY_INCIDENT.md). Repository
+> privacy, provider key rotation and historical cleanup are not completed.
+
 Written 2026-11-26 on `arena/21447247-epe-lawa` (main `e572a70`, PR #441 merged).
 Every claim below was **verified live** against the repository, GitHub Actions, the
 production Supabase project (`igqmybuiovaxqmrteebd`) and Vercel (`epe-lawa`) on this

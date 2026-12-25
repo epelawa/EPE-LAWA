@@ -96,10 +96,11 @@ test("Google sign-in on Android is the native sheet only, never a browser (turn 
   // Every Android failure becomes a plain message; the browser is reachable only on iOS without a native client.
   assert.match(google, /if \(Platform\.OS === "android" \|\| native !== "unavailable"\) \{\s*throw new AppError/);
   assert.ok(google.indexOf('if (Platform.OS === "android" || native !== "unavailable")') < google.indexOf("return signInWithGoogleInBrowser();"));
-  // The token is issued for the web client of the Firebase project that holds the Android client.
-  const services = JSON.parse(mobile("google-services.json"));
-  const firebaseWeb = services.client[0].oauth_client.find((client) => client.client_type === 3).client_id;
-  assert.ok(google.includes(`"${firebaseWeb}"`), "native server client = google-services.json web client");
+  // The OAuth client ID is public configuration, not an API credential. Pin it
+  // independently: google-services.json must be injected by the build, not read
+  // from the repository by tests. Provider-side project alignment is a release check.
+  const firebaseWeb = "751874381073-pjh9847itoo5u8dsmkbmdf5aadms69c1.apps.googleusercontent.com";
+  assert.ok(google.includes(`"${firebaseWeb}"`), "native server client retains its public Firebase OAuth audience");
   assert.match(google, /webClientId: GOOGLE_NATIVE_SERVER_CLIENT_ID,/);
   assert.match(google, /lastGoogleFailure = \{ result, code, at: Date\.now\(\) \}/);
   assert.doesNotMatch(google.match(/GOOGLE_FAILURE_COPY[\s\S]*?\};/)[0], /DEVELOPER_ERROR|SHA|OAuth|client/i, "no technical words for members");
