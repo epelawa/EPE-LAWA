@@ -82,3 +82,18 @@ action/data/range/no-cache variants, conservatively reducing shared-cache scope.
 Saved article fallback bounds response-header waiting to eight seconds and handles
 online removals; it does not make uncached/private operations available offline.
 See `PHASE1_BATCH5_REPORT.md` for real evidence, failed attempts and remaining gates.
+
+
+## Batch 6 bounded native public snapshots
+
+The mobile public-read snapshot now caps actual UTF-8 JSON file bytes (including
+framing) at 2,500,000, skipping individual oversized reads and preferring newer
+reads. Oversized existing files are rejected before parsing. Ten executed tests
+cover budget rules and native-module save/restore dispatch with mocked I/O;
+this is not a device restart/low-memory/failover drill. Individual serialization
+still allocates transient strings, and clear/write race stress remains open.
+The unchanged successful/public/plain-JSON allowlist and no-mutation persistence
+are retained. Vercel's ignored-build inputs now cover the shared deployment
+helper and patches, so a relevant-only change can reach the existing build gate.
+No provider routing, preview policy, retained-asset entitlement or independent
+CDN/failover configuration was changed. See `PHASE1_BATCH6_REPORT.md`.

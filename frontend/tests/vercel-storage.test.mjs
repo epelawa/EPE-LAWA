@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { spawnSync, execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -21,7 +23,7 @@ test("functions run next to the database (Paris) and only the live site deploys 
 
 test("the build-skip script skips previews and website-irrelevant changes, and builds when unsure", () => {
   assert.match(ignoreScript, /\[preview\]/);
-  for (const path of ["frontend/apps/main", "frontend/apps/admin", "frontend/packages", "pnpm-lock.yaml", "turbo.json"]) {
+  for (const path of ["frontend/apps/main", "frontend/apps/admin", "frontend/packages", "frontend/deployment-id.ts", "patches", "pnpm-lock.yaml", "turbo.json"]) {
     assert.ok(ignoreScript.includes(`  ${path}`), `${path} must count as a website change`);
   }
   const run = (env) => spawnSync("bash", ["../../../scripts/vercel-ignore-build.sh"], {
@@ -35,6 +37,39 @@ test("the build-skip script skips previews and website-irrelevant changes, and b
   assert.equal(run({ VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: "0".repeat(40) }), 1, "unknown commit: build");
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo(""), encoding: "utf8" }).stdout.trim();
   assert.equal(run({ VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: head }), 0, "nothing changed: skip");
+});
+
+test("the build-skip script executes against isolated shared-input changes", () => {
+  const fixture = mkdtempSync(join(tmpdir(), "epelawa-build-skip-"));
+  const git = (...args) => execFileSync("git", args, { cwd: fixture, encoding: "utf8" }).trim();
+  const files = ["frontend/deployment-id.ts", "patches/dependency.patch", "frontend/apps/main/page.tsx", "frontend/apps/mobile/app.tsx", "docs/notes.md"];
+  try {
+    git("init", "--quiet");
+    git("config", "user.name", "Isolated test");
+    git("config", "user.email", "test@example.invalid");
+    for (const file of files) {
+      const path = join(fixture, file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, "base\n");
+    }
+    git("add", ".");
+    git("commit", "--quiet", "-m", "isolated baseline");
+    const baseline = git("rev-parse", "HEAD");
+    for (const [index, file] of files.entries()) {
+      writeFileSync(join(fixture, file), "changed\n");
+      git("add", file);
+      git("commit", "--quiet", "-m", "isolated input change");
+      const run = spawnSync("bash", ["-c", ignoreScript], {
+        cwd: fixture,
+        env: { PATH: process.env.PATH, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: baseline },
+        encoding: "utf8",
+      });
+      assert.equal(run.status, index < 3 ? 1 : 0, `${file}: ${run.stdout} ${run.stderr}`);
+      git("revert", "--no-edit", "HEAD");
+    }
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });
 
 test("public pages show logos without bundling the 19 MB image-processing library", () => {

@@ -154,7 +154,7 @@ migration/deletion/deployment, native/store build, plan change or merge. All oth
 unchecked Phase 1 items and Phase 2 remain active.
 
 
-### Batch 5 — current CI / chunk / offline audit (in progress)
+### Batch 5 — CI / chunk / offline guardrails delivered for review
 
 - PR #470 is merged; no blanket approval to merge this continuation or start a
   native/store build. Current branch and base are above.
@@ -193,3 +193,24 @@ error-delivery and atomic-storage RPCs are absent while Vercel reports the merge
 revision promoted. Those paths fail closed until the reviewed migrations are
 reconciled/applied in the documented order, including draining storage workers.
 No production migration/write or new native/store build was triggered here.
+
+
+### Batch 6 — mobile snapshot bounds and deployment inputs
+
+See [PHASE1_BATCH6_REPORT.md](PHASE1_BATCH6_REPORT.md). The prior commit's browser
+smoke `51901365723` is now confirmed passed; CI/CodeQL/production audit also
+passed at `3e54ff07`. Vercel remains pending with no recent branch deployment;
+automatic `arena/*` previews are explicitly disabled by existing configuration.
+No provider check was overridden or deployment triggered.
+
+Three failing-before save/restore regressions reproduced native snapshots over
+the stated limit. Writes now enforce 2,500,000 UTF-8 bytes including JSON framing,
+skip oversized reads while keeping smaller eligible reads, and reject oversized
+files before restore. No personal/GPS/mutation persistence was added. A missing
+shared deployment-helper/patch input was added to Vercel's build-skip script,
+with actual isolated-Git shell behavior tested. Final local Node 1,133 pass /
+1 skip; Vitest 91 files / 477 pass; typecheck 6/6; web/admin builds 2/2; Expo
+public config and offline bundled compatibility checks pass. Native device/build,
+peak-memory/clear-write race stress and all broader unchecked scope remain open.
+Missing production RPCs/ledger reconciliation remain a live blocker; no production
+migration/write, native/store build or merge was performed.

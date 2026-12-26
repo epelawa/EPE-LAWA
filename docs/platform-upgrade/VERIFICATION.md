@@ -69,3 +69,21 @@ without changing any production clear/delivery function. CodeQL HIBP-protocol
 semantic review, inaccessible earlier CI log and live asset-retention limits are
 explicit, not suppressed. Read-only production query confirms the required
 error-delivery and storage-opener migrations are still missing. No production write.
+
+
+## Phase 1 batch 6
+
+[PHASE1_BATCH6_REPORT.md](PHASE1_BATCH6_REPORT.md): three native snapshot
+regressions failed before and passed after the byte-budget repair. Final full
+suite after required production web builds: Node 1,133 pass / 1 skip / 0 fail;
+Vitest 91 files / 477 pass. Typecheck 6/6; web/admin builds 2/2. Snapshot tests
+10/10, targeted Node contracts 21/21. Expo public config and offline bundled
+compatibility checks passed (existing worklets exclusion unchanged). Python
+guard 8/8; tracked scanner zero; dependency audit no known vulnerabilities.
+Report records initial pre-build HTTP failures, test-mock setup failure and
+package-manager-shim failure rather than concealing those attempts.
+
+PR #471 at `3e54ff07`: browser smoke `51901365723` now passed, along with CI,
+CodeQL and production audit. Vercel pending; existing configuration disables
+`arena/*` automatic deployments. Do not carry those earlier results forward as
+proof of the next commit's checks or of native/production rollout.
