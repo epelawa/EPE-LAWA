@@ -56,3 +56,16 @@ fail; Vitest 88 files/454 tests pass; typecheck 6/6; web/admin builds 2/2. Thirt
 password-check/action tests pass against synthetic boundaries. HIBP live egress,
 provider-wide direct Auth enforcement, actual client/staff-invite flows and pending
 legacy signup challenge rollout remain explicit blockers. No production writes.
+
+## Phase 1 batch 5 continuation (base `ff876c01`)
+
+See [PHASE1_BATCH5_REPORT.md](PHASE1_BATCH5_REPORT.md). Final full run: Node 1,132
+pass / 1 skip / 0 fail; Vitest 89 files / 467 pass. Typecheck 6/6, builds 2/2;
+32 version-tagged local HTTP script requests pass. Isolated Chromium offline-story
+scenario 1/1 pass; worker unit cases 13/13. Three repeated embedded schema runs
+are each 70 pass / 1 skip. Python guard 8 pass; dependency audit no known findings.
+A concrete PGlite timestamp-dependent retention fixture was reproduced/fixed,
+without changing any production clear/delivery function. CodeQL HIBP-protocol
+semantic review, inaccessible earlier CI log and live asset-retention limits are
+explicit, not suppressed. Read-only production query confirms the required
+error-delivery and storage-opener migrations are still missing. No production write.

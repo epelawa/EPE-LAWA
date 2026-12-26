@@ -70,3 +70,15 @@ Record real measured recovery time and content age for each drill before choosin
 ## External blockers
 
 No independent CDN/DNS, secondary compute or Redis administration integration is connected. Supabase and Vercel permissions cannot provision these resources. Provider/account access and cost approval are required. Do not paste Redis credentials into chat: store them in the hosting secret manager and grant the integration appropriate access. No DNS or paid resource change should be made until the architecture and rollback are approved.
+
+## Batch 5 repository guardrails (not failover certification)
+
+Both Next apps use supported public deployment IDs, with both inputs included in
+Turbo's build hash and the shared config helper in global dependencies. Local
+production HTML/asset checks verify the version query on 32 script requests.
+This does not provide independent hosting, retained old assets or provider skew
+entitlement. Public HTML CDN overrides now bypass credentials/cookies and router,
+action/data/range/no-cache variants, conservatively reducing shared-cache scope.
+Saved article fallback bounds response-header waiting to eight seconds and handles
+online removals; it does not make uncached/private operations available offline.
+See `PHASE1_BATCH5_REPORT.md` for real evidence, failed attempts and remaining gates.

@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { nextDeploymentId } from "../../deployment-id";
 import { siteUrl } from "./lib/site";
 
 const nextConfig: NextConfig = {
+  // Keep HTML, RSC and static asset requests associated with their deployment.
+  // The host must still retain/route older deployments; this is not asset retention.
+  deploymentId: nextDeploymentId(),
   // Stop the default `x-powered-by: Next.js` fingerprint on every response.
   poweredByHeader: false,
   // @epelawa/ui ships TypeScript source so the apps compile one copy of it.

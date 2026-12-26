@@ -71,16 +71,65 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 
-// Use the original URL for a saved article. Always give the network the first
-// chance so corrections and removals are visible when the reader is online.
+// Use the original URL for an explicitly saved article. No network response or
+// signed-in page is ever added to this cache by the worker.
+const STORY_CACHE = "epelawa-offline-stories-v1";
+const STORY_NETWORK_MS = 8000;
+
+async function savedStory(path) {
+  try { return await caches.match(path, { cacheName: STORY_CACHE }); }
+  catch { return undefined; } // denied/evicted browser storage is not a fatal error
+}
+
+function storyUnavailable() {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Story unavailable offline | EPE LAWA</title><style>body{margin:0;background:#f1f4fa;color:#17264a;font:1rem/1.7 system-ui,sans-serif}main{max-width:38rem;margin:10vh auto;padding:24px}a{color:#294b91;display:inline-block;min-height:44px}h1{line-height:1.2}</style></head><body><main><p>EPE LAWA</p><h1>This story is unavailable offline.</h1><p>No saved copy could be opened on this browser. Reconnect and reload this address. Stories explicitly saved while online can be read here later; offline copies do not include later updates.</p><a href="">Try again</a></main></body></html>`, {
+    status: 503,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
+async function readStory(request, path) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  request.signal.addEventListener("abort", abort, { once: true });
+  if (request.signal.aborted) abort();
+  const timer = setTimeout(abort, STORY_NETWORK_MS);
+  try {
+    // Bound waiting for network response headers. A normal online correction,
+    // removal, auth refusal or rate limit wins; only temporary 5xx/network errors
+    // fall back to the already-labelled, explicitly saved text-only copy.
+    const response = await fetch(request, { signal: controller.signal });
+    if (response.status === 404 || response.status === 410) {
+      try { const cache = await caches.open(STORY_CACHE); await cache.delete(path); }
+      catch { /* still show the authoritative removal even if storage is denied */ }
+      return response;
+    }
+    if (response.status >= 500) {
+      const saved = await savedStory(path);
+      if (saved) {
+        void response.body?.cancel().catch(() => undefined);
+        return saved;
+      }
+    }
+    return response;
+  } catch {
+    return await savedStory(path) || storyUnavailable();
+  } finally {
+    clearTimeout(timer);
+    request.signal.removeEventListener("abort", abort);
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || request.mode !== "navigate") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !/^\/news\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.pathname)) return;
-  event.respondWith(fetch(request).catch(async (error) => {
-    const saved = await caches.match(url.pathname, { cacheName: "epelawa-offline-stories-v1" });
-    if (saved) return saved;
-    throw error;
-  }));
+  event.respondWith(readStory(request, url.pathname));
 });

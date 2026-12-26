@@ -1,6 +1,7 @@
 # Two-phase delivery tracker
 
-Base: main `07602b84`; working branch `arena/f2c16d2e-epe-lawa`.
+Current continuation base: merged main `ff876c01`; working branch `arena/153b9447-epe-lawa`.
+Batches 1–4 were delivered in merged PR #470; their original base was `07602b84`.
 
 The owner approved implementation of the following two phases. This tracker is
 not a declaration that either phase is complete. No automatic merge or store
@@ -151,3 +152,44 @@ a supported provider setting/entitlement review; live endpoint/client validation
 and pre-rollout pending challenge expiry are unresolved. No production setting,
 migration/deletion/deployment, native/store build, plan change or merge. All other
 unchecked Phase 1 items and Phase 2 remain active.
+
+
+### Batch 5 — current CI / chunk / offline audit (in progress)
+
+- PR #470 is merged; no blanket approval to merge this continuation or start a
+  native/store build. Current branch and base are above.
+- Earlier PR CI run `51848788126` failed in Test; raw log download is blocked by
+  the sandbox's outbound-host limit. Main run `51898186953` at `ff876c01` passed
+  verify and CodeQL analysis. Do not claim the unknown earlier test cause fixed.
+- CodeQL check annotation `160297199401` identifies the HIBP protocol's SHA-1 as
+  insufficient password hashing. It is not password storage. Security alert API
+  access returns 403. No suppression, scanner exclusion or alert dismissal is
+  authorized or performed; semantic false-positive review remains outstanding.
+- Production run `51898187023`: 236 pass, 2 skip, 1 fail, 4 flaky. Real chunk
+  404/MIME errors on contact/corrections and intermittent directory overflow were
+  recorded; keep the assertions. Vercel shows merged revision promoted through
+  its existing Git integration. No deployment was started by this continuation.
+- Current work: durable CI failure evidence; explicit supported deployment IDs,
+  conservative cache isolation, and redacted failed-static-asset diagnostics.
+  Asset retention/provider skew support and live confirmation remain separate.
+- Offline audit: explicitly saved web stories currently wait for unbounded
+  network rejection before fallback and can reappear after a prior online 404.
+  Add bounded fallback and authoritative-removal handling with executed tests.
+- Remaining Phase 1 (including separate safe purges/Redis/failover/native checks)
+  and Phase 2 remain active. Batches are not additional phases.
+
+Batch 5 implementation and local verification are now recorded in
+[PHASE1_BATCH5_REPORT.md](PHASE1_BATCH5_REPORT.md). A real local schema flake was
+reproduced and its timestamp-dependent fixtures isolated; production clear
+semantics remain unchanged. Final full tests: Node 1,132 pass/1 skip; Vitest
+467 pass; typecheck 6/6; builds 2/2. Three extra schema runs each passed 70/1 skip;
+32 local versioned script HTTP checks and the Chromium offline-story scenario
+passed. Dependency audit reported no known vulnerabilities. CodeQL's protocol
+finding still requires authorized semantic review (alert API 403), and live
+asset-retention/directory confirmation is outstanding. No checks were suppressed.
+
+**Live rollout blocker:** a read-only database query now confirms both required
+error-delivery and atomic-storage RPCs are absent while Vercel reports the merged
+revision promoted. Those paths fail closed until the reviewed migrations are
+reconciled/applied in the documented order, including draining storage workers.
+No production migration/write or new native/store build was triggered here.

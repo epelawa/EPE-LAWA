@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
+import { nextDeploymentId } from "../../deployment-id";
 
 const nextConfig: NextConfig = {
+  // Keep HTML, RSC and static asset requests associated with their deployment.
+  // The host must still retain/route older deployments; this is not asset retention.
+  deploymentId: nextDeploymentId(),
   // Admin app is mounted under /admin
   basePath: "/admin",
   // Stop the default `x-powered-by: Next.js` fingerprint on every response.
