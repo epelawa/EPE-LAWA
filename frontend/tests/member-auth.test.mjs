@@ -77,7 +77,7 @@ test("signup remains guided while member sign-in is one accessible screen", asyn
   assert.match(actions, /Enter a valid email address\./);
   assert.match(actions, /Enter your password\./);
   assert.match(actions, /Choose a handle with 3–24 letters, numbers or underscores\./);
-  assert.match(actions, /if \(error\) return \{ status: "error", message: genericError \}/);
+  assert.match(actions, /if \(error\) return \{ status: "error", message: mapAuthProviderError\(error, "recovery"\) \}/);
   assert.match(actions, /const availability = await checkHandleAvailability\(handle\)/);
   assert.match(signupPage, /href="\/terms"/);
   assert.match(signupPage, /href="\/privacy"/);

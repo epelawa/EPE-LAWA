@@ -22,7 +22,9 @@ test('error page includes accessible retry and decorative artwork with reduced m
   const page = await read('app/error.tsx');
   const styles = await read('app/page-error.module.css');
   assert.match(page, /aria-hidden="true"/);
-  assert.match(page, /onClick=\{\(\) => reset\(\)\}/);
+  assert.match(page, /onClick=\{\(\) => retryPage\(error, reset, \(\) => window\.location\.reload\(\)\)\}/);
+  assert.match(page, /staleAsset \? "Reload page" : "Try again"/);
+  assert.match(page, /Unsaved changes on this page may be lost/);
   assert.match(styles, /prefers-reduced-motion:no-preference/);
 });
 

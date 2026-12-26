@@ -144,3 +144,22 @@ test("directory and profile fit every owner viewport without horizontal overflow
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
   expect(box!.y + box!.height).toBeLessThanOrEqual(640);
 });
+
+test("long sponsored business names stay readable without widening the directory", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await request.post(`${fixture}/__smoke__/mode`, { data: { mode: "directory" } });
+  await quietStart(page);
+  await page.goto("/business-directory");
+  await expect(page.getByRole("heading", { name: "Discover Local Businesses", level: 1 })).toBeVisible();
+  // Stress the real sponsored card with a synthetic unbroken name. This is a
+  // browser-only DOM change, never a listing written to the database.
+  const slot = page.getByRole("complementary", { name: "Sponsored placement", exact: true });
+  await expect(slot).toBeVisible();
+  await slot.locator('span[class*="_name__"]').first().evaluate((node) => { node.textContent = "SyntheticLongBusinessName".repeat(18); });
+  for (const width of [320, 360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await noOverflow(page, `long sponsored name at ${width}px`);
+    const name = slot.locator('span[class*="_name__"]').first();
+    expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  }
+});

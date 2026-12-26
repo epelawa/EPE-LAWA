@@ -58,13 +58,15 @@ export async function POST(request: Request) {
   try {
     const db = formAdminClient();
     for (const report of reports) {
-      const { error } = await db.rpc("app_error_record", {
+      const { error } = await db.rpc("app_error_record_v2", {
         p_platform: report.platform,
         p_version: report.version,
         p_place: report.place,
         p_message: report.message,
         p_stack: report.stack,
         p_screen: report.screen,
+        p_occurred_at: report.occurredAt,
+        p_event_id: report.eventId,
       });
       if (error) retry.push(report.index);
       else stored += 1;

@@ -39,13 +39,12 @@ async function finish(db: SupabaseClient, id: string, status: "success" | "parti
 
 /** Starts a job row, refusing while another job is still running. */
 export async function openStorageJob(db: SupabaseClient, kind: JobKind, scope: string, userId: string | null): Promise<{ id: string } | { busy: true } | { error: true }> {
-  const now = Date.now();
-  await db.from("storage_jobs").update({ status: "failed", finished_at: new Date().toISOString(), progress: "Stopped before finishing (time limit)." }).eq("status", "running").lt("started_at", new Date(now - 10 * 60_000).toISOString());
-  const { count } = await db.from("storage_jobs").select("id", { count: "exact", head: true }).eq("status", "running");
-  if ((count ?? 0) > 0) return { busy: true };
-  const { data, error } = await db.from("storage_jobs").insert({ kind, scope, started_by: userId, progress: "Starting…" }).select("id").single();
-  if (error || !data) return { error: true };
-  return { id: String(data.id) };
+  const { data, error } = await db.rpc("storage_job_open", { p_kind: kind, p_scope: scope, p_started_by: userId });
+  if (error?.code === "23505") return { busy: true };
+  if (error) return { error: true }; // Missing migration/failed authorization must never start work.
+  if (data === null) return { busy: true };
+  if (typeof data !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data)) return { error: true };
+  return { id: data };
 }
 
 async function inventory(db: SupabaseClient, id: string, buckets: BucketName[]): Promise<Map<BucketName, StoredObject[]> | string> {
@@ -55,6 +54,7 @@ async function inventory(db: SupabaseClient, id: string, buckets: BucketName[]):
     const listed = await listBucket(bucket, MEDIA_PREFIX);
     if (listed.state === "unconfigured") return `File storage is not configured in the hosting environment (missing ${listed.missing.join(", ")}).`;
     if (listed.state !== "ready") return `The ${bucket} bucket could not be listed from the file storage service.`;
+    if (!listed.complete) return `The ${bucket} inventory is incomplete. Nothing was changed; ask the owner to review the listing limit.`;
     result.set(bucket, listed.objects);
   }
   return result;
@@ -96,7 +96,8 @@ export async function runStorageCleanup(db: SupabaseClient, id: string, options:
     // Leftover direct-upload copies (incoming/): never referenced by the site, removed after a day.
     if (options.buckets.includes("public")) {
       const incoming = await listBucket("public", STAGED_PREFIX);
-      if (incoming.state === "ready") for (const object of stagedLeftovers(incoming.objects)) plan.push({ bucket: "public", object });
+      if (incoming.state !== "ready" || !incoming.complete) return await finish(db, id, "failed", "Staged uploads could not be completely checked. Nothing was deleted.", { scanned: all.length });
+      for (const object of stagedLeftovers(incoming.objects)) plan.push({ bucket: "public", object });
     }
     const planBytes = plan.reduce((sum, entry) => sum + entry.object.size, 0);
     const base: Stats = { scanned: all.length, in_use: all.filter((object) => used.has(object.key)).length, unused: plan.length, unused_bytes: planBytes, dry_run: options.dryRun, sample: plan.slice(0, 12).map((entry) => entry.object.key),

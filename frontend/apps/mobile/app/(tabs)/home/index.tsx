@@ -252,7 +252,7 @@ export default function HomeScreen() {
                 EPE LAWA Radio
               </AppText>
               <AppText variant="small" tone="inverse" style={styles.dim} numberOfLines={1}>
-                {radio.started ? stationLabel(stationById(radio.stationId)) : "Radio Lagos, Guts FM and Eagle FM"}
+                {radio.started ? stationLabel(stationById(radio.stationId)) : "Radio Lagos and Guts FM"}
               </AppText>
             </View>
             <Pressable

@@ -106,6 +106,18 @@ describe("radio store", () => {
     expect(audio.src).toBe("");
   });
 
+  it("ignores removed or unknown station selections without interrupting playback", async () => {
+    await store.play();
+    const before = store.getRadioSnapshot();
+    const audio = FakeAudio.instances[0];
+    for (const removed of ["eagle", "unknown", "__proto__"]) {
+      store.selectStation(removed as Parameters<typeof store.selectStation>[0]);
+      expect(store.getRadioSnapshot()).toEqual(before);
+      expect(audio.src).toBe(store.LAGOS_STATION.streamUrl);
+    }
+    store.pause();
+  });
+
   it("hiding the mini-player never stops playback", async () => {
     await store.play();
     const audio = FakeAudio.instances[0];

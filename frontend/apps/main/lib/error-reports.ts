@@ -8,6 +8,8 @@
 export type ErrorReport = {
   /** Position in the request's list, so the response can say which ones to send again. */
   index: number;
+  occurredAt: string | null;
+  eventId: string | null;
   platform: "android" | "ios" | "web";
   version: string;
   place: string;
@@ -50,6 +52,8 @@ export function parseReports(body: unknown): ErrorReport[] {
     if (!platform || !message) continue;
     out.push({
       index,
+      occurredAt: typeof raw.at === "number" && Number.isFinite(raw.at) && raw.at > 0 && raw.at <= 8.64e15 ? new Date(raw.at).toISOString() : null,
+      eventId: typeof raw.eventId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.eventId) ? raw.eventId : null,
       platform,
       version: text(raw.version, 40) ?? "?",
       place: text(raw.place, 80) ?? "?",

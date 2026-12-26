@@ -127,3 +127,15 @@ test("the notification popup shows once per install, and only the member's own a
   assert.match(home, /dot=\{!pushOn\}/);
   assert.match(home, /badge=\{pushOn \? unread : 0\}/);
 });
+
+test("highlight position and width retain animated identity across selections and cancel stale transitions", () => {
+  const bar = read("src/components/ui/tab-bar.tsx");
+  assert.match(bar, /highlightLeft = useRef\(new Animated.Value\(targetLeft\)\)\.current/);
+  assert.match(bar, /highlightWidth = useRef\(new Animated.Value\(targetWidth\)\)\.current/);
+  assert.match(bar, /left: highlightLeft, width: highlightWidth/);
+  assert.match(bar, /\.\.\.targets, targetLeft, targetWidth/);
+  assert.match(bar, /return \(\) => animation\.stop\(\)/);
+  assert.match(bar, /if \(!finished\) return/);
+  assert.match(bar, /return \(\) => fade\.stopAnimation\(\)/);
+  assert.doesNotMatch(bar, /width: values\[activeIndex\]/, "don't swap indicator's animated width to a different tab mid-frame");
+});

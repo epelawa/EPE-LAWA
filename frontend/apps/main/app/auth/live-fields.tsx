@@ -63,6 +63,7 @@ export function PasswordStrengthMeter({ id, password, context }: { id: string; p
           <li key={check.id} data-ok={check.ok || undefined}><span aria-hidden="true">{check.ok ? "✓" : "○"}</span> {check.label}<span className="auth-visually-hidden">{check.ok ? " (done)" : " (missing)"}</span></li>
         ))}
       </ul>
+      <p className="auth-strength__label">Strength hints are not a breach check. On submit, the breach-list service receives only a short hash prefix, not your password.</p>
     </div>
   );
 }

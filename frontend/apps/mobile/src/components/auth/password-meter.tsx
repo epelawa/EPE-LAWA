@@ -31,6 +31,7 @@ export function PasswordMeter({ password }: { password: string }) {
           </AppText>
         ) : null}
       </View>
+      <AppText variant="caption" tone="muted">Strength hints are not a breach check. On submit, the breach-list service receives only a short hash prefix, not your password.</AppText>
     </View>
   );
 }

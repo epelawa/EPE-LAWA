@@ -50,3 +50,18 @@ describe("error report scrubbing (quoted secrets)", () => {
     expect(reports.map((r) => r.index)).toEqual([1, 2]);
   });
 });
+
+describe("diagnostic delivery metadata", () => {
+  it("preserves occurrence time and a per-event UUID without treating it as account data", () => {
+    const at = Date.parse("2026-11-26T12:30:00Z");
+    const eventId = "ab000000-0000-4000-8000-000000000001";
+    expect(parseReports({ reports: [{ platform: "android", message: "fixture", at, eventId }] })[0])
+      .toMatchObject({ occurredAt: "2026-11-26T12:30:00.000Z", eventId });
+  });
+  it("does not pass unvalidated dates, identifiers or arbitrary metadata to the database", () => {
+    for (const at of [NaN, Infinity, -1, 8.65e15, "2026-01-01", {}]) {
+      expect(parseReports({ reports: [{ platform: "web", message: "fixture", at, eventId: "private@example.com" }] })[0])
+        .toMatchObject({ occurredAt: null, eventId: null });
+    }
+  });
+});

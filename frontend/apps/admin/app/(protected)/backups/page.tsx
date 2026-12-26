@@ -32,7 +32,7 @@ export default async function BackupsPage() {
     <PageFrame className={styles.page}>
       <PageIntro
         title="Backup &amp; restore"
-        description="On-demand snapshots of the live database, stored in private R2, a weekly test that proves they restore, and the health numbers admins are alerted about. Restores are capability-gated, require typed confirmation, and always take a fresh safety snapshot first."
+        description="Weekly scheduled and on-demand snapshots of the live database, stored in private R2, a weekly test that proves they restore, and the health numbers admins are alerted about. Restores are capability-gated, require typed confirmation, and always take a fresh safety snapshot first."
       />
 
       {!canRead ? (

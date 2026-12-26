@@ -26,7 +26,8 @@ import { haptic } from "../../src/lib/haptics";
 import { AppError, errorCopy, errorMessage, isRetryable, toAppError } from "../../src/lib/errors";
 import { useReduceMotion } from "../../src/lib/motion";
 import { animateScroll } from "../../src/lib/smooth-scroll";
-import { isAbort, withDeadline } from "../../src/lib/with-timeout";
+import { observePendingTask, singleFlight } from "../../src/lib/pending-task";
+import { DeadlineError, isAbort, withDeadline } from "../../src/lib/with-timeout";
 import {
   chatErrorText, clearChat, clientUuid, deleteChat, deleteMessage, deleteMessages, fetchInbox, friendsList, markUnread, removeFriend, openDm, fetchInfo, fetchMessage, fetchPage, INBOX_KEY, markRead, PAGE, pin, previewOf, privacyGet, react, report,
   REPORT_REASONS, star, UNREAD_KEY, vote, type ChatContent, type ChatInfo, type InboxRow,
@@ -95,6 +96,9 @@ export default function ChatRoute() {
 }
 
 /** Heavy setup waits until the screen has opened, so the slide-in stays smooth. */
+// Reopening/retrying the same setup must not enqueue duplicate key registration.
+const prepareChatDevice = singleFlight(ensureDevice);
+
 function afterOpen(work: () => void): () => void {
   if (typeof requestIdleCallback === "function") {
     const handle = requestIdleCallback(work, { timeout: 400 });
@@ -267,17 +271,23 @@ function ChatScreen({ id }: { id: string }) {
     if (!userId || !chat?.e2ee) return;
     let live = true;
     setDevice((d) => ({ ...d, failed: null, busy: d.id === null }));
+    let detach: (() => void) | undefined;
     const cancel = afterOpen(() => {
-      withDeadline(ensureDevice(userId), DEVICE_TIMEOUT_MS, "e2ee_device").then(
-        ({ store, approved }) => { if (live) setDevice({ id: store.deviceId, approved, failed: null, busy: false }); },
-        (error: unknown) => {
-          if (!live) return;
-          logChatError("device", error, { chat: id, e2ee: true, cached: loadedRef.current });
-          setDevice((d) => ({ ...d, failed: error, busy: false }));
+      const failed = (error: unknown) => {
+        if (!live) return;
+        logChatError("device", error, { chat: id, e2ee: true, cached: loadedRef.current });
+        setDevice((d) => ({ ...d, failed: error, busy: false }));
+      };
+      detach = observePendingTask(prepareChatDevice(userId), {
+        timeoutMs: DEVICE_TIMEOUT_MS,
+        onTimeout: () => failed(new DeadlineError("e2ee_device", DEVICE_TIMEOUT_MS)),
+        onSuccess: ({ store, approved }) => {
+          if (live) setDevice({ id: store.deviceId, approved, failed: null, busy: false });
         },
-      );
+        onError: failed,
+      });
     });
-    return () => { live = false; cancel(); };
+    return () => { live = false; cancel(); detach?.(); };
   }, [userId, chat?.e2ee, deviceAttempt, id]);
 
   const controller = useRef<AbortController | null>(null);

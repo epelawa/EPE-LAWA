@@ -113,7 +113,9 @@ Notes older than two months are removed on their own.
 
 ## Backups
 
-A full copy of the database is saved every night at 2 a.m. (Lagos time). Copies older
+A full copy of the database is scheduled every Sunday at 2 a.m. (Lagos time).
+With this weekly schedule, restoring a scheduled copy could lose up to a week of
+changes. On-demand and pre-restore safety snapshots remain available. Copies older
 than 30 days are removed automatically, but the newest 7 are always kept. You can also
 make one at any time from Admin → Backups.
 

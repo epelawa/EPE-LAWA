@@ -21,6 +21,16 @@ function chunked(text: string): Request {
 }
 
 describe("POST /api/errors", () => {
+  it("passes stable delivery metadata to v2 and never falls back to legacy writes", async () => {
+    const eventId = "ab000000-0000-4000-8000-000000000001";
+    m.rpc.mockResolvedValue({ error: { message: "function not found" } });
+    const response = await POST(chunked(JSON.stringify({ reports: [{ platform: "android", message: "fixture", at: 1795696200000, eventId }] })));
+    expect(response.status).toBe(503);
+    expect(m.rpc).toHaveBeenCalledOnce();
+    expect(m.rpc).toHaveBeenCalledWith("app_error_record_v2", expect.objectContaining({
+      p_occurred_at: new Date(1795696200000).toISOString(), p_event_id: eventId,
+    }));
+  });
   beforeEach(() => m.rpc.mockReset());
 
   it("refuses an oversized body sent without a size header, before parsing it", async () => {

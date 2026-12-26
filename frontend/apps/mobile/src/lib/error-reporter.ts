@@ -6,43 +6,57 @@
  *   app version and the screen. No name, email or account id is sent; the website
  *   removes anything that still looks personal.
  * - Kept on the phone first (up to 20), so an error that closes the app is sent on
- *   the next start. The same error is sent once per start, not in a loop.
+ *   the next start. Repeated errors are throttled for five minutes, not forever.
  * - Nothing is sent from development builds.
  */
+import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
 import { onErrorReported } from "./crash-guard";
 import { APP_VERSION } from "./config";
 import { siteRequest } from "./http";
 import { readJson, writeJson } from "./storage";
 
-type Report = { platform: "android" | "ios"; version: string; place: string; message: string; stack: string | null; screen: string | null; at: number };
+type Report = { platform: "android" | "ios"; version: string; place: string; message: string; stack: string | null; screen: string | null; eventId: string; at: number };
 
 const FILE = "error-reports.v1";
 const MAX_KEPT = 20;
 const BATCH = 10;
 const SEND_AFTER_MS = 5_000;
+const REPORT_COOLDOWN_MS = 5 * 60_000;
+const MAX_SEEN = 200;
 
 let queue: Report[] = [];
-let loaded = false;
+let loading: Promise<void> | null = null;
+let saving = Promise.resolve();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let sending = false;
 let screen: string | null = null;
-const seen = new Set<string>();
+const seen = new Map<string, number>();
 
 /** The screen the person is on, so a report says where it happened. */
 export function setReportScreen(path: string | null): void {
   screen = path ? path.slice(0, 120) : null;
 }
 
-async function load(): Promise<void> {
-  if (loaded) return;
-  loaded = true;
-  const saved = await readJson<Report[]>(FILE, []).catch(() => []);
-  if (Array.isArray(saved)) queue = [...saved.filter((r) => r && typeof r.message === "string"), ...queue].slice(-MAX_KEPT);
+function load(): Promise<void> {
+  if (!loading) loading = (async () => {
+    const saved = await readJson<Report[]>(FILE, []).catch(() => []);
+    if (Array.isArray(saved)) queue = [
+      ...saved.filter((r) => r && typeof r.message === "string" && Number.isFinite(r.at) && r.at > 0)
+        .map((r) => ({ ...r, eventId: r.eventId || randomUUID() })),
+      ...queue,
+    ].slice(-MAX_KEPT);
+    // Upgrade persisted v1 queue IDs before delivery, so retries/restarts reuse IDs.
+    await save();
+  })();
+  return loading;
 }
 
-function save(): void {
-  void writeJson(FILE, queue).catch(() => undefined);
+function save(): Promise<void> {
+  const snapshot = [...queue];
+  // Serialize writes: an earlier slow save cannot overwrite a newer queue.
+  saving = saving.then(() => writeJson(FILE, snapshot)).catch(() => undefined);
+  return saving;
 }
 
 function schedule(): void {
@@ -55,14 +69,14 @@ function schedule(): void {
 
 async function flush(): Promise<void> {
   if (sending) return;
-  await load();
-  if (!queue.length) return;
   sending = true;
-  const batch = queue.slice(0, BATCH);
   try {
+    await load();
+    if (!queue.length) return;
+    const batch = queue.slice(0, BATCH);
     const result = await siteRequest<{ ok?: boolean; retry?: unknown }>("/api/errors", {
       method: "POST",
-      body: { reports: batch.map(({ at: _at, ...rest }) => rest) },
+      body: { reports: batch },
       timeoutMs: 10_000,
       source: "error_report",
     });
@@ -108,9 +122,13 @@ export function startErrorReporting(): void {
   onErrorReported(({ where, message, stack }) => {
     const clean = scrubReportText(message, 500) ?? "";
     const key = `${where}|${clean}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    queue.push({ platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message: clean, stack: scrubReportText(stack, 4000), screen: scrubReportText(screen, 120), at: Date.now() });
+    const now = Date.now();
+    const previous = seen.get(key);
+    if (previous !== undefined && now >= previous && now - previous < REPORT_COOLDOWN_MS) return;
+    seen.delete(key);
+    seen.set(key, now);
+    if (seen.size > MAX_SEEN) seen.delete(seen.keys().next().value!);
+    queue.push({ eventId: randomUUID(), platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message: clean, stack: scrubReportText(stack, 4000), screen: scrubReportText(screen, 120), at: now });
     queue = queue.slice(-MAX_KEPT);
     save();
     schedule();

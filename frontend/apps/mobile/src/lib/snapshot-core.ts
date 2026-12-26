@@ -17,7 +17,10 @@ export const NEVER_PERSIST = new Set(["square:unread"]);
 
 export function isPersistableKey(queryKey: unknown): boolean {
   if (!Array.isArray(queryKey)) return false;
-  const [root, second] = queryKey as unknown[];
+  const [root, second, placeId] = queryKey as unknown[];
+  // Optional GPS weather queries contain a location even though the forecast is
+  // public data. Keep them in memory only, including the legacy query shape.
+  if (root === "weather" && (second === "forecast" || second === "forecast-v2") && placeId === "me") return false;
   if (typeof root !== "string" || !PERSISTED_ROOTS.has(root)) return false;
   return !(typeof second === "string" && NEVER_PERSIST.has(`${root}:${second}`));
 }

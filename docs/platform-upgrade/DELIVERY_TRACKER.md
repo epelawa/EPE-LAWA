@@ -1,0 +1,153 @@
+# Two-phase delivery tracker
+
+Base: main `07602b84`; working branch `arena/f2c16d2e-epe-lawa`.
+
+The owner approved implementation of the following two phases. This tracker is
+not a declaration that either phase is complete. No automatic merge or store
+build; no production data deletion merely to test a control.
+
+## Phase 1 — security, repairs, reliability and foundation
+
+- [ ] Close the credential incident where provider/GitHub permissions permit;
+      retain evidence and explicit external blockers.
+- [ ] Verify merged CI, diagnose failures, preserve security/lockfile gates.
+      Batch-1 PR checks passed except skipped services/pending Vercel; recheck new commits.
+- [x] Remove Eagle FM from runtime website/mobile/relay and current product copy
+      (repository implementation; installed apps/hosted relay need rollout).
+- [x] Version-only member-facing app footer; internal build IDs retained
+      (repository implementation; requires an approved future app build).
+- [ ] Diagnose website chunk failures and chat device initialization timeouts.
+- [ ] Durable clearing of old problem reports without suppressing new incidents.
+      Batch-2 protocol/migration tested locally; rollout/legacy-client limits remain.
+- [x] Audit screenshot source layout and implement full-aspect geometry/named exports.
+      Native device/export visual verification remains outstanding.
+- [ ] Audit weather location/provider/freshness; improve accuracy honestly.
+- [x] Repair discontinuous bottom-navigation highlight in repository. Stable animated
+      coordinates and interruption cleanup; native motion/accessibility verification pending.
+- [ ] Audit unused-file cleanup; owner-only separate all-content/all-backup R2
+      deletion workflows with explicit scope and audit/progress/failure safeguards.
+- [x] Weekly database backup schedule and updated labels/docs in repository; existing
+      on-demand/safety backups and restore verification preserved. Takes effect on main.
+- [x] Confirmation-dialog user deletion rather than typing an email; permissions
+      and protected-account rules preserved (repository implementation tested;
+      authenticated real-browser/mobile verification and rollout pending).
+- [ ] Expand offline support, automatic data saving, bounded retries, safe queues,
+      state restoration and stress/regression testing.
+- [ ] Storage/download controls, connection/sync status, redacted reporting and
+      undo where appropriate; reuse existing implementations before adding systems.
+- [ ] Measure and reduce Vercel Fluid cost; real Redis public-read integration and
+      independent CDN/secondary-origin failover require provider access and budget.
+- [ ] Audit native Supabase API dependencies; no privileged credentials in clients.
+- [ ] Rendered web/admin/mobile UI/accessibility audit and shared-pattern fixes.
+- [ ] SEO/crawlability/structured data/sitelink eligibility and accurate AI discovery;
+      no guaranteed ranking or search-result layout.
+- [ ] Privacy-preserving breached-password enforcement using supported auth controls.
+- [ ] Language-aware Ably answers/cache (English/Pidgin/Yorùbá, other supported
+      languages); preserve routing accuracy and explicit language choices.
+- [ ] Executed verification, honest limitations and reviewable PR.
+
+## Phase 2 — managed experiences, engagement and release
+
+- Managed announcements/video with secure embeds, targeting, scheduling,
+  dismissal/replay and privacy-conscious analytics.
+- Managed What's New history, categories/media/reads and platform/version matching.
+- Extend existing tours: editable safe content, optional video, completion/replay;
+  restrained contextual help and gesture guidance with user controls.
+- Extend existing admin/media workflows and homepage featured-content management.
+- Discovery/search/events/notifications/profiles/preferences improvements.
+- Optional private birthday settings/consented greetings and controlled check-ins
+  (50 recipients/day is at most 350/week, not an unlimited weekly guarantee).
+- Operational health dashboard; supported Play update flow, not silent arbitrary
+  installation/relaunch; platform-appropriate iOS handling.
+- Final UI polish, isolated migration/RLS tests, real-device/browser/accessibility,
+  outage/recovery/security/performance checks, explicit release approval.
+
+## Execution notes
+
+### Initial audit
+
+- Source still includes Eagle station constants, selectors, home/promotional copy
+  and an independent `infra/radio-relay` service. Those all need removal together.
+- Member account footer explicitly appends a build number and labels iOS Android.
+- Database backup workflow schedules daily; changing chat backups is unrelated.
+- Branded screenshots deliberately crop to fixed template ratios using `cover`
+  and infer source dimensions from the window rather than captured image pixels.
+  Export names come directly from the view-shot temp file.
+- Data Saver already exists and automatically enables on cellular by default;
+  extend/audit it rather than introduce a second preference engine.
+
+Results and remaining blockers will be appended with executed checks, not presumed
+completion. Historical audit documents remain historical evidence, not live claims.
+
+### Batch 1 — implemented and locally checked
+
+- Main CI `51833037929` and mobile quality `51833037953` at base `07602b84`
+  reported success when inspected. This is baseline evidence, not this PR’s CI.
+- Chunk errors now offer an explicit full-document reload with an unsaved-work
+  warning. Ordinary errors keep reset(). No automatic reload or storage clearing.
+  Historical asset-retention/deployment-skew cause is not proven or fully fixed.
+- Radio source removal covers web/mobile home/promo/player constants and relay
+  configuration; unknown/removed station selections do not interrupt web playback.
+- Screenshot audit and exact validation/rollout limits:
+  [PHASE1_BATCH1_REPORT.md](PHASE1_BATCH1_REPORT.md).
+- Full rendered UI audit, native device verification, production key/privacy
+  remediation, chat initialization, durable error clearing, destructive controls,
+  weather/navigation and the rest of Phase 1 are not marked complete.
+
+### Batch 2 — diagnostic delivery, chat recovery, deletion confirmation, navigation
+
+See [PHASE1_BATCH2_REPORT.md](PHASE1_BATCH2_REPORT.md) for the audit, exact checks,
+new migration, rollout order and remaining limits. Website error delivery requires
+`20270206090000_error_report_delivery.sql` before deploying the route. Timestamped
+old deliveries cannot undo a clear; new event IDs/occurrences can be reported.
+Legacy installed binaries lack the timestamp protocol and cannot be distinguished
+retroactively. Chat now accepts late setup success on a live screen and coalesces
+screen retries; it does not change encryption or prove the historical timeout's
+root cause. No production deletion/migration or native/store build was performed.
+
+Next source audits identified missing-weather-values becoming zero, download time
+being presented as weather freshness, and existing unused-storage jobs that must
+remain separate from the requested owner-only content/backup purges. Those repairs,
+all other unchecked Phase 1 items and the complete Phase 2 remain outstanding.
+
+### Batch 3 — weather integrity, directory sizing, storage prerequisites
+
+See [PHASE1_BATCH3_REPORT.md](PHASE1_BATCH3_REPORT.md) for exact audit findings,
+executed tests and limitations. Weather now preserves missing values, distinguishes
+model/download times, advances saved-age labels, validates/rounds optional GPS and
+excludes GPS queries from disk snapshots. Native/live-provider verification remains.
+Directory sizing has a failing-before/passing-after long-sponsor browser regression;
+5/5 local directory tests passed. Prior live-audit overflow is not yet reverified.
+Storage jobs now use an atomic service-only RPC and reject incomplete inventories;
+apply `20270206091000_atomic_storage_job_open.sql` after draining workers and before
+deploying the opener. Owner-only content/backup purges and writer/backup fencing
+remain unfinished. Full tests: Node 1,128 pass/1 skip; Vitest 423 pass, then additional
+clock lifecycle check passed in its 4-test file; typecheck 6/6, builds 2/2. No production
+migration/deletion/deployment, native/store build or merge. All unchecked items and
+Phase 2 remain active; batches are not additional phases.
+
+### Next batch audit — breached-password coverage
+
+Read-only provider configuration confirms `password_hibp_enabled` is false. The
+connected auth-update tool does not expose that setting; no provider setting was
+changed. The custom signup flow stages a password hash and later applies it via
+its existing service-only RPC, so a provider toggle alone would not cover all
+signup paths. Work planned: bounded server-side padded range checks before new
+signup attempts and web/mobile resets/changes, no password/full digest sent to the
+breach service, no request/password logging, field-specific explanations that a
+list match is not proof this account was breached, and explicit unavailable state
+rather than silently treating an outage as a clean result. Provider-wide direct
+Auth API coverage and live service validation remain separate release blockers.
+
+### Batch 4 — breached-password application coverage
+
+See [PHASE1_BATCH4_REPORT.md](PHASE1_BATCH4_REPORT.md). Bounded, padded server-side
+range checks now gate new passwords on web/mobile signup, reset, staff invitation
+and change flows, with no password/full digest sent to the lookup provider. Reset
+codes/links are not spent on listed/unavailable refusal. Thirty new targeted tests
+pass; final full suite Node 1,128 pass/1 skip and Vitest 454 pass; typecheck 6/6 and
+web/admin builds 2/2. Provider-wide direct Auth enforcement remains off and requires
+a supported provider setting/entitlement review; live endpoint/client validation
+and pre-rollout pending challenge expiry are unresolved. No production setting,
+migration/deletion/deployment, native/store build, plan change or merge. All other
+unchecked Phase 1 items and Phase 2 remain active.

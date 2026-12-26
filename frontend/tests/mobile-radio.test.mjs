@@ -10,19 +10,18 @@ const main = (p) => readFileSync(mainRoot + p, "utf8");
 
 test("mobile station records mirror the website's grounded stream URLs exactly", () => {
   const stations = mobile("src/features/radio/stations.ts");
-  const eagle = main("lib/eagle-radio.ts");
   const guts = main("lib/guts-radio.ts");
   const lagos = main("lib/radio-lagos.ts");
 
-  for (const source of [eagle, guts, lagos]) {
+  for (const source of [guts, lagos]) {
     const url = source.match(/streamUrl: "([^"]+)"/)?.[1];
     assert.ok(url, "web station constant is missing its streamUrl");
     assert.ok(stations.includes(url), `mobile is missing the grounded stream ${url}`);
   }
-  // Radio Lagos, Guts FM and Eagle FM only — no invented stations.
+  // Radio Lagos and Guts FM only — no invented stations.
   assert.match(stations, /Radio Lagos/);
   assert.match(stations, /Guts FM/);
-  assert.match(stations, /Eagle FM/);
+  assert.doesNotMatch(stations, /Eagle FM|tqfux3rznv8uv/);
   assert.ok(!/httpstream|example\.com|\.m3u8"?\s*\/?\s*\/\/\s*fake/i.test(stations));
 });
 

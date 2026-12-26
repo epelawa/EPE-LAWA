@@ -112,21 +112,20 @@ test('Radio staff can edit schedule and programme revisions',async()=>{
  assert.doesNotMatch(actions,/rights_note.*console\.(log|error)/);
 });
 
-test('Eagle FM joins the player and the homepage promotes all three stations', async()=>{
- const eagle=await read('frontend/apps/main/lib/eagle-radio.ts');
- const store=await read('frontend/apps/main/lib/radio-store.ts');
- const player=await read('frontend/apps/main/components/radio-player.tsx');
- const home=await read('frontend/apps/main/app/page.tsx');
- const css=await read('frontend/apps/main/app/home.css');
- assert.ok(eagle.includes('streamUrl: "https://stream.zeno.fm/tqfux3rznv8uv"'), 'Eagle FM uses its HTTPS Zeno stream');
- assert.match(store,/export type StationId = "lagos" \| "guts" \| "eagle"/);
- assert.match(store,/STATIONS_BY_ID\[state\.stationId\] \?\? LAGOS_STATION/);
- assert.match(player,/id: "eagle", name: EAGLE_FM\.name, frequency: EAGLE_FM\.frequency, mark: "EF"/);
- assert.match(player,/eagleUnavailable/);
- assert.match(home,/Live radio<\/h2>/);
- for (const line of ['<strong>Radio Lagos</strong> 107.5 FM','<strong>Guts FM</strong> 104.9 FM','<strong>Eagle FM</strong> 102.5 FM']) assert.ok(home.includes(line), line);
- assert.match(css,/\.home-radio__stations \{/);
- assert.doesNotMatch(css,/radial-gradient\(circle at 75% 0, #1d55ad/);
+test('radio promotes only the retained stations across public copy and relay configuration', async()=>{
+ const sources=await Promise.all([
+  'frontend/apps/main/lib/radio-store.ts',
+  'frontend/apps/main/components/radio-player.tsx',
+  'frontend/apps/main/app/page.tsx',
+  'frontend/apps/main/app/radio/page.tsx',
+  'frontend/apps/main/app/get-the-app/page.tsx',
+  'frontend/apps/mobile/src/features/radio/stations.ts',
+  'frontend/apps/mobile/app/(tabs)/home/index.tsx',
+  'infra/radio-relay/docker-compose.yml',
+ ].map(read));
+ for (const source of sources) assert.doesNotMatch(source, /eagle|tqfux3rznv8uv/i);
+ assert.match(sources[0], /export type StationId = "lagos" \| "guts"/);
+ for (const line of ['<strong>Radio Lagos</strong> 107.5 FM','<strong>Guts FM</strong> 104.9 FM']) assert.ok(sources[2].includes(line), line);
 });
 
 test('the radio page is refined, not rebuilt: consistent controls, no kicker, calm states', async()=>{
@@ -161,7 +160,7 @@ test('the radio page is refined, not rebuilt: consistent controls, no kicker, ca
  for (const href of ['href="/radio/programmes"','href="/radio/programmes#weekly-grid"','href="/radio/reminders"','href="/news"']) assert.match(page,new RegExp(href.replace('/','\\/')));
  assert.match(programmes,/id="weekly-grid"/);
  // Metadata names every configured station.
- assert.match(page,/Guts FM 104\.9 and Eagle FM 102\.5/);
+ assert.match(page,/Radio Lagos 107\.5 FM and Guts FM 104\.9/);
 });
 
 test('the radio page trims the hero note and the inline reminder section at the owner request', async()=>{

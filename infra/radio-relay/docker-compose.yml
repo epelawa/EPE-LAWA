@@ -1,6 +1,6 @@
 # EPE LAWA low-data radio relay: re-encodes each station's public stream to
 # 32 kbit/s mono HE-AAC (about 14 MB per hour instead of 58–86 MB) and serves it
-# from Icecast. One small VPS (1 vCPU / 1 GB) handles all three stations.
+# from Icecast. One small VPS (1 vCPU / 1 GB) handles both stations.
 #
 #   cp env.example .env   # set ICECAST_SOURCE_PASSWORD / ADMIN password
 #   docker compose up -d
@@ -41,15 +41,4 @@ services:
     environment:
       SOURCE_URL: https://stream.voltsradio.com/listen/cfm/radio.mp3
       MOUNT: /low/guts.aac
-      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}
-
-  eagle:
-    image: linuxserver/ffmpeg:7.1.1
-    restart: unless-stopped
-    depends_on: [icecast]
-    entrypoint: ["/bin/sh", "/relay.sh"]
-    volumes: ["./relay.sh:/relay.sh:ro"]
-    environment:
-      SOURCE_URL: https://stream.zeno.fm/tqfux3rznv8uv
-      MOUNT: /low/eagle.aac
       ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}

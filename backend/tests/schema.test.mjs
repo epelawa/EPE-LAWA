@@ -2448,3 +2448,65 @@ test('20270205093000: push_radio_tick keeps the fallback, widens the slot window
     assert.equal(job[0].schedule, '* * * * *');
   }
 });
+
+// Durable diagnostic clearing: real PostgreSQL functions, no mocked state model.
+test('diagnostics preserve occurrence time, deduplicate delivery retries and respect clear boundaries', async () => {
+  await db.query('truncate public.app_error_reports, public.app_error_deliveries, public.app_error_clear_boundaries');
+  const event = 'ab000000-0000-4000-8000-000000000001';
+  const deliver = async (message, at, eventId = null) => db.query(
+    "select public.app_error_record_v2('android','v2','app',$1,null,'/news',$2::timestamptz,$3::uuid)",
+    [message, at, eventId],
+  );
+  const before = (await rows("select clock_timestamp() - interval '1 second' as t"))[0].t;
+  await deliver('durable fixture', before, event);
+  await deliver('durable fixture', before, event);
+  assert.equal((await rows("select occurrences from public.app_error_reports"))[0].occurrences, 1);
+  const id = (await rows('select id from public.app_error_reports'))[0].id;
+  assert.match(await asFails(U.m1, `select public.app_error_clear(${id})`) ?? '', /forbidden/);
+  await as(U.admin, () => db.query('select public.app_error_clear($1)', [id]));
+  // A new delivery ID for an older occurrence is still old, not a new incident.
+  await deliver('durable fixture', before, 'ab000000-0000-4000-8000-000000000002');
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  await deliver('durable fixture', null, 'ab000000-0000-4000-8000-000000000003');
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 1, 'new occurrence after clearing remains reportable');
+  // Clear-all covers reports that were queued and had never reached the server.
+  await as(U.admin, () => db.query('select public.app_error_clear(null)'));
+  await deliver('never previously uploaded fixture', before, 'ab000000-0000-4000-8000-000000000004');
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  // Even a previously successful delivery cannot return if its response was lost.
+  await deliver('durable fixture', before, event);
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  await deliver('expired fixture', '2000-01-01T00:00:00Z');
+  await deliver('infinite fixture', 'infinity');
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  await deliver('future fixture', '2100-01-01T00:00:00Z');
+  assert.equal((await rows('select last_seen <= clock_timestamp() valid from public.app_error_reports'))[0].valid, true);
+  assert.match(await asFails(U.admin, "select * from public.app_error_clear_boundaries") ?? '', /permission denied/);
+  assert.match(await asFails(U.m1, "select public.app_error_record_v2('web','v','app','x',null,null,null,null)") ?? '', /permission denied/);
+  assert.match(await asFails(U.admin, "delete from public.app_error_deliveries") ?? '', /permission denied/);
+  await db.query("update public.app_error_deliveries set received_at=clock_timestamp()-interval '62 days'");
+  await db.query("update public.app_error_clear_boundaries set cleared_at=clock_timestamp()-interval '62 days'");
+  await db.query('select public.app_error_purge()');
+  assert.equal((await rows('select count(*)::int n from public.app_error_deliveries'))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.app_error_clear_boundaries'))[0].n, 0);
+  await db.query('truncate public.app_error_reports');
+});
+
+test('storage job opening is service-only and the database refuses overlapping workers', async () => {
+  await db.query('delete from public.storage_jobs');
+  assert.match(await asFails(U.admin, "select public.storage_job_open('cleanup','public',null)") ?? '', /permission denied/);
+  const first = (await rows("select public.storage_job_open('cleanup','public',null) id"))[0].id;
+  assert.ok(first);
+  assert.equal((await rows("select public.storage_job_open('compress','private',null) id"))[0].id, null);
+  await assert.rejects(db.query("insert into public.storage_jobs(kind,scope) values('compress','public')"), /duplicate key/);
+  await db.query("update public.storage_jobs set status='success' where id=$1", [first]);
+  const second = (await rows("select public.storage_job_open('compress','private',null) id"))[0].id;
+  assert.ok(second);
+  assert.notEqual(first, second);
+  await db.query("update public.storage_jobs set started_at=clock_timestamp()-interval '11 minutes' where id=$1", [second]);
+  const third = (await rows("select public.storage_job_open('cleanup','public+private:check',null) id"))[0].id;
+  assert.ok(third);
+  assert.equal((await rows('select status from public.storage_jobs where id=$1', [second]))[0].status, 'failed');
+  await assert.rejects(db.query("select public.storage_job_open('purge','all',null)"), /invalid_storage_job/);
+  await db.query('delete from public.storage_jobs');
+});

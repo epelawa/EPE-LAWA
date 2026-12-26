@@ -17,7 +17,7 @@ import { to12h } from "../../lib/clock12";
 export const revalidate = 60;
 export const metadata: Metadata = pageMetadata({
   title: "EPE LAWA Radio",
-  description: "The sound of Epe. Listen to Radio Lagos 107.5 FM, Guts FM 104.9 and Eagle FM 102.5 on EPE LAWA, see the programme guide in WAT and get on-air notifications.",
+  description: "The sound of Epe. Listen to Radio Lagos 107.5 FM and Guts FM 104.9 on EPE LAWA, see the programme guide in WAT and get on-air notifications.",
   path: "/radio",
 });
 

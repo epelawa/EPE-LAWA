@@ -1,3 +1,6 @@
+> Historical snapshot: Eagle FM was subsequently removed at the owner’s request.
+> See `docs/platform-upgrade/DELIVERY_TRACKER.md` for current delivery status.
+
 # STAGE 1 — Repository Audit (EPE LAWA Android)
 
 **Status:** Complete. Read-only audit; no production data changed, no mobile features implemented.

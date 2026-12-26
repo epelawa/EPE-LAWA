@@ -171,7 +171,7 @@ export const useRadioStore = create<RadioStore>((set, get) => ({
   },
 
   selectStation: (id) => {
-    if (id === get().stationId) return;
+    if (!STATIONS.some((station) => station.id === id) || id === get().stationId) return;
     const wasActive = isActive(get().status);
     attempt += 1;
     clearSlowTimer();

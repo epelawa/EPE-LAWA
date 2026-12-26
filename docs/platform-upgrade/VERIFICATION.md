@@ -39,3 +39,20 @@ Remote checks for this slice must be read from its PR before merge. No result is
 - Managed announcements/video, managed What's New, editable tour content or additional feature parity: these remain phased backlog items.
 - Provisioned Redis, independent CDN/DNS or failover host; no outage simulation or measured RTO/RPO.
 - Any deployed production database/schema change or app-store build/submission.
+
+## Phase 1 batch 3
+
+See [PHASE1_BATCH3_REPORT.md](PHASE1_BATCH3_REPORT.md). Final full Node run:
+1,128 pass, 1 skip, 0 fail; Vitest: 86 files/423 tests pass, followed by a further
+clock-lifecycle test (updated file 4/4 pass). Typecheck 6/6, web/admin builds 2/2,
+synthetic directory browser 5/5, credential-guard Python 8/8, tracked scanner zero.
+Live/native/concurrency limits and migration-before-deploy orders are explicit in
+the report. Phase 1 and Phase 2 remain incomplete.
+
+## Phase 1 batch 4
+
+[PHASE1_BATCH4_REPORT.md](PHASE1_BATCH4_REPORT.md): final Node 1,128 pass/1 skip/0
+fail; Vitest 88 files/454 tests pass; typecheck 6/6; web/admin builds 2/2. Thirty new
+password-check/action tests pass against synthetic boundaries. HIBP live egress,
+provider-wide direct Auth enforcement, actual client/staff-invite flows and pending
+legacy signup challenge rollout remain explicit blockers. No production writes.
