@@ -4,7 +4,7 @@
 
 The previous edition (last updated 2026-12-01, with the full phase-by-phase changelog) is kept unchanged at [`docs/archive/00-master-plan-2026-12-01.md`](archive/00-master-plan-2026-12-01.md). Older snapshots are in `docs/archive/` and git history.
 
-**Active initiative:** platform experience/UI/admin upgrade, starting with credential containment. The current branch is `arena/06e5876a-epe-lawa`, based on main `62d992d6`. See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). These distinguish completed checks from planned work; earlier release entries below are historical, not current security attestations. No automatic merge or store build is authorized.
+**Active initiative:** platform experience/UI/admin upgrade, starting with credential containment. The current continuation branch is `arena/153b9447-epe-lawa`, based on merged main `ff876c01`; batches 1–4 were merged in PR #470, while batches 5–6 are under review in draft PR #471. The [two-phase delivery tracker](platform-upgrade/DELIVERY_TRACKER.md) records active scope and outstanding rollout gates. See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). These distinguish completed checks from planned work; earlier release entries below are historical, not current security attestations. No automatic merge or store build is authorized.
 
 **Plan update:** 2026-11-26 (Lagos) · owner: Epe Lawa (hello@epelawa.com) · operator named in the legal pages: Toyin Kawojue Communications.
 

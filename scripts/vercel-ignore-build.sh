@@ -38,6 +38,8 @@ if git diff --quiet "$previous" HEAD -- \
   frontend/apps/main \
   frontend/apps/admin \
   frontend/packages \
+  frontend/deployment-id.ts \
+  patches \
   package.json \
   pnpm-lock.yaml \
   pnpm-workspace.yaml \

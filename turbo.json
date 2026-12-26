@@ -1,9 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": ["frontend/packages/ui/**"],
+  "globalDependencies": ["frontend/packages/ui/**", "frontend/deployment-id.ts"],
   "tasks": {
     "build": {
       "env": [
+        "NEXT_DEPLOYMENT_ID",
+        "VERCEL_DEPLOYMENT_ID",
         "ALLOW_INDEXING",
         "MAINTENANCE_GATE_ENABLED",
         "NEXT_PUBLIC_R2_PUBLIC_BASE_URL",
