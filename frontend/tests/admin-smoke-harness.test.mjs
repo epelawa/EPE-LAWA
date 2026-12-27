@@ -4,7 +4,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { Agent, request as httpsRequest } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -109,9 +109,9 @@ async function listen(server) {
   return server.address().port;
 }
 
-function proxyRequest(port, method, ca) {
+function proxyRequest(port, method, agent) {
   return new Promise((resolve, reject) => {
-    const request = httpsRequest({ hostname: "127.0.0.1", port, method, path: "/admin/example", ca, timeout: 2_000 }, (response) => {
+    const request = httpsRequest({ hostname: "127.0.0.1", port, method, path: "/admin/example", agent, timeout: 2_000 }, (response) => {
       let body = "";
       response.on("data", (chunk) => { body += chunk; });
       response.on("end", () => resolve({ status: response.statusCode, body }));
@@ -139,8 +139,11 @@ test("admin proxy fails upstream resets without replaying GET or POST", { timeou
   // Without the exact local CA, normal TLS validation must reject this server.
   await assert.rejects(proxyRequest(port, "GET"), /self.signed|certificate/i);
   assert.deepEqual(counts, { GET: 0, POST: 0 });
+  // Scope fixture trust to a private TLS agent. No file contents are request data.
+  const trustedAgent = new Agent({ ca: readFileSync(cert) });
+  t.after(() => trustedAgent.destroy());
   for (const method of ["GET", "POST"]) {
-    const response = await proxyRequest(port, method, readFileSync(cert));
+    const response = await proxyRequest(port, method, trustedAgent);
     assert.equal(response.status, 502);
     assert.match(response.body, /upstream is unavailable/);
   }

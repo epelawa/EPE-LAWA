@@ -243,3 +243,9 @@ only its generated CA and asserting the untrusted connection fails. Final full
 suite after that correction remains Node 1,141 pass/1 skip and Vitest 477 pass;
 the follow-up commit needs its own remote CodeQL/check verification. No exclusion
 or dismissal was used; historical HIBP semantic review remains separate.
+
+The first TLS follow-up cleared the bypass finding but CodeQL comparison flagged
+CA file data in request options. Trust is now explicitly scoped to a private
+HTTPS Agent (no file-based application request data), retaining no-CA rejection.
+Targeted 8/8 and full 1,141 Node + 477 Vitest pass again; the new remote security
+comparison remains required. No scanner exclusion or production TLS change.

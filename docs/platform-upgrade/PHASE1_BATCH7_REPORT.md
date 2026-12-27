@@ -149,3 +149,21 @@ suite also passed independently. No security alert was dismissed or excluded.
 The TLS test correction requires a follow-up commit and independent new CodeQL
 comparison. Earlier CI/browser successes must not be treated as an all-checks-
 green claim for that next commit. Its latest result should be read from PR #471.
+
+
+### Follow-up check refinement
+
+At `3f19c86a`, CI verify passed (4m37s), CodeQL analysis completed (2m1s), Mobile
+quality passed (41s), and Production audit passed (3m25s). The TLS-bypass alert
+was no longer reported, but comparison `161055609369` flagged one medium
+“File data in outbound network request” on the request options containing the
+fixture CA. That file contains only the generated public certificate, not a
+private key or payload. The test has now been made explicit: a private HTTPS
+Agent owns the local trust configuration and is destroyed after use; request
+options contain only the loopback destination, constant path/method, timeout and
+agent. No file contents are application request data. The untrusted-connection
+negative assertion remains. No scanner configuration/exclusion/dismissal changed.
+
+The targeted eight tests and full suite were rerun after this agent-scoping
+change: Node 1,141 pass / 1 skip / 0 fail; Vitest 91 files / 477 pass. Its new
+comparison check still must be inspected before claiming the gate green.
