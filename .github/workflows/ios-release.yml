@@ -232,7 +232,7 @@ jobs:
 
       - name: Attach the .ipa
         if: env.BUILDER == 'github' && steps.local.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: epe-lawa-ios
           path: ${{ env.IPA }}
