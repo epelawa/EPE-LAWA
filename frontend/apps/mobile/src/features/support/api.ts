@@ -53,7 +53,7 @@ export async function uploadSupportPhotos(accessToken: string, photos: DraftPhot
   for (const photo of photos) {
     const data = await compressPhoto(photo, 1600, 0.75);
     const result = await siteRequest<{ ok?: boolean; key?: string; error?: string }>("/api/mobile/support/photo", {
-      method: "POST", accessToken, body: { data }, timeoutMs: 45_000, retries: 1, source: "support_photo",
+      method: "POST", accessToken, body: { data }, timeoutMs: 45_000, source: "support_photo",
     });
     if (!result.ok || !result.data?.ok || !result.data.key) throw new Error(result.data?.error ?? "A photo could not be attached. Please try again.");
     keys.push(result.data.key);

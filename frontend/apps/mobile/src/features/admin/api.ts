@@ -40,12 +40,8 @@ export async function adminAction<T extends ActionResult = ActionResult>(action:
     response = await siteRequest<T>("/api/mobile/admin", { method: "POST", body: { ...body, action }, accessToken: tokens.access, timeoutMs, source: `admin:${action}` });
   } catch (error) {
     if (error instanceof AdminError) throw error;
-    if (error instanceof AppError && error.kind === "offline") {
-      if (QUEUEABLE_ACTIONS.has(action) && (await useOfflineQueue.getState().add({ kind: "action", name: action, args: body }))) {
-        announceQueued(action);
-        return { ok: true, queued: true, message: "Saved on this phone. It will be sent when you are back online." } as unknown as T;
-      }
-      throw new AdminError("You are offline. Connect to the internet and try again.");
+    if (error instanceof AppError && (error.code === "outcome_unknown" || error.kind === "offline" || error.kind === "timeout")) {
+      throw new AdminError("The connection ended before we could confirm this change. Refresh and check before trying again. It was not queued for automatic resend.");
     }
     throw new AdminError("The server did not answer. Try again in a moment.");
   }

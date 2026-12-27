@@ -97,3 +97,21 @@ are retained. Vercel's ignored-build inputs now cover the shared deployment
 helper and patches, so a relevant-only change can reach the existing build gate.
 No provider routing, preview policy, retained-asset entitlement or independent
 CDN/failover configuration was changed. See `PHASE1_BATCH6_REPORT.md`.
+
+
+## Batch 8 native HTTP bounds (not queue/failover certification)
+
+JSON response headers/body now share a finite attempt deadline, including error
+bodies. Caller waiting ends even if the native transport ignores abort; that is
+not a guarantee an already-dispatched server operation stopped. GET retries are
+capped at two extra attempts; POST/DELETE never automatically retry. Unconfirmed
+writes have an explicit uncertainty code and are not retried by the shared query
+policy or transformed by the website admin-action catch into queued success.
+The map stream retains cancellation until its reader/response are released.
+
+Forty-five focused tests and an offline Android JS/Hermes export passed, plus the
+full suite described in `PHASE1_BATCH8_REPORT.md`. Existing persisted admin-queue
+and direct Supabase fallback paths still require idempotency/uncertain-state,
+validation, honest persistence/capacity and real-device testing. No independent
+CDN, Redis, DNS failover, live withdrawal guarantee or production migration was
+implemented or certified by this batch.

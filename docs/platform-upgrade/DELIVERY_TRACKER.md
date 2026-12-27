@@ -1,7 +1,8 @@
 # Two-phase delivery tracker
 
-Current continuation base: merged main `ff876c01`; working branch `arena/153b9447-epe-lawa`.
-Batches 1–4 were delivered in merged PR #470; their original base was `07602b84`.
+Current continuation base: merged main `dd98e669`; working branch `arena/01710698-epe-lawa`.
+Batches 1–4 were delivered in merged PR #470; batches 5–7 in merged PR #471.
+Their original bases were `07602b84` and `ff876c01`, respectively.
 
 The owner approved implementation of the following two phases. This tracker is
 not a declaration that either phase is complete. No automatic merge or store
@@ -249,3 +250,27 @@ CA file data in request options. Trust is now explicitly scoped to a private
 HTTPS Agent (no file-based application request data), retaining no-CA rejection.
 Targeted 8/8 and full 1,141 Node + 477 Vitest pass again; the new remote security
 comparison remains required. No scanner exclusion or production TLS change.
+
+
+### Batch 8 — bounded mobile transport and uncertain writes
+
+See [PHASE1_BATCH8_REPORT.md](PHASE1_BATCH8_REPORT.md). PR #471 was merged with
+explicit approval as `dd98e669`; its main CI, browser, mobile quality and production
+audit subsequently passed. No blanket merge or production-write authorization
+was inferred for this continuation.
+
+Four native HTTP regressions failed before repair. JSON body/header waits now
+share an attempt deadline; uncooperative native promises cannot keep the caller
+waiting forever. Only GET can retry (two extra attempts maximum); writes do not
+automatically repeat, and an unconfirmed dispatched write has an explicit
+uncertain-result error. Shared query retry and the website admin-action fallback
+do not silently requeue it. Streaming cancellation links/readers are released.
+Existing origin, credentials omission and server authorization remain unchanged.
+
+Executed: 45 focused tests; full Node 1,141 pass/1 skip/0 fail; Vitest 94 files /
+522 pass; typecheck 6/6; main/admin builds 2/2; offline Android JS/Hermes export
+and bundled Expo compatibility pass. JS export is not a native binary or release.
+The report identifies remaining queue replay/idempotency, validation/capacity and
+persistence-confirmation gaps: **safe queues are not complete**. Production RPC/
+ledger prerequisites remain unresolved by this work. All other unchecked Phase 1
+items and all Phase 2 scope remain active; no production mutation/release/merge.

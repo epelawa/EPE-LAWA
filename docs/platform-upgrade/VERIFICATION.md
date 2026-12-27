@@ -111,3 +111,21 @@ the new local proxy test. The follow-up trusts the generated CA with loopback
 SANs and asserts no-CA rejection. Final full suite after correction: Node 1,141
 pass/1 skip/0 fail, Vitest 91 files/477 pass. This is not an alert suppression or
 proof of the follow-up commit's remote checks; see PR #471 for those results.
+
+
+## Phase 1 batch 8 — continuation from merged `dd98e669`
+
+[PHASE1_BATCH8_REPORT.md](PHASE1_BATCH8_REPORT.md) records four failing-before
+native HTTP regressions, 45 passing targeted tests, full Node 1,141 pass/1 skip/
+0 fail and Vitest 94 files/522 pass. Typecheck 6/6; main/admin builds 2/2. Offline
+Android JS/Hermes export and bundled Expo compatibility passed; neither is an
+APK/AAB, installation or real-device runtime test. Python credential guard 8/8;
+tracked scanner zero; dependency audit no known vulnerabilities. New remote
+checks remain required. Base main CI `52140145233`, Browser `52140145192`, Mobile
+`52140145220` and Production audit `52140145216` passed; these are base evidence,
+not automatic passes for the new branch. Separate EAS activity was not ours.
+
+The report explicitly retains broader queue idempotency/uncertain replay,
+validation, capacity/persistence and device/outage tests as release work. No
+production migration, privileged-client credential, native binary/store build
+or new merge was performed. Phase 1 and Phase 2 remain incomplete.
