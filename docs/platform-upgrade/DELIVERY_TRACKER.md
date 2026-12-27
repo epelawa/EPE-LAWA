@@ -214,3 +214,23 @@ public config and offline bundled compatibility checks pass. Native device/build
 peak-memory/clear-write race stress and all broader unchecked scope remain open.
 Missing production RPCs/ledger reconciliation remain a live blocker; no production
 migration/write, native/store build or merge was performed.
+
+
+### Batch 7 — staff browser failure / production-mode smoke harness
+
+See [PHASE1_BATCH7_REPORT.md](PHASE1_BATCH7_REPORT.md). Browser run `51960645061`
+at `c0ffa552` finished with public 90 pass and staff 4 pass/1 fail: the confirmed
+comment-edit success notice did not appear in time. The original isolated test
+passed locally, but the full original staff suite reproduced upstream loss during
+the development-server route sweep (3 pass/2 fail). The exact CI mechanism is not
+claimed proven; raw logs remain inaccessible, while check annotations were read.
+
+Staff smoke now builds/serves the production app using only the existing local
+synthetic environment, rejects production env files, propagates child failures,
+and removes development proxy replay/HMR handling. All original assertions
+remain; cancellation/no-RPC and action-response/redirect checks were added.
+Final local staff browser 5/5; harness/proxy Node 8/8; full Node 1,141 pass/1 skip;
+Vitest 91 files/477 pass; typecheck 6/6; standard main/admin builds 2/2. New remote
+checks must be read from the next commit. No production/application authorization
+change, provider mutation, native/store build or merge was performed. All other
+unchecked Phase 1 scope, production migration prerequisites and Phase 2 remain.

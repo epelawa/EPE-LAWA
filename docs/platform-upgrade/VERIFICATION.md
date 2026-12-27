@@ -87,3 +87,18 @@ PR #471 at `3e54ff07`: browser smoke `51901365723` now passed, along with CI,
 CodeQL and production audit. Vercel pending; existing configuration disables
 `arena/*` automatic deployments. Do not carry those earlier results forward as
 proof of the next commit's checks or of native/production rollout.
+
+
+## Phase 1 batch 7
+
+[PHASE1_BATCH7_REPORT.md](PHASE1_BATCH7_REPORT.md): prior browser run `51960645061`
+failed in staff confirmation (public 90 pass; staff 4 pass/1 fail). Check
+annotations were read; raw logs unavailable. Local original full staff suite
+reproduced development upstream loss (3 pass/2 fail), not the identical CI
+assertion. Final production-mode staff browser suite 5/5, with existing route,
+authorization and action assertions retained and cancellation/response/redirect
+checks added. New executable harness/proxy tests 8/8; final full Node 1,141
+pass/1 skip/0 fail; Vitest 91 files/477 pass; typecheck 6/6; standard web/admin
+builds 2/2. Python guard 8/8, tracked scanner zero, dependency audit no known
+vulnerabilities. No public-suite local rerun or actual native/live-client
+verification is claimed. New remote checks remain required; no merge/release.

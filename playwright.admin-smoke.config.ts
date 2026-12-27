@@ -77,7 +77,8 @@ export default defineConfig({
       command: appCommand,
       url: `http://127.0.0.1:${appPort}/admin`,
       reuseExistingServer: false,
-      timeout: 120_000,
+      // Includes a fresh production build with synthetic local configuration.
+      timeout: 300_000,
     },
     {
       command: proxyCommand,
