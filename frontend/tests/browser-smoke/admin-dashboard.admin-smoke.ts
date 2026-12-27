@@ -149,8 +149,8 @@ test("failed permission checks produce unavailable state, not guessed access or 
 });
 
 test("staff routes render at each supported width and preset hashtags remain editable", async ({ page, request }) => {
-  // 37 routes, each a cold `next dev` compile (4-6s on a 2-CPU runner) plus layout checks.
-  // 900s: the full route loop plus the composer flow needs headroom when CI runners are slow.
+  // Full staff route sweep plus composer actions against the built production app.
+  // Keep the bounded route budget for slow CI without dropping any checks.
   test.setTimeout(900_000);
   await setMode(request, "workspace");
   await addSyntheticStaffSession(page);
@@ -229,10 +229,8 @@ test("staff routes render at each supported width and preset hashtags remain edi
   await preview.getByRole("button", { name: "Close preview" }).click();
   await page.getByRole("button", { name: "Publish article" }).click();
   await expect(page.getByRole("button", { name: "Publishing article…" })).toBeDisabled();
-  // After publish the client navigates to /admin/newsroom/[id], which `next dev`
-  // compiles here for the first time (the loop only visits static routes) on a
-  // 2-CPU runner already ~12 minutes into cold compiles; the default 12s expect
-  // budget is not enough, so these two waits carry their own.
+  // Publishing navigates to the dynamic story route. Bound that entire
+  // action/redirect/render path explicitly on slow CI.
   await expect(page.getByRole("heading", { level: 1, name: "Synthetic story" })).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/admin\/newsroom\/33333333-3333-4333-8333-333333333333\?created=1$/, { timeout: 60_000 });
   await expectNoHorizontalOverflow(page, 320);
@@ -252,9 +250,15 @@ test("confirmation can be dismissed or submitted, with one pending action", asyn
   await trigger.click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+  const cancelledLog = await (await request.get(`${controlURL}/__admin-smoke__/requests`)).json() as string[];
+  expect(cancelledLog.filter((entry) => entry === "POST /rest/v1/rpc/comment_staff_update")).toHaveLength(0);
   await trigger.click();
+  const actionResponse = page.waitForResponse((response) => response.request().method() === "POST"
+    && new URL(response.url()).pathname === "/admin/moderation/comments");
   await dialog.getByRole("button", { name: "Save edit" }).click();
   await expect(page.getByRole("button", { name: "Working…" })).toBeDisabled();
+  expect((await actionResponse).status(), "confirmed action must receive a successful HTTP response").toBeLessThan(400);
+  await expect(page).toHaveURL(/\/admin\/moderation\/comments\?result=edited$/);
   await expect(page.getByText("The comment was updated on the story.")).toBeVisible();
   const log = await (await request.get(`${controlURL}/__admin-smoke__/requests`)).json() as string[];
   expect(log.filter((entry) => entry === "POST /rest/v1/rpc/comment_staff_update")).toHaveLength(1);

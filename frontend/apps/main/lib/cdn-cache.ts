@@ -29,6 +29,11 @@ export const CDN_LIST_CACHE = "s-maxage=60, stale-while-revalidate=300";
 
 export function cdnListCacheHeader(method: string, pathname: string, headers: Headers): string | null {
   if (method !== "GET" && method !== "HEAD") return null;
-  if (headers.has("rsc") || headers.has("next-router-prefetch") || headers.has("next-action")) return null;
+  // Do not opt credential-bearing, preview or build-specific requests into a
+  // public HTML cache, even if a caller omitted the usual RSC marker.
+  for (const name of ["authorization", "cookie", "rsc", "next-router-prefetch", "next-action", "next-router-state-tree", "next-url", "x-nextjs-data", "range"]) {
+    if (headers.has(name)) return null;
+  }
+  if (/\b(?:no-cache|no-store)\b/i.test(headers.get("cache-control") ?? "")) return null;
   return CDN_LIST_PAGES.some((pattern) => pattern.test(pathname)) ? CDN_LIST_CACHE : null;
 }

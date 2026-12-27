@@ -1296,10 +1296,15 @@ test('crash reports: only the website server writes, the same error is counted, 
   assert.ok(listed.some((r) => r.message === 'Error: other fixture'));
   assert.match(await asFails(U.m1, 'select public.app_error_clear(null)') ?? '', /forbidden/);
   assert.equal((await as(U.admin, () => rows('select public.app_error_clear(null) n')))[0].n, 2);
-  // The daily purge removes reports older than two months, and only those.
-  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: old fixture', null, '/')");
-  await db.query("select public.app_error_record('web', 'v', 'page', 'Error: new fixture', null, '/')");
-  await db.query("update public.app_error_reports set last_seen = now() - interval '61 days' where message = 'Error: old fixture'");
+  // The daily purge is independent of delivery/clearing. Seed its two rows
+  // directly: PGlite clock_timestamp() can share the clear's millisecond, so a
+  // legacy writer invoked in that same tick is correctly refused by the <=
+  // clear boundary. Do not weaken that boundary or sleep to make this test pass.
+  await db.query(`insert into public.app_error_reports
+    (fingerprint, day, platform, app_version, place, message, first_seen, last_seen)
+    values
+    (md5('purge-old-fixture'), (now() - interval '61 days')::date, 'web', 'v', 'page', 'Error: old fixture', now() - interval '61 days', now() - interval '61 days'),
+    (md5('purge-new-fixture'), now()::date, 'web', 'v', 'page', 'Error: new fixture', now(), now())`);
   assert.match(await asFails(U.admin, 'select public.app_error_purge()') ?? '', /permission denied/);
   assert.equal((await rows('select public.app_error_purge() n'))[0].n, 1);
   assert.deepEqual((await rows("select message from public.app_error_reports where message like 'Error: % fixture'")).map((r) => r.message), ['Error: new fixture']);
@@ -2467,6 +2472,12 @@ test('diagnostics preserve occurrence time, deduplicate delivery retries and res
   // A new delivery ID for an older occurrence is still old, not a new incident.
   await deliver('durable fixture', before, 'ab000000-0000-4000-8000-000000000002');
   assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  // Exact equality must also stay cleared, including on coarse PGlite clocks.
+  await db.query(`select public.app_error_record_v2('android','v2','app','durable fixture',null,'/news',
+    (select max(cleared_at) from public.app_error_clear_boundaries), null)`);
+  assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0, 'an occurrence at the boundary cannot resurrect a clear');
+  // Model a strictly later test instant without sleeping or weakening the RPC.
+  await db.query("update public.app_error_clear_boundaries set cleared_at=cleared_at-interval '1 microsecond'");
   await deliver('durable fixture', null, 'ab000000-0000-4000-8000-000000000003');
   assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 1, 'new occurrence after clearing remains reportable');
   // Clear-all covers reports that were queued and had never reached the server.
@@ -2479,6 +2490,8 @@ test('diagnostics preserve occurrence time, deduplicate delivery retries and res
   await deliver('expired fixture', '2000-01-01T00:00:00Z');
   await deliver('infinite fixture', 'infinity');
   assert.equal((await rows('select count(*)::int n from public.app_error_reports'))[0].n, 0);
+  // Ensure this new occurrence is strictly after the clear on coarse clocks.
+  await db.query("update public.app_error_clear_boundaries set cleared_at=cleared_at-interval '1 microsecond'");
   await deliver('future fixture', '2100-01-01T00:00:00Z');
   assert.equal((await rows('select last_seen <= clock_timestamp() valid from public.app_error_reports'))[0].valid, true);
   assert.match(await asFails(U.admin, "select * from public.app_error_clear_boundaries") ?? '', /permission denied/);

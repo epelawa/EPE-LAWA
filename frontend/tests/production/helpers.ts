@@ -3,6 +3,7 @@
  * site: every spec only navigates, reads and observes.
  */
 import type { Page } from "@playwright/test";
+import { staticAssetPath, staticAssetProblem } from "./asset-diagnostics";
 
 /** The five widths the layout must hold, same bar as the local smoke audit. */
 export const VIEWPORTS = [
@@ -87,6 +88,15 @@ export function watchPage(page: Page): string[] {
     const url = message.location()?.url ?? "";
     if (IGNORED_CONSOLE.some((pattern) => pattern.test(text) || pattern.test(url))) return;
     problems.push(`console error: ${text}`);
+  });
+  page.on("response", (response) => {
+    const headers = response.headers();
+    const problem = staticAssetProblem(page.url(), response.url(), response.status(), headers["content-type"] ?? "", headers["x-vercel-cache"] ?? "");
+    if (problem) problems.push(problem);
+  });
+  page.on("requestfailed", (request) => {
+    const path = staticAssetPath(page.url(), request.url());
+    if (path) problems.push(`build asset ${path} failed before a response`);
   });
   return problems;
 }

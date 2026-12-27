@@ -15,6 +15,7 @@ import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient 
 import { Image } from "expo-image";
 import { fileSize, readJson, removeJson, writeJson } from "./storage";
 import { APP_BUILD_ID } from "./config";
+import { boundedOfflineSnapshot, OFFLINE_SNAPSHOT_MAX_BYTES } from "./offline-snapshot";
 import { PERSISTED_ROOTS, isPersistableKey, isPlainJson, sanitizeSnapshotQueries } from "./snapshot-core";
 
 // v2: v1 snapshots could hold a Set (Square unread markers) that came back as `{}`
@@ -22,7 +23,7 @@ import { PERSISTED_ROOTS, isPersistableKey, isPlainJson, sanitizeSnapshotQueries
 const SNAPSHOT = "offline-cache-v2";
 const OLD_SNAPSHOTS = ["offline-cache-v1"];
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_BYTES = 2_500_000;
+const MAX_BYTES = OFFLINE_SNAPSHOT_MAX_BYTES;
 const WRITE_EVERY_MS = 5_000;
 
 export { PERSISTED_ROOTS };
@@ -42,6 +43,11 @@ function shouldWriteQuery(query: Query): boolean {
 /** Restores the last snapshot into the query cache (data shows instantly, then refreshes when online). */
 export async function restoreOfflineCache(client: QueryClient): Promise<boolean> {
   for (const old of OLD_SNAPSHOTS) removeJson(old);
+  // Reject older over-budget files before allocating/parsing their contents.
+  if (fileSize(SNAPSHOT) > MAX_BYTES) {
+    removeJson(SNAPSHOT);
+    return false;
+  }
   const snapshot = await readJson<Snapshot | null>(SNAPSHOT, null);
   if (!snapshot || typeof snapshot.savedAt !== "number" || !snapshot.state || Date.now() - snapshot.savedAt > MAX_AGE_MS) return false;
   if (snapshot.version !== APP_BUILD_ID) {
@@ -62,14 +68,13 @@ export async function restoreOfflineCache(client: QueryClient): Promise<boolean>
 
 async function save(client: QueryClient): Promise<void> {
   const state = dehydrate(client, { shouldDehydrateQuery: shouldWriteQuery, shouldDehydrateMutation: () => false });
-  // Newest first; drop the oldest queries until the snapshot fits.
-  state.queries.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
-  let json = JSON.stringify({ savedAt: Date.now(), version: APP_BUILD_ID, state });
-  while (json.length > MAX_BYTES && state.queries.length > 1) {
-    state.queries.splice(Math.ceil(state.queries.length * 0.75));
-    json = JSON.stringify({ savedAt: Date.now(), version: APP_BUILD_ID, state });
+  const snapshot = boundedOfflineSnapshot(state.queries, { savedAt: Date.now(), version: APP_BUILD_ID }, MAX_BYTES);
+  if (!snapshot) {
+    // Do not leave an older snapshot behind when no current read can fit.
+    removeJson(SNAPSHOT);
+    return;
   }
-  await writeJson(SNAPSHOT, JSON.parse(json));
+  await writeJson(SNAPSHOT, snapshot);
 }
 
 /** Keeps the snapshot up to date. Returns a function that stops it. */
