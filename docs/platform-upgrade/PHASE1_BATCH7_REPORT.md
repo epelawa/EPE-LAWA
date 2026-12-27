@@ -73,7 +73,8 @@ automatic mutation replays or unconditional success responses added.
 Eight new executable Node tests check build-before-start sequencing, isolated
 environment, forwarded shutdown, build/server failure propagation, rejection of
 all four operator environment files, and a real local HTTPS proxy receiving GET
-and POST upstream resets with exactly one upstream attempt each. Fixture keys
+and POST upstream resets with exactly one upstream attempt each. TLS uses the
+exact generated local CA; an untrusted connection is also asserted to fail. Fixture keys
 are generated in temporary directories; no real provider or member is used.
 
 ## 4. Executed verification
@@ -107,7 +108,7 @@ Ignored logs and synthetic representative screenshots are under
 The final staff route test visits all 37 existing routes, rotating through the
 five supported widths; it does **not** render every route at every width.
 The public suite was not rerun locally in this batch; its 90-pass result above
-belongs to the inspected earlier CI run. New PR checks remain a release gate.
+belongs to the inspected earlier CI run. New PR checks remain a release gate; inspected follow-up results are below.
 
 ## 5. Remaining blockers and scope
 
@@ -123,3 +124,28 @@ HIBP-semantic review, credential incident closure, safe separate content/backup
 purges, Redis, independent failover, native API/device verification, the broader
 rendered UI/accessibility audit, SEO/language work and all other unchecked Phase
 1 items remain open. Phase 2 is unchanged. This report is not release approval.
+
+
+## 6. First post-push results and TLS test correction
+
+At initial batch-7 commit `c3ed6ac4`, GitHub CI verify passed (4m55s), CodeQL
+analysis completed (1m56s), Mobile quality passed (38s), and Production audit
+passed (3m32s). Browser run `52084477517` then **passed** in 14m48s: **90 public
+and 5 staff tests passed**, including the formerly failing confirmation flow.
+This remotely verifies the production-mode harness on that commit, not only the
+local temporary Chromium run.
+
+The separate CodeQL comparison check `161049300509` correctly failed with one
+new high alert: the new proxy unit test disabled certificate validation for its
+self-signed local server. This was not a production TLS setting, but it is still
+fixed rather than suppressed. The test now generates a certificate with the
+correct loopback subject alternative names, trusts only that fixture CA, and
+asserts a connection without that CA fails before any HTTP upstream request.
+There is no certificate-validation bypass in the new test. The final full suite
+was rerun after this correction and negative-path assertion: Node 1,141 pass /
+1 skip / 0 fail; Vitest 91 files / 477 pass. The final corrected eight-test harness
+suite also passed independently. No security alert was dismissed or excluded.
+
+The TLS test correction requires a follow-up commit and independent new CodeQL
+comparison. Earlier CI/browser successes must not be treated as an all-checks-
+green claim for that next commit. Its latest result should be read from PR #471.

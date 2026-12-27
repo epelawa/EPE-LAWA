@@ -109,9 +109,9 @@ async function listen(server) {
   return server.address().port;
 }
 
-function proxyRequest(port, method) {
+function proxyRequest(port, method, ca) {
   return new Promise((resolve, reject) => {
-    const request = httpsRequest({ hostname: "127.0.0.1", port, method, path: "/admin/example", rejectUnauthorized: false, timeout: 2_000 }, (response) => {
+    const request = httpsRequest({ hostname: "127.0.0.1", port, method, path: "/admin/example", ca, timeout: 2_000 }, (response) => {
       let body = "";
       response.on("data", (chunk) => { body += chunk; });
       response.on("end", () => resolve({ status: response.statusCode, body }));
@@ -126,7 +126,7 @@ test("admin proxy fails upstream resets without replaying GET or POST", { timeou
   const path = directory(t);
   const key = join(path, "key.pem");
   const cert = join(path, "cert.pem");
-  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", key, "-out", cert, "-subj", "/CN=localhost"], { stdio: "ignore" });
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", key, "-out", cert, "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"], { stdio: "ignore" });
   const counts = { GET: 0, POST: 0 };
   const upstream = createServer((request) => { counts[request.method] += 1; request.socket.destroy(); });
   const upstreamPort = await listen(upstream);
@@ -136,8 +136,11 @@ test("admin proxy fails upstream resets without replaying GET or POST", { timeou
   await proxy.ready("Local HTTPS Admin proxy ready");
   const port = Number(proxy.output().match(/127\.0\.0\.1:(\d+)/)?.[1]);
   assert.ok(port > 0);
+  // Without the exact local CA, normal TLS validation must reject this server.
+  await assert.rejects(proxyRequest(port, "GET"), /self.signed|certificate/i);
+  assert.deepEqual(counts, { GET: 0, POST: 0 });
   for (const method of ["GET", "POST"]) {
-    const response = await proxyRequest(port, method);
+    const response = await proxyRequest(port, method, readFileSync(cert));
     assert.equal(response.status, 502);
     assert.match(response.body, /upstream is unavailable/);
   }

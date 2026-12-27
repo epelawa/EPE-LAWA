@@ -102,3 +102,12 @@ pass/1 skip/0 fail; Vitest 91 files/477 pass; typecheck 6/6; standard web/admin
 builds 2/2. Python guard 8/8, tracked scanner zero, dependency audit no known
 vulnerabilities. No public-suite local rerun or actual native/live-client
 verification is claimed. New remote checks remain required; no merge/release.
+
+
+At first batch-7 commit `c3ed6ac4`, remote browser `52084477517` completed
+successfully (90 public, 5 staff), and CI verify/Mobile quality/Production audit
+passed. CodeQL comparison separately failed for certificate-validation bypass in
+the new local proxy test. The follow-up trusts the generated CA with loopback
+SANs and asserts no-CA rejection. Final full suite after correction: Node 1,141
+pass/1 skip/0 fail, Vitest 91 files/477 pass. This is not an alert suppression or
+proof of the follow-up commit's remote checks; see PR #471 for those results.

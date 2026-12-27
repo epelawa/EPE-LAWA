@@ -234,3 +234,12 @@ Vitest 91 files/477 pass; typecheck 6/6; standard main/admin builds 2/2. New rem
 checks must be read from the next commit. No production/application authorization
 change, provider mutation, native/store build or merge was performed. All other
 unchecked Phase 1 scope, production migration prerequisites and Phase 2 remain.
+
+
+Batch-7 post-push: at `c3ed6ac4`, browser `52084477517` passed (90 public + 5 staff),
+along with CI verify, Mobile quality and Production audit. A new CodeQL high
+alert on TLS validation bypass in the proxy unit test was addressed by trusting
+only its generated CA and asserting the untrusted connection fails. Final full
+suite after that correction remains Node 1,141 pass/1 skip and Vitest 477 pass;
+the follow-up commit needs its own remote CodeQL/check verification. No exclusion
+or dismissal was used; historical HIBP semantic review remains separate.
