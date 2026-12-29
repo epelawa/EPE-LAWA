@@ -92,7 +92,7 @@ const server = createServer((request, response) => {
     request.on("end", () => {
       try {
         const value = JSON.parse(body).mode;
-        if (value !== "empty" && value !== "error" && value !== "stories" && value !== "ranking" && value !== "news-many" && value !== "news-many-breaking" && value !== "history" && value !== "slow-stories" && value !== "radio" && value !== "directory") {
+        if (value !== "empty" && value !== "error" && value !== "stories" && value !== "ranking" && value !== "news-many" && value !== "news-many-breaking" && value !== "history" && value !== "slow-stories" && value !== "radio" && value !== "directory" && value !== "live") {
           respond(response, 400, { error: "Unsupported fixture mode" });
           return;
         }
@@ -132,6 +132,11 @@ const server = createServer((request, response) => {
     return;
   }
   if (request.method === "GET" && url.pathname.startsWith("/rest/v1/")) {
+    if (mode === "live" && url.pathname === "/rest/v1/live_broadcasts") {
+      const broadcast = { id: "88888888-8888-4888-8888-888888888888", title: "Synthetic live display check", summary: "Local browser fixture only", status: "live", source: "camera", playback_iframe: "https://customer-synthetic.cloudflarestream.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/iframe", playback_hls: null, likes: 0, started_at: new Date().toISOString(), max_minutes: 90 };
+      const singular = request.headers.accept?.includes("vnd.pgrst.object");
+      respond(response, 200, singular ? broadcast : [broadcast]); return;
+    }
     const missingPublicDetail = [
       ["/rest/v1/tourism_destinations", "eq.no-such-destination"],
     ].some(([path, slug]) => url.pathname === path && url.searchParams.get("slug") === slug);

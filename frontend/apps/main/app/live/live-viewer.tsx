@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../lib/supabase.client";
 import { LIVE_COLUMNS, toBroadcast, type LiveBroadcast, type TickerLine } from "../../lib/live-news-shared";
 import styles from "./live.module.css";
+import LiveVideoFrame from "../../components/live-video-frame";
 import WhepPlayer from "../../components/whep-player";
 
 const LIKER_KEY = "epelawa-live-liker";
@@ -148,7 +149,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
         {broadcast?.summary && status !== "ended" ? <p className={styles.lede}>{broadcast.summary}</p> : null}
       </header>
 
-      <section className={styles.stage} aria-label="Live video">
+      <LiveVideoFrame className={styles.stage} enabled={playing}>
         {playing && broadcast?.whep ? (
           // Camera broadcast: WebRTC playback (Cloudflare makes no HLS for these, so the Stream Player would wait forever).
           <WhepPlayer className={styles.frame} url={broadcast.whep} title={broadcast.title} />
@@ -190,7 +191,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
             )}
           </div>
         )}
-      </section>
+      </LiveVideoFrame>
 
       {broadcast && status !== "ended" ? (
         <div className={styles.engage}>

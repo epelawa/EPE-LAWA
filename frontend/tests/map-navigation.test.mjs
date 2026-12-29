@@ -18,28 +18,22 @@ const popularRoute = await readFile(new URL('../apps/main/app/api/map/popular/ro
 const support = await readFile(new URL('../apps/main/components/floating-support.tsx', import.meta.url), 'utf8');
 const openrouter = await readFile(new URL('../apps/main/lib/ai/openrouter.ts', import.meta.url), 'utf8');
 
-test('the find-your-way page is the assistant chat with a short intro and four equal suggestion cards', () => {
+test('the map opens cleanly with direct place tools instead of prefilled question cards', () => {
   assert.match(page, /export default function MapPage\(\)/);
   assert.match(page, /return <MapAssistant \/>;/);
   assert.doesNotMatch(page, /MapSearch|PageFrame|businesses/);
   assert.match(page, /interactiveWidget: "resizes-content"/);
   assert.match(assistant, /<section className=\{`\$\{styles\.root\} page-full-bleed map-shell`\}/);
-  // T146: the same intro as the app's Map AI sheet.
   assert.match(assistant, /Where do you want to go\?/);
-  assert.match(assistant, /Routes, fares, opening hours and places anywhere in Epe Division, shown on the map\. English, Yorùbá and Pidgin all work\./);
-  assert.match(assistant, /const QUICK_CATEGORIES/);
-  assert.match(assistant, /const SUGGESTIONS: ReadonlyArray<\{ icon: "route" \| "market" \| "ride" \| "clock"/);
-  assert.equal((assistant.match(/\{ icon: "(route|market|ride|clock)", label:/g) ?? []).length, 3);
-  // T146: the suggestions are the app's one-column "Try asking" rows.
-  assert.match(assistantCss, /\.suggestions \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(assistant, /<MapPlaceTools selected=\{selectedPlace\}/);
+  assert.doesNotMatch(assistant, /const SUGGESTIONS|const COOL_THINGS|Try asking|10 cool things/);
+  assert.match(assistant, /nearbyOpen \? <div/);
   assert.match(assistant, /<form className=\{styles\.form\} onSubmit=\{submit\}/);
 });
 
-test('no generic brain icon: the greeting uses the EPE LAWA mark with a map pin', () => {
-  assert.doesNotMatch(assistant, /BrainWaveMark|brainOutline|waveTrace/);
-  assert.match(assistant, /<AssistantMark \/>/);
-  assert.match(assistant, /src="\/brand-mark-128\.webp"/, "the same EPE LAWA artwork, resized for a 52px slot");
-  assert.match(assistantCss, /\.markPin \{/);
+test('the clean greeting has no decorative message cards', () => {
+  assert.doesNotMatch(assistant, /BrainWaveMark|brainOutline|waveTrace|<AssistantMark/);
+  assert.match(assistant, /Choose a point on the map or set a destination/);
 });
 
 test('the top chips are gone: location sits in the input bar, low data and history live in the menu', () => {
@@ -68,7 +62,8 @@ test('Recent shows only real, answered questions from this device', () => {
   assert.match(assistant, /function answeredPairs\(entries: HistoryEntry\[\]\): SavedAnswer\[\]/);
   assert.match(assistant, /turn\.offTopic \|\| turn\.unsure \|\| turn\.offline/);
   assert.match(assistant, /previous\.text\.trim\(\)\.split\(\/\\s\+\/\)\.length < 3/);
-  assert.match(assistant, /\{recentQuestions\.length \? <div className=\{styles\.recent\}/);
+  assert.doesNotMatch(assistant, /\{recentQuestions\.length \? <div/);
+  assert.match(assistant, /setHistory\(loadHistory\(\)\)/);
   assert.doesNotMatch(assistant, /recentPlaces/);
 });
 

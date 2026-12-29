@@ -274,3 +274,31 @@ The report identifies remaining queue replay/idempotency, validation/capacity an
 persistence-confirmation gaps: **safe queues are not complete**. Production RPC/
 ledger prerequisites remain unresolved by this work. All other unchecked Phase 1
 items and all Phase 2 scope remain active; no production mutation/release/merge.
+
+
+### Batch 9 — owner-requested live-only video and direct map tools
+
+[PHASE1_BATCH9_REPORT.md](PHASE1_BATCH9_REPORT.md) supersedes earlier recording,
+replay and map starter-card requirements. Live preparation is recording-off;
+recording upload/publishing and recorded-media surfaces are retired on web/native.
+Old bookmarks redirect. Staff/viewer share portrait/landscape fullscreen and 90°
+rotation; native inline video pages have equivalent controls with explicit support
+fallbacks. Actual native orientation/live-stream sessions remain device gates.
+
+The map starts without prefilled question lists. Direct point/coordinate selection,
+explicit route destinations, local named saved places, coordinate sharing, map
+fullscreen and route clearing make the website usable without an assistant call.
+Nearby services are behind a tool; legitimate conversation history is not erased.
+
+Verified: Node 1,143 pass/1 skip; Vitest 98 files/557 pass; typecheck 6/6; builds 2/2;
+offline Android JS/Hermes export; 35 focused new tests and 2 isolated database/source
+contracts. Targeted rendered checks passed for map tools (five widths), the 320px
+composer, and staff/viewer fullscreen/rotation (each with five-width overflow checks).
+The full local browser suite was not rerun. An audited Expo CLI dependency was
+updated to its patched version; final audit reported no known vulnerabilities.
+
+**Existing recording deletion is not complete on production.** The tested migration
+withdraws public media and retains private provider-cleanup identifiers; it is
+unapplied. Provider files, copied media URLs and old device downloads were not
+purged. No production mutation, app binary/release, deployment or merge occurred.
+Broader Phase 1 and all Phase 2 gates remain open.

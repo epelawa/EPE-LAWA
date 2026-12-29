@@ -93,9 +93,9 @@ type RawInput = {
   status?: { current?: { state?: string } } | null;
 };
 
-/** Recording on (needed for live playback), auto-deleted after 30 days as a storage backstop. */
+/** Camera broadcasts use WHEP live playback; no new recording is retained. */
 const INPUT_POLICY = {
-  recording: { mode: "automatic", timeoutSeconds: 60, requireSignedURLs: false },
+  recording: { mode: "off", timeoutSeconds: 60, requireSignedURLs: false },
   deleteRecordingAfterDays: 30,
 } as const;
 

@@ -6,7 +6,10 @@ import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
 import { closestQuestion } from "../../lib/map-aliases";
 import { RotatingStatus } from "../../components/rotating-status";
 import { coarse, findArea, LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "../../lib/map-location";
-import { distanceText, durationText, googleDirectionsUrl, MAP_LAYER_NAMES, MAP_LAYERS, pinsFor, routeFor, withGoal, type MapLayer, type MapPoint, type RouteResult } from "../../lib/map-pins";
+import { distanceText, durationText, googleDirectionsUrl, MAP_LAYER_NAMES, MAP_LAYERS, pinsFor, withGoal, type MapLayer, type MapPoint, type RouteResult } from "../../lib/map-pins";
+import { FullscreenButton } from "../../components/fullscreen-button";
+import { destinationFirst, routeToDestination, type SavedMapPlace } from "../../lib/map-workspace";
+import MapPlaceTools from "./map-place-tools";
 import { DestinationCard } from "./destination-card";
 import type { LiveMapHandle, LivePosition } from "./live-map";
 import { LocationCard, type GpsState } from "./location-card";
@@ -135,47 +138,6 @@ const HISTORY_TTL = 10 * 24 * 60 * 60 * 1000;
 const HISTORY_MAX = 30;
 type HistoryEntry = { id: string; at: number; turns: Turn[] };
 type SavedAnswer = { question: string; reply: Reply };
-
-/** Four starter cards (2×2), each with a tiny icon. */
-const SUGGESTIONS: ReadonlyArray<{ icon: "route" | "market" | "ride" | "clock"; label: string; question: string }> = [
-  { icon: "route", label: "Best route from Lekki to Epe town", question: "What is the best route from Lekki to Epe town?" },
-  { icon: "market", label: "Where is Oluwo Market?", question: "Where is Oluwo Market in Epe and how do I get there?" },
-  { icon: "ride", label: "Bike or cab from Ajah to Epe?", question: "Bike, cab or bus from Ajah to Epe: which is better and how much?" },
-];
-
-/** Ten cool things to try, one tap each (owner request): real questions the assistant answers. */
-const COOL_THINGS: ReadonlyArray<{ label: string; question: string }> = [
-  { label: "Watch the map follow you", question: "How do I get to Epe Marina?" },
-  { label: "See your live dot with the places", question: "Where is Oluwo Fish Market?" },
-  { label: "Compare bike, cab and bus", question: "Bike, cab or bus from Epe to Ikorodu: which is best and how much?" },
-  { label: "Find the nearest hospital fast", question: "Where is the nearest hospital to me and how far is it?" },
-  { label: "Ask with a spelling that is not perfect", question: "How do I get to Noforija from Epe town?" },
-  { label: "Tour a town before you go", question: "Tell me about Epe Marina: what is there and what can I do?" },
-  { label: "Plan a night errand", question: "Which pharmacy in Epe opens at night?" },
-  { label: "Check the rain before a trip", question: "Is it going to rain in Epe town today?" },
-  { label: "Measure a long journey", question: "How far is Epe from Murtala Muhammed Airport, Lagos?" },
-  { label: "Learn the towns along a road", question: "Which towns and villages are on the road between Epe and Ijebu-Ode?" },
-  { label: "Know the fare before you leave", question: "How much is a keke from Epe garage to Noforija?" },
-  { label: "Board from the right stop", question: "Where is the nearest bus stop or motor park to me, and which routes board from it?" },
-  { label: "Compare two ways to a town", question: "What are two ways to get from Epe to Ijebu-Ode, and which one is faster?" },
-  { label: "Find schools around an area", question: "Are there secondary schools around Epe town?" },
-  { label: "Mosque or church nearby", question: "Where is the nearest mosque and the nearest church to me?" },
-  { label: "Check when a place opens", question: "What time does Epe General Hospital open?" },
-  { label: "See what an area is like", question: "What is Epe Marina like for a first visit on a weekend?" },
-  { label: "Landmarks a newcomer should know", question: "Which landmarks should I know around Epe Garage?" },
-  { label: "Cash out on the road", question: "Where can I withdraw cash near Epe market?" },
-  { label: "Where the boats launch", question: "Where do fishermen launch boats on the lagoon near Epe?" },
-  { label: "Buy fish in bulk", question: "Which market around Epe is best for buying fish in bulk, and when is it busiest?" },
-  { label: "Which place is closer", question: "Is Poka closer to Epe town or to Ijebu-Ode?" },
-  { label: "Roads to the expressway", question: "Which roads connect Epe town to the Lekki–Epe Expressway?" },
-  { label: "What is at the waterfront", question: "What is at the Epe Marina waterfront and what can I do there?" },
-  { label: "The Epe bridge", question: "How long is the Epe bridge and which places does it join?" },
-  { label: "Market days", question: "Which markets around Epe hold on which days?" },
-  { label: "Crossing by water", question: "Can I travel from Epe to Ikorodu by water, and from where?" },
-  { label: "New estates and areas", question: "Which areas around Epe have new estates or developments?" },
-  { label: "Walk it landmark by landmark", question: "Describe the way from Epe Garage to the Local Government Secretariat, landmark by landmark." },
-  { label: "Last bus to Lagos", question: "Where do I board a bus to Lagos from Epe, and how late do they run?" },
-];
 
 /** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
 const QUICK_CATEGORIES: ReadonlyArray<{ key: string; label: string; question: string }> = [
@@ -358,12 +320,6 @@ function Svg({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
 }
 const PinPath = () => <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>;
-function SuggestionIcon({ kind }: { kind: "route" | "market" | "ride" | "clock" }) {
-  if (kind === "route") return <Svg><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" /></Svg>;
-  if (kind === "market") return <Svg><path d="M4 9h16l-1.4-5H5.4L4 9Z" /><path d="M5 9v11h14V9" /><path d="M10 20v-6h4v6" /></Svg>;
-  if (kind === "ride") return <Svg><circle cx="5.5" cy="17" r="3" /><circle cx="18.5" cy="17" r="3" /><path d="M5.5 17 9 9h5l4.5 8M9 9H7M14 9l1.5-3H18" /></Svg>;
-  return <Svg><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
-}
 function ModeIcon({ kind }: { kind: ReturnType<typeof modeIcon> }) {
   if (kind === "bike") return <Svg size={20}><circle cx="5.5" cy="17" r="3" /><circle cx="18.5" cy="17" r="3" /><path d="M5.5 17 9 9h5l4.5 8M9 9H7M14 9l1.5-3H18" /></Svg>;
   if (kind === "bus") return <Svg size={20}><rect x="4" y="3" width="16" height="15" rx="2" /><path d="M4 11h16M8 21v-3M16 21v-3" /><circle cx="8" cy="15" r=".6" /><circle cx="16" cy="15" r=".6" /></Svg>;
@@ -374,15 +330,6 @@ function ModeIcon({ kind }: { kind: ReturnType<typeof modeIcon> }) {
 }
 function WhatsAppIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1.1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.7-.6Z" /></svg>;
-}
-
-/** The EPE LAWA mark with a map-pin badge: the assistant's face on the greeting screen. */
-function AssistantMark() {
-  return <span className={styles.mark} aria-hidden="true">
-    {/* eslint-disable-next-line @next/next/no-img-element -- the decorative brand artwork, tiny and cached */}
-    <img src="/brand-mark-128.webp" alt="" width={52} height={45} decoding="async" />
-    <span className={styles.markPin}><Svg size={14}><PinPath /></Svg></span>
-  </span>;
 }
 
 function MicIcon() {
@@ -451,14 +398,19 @@ export default function MapAssistant() {
   const [originState, setOriginState] = useState<GpsState>("idle");
   const [locationOpen, setLocationOpen] = useState(false);
   // "To": where the visitor is going; every answer in this conversation is about it.
+  const [routeCleared, setRouteCleared] = useState(false);
   const [goal, setGoalState] = useState<DestinationContext | null>(null);
   const goalRef = useRef<DestinationContext | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
-  const setGoal = (next: DestinationContext | null) => { goalRef.current = next; setGoalState(next); };
+  const setGoal = (next: DestinationContext | null) => { goalRef.current = next; setGoalState(next); setRouteCleared(!next); };
   const [lowData, setLowData] = useState(false);
   // The live map (same as the app's Map AI screen): style, route summary, hide, follow.
   const [layer, setLayer] = useState<MapLayer>("light");
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
+  const mapPaneRef = useRef<HTMLDivElement>(null);
+  const [selectedPlace, setSelectedPlace] = useState<SavedMapPlace | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [nearbyOpen, setNearbyOpen] = useState(false);
   const [mapHidden, setMapHidden] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -948,7 +900,6 @@ export default function MapAssistant() {
   /* ---------- render ---------- */
 
   const empty = !turns.length && !busy && !error;
-  const recentQuestions = empty ? [...new Set(answeredPairs(history).map((pair) => pair.question))].slice(0, 3) : [];
   const activeOrigin = originFor(location);
   const gpsOrigin = activeOrigin && "latitude" in activeOrigin ? activeOrigin : null;
   const lastAssistant = turns.reduce((found, turn, index) => (turn.role === "assistant" && !turn.typing ? index : found), -1);
@@ -957,12 +908,15 @@ export default function MapAssistant() {
     return "";
   };
   // The newest answer drives the map: its places are pins and the route is drawn to the first one.
-  const rawPins = withGoal(pinsFor(lastAssistant >= 0 ? turns[lastAssistant] : null), goal);
+  const answerPins = withGoal(pinsFor(lastAssistant >= 0 ? turns[lastAssistant] : null), selectedPlace ? { label: selectedPlace.name, latitude: selectedPlace.lat, longitude: selectedPlace.lng } : null);
+  const rawPins = destinationFirst(withGoal(answerPins, goal), goal);
   const pinsKey = JSON.stringify(rawPins);
   const pins = useMemo(() => rawPins, [pinsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const userPoint = useMemo<MapPoint | null>(() => (gpsOrigin ? { lat: gpsOrigin.latitude, lng: gpsOrigin.longitude } : null), [gpsOrigin?.latitude, gpsOrigin?.longitude]); // eslint-disable-line react-hooks/exhaustive-deps
-  const route = useMemo(() => routeFor(pins, userPoint), [pins, userPoint]);
-  const destinationPin = pins[0] ?? null;
+  const routePinsKey = JSON.stringify(destinationFirst(withGoal(pinsFor(lastAssistant >= 0 ? turns[lastAssistant] : null), goal), goal));
+  const routePins = useMemo(() => JSON.parse(routePinsKey) as typeof pins, [routePinsKey]);
+  const route = useMemo(() => routeCleared ? null : routeToDestination(routePins, userPoint, goal), [routePins, userPoint, goal, routeCleared]);
+  const destinationPin = routePins[0] ?? null;
 
   // A Follow tap that arrived before any location: once the origin lands (GPS granted via
   // requestOrigin), following starts by itself; a refusal clears the wish instead of nagging.
@@ -981,8 +935,16 @@ export default function MapAssistant() {
     mapHandle.current?.focus({ lat: place.latitude, lng: place.longitude });
   } : undefined;
 
+  function routeHere(place: SavedMapPlace) {
+    stopFollowing();
+    setGoal({ kind: "place", label: place.name, latitude: place.lat, longitude: place.lng });
+    if (!userPoint) { setLocationOpen(true); setNotice("Use GPS for a road-route preview, or choose your starting area and ask for directions."); }
+    else setNotice("Driving route estimate only: no live traffic or guaranteed road access. Confirm conditions locally.");
+  }
+
   return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} data-map={showMap ? "true" : "false"} aria-labelledby="map-assistant-title">
     <header className={styles.topbar}>
+      <button type="button" className={styles.iconButton} aria-label="Map tools" title="Places, saved points and nearby services" aria-expanded={toolsOpen} onClick={() => setToolsOpen((open) => !open)}><Svg><PinPath /></Svg></button>
       <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></Svg></span>Map AI</p>
       <div className={styles.topbarActions}>
         {turns.length ? <button type="button" className={styles.iconButton} onClick={newChat} disabled={busy}>
@@ -1012,7 +974,7 @@ export default function MapAssistant() {
       </div>
     </header>
 
-    {showMap ? <div className={styles.mapPane}>
+    {showMap ? <div ref={mapPaneRef} className={styles.mapPane}>
       <LiveMap
         pins={pins}
         user={userPoint}
@@ -1022,10 +984,17 @@ export default function MapAssistant() {
         follow={following}
         handleRef={mapHandle}
         onRoute={setRouteResult}
-        onPin={(name) => setNotice(name)}
+        onPin={(pin) => { setSelectedPlace(pin); setNotice(""); }}
+        onPick={(point) => { setSelectedPlace({ ...point, name: "Dropped pin" }); setNotice(""); }}
         onLayerFallback={(to) => setLayer(to)}
         onFailed={() => { setMapFailed(true); setNotice("The map could not load, so answers show as text with Google Maps links."); }}
       />
+      {selectedPlace ? <div className={styles.mapSelection} role="group" aria-label="Map pin actions">
+        <strong>{selectedPlace.name}</strong>
+        <span>{selectedPlace.lat.toFixed(5)}, {selectedPlace.lng.toFixed(5)}</span>
+        <button type="button" onClick={() => routeHere(selectedPlace)} aria-label="Route to selected pin">Route here</button>
+        <button type="button" onClick={() => setSelectedPlace(null)} aria-label="Dismiss selected map pin">×</button>
+      </div> : null}
       <div className={styles.tripChips}>
         <button type="button" className={styles.tripChip} onClick={() => { setGoalOpen(false); setLocationOpen((open) => !open); }} aria-expanded={locationOpen}
           aria-label={location ? `From: ${location.source === "gps" ? "My location" : location.label}. Change` : "Choose where you are"}>
@@ -1039,6 +1008,7 @@ export default function MapAssistant() {
         </button>
       </div>
       <div className={styles.mapControls}>
+        <FullscreenButton target={mapPaneRef} className={styles.mapButton} />
         <button type="button" className={styles.mapButton} onClick={nextLayer} aria-label={`Map style: ${MAP_LAYER_NAMES[layer]}. Change`} title="Map style">
           <Svg size={20}><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Svg>
         </button>
@@ -1101,35 +1071,8 @@ export default function MapAssistant() {
 
     <ol className={styles.log} tabIndex={0} aria-label="Map assistant conversation" aria-live="polite" aria-relevant="additions text">
       {empty ? <li className={styles.greeting}>
-        <AssistantMark />
         <h1 id="map-assistant-title" className={styles.question}>Where do you want to go?</h1>
-        <p className={styles.sub}>Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.</p>
-        <div className={styles.categories} role="group" aria-label="Find the nearest">
-          {QUICK_CATEGORIES.map((item) => <button key={item.key} type="button" className={styles.category} onClick={() => void ask(item.question)} aria-label={`Nearest ${item.label.toLowerCase()}`}>
-            <span className={styles.categoryDot} aria-hidden="true" />{item.label}
-          </button>)}
-        </div>
-        {recentQuestions.length ? <div className={styles.recent} role="group" aria-label="Your recent questions">
-          <span className={styles.recentLabel}>Asked recently</span>
-          {recentQuestions.map((question) => <button key={question} type="button" className={styles.chip} onClick={() => void ask(question)}>{question}</button>)}
-        </div> : null}
-        <span className={styles.recentLabel}>Try asking</span>
-        <div className={styles.suggestions} role="group" aria-label="Suggested questions">
-          {SUGGESTIONS.map((item) => <button key={item.label} type="button" className={styles.suggestion} onClick={() => void ask(item.question)}>
-            <span className={styles.suggestionIcon} aria-hidden="true"><SuggestionIcon kind={item.icon} /></span>
-            <span>{item.label}</span>
-          </button>)}
-        </div>
-        <span className={styles.recentLabel}>10 cool things to try</span>
-        <ol className={styles.coolList} role="group" aria-label="Ten cool things to try">
-          {COOL_THINGS.map((item, index) => <li key={item.label} className={styles.coolItem}>
-            <button type="button" className={styles.coolButton} onClick={() => void ask(item.question)}>
-              <span className={styles.coolNumber} aria-hidden="true">{index + 1}</span>
-              <span>{item.label}</span>
-            </button>
-          </li>)}
-        </ol>
-        {!location ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} /> : null}
+        <p className={styles.sub}>Choose a point on the map or set a destination. Ask only when you need local guidance.</p>
       </li> : <li className="sr-only"><h1 id="map-assistant-title">Epe directions assistant</h1></li>}
 
       {turns.map((turn, index) => {
@@ -1199,6 +1142,16 @@ export default function MapAssistant() {
     <div className={styles.composer}>
       {error ? <p className={styles.error} role="alert">{error}{lastQuestionRef.current ? <button type="button" className={styles.retry} onClick={retry}>Try again</button> : null}</p> : null}
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+      <div hidden={!toolsOpen}>
+      <MapPlaceTools selected={selectedPlace}
+        onSelect={(place) => { setSelectedPlace(place); if (place) mapHandle.current?.focus(place, 15); }}
+        onRoute={routeHere}
+        onClearRoute={() => { stopFollowing(); setRouteCleared(true); setGoal(null); setSelectedPlace(null); setRouteResult(null); }} />
+      <button type="button" className={styles.locationLink} aria-expanded={nearbyOpen} onClick={() => setNearbyOpen((open) => !open)}>Nearby services</button>
+      {nearbyOpen ? <div className={styles.categories} role="group" aria-label="Find nearby services">
+        {QUICK_CATEGORIES.map((item) => <button key={item.key} type="button" className={styles.category} disabled={busy} onClick={() => { setNearbyOpen(false); void ask(item.question); }}>{item.label}</button>)}
+      </div> : null}
+      </div>
       {locationOpen ? <LocationCard location={location} gps={originState} onUseGps={requestOrigin} onManual={chooseArea} onClear={clearLocation} autoFocus /> : null}
       {goalOpen ? <DestinationCard
         current={goal}

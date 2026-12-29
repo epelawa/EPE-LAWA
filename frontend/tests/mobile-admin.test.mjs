@@ -38,7 +38,9 @@ test("camera broadcasts play over WHEP in the app (never the Stream Player that 
   const player = read("mobile/src/features/live/live-player.tsx");
   assert.match(player, /whepHtml\(url, muted\)/);
   assert.match(player, /mediaCapturePermissionGrantType="deny"/);
-  assert.match(read("mobile/src/features/live/replays.tsx"), /ReplayPlayer/);
+  assert.match(read("mobile/src/features/live/replays.tsx"), /return null/);
+  assert.match(html, /Portrait fullscreen/);
+  assert.match(html, /Landscape fullscreen/);
 });
 
 test("the in-app studio uses only the back camera and talks to React Native through JSON messages", () => {

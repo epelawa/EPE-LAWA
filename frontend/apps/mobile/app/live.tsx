@@ -22,7 +22,6 @@ import { openShare } from "../src/components/ui/share-sheet";
 import { haptic } from "../src/lib/haptics";
 import { siteLink } from "../src/lib/config";
 import { CameraPlayer, LivePlayer } from "../src/features/live/live-player";
-import { LiveReplays } from "../src/features/live/replays";
 import { hasLiked, isOverdue, likeBroadcast, LIVE_QUERY_KEY, onAirFor, playableAs, tickerRoute, useActiveTicker, useLiveNews, type LiveSnapshot } from "../src/features/live/live";
 
 export default function LiveScreen() {
@@ -135,22 +134,6 @@ export default function LiveScreen() {
             </View>
           </View>
         ) : null}
-
-        <LiveReplays active={visible} />
-
-        <Pressable
-          onPress={() => { haptic.tap(); router.push("/past-shows"); }}
-          accessibilityRole="button"
-          accessibilityLabel="Past shows: download recordings to listen offline"
-          style={({ pressed }) => [styles.pastShows, pressed && { transform: [{ scale: 0.98 }] }]}
-        >
-          <Ionicons name="download-outline" size={22} color={colors.royalSteel} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="subtitle">Past shows</AppText>
-            <AppText variant="caption" tone="muted">Live needs data. Downloads are recordings you can play offline.</AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
-        </Pressable>
 
         <View style={styles.headlines}>
           <AppText variant="label" tone="muted">Headlines</AppText>

@@ -129,3 +129,22 @@ The report explicitly retains broader queue idempotency/uncertain replay,
 validation, capacity/persistence and device/outage tests as release work. No
 production migration, privileged-client credential, native binary/store build
 or new merge was performed. Phase 1 and Phase 2 remain incomplete.
+
+
+## Phase 1 batch 9 — Live and map request
+
+See [PHASE1_BATCH9_REPORT.md](PHASE1_BATCH9_REPORT.md) for exact commands/scope and
+limitations. Final local Node: 1,143 passed, 1 skipped, 0 failed. Vitest: 98 files,
+557 passed. Typecheck 6/6; main/admin build 2/2; final Android offline JS/Hermes
+export after patched Expo CLI dependency passed (not a native binary). New focused
+contracts 35 pass; database/source boundaries 2 pass. Targeted Playwright: map
+tools 5 widths, existing small-screen composer, visitor Live fullscreen/rotation,
+staff Live fullscreen/rotation all passed. The latter two also check five widths;
+no real broadcast/camera/provider write was used. Eight Python scanner tests and
+zero tracked credential findings; final dependency audit no known vulnerabilities.
+
+An intermediate composer browser failure was fixed without weakening its existing
+visibility assertion. Full-suite failures exposed missing error-boundary/gate wrappers
+on retired-route redirects; wrappers were restored. Historical feature-presence
+assertions were updated to the new owner-requested feature absence, with migration
+RLS coverage retained. No production purge, migration or native device pass claimed.

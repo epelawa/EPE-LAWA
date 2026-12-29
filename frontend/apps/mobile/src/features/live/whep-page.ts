@@ -1,3 +1,5 @@
+import { VIDEO_DISPLAY_HTML, VIDEO_DISPLAY_SCRIPT, VIDEO_DISPLAY_STYLE } from "./video-display";
+
 /**
  * WHEP playback page for camera (WebRTC) broadcasts in the app.
  *
@@ -36,7 +38,7 @@ export function whepHtml(url: string, muted: boolean): string {
   // The URL is validated above and embedded as JSON, so it cannot break out of the script.
   const config = JSON.stringify({ url, muted });
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:#050B1A;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#050B1A}</style></head>
+<style>html,body{margin:0;height:100%;background:#050B1A;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#050B1A}${VIDEO_DISPLAY_STYLE}</style></head>
 <body><video id="v" playsinline autoplay></video>
 <script>
 (function(){
@@ -99,5 +101,5 @@ export function whepHtml(url: string, muted: boolean): string {
   window.addEventListener("pagehide", function(){ stopped = true; close(); });
   start();
 })();
-</script></body></html>`;
+</script>${VIDEO_DISPLAY_HTML}<script>${VIDEO_DISPLAY_SCRIPT}</script></body></html>`;
 }

@@ -48,7 +48,7 @@ function Studio() {
   const navigation = useNavigation();
   const web = useRef<WebHandle | null>(null);
   const state = useQuery({ queryKey: STATE_KEY, queryFn: () => adminAction<LiveState>("live.state"), refetchInterval: 20_000, staleTime: 5_000 });
-  const broadcast = state.data?.ok ? state.data.broadcast : null;
+  const broadcast = useMemo(() => state.data?.ok && state.data.broadcast ? { ...state.data.broadcast, record: false } : null, [state.data]);
   const status = broadcast?.status ?? null;
   const onAir = status === "live" || status === "paused";
 
@@ -337,7 +337,8 @@ function Studio() {
             javaScriptEnabled
             mediaCapturePermissionGrantType="grantIfSameHostElseDeny"
             mediaPlaybackRequiresUserAction={false}
-            allowsInlineMediaPlayback
+            allowsFullscreenVideo
+        allowsInlineMediaPlayback
             setSupportMultipleWindows={false}
             javaScriptCanOpenWindowsAutomatically={false}
             allowFileAccess={false}
@@ -428,27 +429,7 @@ function Studio() {
         </Card>
       ) : null}
 
-      {pending ? (
-        <Section title="Recording on this phone" note={`“${pending.title}” · ${pending.parts.length} part${pending.parts.length === 1 ? "" : "s"} · ${formatBytes(pending.parts.reduce((n, b) => n + b, 0))}`}>
-          <Card tone="warning">
-            <AppText variant="small" tone="muted">Upload it so it can be published for “Watch again”. It stays only on this phone until then.</AppText>
-            {upload ? (
-              <View style={adminStyles.gap}>
-                <AppText variant="small">Uploading part {upload.part} of {upload.of} · {Math.round(upload.fraction * 100)}%</AppText>
-                <View style={styles.progress}><View style={[styles.progressFill, { width: `${Math.round(upload.fraction * 100)}%` }]} /></View>
-              </View>
-            ) : (
-              <Actions>
-                <Button label="Upload recording" icon="cloud-upload-outline" onPress={() => void uploadRecording()} />
-                <Button label="Delete" variant="ghost" onPress={() => void discardRecording()} />
-              </Actions>
-            )}
-          </Card>
-        </Section>
-      ) : null}
-
-      {!broadcast && pending ? <Banner tone="info" text="Upload or delete the recording above before you prepare a new show." /> : null}
-      {!broadcast && !pending ? <PrepareForm configured={state.data.configured} onCreate={(body) => act("create", "live.create", body)} busy={busy === "create"} /> : null}
+      {!broadcast ? <PrepareForm configured={state.data.configured} onCreate={(body) => act("create", "live.create", body)} busy={busy === "create"} /> : null}
 
       <TickerSection lines={state.data.ticker} act={act} busy={busy} />
     </AdminScreen>
@@ -459,7 +440,6 @@ function PrepareForm({ configured, onCreate, busy }: { configured: boolean; onCr
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [minutes, setMinutes] = useState("90");
-  const [record, setRecord] = useState(true);
   const minutesNumber = Number(minutes);
   const valid = title.trim().length >= 3 && Number.isInteger(minutesNumber) && minutesNumber >= 5 && minutesNumber <= 360;
   return (
@@ -468,8 +448,7 @@ function PrepareForm({ configured, onCreate, busy }: { configured: boolean; onCr
         <TextField label="Title" value={title} onChangeText={setTitle} placeholder="Live: Ojude Oba procession" maxLength={140} />
         <TextField label="What viewers will see (optional)" value={summary} onChangeText={setSummary} multiline maxLength={600} />
         <TextField label="Automatic cut-off (minutes)" hint="Between 5 and 360. The broadcast ends by itself after this." value={minutes} onChangeText={(v) => setMinutes(v.replace(/[^0-9]/g, ""))} keyboardType="number-pad" maxLength={3} />
-        <ToggleRow label="Keep a recording" note="For “Watch again”, kept 30 days" value={record} onChange={setRecord} />
-        <Button label="Prepare broadcast" icon="checkmark-circle-outline" loading={busy} disabled={!valid || !configured} onPress={() => void onCreate({ title: title.trim(), summary: summary.trim(), maxMinutes: minutesNumber, record }).then((r) => { if (r?.ok) { setTitle(""); setSummary(""); } })} fullWidth />
+        <Button label="Prepare broadcast" icon="checkmark-circle-outline" loading={busy} disabled={!valid || !configured} onPress={() => void onCreate({ title: title.trim(), summary: summary.trim(), maxMinutes: minutesNumber, record: false }).then((r) => { if (r?.ok) { setTitle(""); setSummary(""); } })} fullWidth />
       </Card>
     </Section>
   );

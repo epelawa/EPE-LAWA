@@ -1,7 +1,7 @@
 import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
 import { checkAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
-import { listLibrary, streamConfig, videoPlayback } from "../../../../../admin/lib/cloudflare-stream";
+import { streamConfig } from "../../../../../admin/lib/cloudflare-stream";
 import {
   addTicker, cameraWhip, cancelCameraUpload, clearTicker, createBroadcast, deleteBroadcast, deleteRecording, endBroadcast,
   finishCameraUploadAction, goLive, pauseBroadcast, publishReplay, startCameraUpload, switchOffIngest, unpublishReplay,
@@ -87,7 +87,7 @@ async function liveState() {
     configured: !("state" in streamConfig()),
     broadcast: current ? {
       id: current.id, title: current.title, summary: current.summary, status: current.status, iframe: current.playback_iframe,
-      maxMinutes: current.max_minutes, record: current.record, likes: current.likes, startedAt: current.started_at,
+      maxMinutes: current.max_minutes, record: false, likes: current.likes, startedAt: current.started_at,
     } : null,
     ticker: ((tickers ?? []) as Array<{ id: string; text: string; url: string | null; tone: string; expires_at: string | null }>)
       .filter((row) => !row.expires_at || Date.parse(row.expires_at) > now)
@@ -96,39 +96,8 @@ async function liveState() {
 }
 
 async function recordings() {
-  const db = await createStaffClient();
-  const [{ data: rows }, { data: recs }] = await Promise.all([
-    db.from("live_broadcasts").select("id,title,cf_input_uid").order("created_at", { ascending: false }).limit(30),
-    db.from("live_recordings").select("broadcast_id,video_uid,replay").gt("expires_at", new Date().toISOString()).limit(100),
-  ]);
-  const broadcasts = (rows ?? []) as Array<{ id: string; title: string; cf_input_uid: string | null }>;
-  const known = (recs ?? []) as Array<{ broadcast_id: string | null; video_uid: string; replay: boolean }>;
-  if ("state" in streamConfig()) return { ok: true, configured: false, recordings: [] };
-  const inputs = [...new Set(broadcasts.map((row) => row.cf_input_uid).filter((uid): uid is string => Boolean(uid)))];
-  const library = await listLibrary(inputs, known.map((row) => row.video_uid));
-  if (library.state !== "ready") return { ok: false, message: "Cloudflare did not answer in time. Try again in a moment." };
-  const byUid = new Map(known.map((row) => [row.video_uid, row]));
-  return {
-    ok: true,
-    configured: true,
-    recordings: library.videos.map((video) => {
-      const row = byUid.get(video.uid);
-      const broadcastId = row?.broadcast_id ?? video.broadcastId ?? null;
-      const owner = broadcasts.find((entry) => entry.id === broadcastId);
-      return {
-        uid: video.uid,
-        title: video.name ?? owner?.title ?? "Live recording",
-        created: video.created,
-        duration: video.duration,
-        state: video.state,
-        broadcastId,
-        replay: row?.replay === true,
-        sizeBytes: video.sizeBytes,
-        deletesAt: video.deletesAt,
-        thumbnail: videoPlayback(video.uid)?.thumbnail ?? null,
-      };
-    }),
-  };
+  return { ok: true, recordings: [] };
+
 }
 
 async function sendAlert(body: Record<string, unknown>) {
@@ -333,7 +302,7 @@ async function run(action: MobileAdminAction, body: Record<string, unknown>): Pr
   const id = str(body, "id", 40);
   switch (action) {
     case "live.state": return await liveState();
-    case "live.create": return result((await createBroadcast(form({ title: str(body, "title", 200), summary: str(body, "summary", 700), max_minutes: str(body, "maxMinutes", 4) || "90", record: body.record === false ? "" : "yes" }))).status);
+    case "live.create": return result((await createBroadcast(form({ title: str(body, "title", 200), summary: str(body, "summary", 700), max_minutes: str(body, "maxMinutes", 4) || "90", record: "" }))).status);
     case "live.go": return result((await goLive(form({ id, alert: body.alert === true ? "yes" : "" }))).status);
     case "live.pause": return result((await pauseBroadcast(form({ id }))).status);
     case "live.end": return result((await endBroadcast(form({ id }))).status);

@@ -263,3 +263,28 @@ test("confirmation can be dismissed or submitted, with one pending action", asyn
   const log = await (await request.get(`${controlURL}/__admin-smoke__/requests`)).json() as string[];
   expect(log.filter((entry) => entry === "POST /rest/v1/rpc/comment_staff_update")).toHaveLength(1);
 });
+
+test("live-only staff monitor has fullscreen orientation and rotation controls", async ({ page, request }) => {
+  await setMode(request, "workspace");
+  await addSyntheticStaffSession(page);
+  await page.goto("/admin/live");
+  await expect(page.getByRole("heading", { name: "Live studio", exact: true })).toBeVisible();
+  await expect(page.getByText("Keep a recording", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recordings", exact: true })).toHaveCount(0);
+  const video = page.locator('video').first();
+  await expect(video).toBeAttached();
+  await page.getByRole("button", { name: "Enter landscape fullscreen" }).click();
+  await expect(page.getByRole("button", { name: "Exit fullscreen", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Rotate video 90 degrees" }).click();
+  await expect(page.locator('[data-rotation="90"]')).toBeVisible();
+  await page.getByRole("button", { name: "Enter portrait fullscreen" }).click();
+  await expect(page.locator('[data-layout="portrait"]')).toBeVisible();
+  await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+  // No camera permission, WHIP connection, recording upload or production writes.
+  await expect(video).toBeAttached();
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole("button", { name: "Enter landscape fullscreen" })).toBeVisible();
+    await expectNoHorizontalOverflow(page, width);
+  }
+});

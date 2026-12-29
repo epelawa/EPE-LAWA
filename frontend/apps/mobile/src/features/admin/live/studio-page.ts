@@ -1,3 +1,5 @@
+import { VIDEO_DISPLAY_HTML, VIDEO_DISPLAY_SCRIPT, VIDEO_DISPLAY_STYLE } from "../../live/video-display";
+
 /**
  * The in-app Live studio's camera page. It runs inside a WebView (Android's
  * Chromium has full WebRTC), because Cloudflare takes camera broadcasts over
@@ -324,7 +326,7 @@ const SCRIPT = String.raw`
       case "resume": paused = false; applyEnabled(); if (recorder && recorder.state === "paused") recorder.resume(); break;
       case "mic": micOn = command.on !== false; applyEnabled(); break;
       case "record":
-        recordOn = command.on === true;
+        recordOn = false; // Live-only, including stale clients.
         // A fresh show starts an empty recording; a restarted camera adds to it.
         if (recordOn) { if (command.fresh !== false) { parts = []; recBytes = 0; } startRecording(); }
         break;
@@ -354,6 +356,6 @@ const SCRIPT = String.raw`
 export function studioHtml(): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#0A1023;overflow:hidden}video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0A1023}
-#n{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:600 15px/1.45 system-ui,sans-serif;background:rgba(10,16,35,.55)}</style>
-</head><body><video id="v" autoplay muted playsinline></video><div id="n"></div><script>${SCRIPT}</script></body></html>`;
+#n{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:600 15px/1.45 system-ui,sans-serif;background:rgba(10,16,35,.55)}${VIDEO_DISPLAY_STYLE}</style>
+</head><body><video id="v" autoplay muted playsinline></video><div id="n"></div><script>${SCRIPT}</script>${VIDEO_DISPLAY_HTML}<script>${VIDEO_DISPLAY_SCRIPT}</script></body></html>`;
 }

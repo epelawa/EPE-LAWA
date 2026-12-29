@@ -30,6 +30,7 @@ export const LIVE_STATUS: Record<string, { tone: LiveTone; text: string }> = {
   "replay-not-ready": { tone: "warning", text: "Cloudflare is still preparing this video. Try again when the card says Ready." },
   "audio-offered": { tone: "success", text: "Past show offered. Cloudflare is making the audio file; it appears in the app’s Past shows once ready." },
   "audio-withdrawn": { tone: "success", text: "Past show withdrawn from the app. Phones that already downloaded it keep their copy." },
+  "recordings-disabled": { tone: "warning", text: "Live recordings have been removed. Only live broadcasts are available." },
   "recording-deleted": { tone: "success", text: "Recording deleted at Cloudflare. It no longer uses storage." },
   "recording-uploaded": { tone: "success", text: "Recording uploaded. Cloudflare is preparing it; publish it as a replay when the card says Ready." },
   "no-match": { tone: "danger", text: "This recording is not linked to a broadcast, so it cannot be published. Delete it or keep it in the library." },

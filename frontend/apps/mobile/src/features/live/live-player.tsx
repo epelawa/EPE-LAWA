@@ -160,6 +160,7 @@ export function CameraPlayer({ iframe, muted = false, paused = false, style }: {
         setSupportMultipleWindows={false}
         javaScriptCanOpenWindowsAutomatically={false}
         mediaPlaybackRequiresUserAction={false}
+        allowsFullscreenVideo
         allowsInlineMediaPlayback
         allowsPictureInPictureMediaPlayback={false}
         allowFileAccess={false}

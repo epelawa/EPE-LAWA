@@ -168,7 +168,7 @@ test("past-show rows are validated; only Cloudflare audio downloads are accepted
   assert.doesNotMatch(fileNameFor("../../x"), /[./]{2}|\//, "no path tricks in file names");
 });
 
-test("past shows: progress, size, cancel, delete, offline playback and clear labels", () => {
+test("past shows retired: stale bookmarks redirect and downloads are no longer started", () => {
   const downloads = mobile("src/features/recordings/downloads.ts");
   assert.match(downloads, /File\.downloadFileAsync\(show\.audioUrl, target/);
   assert.match(downloads, /onProgress:/);
@@ -176,8 +176,9 @@ test("past shows: progress, size, cancel, delete, offline playback and clear lab
   assert.match(downloads, /noteDownloadBytes\(/);
   assert.match(downloads, /entry instanceof File && !saved\[id\]\) entry\.delete\(\)/, "partial files are tidied on launch");
   const screen = mobile("app/past-shows.tsx");
-  for (const text of ["Live needs data. Downloads are recordings", "Delete all", "Cancel download of", "Playing offline · no data", "of ${formatBytes(progress.total)}"]) assert.ok(screen.includes(text), text);
-  assert.match(screen, /export \{ RouteErrorBoundary as ErrorBoundary \}/);
+  assert.match(screen, /<Redirect href="\/live"/);
+  assert.doesNotMatch(screen, /fetchRecordings|useDownloads|download/);
+  assert.match(mobile("src/features/recordings/api.ts"), /return \[\]/);
   const player = mobile("src/features/recordings/player.ts");
   assert.match(player, /radioHooks\.beforePlay = stopShowPlayback;/);
   assert.match(mobile("src/features/radio/store.ts"), /radioHooks\.beforePlay\(\);/);
@@ -191,7 +192,7 @@ test("live_recordings migration: public sees ready + unexpired only, staff manag
   assert.match(sql, /cloudflarestream/);
   const actions = read("frontend/apps/admin/app/(protected)/live/actions.ts");
   assert.match(actions, /p_capability: "admin\.access"/);
-  assert.match(actions, /createAudioDownload/);
+  assert.match(actions, /offerAudio[\s\S]*?finish\("recordings-disabled"\)/);
   assert.match(read("frontend/apps/admin/lib/navigation.ts"), /"\/live": \["admin\.access"\]/);
 });
 

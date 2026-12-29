@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase";
-import { toBroadcast, toReplay, LIVE_COLUMNS, REPLAY_COLUMNS, type LiveReplay, type LiveRow, type LiveSnapshot, type ReplayRow, type TickerLine } from "./live-news-shared";
+import { toBroadcast, LIVE_COLUMNS, type LiveReplay, type LiveRow, type LiveSnapshot, type TickerLine } from "./live-news-shared";
 import { timedGlobal } from "./timed-fetch";
 
 export * from "./live-news-shared";
@@ -37,14 +37,7 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
   }
 }
 
-/** "Watch again": the latest published replays (RLS hides unpublished and expired ones). One small read. */
-export async function getLiveReplays(limit = 12): Promise<LiveReplay[]> {
-  try {
-    const { data, error } = await anonClient().from("live_recordings").select(REPLAY_COLUMNS).eq("replay", true)
-      .gt("expires_at", new Date().toISOString()).order("recorded_at", { ascending: false }).limit(limit);
-    if (error || !data) return [];
-    return (data as ReplayRow[]).flatMap((row) => toReplay(row) ?? []);
-  } catch {
-    return [];
-  }
+/** Live-only product: legacy replay callers receive no media, without a database read. */
+export async function getLiveReplays(_limit = 12): Promise<LiveReplay[]> {
+  return [];
 }

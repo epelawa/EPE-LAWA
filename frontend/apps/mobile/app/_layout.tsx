@@ -39,8 +39,6 @@ import { persistOfflineCache, restoreOfflineCache } from "../src/lib/offline-cac
 import { usePrefs } from "../src/features/library/prefs";
 import { wireDataSaver } from "../src/features/data/saver";
 import { startDataMeter } from "../src/features/data/meter";
-import { useDownloads } from "../src/features/recordings/downloads";
-import "../src/features/recordings/player";
 // Registers the journey's background-location task before anything can start it.
 import { cleanUpJourneyOnLaunch } from "../src/features/journey/store";
 import { DialogHost } from "../src/components/ui/dialog";
@@ -171,7 +169,6 @@ function AppShell({ children }: { children: ReactNode }) {
     });
     void useLocale.getState().load();
     void startDataMeter();
-    void useDownloads.getState().hydrate();
     void useRadioStore.getState().restore();
   }, []);
 

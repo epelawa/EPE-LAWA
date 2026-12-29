@@ -48,6 +48,8 @@ overrides:
   # escape() mismatch. Reached only through expo > @expo/fingerprint, which
   # uses the unchanged Minimatch class API; 11.0.8+ is the fix.
   '@expo/fingerprint>minimatch': '^11.0.8'
+  # Patched Expo CLI certificate-handling dependency; no application crypto changes.
+  '@expo/cli>node-forge': '1.5.0'
 # react-native-tab-view: forward `offscreenPageLimit` to the native pager so the app
 # keeps every main section attached while swiping (no blank page on arrival).
 patchedDependencies:

@@ -134,7 +134,6 @@ export function HomeLive() {
       <View style={styles.links}>
         <QuickLink icon="tv-outline" label="Watch" onPress={() => router.push("/live")} />
         <QuickLink icon="share-social-outline" label="Share" onPress={() => openShare({ title: `Live on EPE LAWA: ${broadcast.title}`, url: siteLink("/live"), text: broadcast.title })} />
-        <QuickLink icon="download-outline" label="Past shows" onPress={() => router.push("/past-shows")} />
         <QuickLink icon="radio-outline" label="Radio" onPress={() => router.navigate("/(tabs)/radio")} />
       </View>
     </View>
