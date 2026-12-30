@@ -160,3 +160,8 @@ hostname, real provider verification, migration application, remote security
 checks and rollout remain unverified/unperformed. No spam links or real emails
 were used. Existing CodeQL regex findings have source remediations, not a presumed
 remote pass.
+
+Batch-10 follow-up: patched scoped Expo fingerprint minimatch override to 11.0.25
+for GHSA-p9q2-3w37-w9wr; frozen install and zero-known-advisory registry audit
+passed. Repeated all 607 unit tests and Android offline Hermes export successfully
+after the tooling patch. Default-branch GitHub alerts are not presumed closed.

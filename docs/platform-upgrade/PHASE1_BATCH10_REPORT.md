@@ -139,7 +139,7 @@ limits are not a comprehensive monthly outbound-email budget.
 
 | Check | Result |
 | --- | --- |
-| Frozen dependency install | Passed; no dependency/lockfile changes |
+| Frozen dependency install | Passed initially and after the scoped minimatch tooling patch |
 | `pnpm typecheck` | 6/6 tasks passed |
 | `pnpm build` | Main and admin 2/2 passed |
 | `pnpm test:node` | 1,145 passed, 1 skipped, 0 failed (1,146 total) |
@@ -148,7 +148,8 @@ limits are not a comprehensive monthly outbound-email budget.
 | Credential guard Python tests / staged tracked scan | 8 passed / zero finding locations (targeted scanner, not a secret-free guarantee) |
 | `git diff --check` | Clean |
 | New support migration PGlite tests | 2/2 passed, included in Node total |
-| Android offline JS/Hermes export | Passed; one 9.5 MB bundle, ignored `.cache/batch10-android` |
+| Android offline JS/Hermes export | Passed initially and after tooling patch; one 9.5 MB bundle, ignored `.cache/batch10-android-patched` |
+| Final `pnpm audit --json` | Zero known advisories at execution time; not a security guarantee |
 
 Earlier regression runs found stale assertions requiring Home autoplay, banning
 all challenge CSP origins and expecting three emails, plus outdated generated
@@ -167,3 +168,18 @@ The five prior CodeQL high annotations were in test URL/script regexes. This
 batch replaces URL matching with parsed URL predicates and script extraction with
 DOMParser. These are source remediations, **not a claim of a clean CodeQL rerun**;
 remote checks for the new commit remain a merge gate.
+
+
+### Follow-up dependency audit
+
+The fresh registry audit found one moderate build-tool advisory:
+`GHSA-p9q2-3w37-w9wr`, minimatch mergeRows compile-time CPU denial of service.
+Updated the **existing scoped** `@expo/fingerprint>minimatch` override from
+`^11.0.8` (resolved 11.0.10) to patched **11.0.25**, with its two glob-helper
+patch updates and the shared lockfile. No blanket dependency upgrade or scanner
+suppression. Frozen install then passed and the registry audit reported zero
+known vulnerabilities. All 607 unit tests and the Android offline Hermes export
+were rerun successfully after this tooling-only patch; the full Node/typecheck/
+web-build evidence above precedes that patch. GitHub's default-branch alert banner
+still reported eight alerts on push; local branch audit results do not close
+those alerts or replace remote checks.

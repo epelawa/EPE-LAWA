@@ -46,8 +46,9 @@ overrides:
   'react-native-worklets': '0.13.1'
   # GHSA (moderate, x2): minimatch <11.0.8 glob-part amplification and
   # escape() mismatch. Reached only through expo > @expo/fingerprint, which
-  # uses the unchanged Minimatch class API; 11.0.8+ is the fix.
-  '@expo/fingerprint>minimatch': '^11.0.8'
+  # also GHSA-p9q2-3w37-w9wr: mergeRows compile-time CPU DoS <11.0.25.
+  # Keep the patch scoped to the build-time fingerprint tool.
+  '@expo/fingerprint>minimatch': '11.0.25'
   # Patched Expo CLI certificate-handling dependency; no application crypto changes.
   '@expo/cli>node-forge': '1.5.0'
 # react-native-tab-view: forward `offscreenPageLimit` to the native pager so the app
