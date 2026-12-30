@@ -29,10 +29,10 @@ export default function LiveScreen() {
   const router = useRouter();
   const client = useQueryClient();
   const live = useLiveNews();
-  const [watching, setWatching] = useState(false);
+  const [watchingId, setWatchingId] = useState<string | null>(null);
   const [liked, setLiked] = useState(false);
-  // Replays play only while this screen is visible and the app is in the foreground.
-  const [visible, setVisible] = useState(true);
+  // Live plays only while this screen is visible and the app is in the foreground.
+  const [visible, setVisible] = useState(AppState.currentState === "active");
   const [now, setNow] = useState(() => Date.now());
   const broadcast = live.data?.broadcast ?? null;
   const ticker = useActiveTicker(live.data?.ticker);
@@ -41,22 +41,22 @@ export default function LiveScreen() {
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") setWatching(false); // release the stream in the background
+      if (state !== "active") setWatchingId(null); // release the stream in the background
       setVisible(state === "active");
     });
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
 
   // Opening a headline pushes a screen on top: release the stream while this one is hidden.
-  useFocusEffect(useCallback(() => () => setWatching(false), []));
+  useFocusEffect(useCallback(() => () => setWatchingId(null), []));
   useFocusEffect(useCallback(() => {
     setVisible(true);
     return () => setVisible(false);
   }, []));
 
   useEffect(() => {
-    if (status !== "live") setWatching(false);
-  }, [status]);
+    if (status !== "live") setWatchingId(null);
+  }, [status, broadcast?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -81,9 +81,9 @@ export default function LiveScreen() {
         refreshControl={<RefreshControl refreshing={live.isRefetching} onRefresh={() => void live.refetch()} tintColor={colors.royalSteel} />}
       >
         <View style={styles.stage}>
-          {watching && status === "live" && playableAs(broadcast) === "hls" && broadcast?.hls ? (
-            <LivePlayer hls={broadcast.hls} style={styles.video} />
-          ) : watching && status === "live" && playableAs(broadcast) === "webrtc" && broadcast?.iframe ? (
+          {watchingId === broadcast?.id && visible && status === "live" && playableAs(broadcast) === "hls" && broadcast?.hls ? (
+            <LivePlayer hls={broadcast.hls} style={styles.video} onStopped={() => setWatchingId(null)} />
+          ) : watchingId === broadcast?.id && visible && status === "live" && playableAs(broadcast) === "webrtc" && broadcast?.iframe ? (
             <CameraPlayer iframe={broadcast.iframe} style={styles.video} />
           ) : (
             <View style={styles.poster}>
@@ -91,7 +91,7 @@ export default function LiveScreen() {
                 <>
                   <View style={styles.badge}><View style={styles.dot} /><AppText variant="caption" style={styles.badgeText}>LIVE</AppText></View>
                   <Pressable
-                    onPress={() => { haptic.tap(); setWatching(true); }}
+                    onPress={() => { haptic.tap(); setWatchingId(broadcast?.id ?? null); }}
                     accessibilityRole="button"
                     accessibilityLabel="Watch live"
                     style={({ pressed }) => [styles.play, pressed && { opacity: 0.85 }]}
@@ -106,14 +106,14 @@ export default function LiveScreen() {
                 <>
                   <View style={[styles.badge, styles.badgePaused]}><AppText variant="caption" style={[styles.badgeText, { color: colors.midnight }]}>PAUSED</AppText></View>
                   <AppText variant="title" tone="inverse">We’ll be right back</AppText>
-                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>Stay here — the broadcast resumes on this screen by itself.</AppText>
+                  <AppText variant="caption" tone="inverseMuted" style={styles.center}>When the broadcast resumes, tap Watch to continue.</AppText>
                 </>
               ) : (
                 <>
                   <Ionicons name="videocam-outline" size={34} color={colors.iceBlue} />
                   <AppText variant="title" tone="inverse" style={styles.center}>{status === "ended" ? "This broadcast has ended" : "We’re not live right now"}</AppText>
                   <AppText variant="caption" tone="inverseMuted" style={styles.center}>
-                    {status === "ended" ? "Thanks for watching. Keep news alerts on to hear when we go live again." : "When the newsroom goes live from Epe, the video appears here automatically — no need to refresh."}
+                    {status === "ended" ? "Thanks for watching. Keep news alerts on to hear when we go live again." : "When the newsroom goes live from Epe, the Watch button appears here — no need to refresh."}
                   </AppText>
                 </>
               )}
@@ -128,6 +128,7 @@ export default function LiveScreen() {
             <AppText variant="headline">{broadcast.title}</AppText>
             {broadcast.summary ? <AppText variant="body" tone="soft">{broadcast.summary}</AppText> : null}
             <View style={styles.actions}>
+              {watchingId === broadcast.id ? <Button label="Stop video" icon="stop-circle-outline" variant="secondary" size="sm" onPress={() => setWatchingId(null)} /> : null}
               <Button label={`${liked ? "Liked" : "Like"} · ${broadcast.likes.toLocaleString("en-NG")}`} icon={liked ? "heart" : "heart-outline"} variant={liked ? "primary" : "secondary"} size="sm" onPress={() => void like()} disabled={liked} />
               <Button label="Share" icon="share-social-outline" variant="secondary" size="sm" onPress={() => openShare({ title: `Live on EPE LAWA: ${broadcast.title}`, url: siteLink("/live"), text: broadcast.title })} />
               {broadcast.startedAt ? <AppText variant="caption" tone="muted">On air for {onAirFor(broadcast.startedAt, now)}</AppText> : null}

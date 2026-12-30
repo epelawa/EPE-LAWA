@@ -217,7 +217,7 @@ test('map assistant text colours keep contrast on cobalt surfaces', () => {
 });
 
 test('the content security policy frames Google Maps and no longer OpenStreetMap on the public app', () => {
-  assert.ok(csp.includes("frame-src https://www.google.com https://maps.google.com"));
+  assert.ok(csp.includes("https://www.google.com https://maps.google.com"));
   assert.doesNotMatch(csp, /openstreetmap/);
 });
 

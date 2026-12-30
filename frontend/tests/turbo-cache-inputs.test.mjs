@@ -30,6 +30,7 @@ test('cross-app raw imports participate in each app build cache key', () => {
     'MAINTENANCE_GATE_ENABLED',
     'NEXT_PUBLIC_R2_PUBLIC_BASE_URL',
     'NEXT_PUBLIC_SITE_URL',
+    'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
     'NEXT_PUBLIC_SUPABASE_ANON_KEY',
     'NEXT_PUBLIC_SUPABASE_URL',
     'SUPABASE_ANON_KEY',

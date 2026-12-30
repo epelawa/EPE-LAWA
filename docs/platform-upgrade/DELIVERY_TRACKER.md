@@ -302,3 +302,20 @@ withdraws public media and retains private provider-cleanup identifiers; it is
 unapplied. Provider files, copied media URLs and old device downloads were not
 purged. No production mutation, app binary/release, deployment or merge occurred.
 Broader Phase 1 and all Phase 2 gates remain open.
+
+## Phase 1 batch 10 — viewing minutes and public-support spam
+
+See [PHASE1_BATCH10_REPORT.md](PHASE1_BATCH10_REPORT.md). Repository fixes remove
+native Home autoplay, release hidden/paused WHEP delivery and pending negotiations,
+and bind Watch intent to the broadcast. Public enquiry/open/recovery actions now
+require server-verified Turnstile, cap recipients across networks and avoid the
+duplicate acknowledgement. Authenticated native support has a tested forward
+migration for serialized ticket limits and bounded replies; it is **not applied**.
+
+Local evidence: Node 1,145 pass/1 skip/0 fail; Vitest 104 files/607 pass;
+typecheck 6/6; web/admin build 2/2; Android offline JS/Hermes export passed.
+Turnstile keys/canonical hostname, external widget/mail checks, migration approval,
+remote CI/security review and approved web/native rollout remain gates. No exact
+invoice usage attribution, production deployment/provider change or native
+release is claimed. The prior CodeQL regex findings have source fixes pending a
+new remote result. Both phases remain incomplete.

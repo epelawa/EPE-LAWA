@@ -41,32 +41,42 @@ export class WhepNotStarted extends Error {
 }
 
 /** Opens one WHEP session; the returned stream gets the broadcast's tracks as they arrive. */
-export async function whepPlay(url: string, onTrack: (stream: MediaStream) => void): Promise<WhepSession> {
+export async function whepPlay(url: string, onTrack: (stream: MediaStream) => void, signal?: AbortSignal): Promise<WhepSession> {
+  signal?.throwIfAborted();
   const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" });
+  let resource: string | null = null;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true; pc.close();
+    signal?.removeEventListener("abort", close);
+    if (resource) void fetch(resource, { method: "DELETE", keepalive: true }).catch(() => undefined);
+  };
+  signal?.addEventListener("abort", close, { once: true });
   pc.addTransceiver("video", { direction: "recvonly" });
   pc.addTransceiver("audio", { direction: "recvonly" });
   const stream = new MediaStream();
   pc.addEventListener("track", (event) => {
+    if (closed) return;
     if (!stream.getTracks().includes(event.track)) stream.addTrack(event.track);
     onTrack(stream);
   });
   try {
     await pc.setLocalDescription(await pc.createOffer());
     await iceGathered(pc, 2_000);
-    const response = await fetch(url, { method: "POST", headers: { "content-type": "application/sdp" }, body: pc.localDescription?.sdp ?? "", signal: AbortSignal.timeout(12_000) });
+    signal?.throwIfAborted();
+    const deadline = AbortSignal.timeout(12_000);
+    const response = await fetch(url, { method: "POST", headers: { "content-type": "application/sdp" }, body: pc.localDescription?.sdp ?? "", signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
     if (response.status !== 201 && response.status !== 200) throw isNotStartedYet(response.status) ? new WhepNotStarted(response.status) : new Error(`whep_${response.status}`);
     const location = response.headers.get("location");
-    const resource = location ? new URL(location, url).href : null;
+    resource = location ? new URL(location, url).href : null;
+    if (resource && new URL(resource).origin !== new URL(url).origin) resource = null;
+    signal?.throwIfAborted();
     await pc.setRemoteDescription({ type: "answer", sdp: await response.text() });
-    return {
-      pc,
-      close: () => {
-        pc.close();
-        if (resource) void fetch(resource, { method: "DELETE", keepalive: true }).catch(() => undefined);
-      },
-    };
+    signal?.throwIfAborted();
+    return { pc, close };
   } catch (error) {
-    pc.close();
+    close();
     throw error;
   }
 }

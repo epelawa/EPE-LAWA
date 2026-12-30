@@ -131,3 +131,11 @@ Exit gate: editor can reuse the same asset and publish ordinary content without 
 ## 4. Acceptance tracking
 
 Every phase must append actual commands, pass/fail counts, browser/device environments and remaining blockers to its implementation report. The initial security slice reports only its executed checks; it does not certify the whole platform, Google Cloud configuration, migration rebuild correctness, outage tolerance or all historical CI runs.
+
+### Latest cost/abuse slice
+
+[Phase 1 batch 10](PHASE1_BATCH10_REPORT.md) implements intentional Live playback
+and server-verified public-support challenges with recipient/email amplification
+guards. Account invoice attribution, Turnstile environment setup, migration
+approval and production/native rollout remain explicit external gates. This does
+not mark either overall phase complete or claim every form has been audited.

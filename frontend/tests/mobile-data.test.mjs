@@ -133,16 +133,12 @@ test("Data Saver Live keeps only the lowest rendition, with absolute URIs", () =
 
 // ---- Live on Home -----------------------------------------------------------
 
-test("Live on Home autoplays muted only while visible, has pause/mute, hides when ended", () => {
+test("Live on Home is discovery only, hides ended broadcasts and never opens billable playback", () => {
   const home = mobile("src/features/live/home-live.tsx");
-  assert.match(home, /useState\(true\)/);
-  assert.match(home, /const mounted = canPlay && focused && foreground;/);
-  assert.match(home, /if \(status === "ended"\) return null;/);
-  assert.match(home, /if \(!broadcast\) return null;/);
-  assert.match(home, /pausedBroadcasts/);
-  assert.match(home, /label=\{muted \? "Turn sound on" : "Mute"\}/);
-  assert.match(home, /"Pause live video"/);
-  assert.match(home, /Live video uses data\. Downloads in Past shows play offline\./);
+  assert.doesNotMatch(home, /live-player|<CameraPlayer|<LivePlayer|<WebView|autoPlay/);
+  assert.match(home, /broadcast.status === "ended"/);
+  assert.match(home, /isOverdue/);
+  assert.match(home, /router.push\("\/live"\)/);
   const screen = mobile("app/(tabs)/home/index.tsx");
   assert.match(screen, /<HomeLive \/>\s*<LiveStrip \/>/);
   assert.match(screen, /key: "live", label: "Live"/);

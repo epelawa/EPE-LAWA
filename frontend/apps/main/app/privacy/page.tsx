@@ -157,6 +157,8 @@ export default function PrivacyPage() {
         <li><strong>A successor,</strong> if EPE LAWA is reorganised or transferred, in which case this policy will continue to apply to your data.</li>
       </ul>
 
+      <p>Public enquiry and support email forms use Cloudflare Turnstile to check for automated spam. Cloudflare processes browser and network signals for this security check. We verify the resulting token on the server; we do not send your message or email address to Turnstile. Our email-abuse limits use keyed, scrambled identifiers for recipient addresses rather than storing those addresses in rate-limit records.</p>
+
       <h2>10. International transfers</h2>
       <p>Some of our service providers store or process data outside Nigeria, including in the European Union and the United States. Where this happens we rely on appropriate safeguards recognised under the NDPA, such as standard contractual clauses, and transfer only the data needed to run the Service.</p>
 

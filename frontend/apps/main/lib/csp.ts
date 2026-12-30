@@ -19,7 +19,7 @@ const DIRECTIVES = [
 // always framable; without an explicit frame-src the iframe falls back to default-src
 // 'self' and is blocked.
 // Live News plays in Cloudflare Stream's own player frame (customer-*.cloudflarestream.com).
-const FRAME_SRC = "frame-src https://www.google.com https://maps.google.com https://*.cloudflarestream.com";
+const FRAME_SRC = "frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://*.cloudflarestream.com";
 
 // The admin Live studio (served under /admin by this app too) goes live over WebRTC
 // (WHIP POST to customer-*.cloudflarestream.com) and uploads its recording via tus.
@@ -31,7 +31,7 @@ const STREAM_CONNECT = ["https://*.cloudflarestream.com", "https://upload.videod
 const MAP_CONNECT = ["https://router.project-osrm.org"];
 
 function connectOrigins(): string[] {
-  const origins = ["'self'", ...STREAM_CONNECT, ...MAP_CONNECT];
+  const origins = ["'self'", "https://challenges.cloudflare.com", ...STREAM_CONNECT, ...MAP_CONNECT];
   try {
     const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (raw && new URL(raw).protocol === "https:") {
@@ -79,7 +79,7 @@ export function themeScriptHash(): Promise<string> {
 export function contentSecurityPolicy(nonce: string | null, scriptHashes: readonly string[] = []): string {
   const devEval = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
   const hashes = scriptHashes.length ? ` ${scriptHashes.join(" ")}` : "";
-  const scriptSrc = nonce ? `'self' 'nonce-${nonce}' 'strict-dynamic'${hashes}${devEval}` : `'self'${devEval}`;
+  const scriptSrc = nonce ? `'self' 'nonce-${nonce}' 'strict-dynamic'${hashes}${devEval}` : `'self' https://challenges.cloudflare.com${devEval}`;
   const policy = [...DIRECTIVES, `script-src ${scriptSrc}`, `connect-src ${connectOrigins().join(" ")}`, FRAME_SRC];
   return policy.join("; ") + ";";
 }
@@ -87,6 +87,6 @@ export function contentSecurityPolicy(nonce: string | null, scriptHashes: readon
 /** Policy for cached public pages: no per-visit code, so inline scripts are allowed by rule. */
 export function publicContentSecurityPolicy(): string {
   const devEval = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
-  const policy = [...DIRECTIVES, `script-src 'self' 'unsafe-inline'${devEval}`, `connect-src ${connectOrigins().join(" ")}`, FRAME_SRC];
+  const policy = [...DIRECTIVES, `script-src 'self' https://challenges.cloudflare.com 'unsafe-inline'${devEval}`, `connect-src ${connectOrigins().join(" ")}`, FRAME_SRC];
   return policy.join("; ") + ";";
 }

@@ -6,7 +6,7 @@ test("viewer live-only fullscreen supports portrait, landscape and rotation", as
   expect(mode.ok()).toBe(true);
   try {
     await page.addInitScript(() => { localStorage.setItem("epelawa_cookie_consent", "true"); localStorage.setItem("epelawa-push-onboarding", "dismissed"); });
-    await page.route(/https:\/\/[^/]*cloudflarestream.com\//, (route) => route.abort());
+    await page.route((url) => url.protocol === "https:" && url.hostname.endsWith(".cloudflarestream.com"), (route) => route.abort());
     await page.goto("/live");
     await expect(page.getByRole("button", { name: "Watch live", exact: false })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Watch again", exact: true })).toHaveCount(0);

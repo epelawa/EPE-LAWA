@@ -148,3 +148,15 @@ visibility assertion. Full-suite failures exposed missing error-boundary/gate wr
 on retired-route redirects; wrappers were restored. Historical feature-presence
 assertions were updated to the new owner-requested feature absence, with migration
 RLS coverage retained. No production purge, migration or native device pass claimed.
+
+## Phase 1 batch 10
+
+[PHASE1_BATCH10_REPORT.md](PHASE1_BATCH10_REPORT.md): full Node 1,145 pass/1 skip/0
+fail; Vitest 104 files/607 tests pass; typecheck 6/6; web/admin production builds
+2/2; Android offline JS/Hermes export passed (not a binary/device test). Includes
+mocked verification/mail/playback lifecycle and two isolated PGlite native-support
+abuse-guard tests. Full invoice/account analytics, production challenge keys and
+hostname, real provider verification, migration application, remote security
+checks and rollout remain unverified/unperformed. No spam links or real emails
+were used. Existing CodeQL regex findings have source remediations, not a presumed
+remote pass.

@@ -77,3 +77,19 @@ Then redeploy. The camera sends video with WebRTC (WHIP); viewers play it with
 WebRTC (WHEP). The live-only studio does not record its own copy; input recording is
 configured off when a future authorized broadcast prepares/reuses an input. Tables: `live_broadcasts`, `live_broadcast_likes`,
 `news_ticker`, `live_recordings` (see `backend/supabase/migrations`).
+
+### Viewing minutes and automatic playback (repository update, batch 10)
+
+Cloudflare charges aggregate video **delivered to viewers**, not just time spent
+broadcasting. For example, ten viewers watching 100 minutes use 1,000 delivered
+minutes. Staff Viewer view is another viewer; mute does not stop delivery.
+
+Home in the updated app is discovery-only: open Live and then tap Watch. Website
+hidden tabs release the player immediately; app background/blur and broadcast
+pause/end release playback. Use **Stop video** to release an embedded player,
+not just its internal Pause control (it may buffer). WHEP pause releases its
+connection and requires explicit Resume. Old installed versions need an update.
+
+See [the batch 10 report](platform-upgrade/PHASE1_BATCH10_REPORT.md) for evidence,
+invoice-analysis limits and rollout gates. No Cloudflare input setting, old media
+purge or production deployment was performed by this repository update.

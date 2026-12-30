@@ -60,8 +60,8 @@ test("heavy parts load when first needed, not with every launch", () => {
   assert.match(actions, /const \{ sendContent \} = await import\("\.\/engine"\);/);
   const home = mobile("src/features/live/home-live.tsx");
   assert.ok(!/from "\.\/live-player"/.test(home), "the video player isn't loaded with Home");
-  assert.match(home, /const LivePlayer = lazy\(\(\) => import\("\.\/live-player"\)/);
-  assert.match(home, /<Suspense fallback=\{<View style=\{styles\.poster\} \/>\}>/);
+  assert.doesNotMatch(home, /live-player|<LivePlayer|<CameraPlayer/);
+  assert.match(home, /router.push\("\/live"\)/);
   const tour = mobile("src/features/tour/coach-tour.tsx");
   assert.ok(!/from "\.\/previews"/.test(tour), "the guide's animations load only when it runs");
   assert.match(tour, /const TourPreviewView = lazy\(/);

@@ -18,7 +18,8 @@ const flush = async () => { await Promise.resolve(); await Promise.resolve(); aw
 it("both inline pages ship the same portrait/landscape and rotation controls", () => {
   for (const html of [studioHtml(), whepHtml("https://customer-synthetic.cloudflarestream.com/" + "a".repeat(32) + "/webRTC/play", true)]) {
     expect(html).toContain(VIDEO_DISPLAY_HTML); expect(html).toContain(VIDEO_DISPLAY_SCRIPT);
-    for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) expect(() => new Function(script)).not.toThrow();
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    for (const script of parsed.querySelectorAll("script")) expect(() => new Function(script.textContent ?? "")).not.toThrow();
   }
 });
 it("rotates the same native video and releases its orientation lock", async () => {

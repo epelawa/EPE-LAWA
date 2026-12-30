@@ -13,7 +13,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     let aiCalls = 0;
     await page.route("**/api/map/assistant", async (route) => { aiCalls++; await route.abort(); });
     // No provider calls: a transparent synthetic tile is enough to exercise Leaflet interactions.
-    await page.route(/https:\/\/(tile.openstreetmap.org|server.arcgisonline.com)\//, (route) => route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=", "base64") }));
+    await page.route((url) => url.protocol === "https:" && ["tile.openstreetmap.org", "server.arcgisonline.com"].includes(url.hostname), (route) => route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC1sAAAAASUVORK5CYII=", "base64") }));
     await page.goto("/map");
     await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("textbox", { name: "Ask about a road, market or landmark in Epe" })).toHaveValue("");

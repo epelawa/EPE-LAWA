@@ -1,5 +1,5 @@
 /**
- * The one Live video player (Home card and the Live screen).
+ * The Live screen video player (Home never mounts a player).
  *
  * - Data Saver on → plays a trimmed playlist with only the broadcast's lowest
  *   rendition (quality.ts), so it never climbs to HD.
@@ -15,7 +15,7 @@
  *   Stream Player page.
  */
 import { useGestures } from "../gestures/store";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -27,7 +27,7 @@ import { liveSource, type LiveSource } from "./quality";
 import { playerUrl } from "./core";
 import { WHEP_BASE_URL, parseWhepEvent, whepHtml, whepUrlFromIframe, type WhepEvent } from "./whep-page";
 
-function Video({ source, muted, paused, nativeControls, style }: { source: LiveSource; muted: boolean; paused: boolean; nativeControls: boolean; style?: StyleProp<ViewStyle> }) {
+function Video({ source, muted, paused, nativeControls, style, onStopped }: { source: LiveSource; muted: boolean; paused: boolean; nativeControls: boolean; style?: StyleProp<ViewStyle>; onStopped?: () => void }) {
   const player = useVideoPlayer({ uri: source.uri, contentType: "hls" }, (p) => {
     p.staysActiveInBackground = false;
     p.muted = muted;
@@ -35,6 +35,13 @@ function Video({ source, muted, paused, nativeControls, style }: { source: LiveS
     if (!paused) p.play();
   });
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
+  const wasPlaying = useRef(false);
+  useEffect(() => {
+    // A native-controls pause must release the player, not leave HLS buffering.
+    if (isPlaying) wasPlaying.current = true;
+    else if (wasPlaying.current) { wasPlaying.current = false; onStopped?.(); }
+  }, [isPlaying, onStopped]);
+
 
   useEffect(() => {
     try {
@@ -73,6 +80,7 @@ export function LivePlayer({
   nativeControls = true,
   style,
   onQuality,
+  onStopped,
 }: {
   hls: string;
   muted?: boolean;
@@ -81,6 +89,7 @@ export function LivePlayer({
   style?: StyleProp<ViewStyle>;
   /** Reports whether the lowest-quality stream is in use. */
   onQuality?: (lowest: boolean) => void;
+  onStopped?: () => void;
 }) {
   const saver = useDataSaverEnabled();
   const [source, setSource] = useState<LiveSource | null>(saver ? null : { uri: hls, lowest: false, kbps: 0 });
@@ -110,7 +119,7 @@ export function LivePlayer({
       </View>
     );
   }
-  return <Video key={source.uri} source={source} muted={muted} paused={paused} nativeControls={nativeControls} style={style} />;
+  return <Video key={source.uri} source={source} muted={muted} paused={paused} nativeControls={nativeControls} style={style} onStopped={onStopped} />;
 }
 
 const PLAYER_ORIGIN = /^https:\/\/[a-z0-9.-]+\.cloudflarestream\.com\//;

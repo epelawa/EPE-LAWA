@@ -49,9 +49,9 @@ test("live news is realtime-driven and frugal with Cloudflare minutes", () => {
   assert.match(mobile, /refetchInterval: false/);
   assert.match(mobile, /\.channel\(LIVE_TOPIC\)/);
   const screen = read("frontend/apps/mobile/app/live.tsx");
-  assert.match(screen, /setWatching\(false\)/, "the stream is released in the background");
+  assert.match(screen, /setWatchingId\(null\)/, "the stream is released in the background");
   const web = read("frontend/apps/main/app/live/live-viewer.tsx");
-  assert.match(web, /HIDDEN_UNLOAD_MS/);
+  assert.match(web, /document.visibilityState === "hidden"/);
   assert.doesNotMatch(web, /setInterval\([^)]*fetch/);
   const bar = read("frontend/apps/main/components/live-news-bar.tsx");
   // The bar is realtime-driven. Its only timer is a slow safety resync (every 3+ minutes,
@@ -104,7 +104,7 @@ test("live news hardening from review", () => {
   assert.match(mobile, /subscribers === 0/, "the shared channel is reference-counted");
   assert.match(mobile, /throw live\.reason/);
   assert.match(mobile, /connectedOnce \|\| Date\.now\(\) - updatedAt > FRESH_ON_CONNECT_MS/);
-  assert.match(read("frontend/apps/mobile/app/live.tsx"), /useFocusEffect\(useCallback\(\(\) => \(\) => setWatching\(false\), \[\]\)\)/);
+  assert.match(read("frontend/apps/mobile/app/live.tsx"), /useFocusEffect\(useCallback\(\(\) => \(\) => setWatchingId\(null\), \[\]\)\)/);
   assert.match(read("frontend/apps/mobile/app/emergency.tsx"), /maxAge: LAST_FIX_MAX_AGE_MS/);
   const audit = read("backend/supabase/migrations/20261216092000_live_news_audit_strict.sql");
   assert.doesNotMatch(audit, /exception when others/, "audit rows commit with the change or not at all");
@@ -128,8 +128,8 @@ test("camera broadcasts: the app plays them in the Stream Player, never as HLS",
   assert.match(player, /mediaCapturePermissionGrantType="deny"/);
   assert.match(player, /liveSource\(hls, true\)/);
   const home = read("frontend/apps/mobile/src/features/live/home-live.tsx");
-  assert.match(home, /const canPlay = status === "live" && playable !== null;/);
-  assert.match(home, /<CameraPlayer iframe=\{broadcast\.iframe\} muted=\{muted\} paused=\{userPaused\}/);
+  assert.doesNotMatch(home, /<(?:LivePlayer|CameraPlayer|WebView|VideoView)\b/);
+  assert.match(home, /router.push\("\/live"\)/);
   assert.match(read("frontend/apps/mobile/src/features/live/core.ts"), /LIVE_COLUMNS = "id,title,summary,status,playback_hls,source,playback_iframe,/);
   // Older app versions get no HLS address for camera broadcasts, so they never sit on a dead player.
   assert.match(read("frontend/apps/admin/app/(protected)/live/actions.ts"), /playback_hls: source === "camera" \? null : input\.hls,/);
