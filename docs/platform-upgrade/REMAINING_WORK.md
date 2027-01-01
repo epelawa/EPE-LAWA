@@ -1,5 +1,10 @@
 # Remaining work — recommended delivery order
 
+**Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
+Local public **102/102** and staff **6/6** production-browser tests passed without
+retries. Remote checks on the repair commit remain a separate merge gate. Overall
+Phase 1 and Phase 2 are still open.
+
 ## Status and scope
 
 - Current implementation branch: `arena/7d478f83-epe-lawa`, based on merged main

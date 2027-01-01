@@ -1,5 +1,10 @@
 # Two-phase delivery tracker
 
+**Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
+Local public **102/102** and staff **6/6** production-browser tests passed without
+retries. Remote checks on the repair commit remain a separate merge gate. Overall
+Phase 1 and Phase 2 are still open.
+
 Current continuation base: merged main `630461a43dd3cf113690cba406af5d34fd1b0d01`;
 working branch `arena/7d478f83-epe-lawa`.
 Batches 1–4 were delivered in merged PR #470, batches 5–7 in merged PR #471,

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const [appPackageArg, portArg, dataURL, publishableKey, caPath, siteURL] = process.argv.slice(2);
+const [appPackageArg, portArg, dataURL, publishableKey, caPath, siteURL, suite] = process.argv.slice(2);
 if (!appPackageArg || !portArg || !dataURL || !publishableKey || !caPath || !siteURL) {
   throw new Error("Admin smoke app server requires an app path, port, synthetic URL/key, CA path, and site URL.");
 }
@@ -31,6 +31,7 @@ const env = {
   PORT: port,
   NODE_ENV: "production",
   NODE_OPTIONS: "--max-old-space-size=1536",
+  ...(suite === "public" ? { EPE_PUBLIC_SMOKE: "1", MAINTENANCE_GATE_ENABLED: "false" } : {}),
 };
 const nextBin = join(appPackageDir, "node_modules/next/dist/bin/next");
 let child;

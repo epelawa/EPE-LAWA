@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import { readFileSync } from "node:fs";
 
 const port = Number(process.argv[2] ?? "54321");
 let mode = "empty";
@@ -75,7 +77,7 @@ function isFixtureSession(request) {
   return request.headers.authorization === `Bearer ${fixtureAccessToken}`;
 }
 
-const server = createServer((request, response) => {
+const handler = (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
 
   if (request.method === "GET" && url.pathname === "/__smoke__/health") {
@@ -287,8 +289,17 @@ const server = createServer((request, response) => {
   }
 
   respond(response, 405, { error: "Fixture permits only health, mode control, and read-only smoke queries" });
-});
+};
 
+const server = createServer(handler);
 server.listen(port, "localhost", () => {
   console.log(`Local browser-smoke fixture listening on http://localhost:${port}`);
 });
+
+// Preserve the HTTP control URL used by the tests; production app reads use
+// this same handler over a local, explicitly trusted TLS endpoint.
+const [tlsPort, keyPath, certPath] = process.argv.slice(3);
+if (tlsPort && keyPath && certPath) {
+  createHttpsServer({ key: readFileSync(keyPath), cert: readFileSync(certPath) }, handler)
+    .listen(Number(tlsPort), "localhost", () => console.log("Local public fixture TLS ready"));
+}

@@ -43,7 +43,7 @@ function directory(t) {
   return path;
 }
 
-function fakeNext(t, { buildCode = 0, startCode = null, envFile = null } = {}) {
+function fakeNext(t, { buildCode = 0, startCode = null, envFile = null, suite = undefined } = {}) {
   const path = directory(t);
   const bin = join(path, "node_modules/next/dist/bin");
   mkdirSync(bin, { recursive: true });
@@ -54,13 +54,14 @@ function fakeNext(t, { buildCode = 0, startCode = null, envFile = null } = {}) {
     fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({args, env: {
       mode: process.env.NODE_ENV, url: process.env.SUPABASE_URL,
       key: process.env.SUPABASE_PUBLISHABLE_KEY, site: process.env.NEXT_PUBLIC_SITE_URL,
+      publicSmoke: process.env.EPE_PUBLIC_SMOKE,
       privileged: process.env.SUPABASE_SERVICE_ROLE_KEY, other: process.env.HARNESS_INHERITED_VALUE,
     }}) + "\\n");
     if (args[0] === "build") process.exit(${buildCode});
     ${startCode === null ? 'process.on("SIGTERM", () => process.exit(0)); console.log("FAKE_NEXT_READY"); setInterval(() => {}, 1000);' : `process.exit(${startCode});`}
   `);
   if (envFile) writeFileSync(join(path, envFile), "SYNTHETIC_TEST_FILE=1\n");
-  const proc = launch(t, serverScript, [path, "3101", "https://127.0.0.1:5443", "sb_publishable_local-admin-dashboard-only", join(path, "absent-cert.pem"), "https://localhost:3102"], {
+  const proc = launch(t, serverScript, [path, "3101", "https://127.0.0.1:5443", "sb_publishable_local-admin-dashboard-only", join(path, "absent-cert.pem"), "https://localhost:3102", ...(suite ? [suite] : [])], {
     SUPABASE_SERVICE_ROLE_KEY: "synthetic-must-not-inherit",
     HARNESS_INHERITED_VALUE: "synthetic-must-not-inherit",
   });
@@ -148,4 +149,40 @@ test("admin proxy fails upstream resets without replaying GET or POST", { timeou
     assert.match(response.body, /upstream is unavailable/);
   }
   assert.deepEqual(counts, { GET: 1, POST: 1 });
+});
+
+
+test("public production runner enables fixture isolation without inheriting operator environment", { timeout: 15_000 }, async (t) => {
+  const run = fakeNext(t, { suite: "public" });
+  await run.ready("FAKE_NEXT_READY");
+  assert.deepEqual(run.calls().map((call) => call.args[0]), ["build", "start"]);
+  for (const call of run.calls()) {
+    assert.equal(call.env.publicSmoke, "1");
+    assert.equal(call.env.privileged, undefined);
+    assert.equal(call.env.other, undefined);
+  }
+});
+
+test("public smoke cache refuses non-fixture targets and never retains prior fixture results", async () => {
+  const { default: Cache } = await import("./browser-smoke/no-store-cache.cjs");
+  const priorFlag = process.env.EPE_PUBLIC_SMOKE;
+  const priorURL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  try {
+    delete process.env.EPE_PUBLIC_SMOKE;
+    assert.throws(() => new Cache(), /isolated TLS fixture/);
+    process.env.EPE_PUBLIC_SMOKE = "1";
+    for (const url of ["https://example.invalid", "http://localhost:54322", "https://localhost:54321", "https://localhost:54322/other"]) {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = url;
+      assert.throws(() => new Cache(), /isolated TLS fixture/);
+    }
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://localhost:54322";
+    const cache = new Cache();
+    await cache.set("opaque-fixture-key", { value: "prior-mode" });
+    assert.equal(await cache.get("opaque-fixture-key"), null);
+    await cache.revalidateTag("fixture");
+    cache.resetRequestCache();
+  } finally {
+    if (priorFlag === undefined) delete process.env.EPE_PUBLIC_SMOKE; else process.env.EPE_PUBLIC_SMOKE = priorFlag;
+    if (priorURL === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = priorURL;
+  }
 });

@@ -4,6 +4,12 @@ import { nextDeploymentId } from "../../deployment-id";
 import { siteUrl } from "./lib/site";
 
 const nextConfig: NextConfig = {
+  // Only the isolated public-browser runner sets this flag. Fixture mode
+  // changes must not be hidden by ISR; cache semantics have separate tests.
+  ...(process.env.EPE_PUBLIC_SMOKE === "1" ? {
+    cacheHandler: require.resolve("../../tests/browser-smoke/no-store-cache.cjs"),
+    cacheMaxMemorySize: 0,
+  } : {}),
   serverExternalPackages: ["pdf-lib"],
   // Keep HTML, RSC and static asset requests associated with their deployment.
   // The host must still retain/route older deployments; this is not asset retention.

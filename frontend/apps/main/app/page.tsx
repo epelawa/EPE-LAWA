@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { unstable_noStore as noStore } from "next/cache";
 import type { Metadata } from "next";
 import Link from "../components/site-link";
 import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, HistoryBookIcon, StallIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon, CheckIcon } from "../components/icons";
@@ -48,6 +49,9 @@ export const revalidate = 300;
 const FRONT_PAGE_STORIES = 8;
 
 export default function Home() {
+  // The isolated browser harness exercises Suspense under a deliberately slow
+  // synthetic read. Real public requests retain the ISR contract above.
+  if (process.env.EPE_PUBLIC_SMOKE === "1" && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://localhost:54322") noStore();
   const renderedAt = Date.now();
   // Start every read together; none of them blocks the static hero and discovery content.
   const storiesPromise = getLatestStories(FRONT_PAGE_STORIES);
