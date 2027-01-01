@@ -17,7 +17,7 @@ test("admin mode: no step-up at all; older builds that still ask get an instant 
 test("admin mode: queued changes remain unconfirmed after provider failures, without a step-up", () => {
   const api = read("mobile/src/features/admin/api.ts");
   assert.match(api, /if \(response\.status >= 500 \|\| !response\.data\) return "network";/);
-  assert.match(api, /body: \{ \.\.\.item\.args, action: item\.name \}/);
+  assert.match(api, /body: \{ \.\.\.item\.args, action: item\.name, operationId: item\.id \}/);
 });
 
 test("home masthead: no glass pills behind the top icons or shortcuts", () => {

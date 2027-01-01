@@ -85,6 +85,7 @@ function Dashboard() {
           {uncertain.map((item) => <View key={item.id} style={adminStyles.gap}>
             <AppText variant="small">{queueChangeLabel[item.name] ?? "Staff change"} · {new Date(item.at).toLocaleString()}</AppText>
             {queueReviewTarget(item).reference ? <AppText variant="small" selectable>Reference: {queueReviewTarget(item).reference}</AppText> : null}
+            <Button label="Check server receipt" variant="secondary" onPress={() => { void useOfflineQueue.getState().checkReceipt(item.id); }} />
             <Button label="Open affected records" variant="secondary" onPress={() => go(queueReviewTarget(item).path)} />
             <Button label="I checked this change" variant="secondary" onPress={() => { void acknowledge(item.id); }} />
           </View>)}

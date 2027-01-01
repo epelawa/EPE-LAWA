@@ -1,3 +1,4 @@
+import { saveQueuedSupportReply } from "../../../../lib/queued-support-reply";
 import { prepareBroadcast } from "../../../../../admin/lib/broadcast-image";
 import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
@@ -143,11 +144,13 @@ async function supportReply(body: Record<string, unknown>) {
   if (text.length < 2 || text.length > 8000) return { ok: false, message: "Write a reply of at least 2 characters." };
   const db = await createStaffClient();
   const known = SUPPORT_STATUSES.some((entry) => entry.key === status);
-  const { data, error } = await db.rpc("staff_support_reply", { p_id: id, p_body: text, p_internal: internal, p_status: known ? status : null });
-  if (error || !data) return { ok: false, message: "The reply could not be saved. Try again." };
+  const { data, replayed, unavailable } = await saveQueuedSupportReply(db, { p_id: id, p_body: text, p_internal: internal, p_status: known ? status : null }, body.operationId);
+  if (unavailable) return { ok: false, code: "queue_not_ready", message: "The server is not ready for saved replies. The change remains on your phone; update the server before sending it." };
+  if (!data) return { ok: false, message: "The reply could not be saved. Try again." };
+  if (replayed) return { ok: true, message: "This reply was already saved. No additional email was attempted. Check the ticket for its current status." };
   if (internal) return { ok: true, message: "Internal note saved. The requester does not see it." };
   const ticket = data as { reference: string; requester_name: string; requester_email: string; subject: string; status: string };
-  const emailed = await sendTicketEmail({ id, ...ticket }, ticket.status === "resolved" ? "resolved" : "staff", text, `${id}/staff/${Date.now()}`);
+  const emailed = await sendTicketEmail({ id, ...ticket }, ticket.status === "resolved" ? "resolved" : "staff", text, `${id}/staff/${typeof body.operationId === "string" ? body.operationId : Date.now()}`);
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 

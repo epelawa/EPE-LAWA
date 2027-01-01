@@ -20,6 +20,14 @@ tests with 1 skipped**, six typechecks, both web/admin builds and an Android JS
 export. New-head remote checks and native acceptance remain gates; neither
 overall phase is complete.
 
+**Phase 1 decision receipts/language repair:** [source, verification and remaining gates](platform-upgrade/PHASE1_DECISION_RECEIPTS_LANGUAGE.md)
+adds atomic account-bound receipts for the 11 queueable database decisions,
+read-only uncertain-write reconciliation and language-scoped map answer reuse.
+The receipt migration is unapplied; external email exactly-once delivery is not
+claimed. Latest local verification: **1923 passed / 1 skipped**, six typechecks,
+both web/admin builds and Android JS export. Overall Phase 1 remains open,
+including source gaps and provider/device gates listed in the report.
+
 **Browser gate repair:** [report](platform-upgrade/BROWSER_GATE_REPAIR.md) records the isolated production harness, 102 public and 6 staff browser tests passed locally without retries. Remote checks still gate merging; this does not close either platform phase.
 
 **Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Full managed release history and optional staff-reviewed PDF extraction/OCR remain later. The separate Weather-page copy cleanup is implemented on the current branch, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.

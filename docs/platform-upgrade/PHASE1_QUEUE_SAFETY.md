@@ -101,3 +101,13 @@ reviewed public-key persistence, serialized checked storage, clear/restore race
 handling and in-place recovery without mutation-cache clearing or runtime reload.
 It advances snapshot stress coverage but does not close native acceptance,
 server idempotency, the remaining download/connection controls or overall Phase 1.
+
+
+## Subsequent durable server-receipt implementation
+
+The earlier statement that this delivery had no server idempotency remains
+historical. [PHASE1_DECISION_RECEIPTS_LANGUAGE.md](PHASE1_DECISION_RECEIPTS_LANGUAGE.md)
+records the new atomic receipt wrapper for all 11 queued database decisions,
+read-only receipt lookup and its **unapplied** migration. Uncertain sends are
+still not automatically replayed; no exactly-once email, migration activation,
+real multi-connection or physical-device acceptance is claimed.

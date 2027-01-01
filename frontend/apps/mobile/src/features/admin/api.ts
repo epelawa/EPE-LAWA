@@ -121,7 +121,8 @@ registerActionSender(async (item) => {
     const { data } = await withDeadline(supabase().auth.getSession(), 5000, "Queued staff session");
     const session = data.session;
     if (!session || (item.owner && session.user.id !== item.owner)) return "not-dispatched";
-    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
+    const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name, operationId: item.id }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
+    if (response.data?.code === "queue_not_ready") return "not-dispatched";
     if (response.status >= 200 && response.status < 300 && response.data?.ok) return "sent";
     // A provider failure/malformed answer is not proof that a write failed.
     if (response.status >= 500 || !response.data) return "network";

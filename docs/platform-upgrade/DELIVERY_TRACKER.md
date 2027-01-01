@@ -14,6 +14,13 @@ the runtime or clears mutation tracking. Latest full local suite: **1879 passed 
 1 skipped**; six typechecks, both web/admin builds and Android JS export passed.
 New-head remote checks and real-device/remaining Phase 1 gates are still open.
 
+**Phase 1 decision receipts/language source delivered:** [evidence and open gates](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
+Atomic account-bound receipts cover all 11 queueable database decisions, with
+read-only reconciliation and no blind resend. Shared/web/mobile answer reuse
+is language-scoped. The migration is **unapplied**; native/provider/remaining
+source gates stay open. Latest full local suite: **1923 passed / 1 skipped**,
+six typechecks, both web/admin builds and Android JS export passed.
+
 **Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
 Local public **102/102** and staff **6/6** production-browser tests passed without
 retries. Remote checks on the repair commit remain a separate merge gate. Overall
@@ -107,8 +114,10 @@ build; no production data deletion merely to test a control.
 - [ ] SEO/crawlability/structured data/sitelink eligibility and accurate AI discovery;
       no guaranteed ranking or search-result layout.
 - [ ] Privacy-preserving breached-password enforcement using supported auth controls.
-- [ ] Language-aware Ably answers/cache (English/Pidgin/Yorùbá, other supported
-      languages); preserve routing accuracy and explicit language choices.
+- [ ] Finish language-aware Ably acceptance: versioned English/Pidgin/Yorùbá
+      cache scopes, explicit language choices and direction preservation are
+      implemented/tested ([evidence](PHASE1_DECISION_RECEIPTS_LANGUAGE.md));
+      static prompts, voice/language quality and broader context review remain.
 - [ ] Executed verification, honest limitations and reviewable PR.
 
 ## Phase 2 — managed experiences, engagement and release

@@ -1,3 +1,4 @@
+import { answerLanguage } from "../../../main/lib/map-language";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -340,7 +341,7 @@ export default function MapAiScreen() {
         if (!controller.signal.aborted) {
           // Data off (or a bad moment): a place asked about before still answers,
           // from the copy saved on this phone the first time it was asked.
-          const saved = await findCachedAnswer(text).catch(() => null);
+          const saved = await findCachedAnswer(text, answerLanguage(history)).catch(() => null);
           if (saved) {
             setMessages((prev) => [...prev, { role: "assistant", text: `${saved.text}\n\n(Saved on this phone from your earlier ask — shown while offline.)`, reply: saved.reply }]);
             haptic.success();

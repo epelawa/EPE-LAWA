@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); io.online = false;
   io.read.mockResolvedValue(null); io.write.mockResolvedValue(undefined);
   io.session.mockResolvedValue({ data: { session: { user: { id: A } } } });
-  io.rpc.mockResolvedValue({ error: null });
+  io.rpc.mockResolvedValue({ data: { ok: true }, error: null });
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -78,4 +78,51 @@ it("a server refusal removes a queued RPC but does not leak its private message"
   await useOfflineQueue.getState().flush();
   expect(useOfflineQueue.getState().items).toEqual([]);
   expect(JSON.stringify(io.toast.mock.calls)).not.toContain("private-error");
+});
+
+it("uses a durable account-bound operation ID instead of calling the target RPC directly", async () => {
+  const { useOfflineQueue } = await import("../apps/mobile/src/features/admin/offline-queue");
+  await useOfflineQueue.getState().add(rpc);
+  const saved = useOfflineQueue.getState().items[0];
+  io.online = true; await useOfflineQueue.getState().flush();
+  expect(io.rpc).toHaveBeenCalledExactlyOnceWith("staff_queue_execute", { p_operation_id: saved.id, p_name: rpc.name, p_arguments: rpc.args });
+  expect(useOfflineQueue.getState().items).toEqual([]);
+});
+it.each(["PGRST202", "42883"])("retains a never-dispatched decision when the server receipt migration is missing: %s", async (code) => {
+  const { useOfflineQueue } = await import("../apps/mobile/src/features/admin/offline-queue");
+  await useOfflineQueue.getState().add(rpc);
+  io.rpc.mockResolvedValueOnce({ data: null, error: { code } });
+  io.online = true; await useOfflineQueue.getState().flush();
+  expect(useOfflineQueue.getState().items[0].state).toBe("queued");
+  expect(io.rpc).toHaveBeenCalledOnce();
+});
+it("does not treat an unstructured RPC success as a confirmed receipt", async () => {
+  const { useOfflineQueue } = await import("../apps/mobile/src/features/admin/offline-queue");
+  await useOfflineQueue.getState().add(rpc);
+  io.rpc.mockResolvedValueOnce({ data: null, error: null });
+  io.online = true; await useOfflineQueue.getState().flush();
+  expect(useOfflineQueue.getState().items[0].state).toBe("uncertain");
+});
+it.each([true, false])("receipt lookup is read-only and never dismisses or resends an uncertain item (found=%s)", async (found) => {
+  const { useOfflineQueue } = await import("../apps/mobile/src/features/admin/offline-queue");
+  await useOfflineQueue.getState().add(rpc);
+  io.rpc.mockRejectedValueOnce(new Error("synthetic lost answer"));
+  io.online = true; await useOfflineQueue.getState().flush();
+  const saved = useOfflineQueue.getState().items[0];
+  io.rpc.mockResolvedValueOnce({ data: { found, name: rpc.name, completedAt: "2026-11-26T00:00:00Z" }, error: null });
+  await useOfflineQueue.getState().checkReceipt(saved.id);
+  expect(io.rpc).toHaveBeenLastCalledWith("staff_queue_receipt", { p_operation_id: saved.id });
+  expect(useOfflineQueue.getState().items[0]).toEqual(saved);
+  expect(JSON.stringify(io.toast.mock.calls)).toContain(found ? "server confirms" : "does not prove");
+});
+it("cannot look up another account's saved operation", async () => {
+  const { useOfflineQueue } = await import("../apps/mobile/src/features/admin/offline-queue");
+  await useOfflineQueue.getState().add(rpc);
+  io.rpc.mockRejectedValueOnce(new Error("synthetic lost answer"));
+  io.online = true; await useOfflineQueue.getState().flush();
+  const saved = useOfflineQueue.getState().items[0];
+  io.session.mockResolvedValue({ data: { session: { user: { id: B } } } });
+  const calls = io.rpc.mock.calls.length;
+  await useOfflineQueue.getState().checkReceipt(saved.id);
+  expect(io.rpc).toHaveBeenCalledTimes(calls);
 });

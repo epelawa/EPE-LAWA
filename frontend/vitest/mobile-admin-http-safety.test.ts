@@ -3,6 +3,7 @@ import { AppError, errorCopy, isRetryable } from "../apps/mobile/src/lib/errors"
 
 const io = vi.hoisted(() => ({
   request: vi.fn(), add: vi.fn(), rpc: vi.fn(), announce: vi.fn(), session: vi.fn(), online: true,
+  sender: null as null | ((item: Record<string, unknown>) => Promise<unknown>),
 }));
 vi.mock("../apps/mobile/src/lib/http", () => ({ siteRequest: (...args: unknown[]) => io.request(...args) }));
 vi.mock("../apps/mobile/src/lib/supabase", () => ({ supabase: () => ({ auth: { getSession: () => io.session() }, rpc: (...args: unknown[]) => io.rpc(...args) }) }));
@@ -10,7 +11,7 @@ vi.mock("../apps/mobile/node_modules/@tanstack/react-query", () => ({ onlineMana
 vi.mock("../apps/mobile/src/features/admin/offline-queue", () => ({
   QUEUEABLE_ACTIONS: new Set(["support.reply"]), QUEUEABLE_RPCS: new Set(["staff_support_update"]),
   announceQueued: (...args: unknown[]) => io.announce(...args), isNetworkFailure: (error: { message?: string }) => /network|timeout/i.test(error?.message ?? ""),
-  registerActionSender: vi.fn(), useOfflineQueue: { getState: () => ({ add: (...args: unknown[]) => io.add(...args) }) },
+  registerActionSender: (sender: (item: Record<string, unknown>) => Promise<unknown>) => { io.sender = sender; }, useOfflineQueue: { getState: () => ({ add: (...args: unknown[]) => io.add(...args) }) },
 }));
 import { adminAction, staffRpc } from "../apps/mobile/src/features/admin/api";
 
@@ -91,4 +92,15 @@ it("queues a supported RPC only before any dispatch while offline", async () => 
   await staffRpc("staff_support_update", { id: "synthetic" });
   expect(io.rpc).not.toHaveBeenCalled();
   expect(io.add).toHaveBeenCalledExactlyOnceWith({ kind: "rpc", name: "staff_support_update", args: { id: "synthetic" } });
+});
+
+
+it("carries the durable identity for queued website replies, overriding any stored identity field", async () => {
+  io.request.mockResolvedValue({ status: 200, data: { ok: true } });
+  expect(await io.sender!({ owner: "synthetic-staff", id: "saved-operation", name: "support.reply", args: { body: "synthetic reply", operationId: "ignored-stored-field" } })).toBe("sent");
+  expect(io.request).toHaveBeenCalledWith("/api/mobile/admin", expect.objectContaining({ body: { action: "support.reply", body: "synthetic reply", operationId: "saved-operation" } }));
+});
+it("does not discard a queued website reply while its server migration is unavailable", async () => {
+  io.request.mockResolvedValue({ status: 200, data: { ok: false, code: "queue_not_ready" } });
+  expect(await io.sender!({ owner: "synthetic-staff", id: "saved-operation", name: "support.reply", args: {} })).toBe("not-dispatched");
 });

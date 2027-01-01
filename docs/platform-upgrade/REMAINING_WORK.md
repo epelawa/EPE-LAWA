@@ -12,6 +12,13 @@ Full local verification: **1879 passed / 1 skipped**, six typechecks, both web/a
 builds and Android JS export passed. Native behavior and current-head remote
 checks are separate gates; neither overall phase is complete.
 
+**Latest Phase 1 continuation:** [decision receipts and language-cache repair](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
+All 11 queued database decisions now have an atomic receipt path and read-only
+reconciliation; migration remains unapplied and uncertain work is not blindly
+resent. Language-aware cache reuse is implemented/tested, not full translation
+acceptance. **1923 passed / 1 skipped**, six typechecks, both web/admin builds and
+Android JS export passed. The report enumerates remaining source/external gates.
+
 ## Status and scope
 
 - Current implementation branch: `arena/7d478f83-epe-lawa`, based on merged main
@@ -231,9 +238,12 @@ path or second publishing system is implied.
 - [ ] Verify deployment skew/old static-asset retention and real chunk-error
       recovery; verify chat initialization/recovery and durable old-report clearing
       against real devices and legacy clients.
-- [ ] Complete safe offline queues: durable server idempotency, uncertain-write
-      review states, complete payload/time/byte validation, confirmed persistence,
-      capacity feedback and explicit review/discard controls without silent loss.
+- [ ] Complete offline queue rollout/acceptance: source now includes durable
+      database idempotency for all 11 queued decisions, uncertain-write review,
+      checked bounded persistence/capacity and receipt lookup
+      ([evidence](PHASE1_DECISION_RECEIPTS_LANGUAGE.md)). Apply/review the forward
+      migration separately; verify real multi-connection/native behavior. This
+      does not establish exactly-once email or idempotency of all online writes.
 - [ ] Complete native offline hydration/cancellation/synchronization and clear/write
       stress acceptance. Snapshot race/privacy/recovery source tests now pass
       ([evidence](PHASE1_SNAPSHOT_RECOVERY.md)); finish broader storage/download

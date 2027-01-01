@@ -21,6 +21,7 @@ type QueueStore = {
   add: (item: QueueInput) => Promise<boolean>;
   flush: () => Promise<void>;
   acknowledge: (id: string) => Promise<boolean>;
+  checkReceipt: (id: string) => Promise<void>;
 };
 async function sessionUserId(): Promise<string | null> {
   try {
@@ -62,8 +63,14 @@ const queue = new AdminOfflineQueue({
       return withDeadline(actionSender(item), 30_000, "Queued staff action");
     }
     try {
-      const { error } = await withDeadline(Promise.resolve(supabase().rpc(item.name, item.args)), 25_000, "Queued staff decision");
-      if (!error) return "sent";
+      const { data, error } = await withDeadline(Promise.resolve(supabase().rpc("staff_queue_execute", { p_operation_id: item.id, p_name: item.name, p_arguments: item.args })), 25_000, "Queued staff decision");
+      if (!error) return data?.ok === true ? "sent" : "network";
+      // A deployment without the new RPC has not dispatched this operation. Do
+      // not fall back to an unreceipted write or discard the saved decision.
+      if (["PGRST202", "42883"].includes(error.code ?? "")) {
+        notify("The server is not ready for saved decisions. Your change stays on this phone until the server is updated.");
+        return "not-dispatched";
+      }
       // Transport/provider failures can follow a committed write. Keep uncertainty.
       if (isNetworkFailure(error) || !error.code || !/^(22|23|28|42|P0)/.test(error.code)) return "network";
       return { refused: "refused" };
@@ -82,6 +89,19 @@ export const useOfflineQueue = create<QueueStore>(() => ({
   },
   flush: async () => { try { await queue.flush(); } catch { failure(); } },
   acknowledge: async (id) => { try { return await queue.acknowledge(id); } catch { failure(); return false; } },
+  checkReceipt: async (id) => {
+    try {
+      const owner = await sessionUserId();
+      const item = useOfflineQueue.getState().items.find((entry) => entry.id === id && entry.owner === owner && entry.state === "uncertain");
+      if (!item) return;
+      const { data, error } = await withDeadline(Promise.resolve(supabase().rpc("staff_queue_receipt", { p_operation_id: id })), 10_000, "Saved decision receipt");
+      if (error) throw new Error("Receipt unavailable");
+      if ((await sessionUserId()) !== owner) return;
+      notify(data?.found === true && data.name === item.name && typeof data.completedAt === "string"
+        ? "The server confirms this saved operation completed. Refresh its record to check the current state; the reminder stays until you dismiss it. An email delivery is not confirmed by this receipt."
+        : "No matching server receipt was found. This does not prove the change failed: older or in-flight work may have no receipt. Check the affected record; nothing was resent.");
+    } catch { notify("The receipt could not be checked. Nothing was resent or dismissed. Check the affected record before making another change."); }
+  },
 }));
 export function announceQueued(name: string): void {
   // Keep the durable-queue notice after a screen's legacy success toast.

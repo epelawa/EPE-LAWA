@@ -130,7 +130,7 @@ test('when the assistant is not sure it offers the nearest known place and a cor
 
 test('replies stream as NDJSON so words appear at once on weak networks', () => {
   assert.match(assistantRoute, /"content-type": "application\/x-ndjson; charset=utf-8"/);
-  assert.match(assistantRoute, /answerMapQuestionStream\(db, turns, location, send, destination\)/);
+  assert.match(assistantRoute, /answerMapQuestionStream\(db, turns, location, send, destination, language\)/);
   assert.match(openrouter, /export async function chatStream<T>/);
   assert.match(openrouter, /stream: true/);
   assert.match(ai, /FORMAT \(strict\): first write the answer text/);
@@ -147,8 +147,10 @@ test('low-data mode switches on by itself on slow connections and the visitor ca
 });
 
 test('local names, Yoruba and Pidgin feed the search and the prompt', () => {
-  assert.match(ai, /import \{ detectLanguage, matchAliases, searchText, type AssistantLanguage \} from "\.\.\/map-aliases";/);
+  assert.match(ai, /import \{ matchAliases, searchText, type AssistantLanguage \} from "\.\.\/map-aliases";/);
   assert.match(ai, /searchText\(text\)\.split/);
+  assert.match(ai, /const language = answerLanguage\(turns, preference\)/);
+  assert.match(ai, /row\.reply\.language !== target\.language/);
   assert.match(ai, /LOCAL_NAMES: aliases/);
   assert.match(ai, /Understand English, Nigerian Pidgin and Yoruba/);
 });
@@ -156,9 +158,9 @@ test('local names, Yoruba and Pidgin feed the search and the prompt', () => {
 test('the 20 most-asked routes are cached on the device for offline answers', () => {
   assert.match(popularRoute, /popularRoutes\(formAdminClient\(\)\)/);
   assert.match(ai, /\.gte\("asks", 2\)\.not\("question_key", "like", "%@%"\)\.order\("asks", \{ ascending: false \}\)[\s\S]*?\.limit\(20\)/);
-  assert.match(ai, /answerCacheTarget\(turns, location, destination\)/);
+  assert.match(ai, /answerCacheTarget\(turns, location, destination, language\)/);
   assert.match(assistant, /const POPULAR_KEY = "epelawa_map_popular";/);
-  assert.match(assistant, /closestQuestion\(question, \[\.\.\.loadPopular\(\), \.\.\.answeredPairs\(loadHistory\(\)\)\]\)/);
+  assert.match(assistant, /closestQuestion\(question, \[\.\.\.loadPopular\(\), \.\.\.answeredPairs\(loadHistory\(\)\)\]\.filter\(\(entry\) => entry\.reply\.language === language\)\)/);
   assert.match(assistant, /Saved answer · you&apos;re offline/);
 });
 
