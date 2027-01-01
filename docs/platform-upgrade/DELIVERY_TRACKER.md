@@ -1,7 +1,8 @@
 # Two-phase delivery tracker
 
-Current continuation base: merged main `ff876c01`; working branch `arena/153b9447-epe-lawa`.
-Batches 1–4 were delivered in merged PR #470; their original base was `07602b84`.
+Current continuation base: merged main `dd98e669`; working branch `arena/01710698-epe-lawa`.
+Batches 1–4 were delivered in merged PR #470; batches 5–7 in merged PR #471.
+Their original bases were `07602b84` and `ff876c01`, respectively.
 
 The owner approved implementation of the following two phases. This tracker is
 not a declaration that either phase is complete. No automatic merge or store
@@ -249,3 +250,72 @@ CA file data in request options. Trust is now explicitly scoped to a private
 HTTPS Agent (no file-based application request data), retaining no-CA rejection.
 Targeted 8/8 and full 1,141 Node + 477 Vitest pass again; the new remote security
 comparison remains required. No scanner exclusion or production TLS change.
+
+
+### Batch 8 — bounded mobile transport and uncertain writes
+
+See [PHASE1_BATCH8_REPORT.md](PHASE1_BATCH8_REPORT.md). PR #471 was merged with
+explicit approval as `dd98e669`; its main CI, browser, mobile quality and production
+audit subsequently passed. No blanket merge or production-write authorization
+was inferred for this continuation.
+
+Four native HTTP regressions failed before repair. JSON body/header waits now
+share an attempt deadline; uncooperative native promises cannot keep the caller
+waiting forever. Only GET can retry (two extra attempts maximum); writes do not
+automatically repeat, and an unconfirmed dispatched write has an explicit
+uncertain-result error. Shared query retry and the website admin-action fallback
+do not silently requeue it. Streaming cancellation links/readers are released.
+Existing origin, credentials omission and server authorization remain unchanged.
+
+Executed: 45 focused tests; full Node 1,141 pass/1 skip/0 fail; Vitest 94 files /
+522 pass; typecheck 6/6; main/admin builds 2/2; offline Android JS/Hermes export
+and bundled Expo compatibility pass. JS export is not a native binary or release.
+The report identifies remaining queue replay/idempotency, validation/capacity and
+persistence-confirmation gaps: **safe queues are not complete**. Production RPC/
+ledger prerequisites remain unresolved by this work. All other unchecked Phase 1
+items and all Phase 2 scope remain active; no production mutation/release/merge.
+
+
+### Batch 9 — owner-requested live-only video and direct map tools
+
+[PHASE1_BATCH9_REPORT.md](PHASE1_BATCH9_REPORT.md) supersedes earlier recording,
+replay and map starter-card requirements. Live preparation is recording-off;
+recording upload/publishing and recorded-media surfaces are retired on web/native.
+Old bookmarks redirect. Staff/viewer share portrait/landscape fullscreen and 90°
+rotation; native inline video pages have equivalent controls with explicit support
+fallbacks. Actual native orientation/live-stream sessions remain device gates.
+
+The map starts without prefilled question lists. Direct point/coordinate selection,
+explicit route destinations, local named saved places, coordinate sharing, map
+fullscreen and route clearing make the website usable without an assistant call.
+Nearby services are behind a tool; legitimate conversation history is not erased.
+
+Verified: Node 1,143 pass/1 skip; Vitest 98 files/557 pass; typecheck 6/6; builds 2/2;
+offline Android JS/Hermes export; 35 focused new tests and 2 isolated database/source
+contracts. Targeted rendered checks passed for map tools (five widths), the 320px
+composer, and staff/viewer fullscreen/rotation (each with five-width overflow checks).
+The full local browser suite was not rerun. An audited Expo CLI dependency was
+updated to its patched version; final audit reported no known vulnerabilities.
+
+**Existing recording deletion is not complete on production.** The tested migration
+withdraws public media and retains private provider-cleanup identifiers; it is
+unapplied. Provider files, copied media URLs and old device downloads were not
+purged. No production mutation, app binary/release, deployment or merge occurred.
+Broader Phase 1 and all Phase 2 gates remain open.
+
+## Phase 1 batch 10 — viewing minutes and public-support spam
+
+See [PHASE1_BATCH10_REPORT.md](PHASE1_BATCH10_REPORT.md). Repository fixes remove
+native Home autoplay, release hidden/paused WHEP delivery and pending negotiations,
+and bind Watch intent to the broadcast. Public enquiry/open/recovery actions now
+require server-verified Turnstile, cap recipients across networks and avoid the
+duplicate acknowledgement. Authenticated native support has a tested forward
+migration for serialized ticket limits and bounded replies; it is **not applied**.
+
+Local evidence: Node 1,145 pass/1 skip/0 fail; Vitest 104 files/607 pass;
+typecheck 6/6; web/admin build 2/2; Android offline JS/Hermes export passed.
+Turnstile keys/canonical hostname, external widget/mail checks, migration approval,
+remote CI/security review and approved web/native rollout remain gates. No exact
+invoice usage attribution, production deployment/provider change or native
+release is claimed. The prior CodeQL regex findings have source fixes pending a
+new remote result. Both phases remain incomplete.

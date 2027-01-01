@@ -1,9 +1,8 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { pageMetadata } from "../../lib/metadata";
-import { getLiveReplays, getLiveSnapshot as readLiveSnapshot } from "../../lib/live-news";
+import { getLiveSnapshot as readLiveSnapshot } from "../../lib/live-news";
 import LiveViewer from "./live-viewer";
-import Replays from "./replays";
 import styles from "./live.module.css";
 
 // Served from the CDN cache: refreshed when a broadcast starts or ends (lib/public-refresh.ts)
@@ -30,11 +29,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LivePage() {
-  const [snapshot, replays] = await Promise.all([getLiveSnapshot(), getLiveReplays()]);
+  const snapshot = await getLiveSnapshot();
   return (
     <div className={styles.page}>
       <LiveViewer initial={snapshot.broadcast} ticker={snapshot.ticker} unavailable={snapshot.state === "error"} />
-      <Replays replays={replays} />
     </div>
   );
 }

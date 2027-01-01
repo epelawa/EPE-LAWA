@@ -106,6 +106,32 @@ export async function formRateAllowance(scope: string, perClientLimit = DEFAULT_
   }
 }
 
+/**
+ * Cross-network brake on mail to a supplied address. Domain-separated HMACs
+ * share the existing enquiry scope (and its 100/hour shared ceiling), so no
+ * schema rollout is needed. Network attempts and recipient checks each debit
+ * that same conservative budget. Never persist or log the email address.
+ */
+export async function formRecipientAllowance(email: string): Promise<boolean> {
+  try {
+    const secret = process.env.FORM_RATE_SECRET;
+    if (!secret || Buffer.byteLength(secret) < 32) throw new Error("recipient limiter unavailable");
+    const fingerprint = createHmac("sha256", secret).update(`support-recipient:${email.trim().toLowerCase()}`).digest("hex");
+    const { data, error } = await formAdminClient().rpc("form_rate_limit", {
+      p_scope: "enquiry", p_fingerprint: fingerprint, p_limit: 3,
+      p_global_limit: MAIL_SAFE_SHARED_HOURLY_LIMIT,
+    });
+    if (error) { await setRateReason("unavailable"); return false; }
+    await setRateReason(data === true ? "" : "limited");
+    return data === true;
+  } catch {
+    if (process.env.NODE_ENV !== "production" && process.env.VERCEL !== "1") return true;
+    await setRateReason("unavailable"); return false;
+  }
+}
+
+export const formRecipientLimitedMessage = "This email address cannot receive another automated message right now. Please wait and try again later.";
+
 export const formRateLimitedMessage = "Too many attempts from this network this hour. Please wait a while and try again.";
 export const formRateUnavailableMessage = "This form is temporarily unavailable. Nothing was saved — please try again in a few minutes.";
 

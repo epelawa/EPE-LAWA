@@ -54,11 +54,7 @@ import { useKeyboardInset } from "../../src/lib/keyboard";
 
 type Message = ChatMessage;
 
-const SUGGESTIONS = [
-  "How do I get to Epe General Hospital?",
-  "Find the nearest pharmacy",
-  "How much is a keke from Epe garage to Lagos Road?",
-];
+
 
 // The conversation is remembered: the server reads the last 10 turns (it accepts 12).
 const MAX_TURNS = 10;
@@ -73,6 +69,7 @@ const FRESH_FIX_MS = 2 * 60_000;
 const SEND_FIX_WAIT_MS = 6_000;
 
 export default function MapAiScreen() {
+  const [nearbyOpen, setNearbyOpen] = useState(false);
   const insets = useSafeAreaInsets();
   // The question box floats just above the keyboard (Android edge-to-edge does not resize
   // the window, so the keyboard used to cover it): same measurement as the chat composer.
@@ -763,25 +760,19 @@ export default function MapAiScreen() {
               <View style={styles.intro}>
                 <AppText variant="title" style={styles.introTitle}>Where do you want to go?</AppText>
                 <AppText variant="small" style={styles.introText}>
-                  Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.
+                  Choose a destination or ask for local guidance.
                 </AppText>
-                <View style={styles.categories} accessibilityLabel="Find the nearest">
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: nearbyOpen }} onPress={() => setNearbyOpen((open) => !open)} style={styles.category}>
+                  <AppText variant="small" style={styles.lightText}>Nearby services</AppText>
+                </Pressable>
+                {nearbyOpen ?                 <View style={styles.categories} accessibilityLabel="Find the nearest">
                   {QUICK_CATEGORIES.map((c) => (
                     <Pressable key={c.key} onPress={() => void send(c.question)} accessibilityRole="button" accessibilityLabel={`Nearest ${c.label.toLowerCase()}`} style={({ pressed }) => [styles.category, pressed && styles.pressed]}>
                       <Ionicons name={c.icon as keyof typeof Ionicons.glyphMap} size={16} color={ask.accent} />
                       <AppText variant="small" style={styles.lightText}>{c.label}</AppText>
                     </Pressable>
                   ))}
-                </View>
-                {/* Recent questions live only in Past conversations (the clock icon above). */}
-                <AppText variant="label" style={styles.introLabel}>Try asking</AppText>
-                {SUGGESTIONS.map((suggestion) => (
-                  <Pressable key={suggestion} onPress={() => void send(suggestion)} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-                    <Ionicons name="navigate-circle-outline" size={20} color={ask.accent} />
-                    <AppText variant="body" style={[styles.flex, styles.lightText]}>{suggestion}</AppText>
-                    <Ionicons name="arrow-up-outline" size={16} color={ask.muted} style={styles.diagonal} />
-                  </Pressable>
-                ))}
+                </View> : null}
               </View>
             ) : null}
 

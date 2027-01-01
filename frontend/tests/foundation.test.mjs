@@ -79,7 +79,7 @@ test('main has honest indexable metadata, working public links and security head
       const csp = response.headers.get('content-security-policy') || '';
       assert.match(csp, /frame-ancestors 'none'/, path);
       // Public pages are cached on the CDN, so they cannot carry a per-request nonce (lib/csp.ts).
-      assert.match(csp, /script-src 'self' 'unsafe-inline'(?: 'unsafe-eval')?;/, path);
+      assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com 'unsafe-inline'(?: 'unsafe-eval')?;/, path);
       assert.doesNotMatch(csp, /'nonce-/, path);
       assert.doesNotMatch(csp, /plerdy/i, path);
       assert.equal(response.headers.get('content-security-policy-report-only'), null, 'CSP is enforced');

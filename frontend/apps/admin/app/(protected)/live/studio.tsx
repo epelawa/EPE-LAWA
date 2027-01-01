@@ -8,6 +8,7 @@ import {
   cameraError, clock, fileExtension, formatBytes, openMedia, QUALITY, sentBytes, startRecorder, tusUpload, whipPublish,
   type Facing, type Quality, type RecordingPart, type WhipSession,
 } from "./studio-media";
+import LiveVideoFrame from "../../../../main/components/live-video-frame";
 import WhepPlayer from "../../../../main/components/whep-player";
 import { whepUrlFromIframe } from "../../../../main/lib/whep";
 import styles from "./studio.module.css";
@@ -62,20 +63,20 @@ function MicMeter({ stream }: { stream: MediaStream | null }) {
 }
 
 /**
- * The Live studio: monitor, camera, Go live / Pause / End, and the camera recording.
+ * The live-only studio: monitor, camera, Go live / Pause / End.
  *
  * Broadcasts go straight from this page to Cloudflare over WebRTC (WHIP) — no app to
- * install. The back camera is used by default. Cloudflare does not record WebRTC, so when "Keep a recording" is on the
- * page records its own copy and, after the show, uploads it (resumable) to the library.
+ * install. The back camera is used by default. No recording is created or offered.
  *
  * This component must never remount during a broadcast: it sits at a fixed place on the
  * page without a key, and every action refreshes in place (no navigation).
  */
-export default function Studio({ broadcast, configured, side }: {
+export default function Studio({ broadcast: suppliedBroadcast, configured, side }: {
   broadcast: StudioBroadcast | null;
   configured: boolean;
   side: ReactNode;
 }) {
+  const broadcast = useMemo<StudioBroadcast | null>(() => suppliedBroadcast ? { ...suppliedBroadcast, record: false } : null, [suppliedBroadcast]);
   const router = useRouter();
   const notify = useLiveNotice();
   const video = useRef<HTMLVideoElement>(null);
@@ -560,7 +561,7 @@ export default function Studio({ broadcast, configured, side }: {
 
       <div className={styles.grid}>
         <div className={styles.main}>
-          <div className={`${styles.monitor} ${status === "live" ? styles.monitorLive : ""}`}>
+          <LiveVideoFrame className={`${styles.monitor} ${status === "live" ? styles.monitorLive : ""}`}>
             {showViewer && whep && broadcast ? (
               // WebRTC playback (WHEP), exactly what viewers get. The HLS Stream Player only ever
               // said "Stream has not started yet" for camera broadcasts.
@@ -604,7 +605,7 @@ export default function Studio({ broadcast, configured, side }: {
               {onAir ? <span className={styles.tag}>♥ {broadcast?.likes ?? 0}</span> : null}
               {cameraLive && !showViewer ? <MicMeter stream={stream} /> : null}
             </div>
-          </div>
+          </LiveVideoFrame>
 
           {linkLabel || camError ? (
             <div className={styles.statusRow}>
@@ -639,7 +640,7 @@ export default function Studio({ broadcast, configured, side }: {
               {onAir ? (
                 confirmEnd ? (
                   <span className={styles.confirm} role="group" aria-label="Confirm end">
-                    <span>End for everyone{broadcast.record ? "" : " and delete the recording"}?</span>
+                    <span>End for everyone?</span>
                     <button type="button" className="btn-danger" disabled={busy !== null} onClick={() => void doEnd()}>{busy === "end" ? "Ending…" : "Yes, end broadcast"}</button>
                     <button type="button" className="btn-secondary" onClick={() => setConfirmEnd(false)}>Keep going</button>
                   </span>
@@ -696,31 +697,6 @@ export default function Studio({ broadcast, configured, side }: {
             </div>
           ) : null}
 
-          {pending ? (
-            <div className={styles.recording} role="region" aria-label="Camera recording">
-              <div>
-                <strong>Recording of “{pending.title}” ready · {pending.parts.length} part{pending.parts.length === 1 ? "" : "s"} · {formatBytes(pending.parts.reduce((n, p) => n + p.blob.size, 0))}</strong>
-                <p>Upload it to the Cloudflare library to publish it as a replay or a past show. It stays only on this page until you upload or save it.</p>
-              </div>
-              {upload ? (
-                <div className={styles.progress}>
-                  <span>Uploading part {upload.part} of {upload.of} · {Math.round(upload.fraction * 100)}%</span>
-                  <progress max={1} value={upload.fraction} />
-                  <button type="button" className="btn-secondary" onClick={() => uploadAbort.current?.abort()}>Cancel upload</button>
-                </div>
-              ) : (
-                <div className={styles.recordingActions}>
-                  <button type="button" className="btn-primary" onClick={() => void uploadRecording()}>Upload to recordings</button>
-                  {pending.parts.map((part, index) => (
-                    <button key={part.startedAt} type="button" className="btn-secondary" onClick={() => saveToDevice(part, index)}>
-                      Save {pending.parts.length > 1 ? `part ${index + 1}` : "to this device"} ({formatBytes(part.blob.size)})
-                    </button>
-                  ))}
-                  <DiscardRecording onDiscard={() => setPending(null)} />
-                </div>
-              )}
-            </div>
-          ) : null}
         </div>
 
         <aside className={styles.side}>{side}</aside>

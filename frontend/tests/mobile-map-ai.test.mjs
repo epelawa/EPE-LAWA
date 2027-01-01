@@ -75,7 +75,7 @@ test("the chat screen streams answers and renders structured replies only", () =
   const screen = mobile("app/map-ai/index.tsx");
   assert.match(screen, /askMapAssistant/);
   assert.match(screen, /AbortController/);
-  assert.match(screen, /SUGGESTIONS/);
+  assert.doesNotMatch(screen, /SUGGESTIONS|Try asking/);
   // Structured rendering comes from the server's reply object.
   const answer = mobile("src/features/map-ai/answer.tsx");
   assert.match(answer, /reply\.options\.length > 0/);

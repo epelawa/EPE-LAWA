@@ -1,11 +1,10 @@
 import { Notice, PageFrame, PageIntro, Panel, SectionHeading, StatusBadge, SubmitButton } from "@epelawa/ui";
 import { createStaffClient } from "../../../lib/supabase";
-import { listLibrary, streamConfig, videoPlayback, type LibraryVideo } from "../../../lib/cloudflare-stream";
+import { streamConfig } from "../../../lib/cloudflare-stream";
 import ConfirmSubmit from "../../../components/confirm-submit";
-import { addTicker, clearTicker, createBroadcast, deleteBroadcast, refreshDownloadStatuses, switchOffIngest } from "./actions";
+import { addTicker, clearTicker, createBroadcast, deleteBroadcast, switchOffIngest } from "./actions";
 import { LiveForm, LiveNoticeProvider } from "./live-ui";
 import Studio, { type StudioBroadcast } from "./studio";
-import Recordings, { type RecordingCard } from "./recordings";
 import styles from "./studio.module.css";
 
 export const dynamic = "force-dynamic";
@@ -18,20 +17,10 @@ type Broadcast = {
   started_at: string | null; paused_at: string | null; ended_at: string | null; created_at: string;
 };
 type Ticker = { id: string; text: string; url: string | null; tone: string; expires_at: string | null; created_at: string };
-type RecordingRow = { id: string; broadcast_id: string | null; video_uid: string; status: string; replay: boolean; expires_at: string };
-
 const LAGOS: Intl.DateTimeFormatOptions = { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" };
 
 function minutesBetween(from: string | null, to: string | null): number | null {
   return from && to ? Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000)) : null;
-}
-
-/** Which broadcast an encoder recording belongs to: same input, recorded while that broadcast was prepared or on air. */
-function broadcastFor(video: LibraryVideo, list: Broadcast[]): Broadcast | null {
-  if (video.broadcastId) return list.find((row) => row.id === video.broadcastId) ?? null;
-  if (!video.liveInput) return null;
-  const at = Date.parse(video.created);
-  return list.find((row) => row.cf_input_uid === video.liveInput && Date.parse(row.created_at) - 60_000 <= at && at <= (row.ended_at ? Date.parse(row.ended_at) + 60_000 : Infinity)) ?? null;
 }
 
 export default async function LivePage() {
@@ -43,56 +32,22 @@ export default async function LivePage() {
   const intro = (
     <PageIntro
       title="Live studio"
-      description="Go live on the website and the Android app straight from this phone or laptop camera, watch what viewers see, publish replays and run the breaking-news ticker."
+      description="Go live on the website and the Android app straight from this phone or laptop camera, watch what viewers see and run the breaking-news ticker."
     />
   );
   if (cap.error || cap.data !== true || admin.error || admin.data !== true) {
     return <PageFrame className="ui-stack">{intro}<Notice tone="danger" role="alert">Live News is for administrators with the article.publish capability.</Notice></PageFrame>;
   }
 
-  const [{ data: rows }, { data: tickers }, { data: recordingRows }] = await Promise.all([
+  const [{ data: rows }, { data: tickers }] = await Promise.all([
     db.from("live_broadcasts").select("id,title,summary,status,source,cf_input_uid,playback_iframe,max_minutes,record,likes,started_at,paused_at,ended_at,created_at").order("created_at", { ascending: false }).limit(12),
     db.from("news_ticker").select("id,text,url,tone,expires_at,created_at").eq("active", true).order("created_at", { ascending: false }).limit(20),
-    db.from("live_recordings").select("id,broadcast_id,video_uid,status,replay,expires_at").gt("expires_at", new Date().toISOString()).order("recorded_at", { ascending: false }).limit(100),
   ]);
   const list = (rows ?? []) as Broadcast[];
-  const recordings = (recordingRows ?? []) as RecordingRow[];
   const current = list.find((row) => row.status === "live" || row.status === "paused") ?? list.find((row) => row.status === "ready") ?? null;
   const past = list.filter((row) => row !== current && row.status === "ended");
   const activeTicker = ((tickers ?? []) as Ticker[]).filter((t) => !t.expires_at || Date.parse(t.expires_at) > Date.now());
   const configured = !("state" in streamConfig());
-  const inputs = [...new Set(list.map((row) => row.cf_input_uid).filter((uid): uid is string => Boolean(uid)))];
-
-  // Cloudflare reads run side by side with short timeouts, and are skipped for a minute
-  // after a failure (see cloudflareLooksDown), so an outage never makes the desk crawl.
-  const [library] = await Promise.all([
-    configured ? listLibrary(inputs, recordings.map((row) => row.video_uid)) : Promise.resolve(null),
-    refreshDownloadStatuses(recordings).catch(() => undefined),
-  ]);
-  const byUid = new Map(recordings.map((row) => [row.video_uid, row]));
-  const cards: RecordingCard[] = library?.state === "ready" ? library.videos.map((video) => {
-    const row = byUid.get(video.uid);
-    const owner = broadcastFor(video, list);
-    const playback = videoPlayback(video.uid);
-    const broadcastId = owner?.id ?? row?.broadcast_id ?? video.broadcastId ?? null;
-    return {
-      uid: video.uid,
-      title: video.name ?? owner?.title ?? "Live recording",
-      created: video.created,
-      duration: video.duration,
-      state: video.state,
-      percent: video.percent,
-      broadcastId,
-      kind: video.liveInput ? "encoder" : "camera",
-      replay: row?.replay === true,
-      audio: row && ["processing", "ready", "error"].includes(row.status) ? (row.status as RecordingCard["audio"]) : "none",
-      sizeBytes: video.sizeBytes,
-      deletesAt: video.deletesAt,
-      thumbnail: playback?.thumbnail ?? null,
-      iframe: playback?.iframe ?? null,
-    };
-  }) : [];
-
   const studio: StudioBroadcast | null = current && current.status !== "ended" ? {
     id: current.id,
     title: current.title,
@@ -100,7 +55,7 @@ export default async function LivePage() {
     startedAt: current.started_at,
     maxMinutes: current.max_minutes,
     likes: current.likes,
-    record: current.record,
+    record: false,
     iframe: current.playback_iframe,
   } : null;
   const elapsed = current && (current.status === "live" || current.status === "paused") && current.started_at ? (Date.now() - Date.parse(current.started_at)) / 60_000 : 0;
@@ -116,7 +71,6 @@ export default async function LivePage() {
           <dl className={styles.facts}>
             <div><dt>Camera</dt><dd>Back camera of this phone or laptop</dd></div>
             <div><dt>Cut-off</dt><dd>{current.max_minutes} min</dd></div>
-            <div><dt>Recording</dt><dd>{current.record ? "Kept on this device, uploaded after" : "Off"}</dd></div>
           </dl>
           {current.status === "ready" ? (
             <LiveForm action={deleteBroadcast}>
@@ -135,7 +89,6 @@ export default async function LivePage() {
             <label>What viewers will see (optional)<textarea name="summary" maxLength={600} rows={2} /></label>
             <p className="ui-muted">You broadcast from this phone or laptop camera (the back camera opens first). No app needed — live in under a second.</p>
             <label>Automatic cut-off (minutes)<input name="max_minutes" type="number" min={5} max={360} defaultValue={90} required inputMode="numeric" /></label>
-            <label className={styles.check}><input type="checkbox" name="record" value="yes" defaultChecked /> Keep a recording for “Watch again” (kept 30 days)</label>
             <SubmitButton pendingLabel="Preparing…" className="btn-primary" useLegacyClasses disabled={!configured}>Prepare broadcast</SubmitButton>
           </LiveForm>
         </Panel>
@@ -191,17 +144,6 @@ export default async function LivePage() {
         <Studio broadcast={studio} configured={configured} side={side} />
 
         <Panel>
-          <SectionHeading
-            title="Recordings"
-            description="Everything recorded in the last 30 days. Publish a replay for “Watch again” on the Live page, offer the audio as a past show in the app, or delete it to stop storage charges."
-          />
-          {!configured ? <p className="ui-muted">Connect Cloudflare Stream to see recordings.</p>
-            : library?.state !== "ready" ? <p className="ui-muted" role="status">Cloudflare did not answer in time, so recordings are not shown. Reload the page in a moment.</p>
-            : cards.length ? <Recordings cards={cards} />
-            : <p className="ui-muted">No recordings yet. Broadcasts with “Keep a recording” on are uploaded from this page after the show.</p>}
-        </Panel>
-
-        <Panel>
           <SectionHeading title="Recent broadcasts" />
           {past.length ? (
             <ul className={styles.history}>
@@ -222,7 +164,7 @@ export default async function LivePage() {
                       ) : null}
                       <LiveForm action={deleteBroadcast}>
                         <input type="hidden" name="id" value={row.id} />
-                        <ConfirmSubmit message={`Remove “${row.title}” from this list? Any replay or past show published from it is taken down. Its recordings stay under Recordings until you delete them.`} confirmLabel="Remove" className="btn-secondary">Remove</ConfirmSubmit>
+                        <ConfirmSubmit message={`Remove “${row.title}” from this list? This removes its broadcast history entry.`} confirmLabel="Remove" className="btn-secondary">Remove</ConfirmSubmit>
                       </LiveForm>
                     </div>
                   </li>

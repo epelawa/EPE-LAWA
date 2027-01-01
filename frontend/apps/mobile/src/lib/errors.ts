@@ -8,7 +8,7 @@
  */
 
 export type ErrorKind =
-  | "offline" // no connection / DNS / TLS — the request never reached a server
+  | "offline" // transport unavailable / DNS / TLS; a write may still have reached the server
   | "timeout" // the server did not answer in time
   | "maintenance" // the website answered 503 temporarily_unavailable
   | "rate_limited" // 429 — wait, then try again
@@ -92,7 +92,9 @@ export function toAppError(error: unknown, source = "request"): AppError {
 
 /** Whether repeating the same request could reasonably succeed. */
 export function isRetryable(error: unknown): boolean {
-  const kind = toAppError(error).kind;
+  const appError = toAppError(error);
+  if (appError.code === "aborted" || appError.code === "outcome_unknown") return false;
+  const kind = appError.kind;
   return kind === "offline" || kind === "timeout" || kind === "server" || kind === "unknown";
 }
 
@@ -101,6 +103,11 @@ export type ErrorCopy = { title: string; note: string; icon: "cloud-offline-outl
 /** Honest, human copy for each kind. Raw provider text never reaches the UI. */
 export function errorCopy(error: unknown): ErrorCopy {
   const appError = toAppError(error);
+  if (appError.code === "outcome_unknown") return {
+    title: "Check whether your change was saved",
+    note: "The connection ended before we could confirm the result. Refresh and check before trying again.",
+    icon: "alert-circle-outline",
+  };
   switch (appError.kind) {
     case "offline":
       return { title: "You're offline", note: "Check your mobile data or Wi-Fi, then try again.", icon: "cloud-offline-outline" };

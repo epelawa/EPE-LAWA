@@ -16,8 +16,8 @@ export const viewport: Viewport = { themeColor: "#F1F4FA", interactiveWidget: "r
 
 /**
  * Find-your-way (owner brief, 2026-11-28 and 2026-11-29): the page IS the
- * assistant chat. No map opens on arrival; the empty state is one line of
- * intro and four suggestion cards. Corrections and manual directions live on
+ * interactive map and assistant. The empty state has no prefilled questions;
+ * visitors can choose points and routes directly. Corrections and manual directions live on
  * /map/contribute.
  */
 export default function MapPage() {

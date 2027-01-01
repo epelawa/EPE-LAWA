@@ -49,9 +49,9 @@ test("live news is realtime-driven and frugal with Cloudflare minutes", () => {
   assert.match(mobile, /refetchInterval: false/);
   assert.match(mobile, /\.channel\(LIVE_TOPIC\)/);
   const screen = read("frontend/apps/mobile/app/live.tsx");
-  assert.match(screen, /setWatching\(false\)/, "the stream is released in the background");
+  assert.match(screen, /setWatchingId\(null\)/, "the stream is released in the background");
   const web = read("frontend/apps/main/app/live/live-viewer.tsx");
-  assert.match(web, /HIDDEN_UNLOAD_MS/);
+  assert.match(web, /document.visibilityState === "hidden"/);
   assert.doesNotMatch(web, /setInterval\([^)]*fetch/);
   const bar = read("frontend/apps/main/components/live-news-bar.tsx");
   // The bar is realtime-driven. Its only timer is a slow safety resync (every 3+ minutes,
@@ -104,7 +104,7 @@ test("live news hardening from review", () => {
   assert.match(mobile, /subscribers === 0/, "the shared channel is reference-counted");
   assert.match(mobile, /throw live\.reason/);
   assert.match(mobile, /connectedOnce \|\| Date\.now\(\) - updatedAt > FRESH_ON_CONNECT_MS/);
-  assert.match(read("frontend/apps/mobile/app/live.tsx"), /useFocusEffect\(useCallback\(\(\) => \(\) => setWatching\(false\), \[\]\)\)/);
+  assert.match(read("frontend/apps/mobile/app/live.tsx"), /useFocusEffect\(useCallback\(\(\) => \(\) => setWatchingId\(null\), \[\]\)\)/);
   assert.match(read("frontend/apps/mobile/app/emergency.tsx"), /maxAge: LAST_FIX_MAX_AGE_MS/);
   const audit = read("backend/supabase/migrations/20261216092000_live_news_audit_strict.sql");
   assert.doesNotMatch(audit, /exception when others/, "audit rows commit with the change or not at all");
@@ -128,14 +128,14 @@ test("camera broadcasts: the app plays them in the Stream Player, never as HLS",
   assert.match(player, /mediaCapturePermissionGrantType="deny"/);
   assert.match(player, /liveSource\(hls, true\)/);
   const home = read("frontend/apps/mobile/src/features/live/home-live.tsx");
-  assert.match(home, /const canPlay = status === "live" && playable !== null;/);
-  assert.match(home, /<CameraPlayer iframe=\{broadcast\.iframe\} muted=\{muted\} paused=\{userPaused\}/);
+  assert.doesNotMatch(home, /<(?:LivePlayer|CameraPlayer|WebView|VideoView)\b/);
+  assert.match(home, /router.push\("\/live"\)/);
   assert.match(read("frontend/apps/mobile/src/features/live/core.ts"), /LIVE_COLUMNS = "id,title,summary,status,playback_hls,source,playback_iframe,/);
   // Older app versions get no HLS address for camera broadcasts, so they never sit on a dead player.
   assert.match(read("frontend/apps/admin/app/(protected)/live/actions.ts"), /playback_hls: source === "camera" \? null : input\.hls,/);
 });
 
-test("replays: only Cloudflare player pages, one cached read, nothing streams before a tap", () => {
+test("legacy replay parsers remain safe but retired surfaces expose no recordings", () => {
   const list = toReplays([
     { id: "r1", title: " Ojude Oba ", replay_iframe: IFRAME, duration_seconds: 3725.4, recorded_at: "2026-11-20T10:00:00Z" },
     { id: "r2", title: "Bad", replay_iframe: "https://evil.example/x/iframe" },
@@ -147,16 +147,12 @@ test("replays: only Cloudflare player pages, one cached read, nothing streams be
   assert.equal(replayLength(list[0].durationSeconds), "1:02:05");
   assert.equal(replayLength(65), "1:05");
   const app = read("frontend/apps/mobile/src/features/live/replays.tsx");
-  assert.match(app, /refetchInterval: false/);
-  assert.match(app, /playing === replay\.id && active/);
-  assert.match(read("frontend/apps/mobile/app/live.tsx"), /<LiveReplays active=\{visible\} \/>/);
-  const web = read("frontend/apps/main/app/live/replays.tsx");
-  assert.match(web, /playing === replay\.id \?/, "the website loads a replay player only after a tap");
-  const lib = read("frontend/apps/main/lib/live-news.ts");
-  assert.match(lib, /\.eq\("replay", true\)/);
-  const migration = read("backend/supabase/migrations/20261221090000_live_camera_replays.sql");
-  assert.match(migration, /using \(\(status = 'ready' or replay\) and expires_at > now\(\)\)/);
-  assert.match(migration, /grant select \(replay, replay_iframe, replay_hls\) on public\.live_recordings to anon, authenticated;/);
+  assert.match(app, /return null/);
+  assert.doesNotMatch(read("frontend/apps/mobile/app/live.tsx"), /<LiveReplays/);
+  assert.match(read("frontend/apps/main/app/live/replays.tsx"), /return null/);
+  assert.match(read("frontend/apps/main/lib/live-news.ts"), /getLiveReplays[\s\S]*return \[\]/);
+  assert.match(read("backend/supabase/migrations/20270206092000_live_only_no_recordings.sql"), /drop policy if exists live_recordings_public_read/);
+
 });
 
 test("admin live studio: camera go-live without navigation, credentials never stored", () => {
@@ -174,7 +170,8 @@ test("admin live studio: camera go-live without navigation, credentials never st
   assert.match(media, /42e01f|profile-level-id/i);
   const page = read("frontend/apps/admin/app/(protected)/live/page.tsx");
   assert.match(page, /<Studio broadcast=\{studio\}/);
-  assert.match(page, /<Recordings cards=\{cards\} \/>/);
+  assert.doesNotMatch(page, /<Recordings|Keep a recording/);
+  assert.match(studio, /<LiveVideoFrame/);
   for (const config of ["frontend/apps/admin/next.config.ts", "frontend/apps/main/next.config.ts"]) {
     assert.match(read(config), /camera=\(self\), microphone=\(self\)/, config);
   }

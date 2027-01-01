@@ -524,7 +524,6 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
             right={<Switch value={dataSaver} onValueChange={(v) => { haptic.select(); setDataSaver(v); }} {...toggleColors} accessibilityLabel="Data saver" />}
           />
           <Row icon="stats-chart-outline" label="Data usage" note="News, live video, radio and downloads — by day and month" onPress={() => router.push("/data-usage")} />
-          <Row icon="download-outline" label="Past shows" note="Downloaded recordings play offline" onPress={() => router.push("/past-shows")} />
           <StorageRows onClear={freeSpace} />
         </Group>
         ) : null}

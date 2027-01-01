@@ -90,7 +90,7 @@ export async function pickAndUploadProductPhoto(businessId: string): Promise<str
   const data = await compressPhoto(photos[0]!, 1280, 0.75);
   const accessToken = useAuth.getState().session?.access_token;
   const result = await siteRequest<{ ok?: boolean; key?: string; error?: string }>("/api/mobile/store/photo", {
-    method: "POST", accessToken: accessToken ?? undefined, timeoutMs: 45_000, retries: 1, source: "store_photo", body: { businessId, data },
+    method: "POST", accessToken: accessToken ?? undefined, timeoutMs: 45_000, source: "store_photo", body: { businessId, data },
   });
   if (!result.ok || !result.data?.ok || !result.data.key) {
     throw new AppError("invalid", "store_photo", { serverMessage: result.data?.error ?? "The photo could not be saved. Try again." });

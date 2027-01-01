@@ -5,12 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../lib/supabase.client";
 import { LIVE_COLUMNS, toBroadcast, type LiveBroadcast, type TickerLine } from "../../lib/live-news-shared";
 import styles from "./live.module.css";
+import LiveVideoFrame from "../../components/live-video-frame";
 import WhepPlayer from "../../components/whep-player";
 
 const LIKER_KEY = "epelawa-live-liker";
 const LIKED_KEY = "epelawa-live-liked";
-/** Unload the player after this long in a hidden tab: nobody is watching, so stop paying for minutes. */
-const HIDDEN_UNLOAD_MS = 2 * 60_000;
 
 function likerId(): string {
   try {
@@ -34,18 +33,18 @@ function minutesOnAir(startedAt: string | null, now: number): string {
  * Live News viewer. Status, likes and ticker changes arrive over the public
  * Realtime topic "live-news" (pushed by database triggers) — never polled.
  * Frugal with Cloudflare minutes: the player loads only when the visitor
- * presses Watch, unloads while staff have paused, and unloads after two
- * minutes in a background tab.
+ * presses Watch, unloads while staff have paused, and unloads immediately in a
+ * background tab.
  */
 export default function LiveViewer({ initial, ticker: initialTicker, unavailable }: { initial: LiveBroadcast | null; ticker: TickerLine[]; unavailable: boolean }) {
   const [broadcast, setBroadcast] = useState(initial);
   const [ticker, setTicker] = useState(initialTicker);
-  const [watching, setWatching] = useState(false);
+  const [watchingId, setWatchingId] = useState<string | null>(null);
+  const setWatching = (value: boolean) => setWatchingId(value ? broadcast?.id ?? null : null);
   const [liked, setLiked] = useState(false);
   const [burst, setBurst] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState<string | null>(null);
-  const hiddenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const supabase = useRef<ReturnType<typeof createClient> | null>(null);
 
   const db = useCallback(() => {
@@ -95,6 +94,8 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
     return () => { void client.removeChannel(channel); };
   }, [db, refetch, refetchTicker]);
 
+  useEffect(() => { if (broadcast?.status !== "live") setWatchingId(null); }, [broadcast?.id, broadcast?.status]);
+
   // Clock for the "on air for" label and the automatic cut-off; once a minute is enough.
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -105,21 +106,21 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
     try { setLiked(Boolean(broadcast && localStorage.getItem(LIKED_KEY) === broadcast.id)); } catch { setLiked(false); }
   }, [broadcast?.id]);
 
-  // Background tab: unload the player after a while.
+  // A Watch tap authorizes this broadcast only; hiding the tab requires a fresh tap.
   useEffect(() => {
     const onVisibility = () => {
-      if (hiddenTimer.current) clearTimeout(hiddenTimer.current);
       if (document.visibilityState === "hidden") {
-        hiddenTimer.current = setTimeout(() => { setWatching(false); setNote("We stopped the video while you were away to save your data. Press Watch to continue."); }, HIDDEN_UNLOAD_MS);
+        setWatchingId(null);
+        setNote("We stopped the video while this tab was hidden to save data and viewing minutes. Press Watch to continue.");
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => { document.removeEventListener("visibilitychange", onVisibility); if (hiddenTimer.current) clearTimeout(hiddenTimer.current); };
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
   const overdue = broadcast?.startedAt && now - Date.parse(broadcast.startedAt) > broadcast.maxMinutes * 60_000;
   const status = broadcast ? (overdue ? "ended" : broadcast.status) : null;
-  const playing = watching && status === "live" && Boolean(broadcast?.whep || broadcast?.iframe);
+  const playing = watchingId === broadcast?.id && status === "live" && Boolean(broadcast?.whep || broadcast?.iframe);
 
   async function like() {
     if (!broadcast || liked) return;
@@ -148,7 +149,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
         {broadcast?.summary && status !== "ended" ? <p className={styles.lede}>{broadcast.summary}</p> : null}
       </header>
 
-      <section className={styles.stage} aria-label="Live video">
+      <LiveVideoFrame className={styles.stage} enabled={playing}>
         {playing && broadcast?.whep ? (
           // Camera broadcast: WebRTC playback (Cloudflare makes no HLS for these, so the Stream Player would wait forever).
           <WhepPlayer className={styles.frame} url={broadcast.whep} title={broadcast.title} />
@@ -172,7 +173,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
               <>
                 <span className={`${styles.badge} ${styles.badgePaused}`}>PAUSED</span>
                 <p className={styles.posterTitle}>We&apos;ll be right back</p>
-                <p className={styles.small}>Stay on this page. The broadcast resumes here automatically.</p>
+                <p className={styles.small}>When the broadcast resumes, press Watch to continue.</p>
               </>
             ) : status === "ended" ? (
               <>
@@ -183,14 +184,14 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
               <>
                 <p className={styles.posterTitle}>{unavailable ? "Live News is unreachable right now" : "We're not live right now"}</p>
                 <p className={styles.small}>
-                  {unavailable ? "Check your connection and reload the page." : "When the newsroom goes live from Epe, the video appears here by itself. No need to refresh."}
+                  {unavailable ? "Check your connection and reload the page." : "When the newsroom goes live from Epe, the Watch button appears here. No need to refresh."}
                 </p>
                 <div className={styles.links}><Link href="/news">Read the latest news</Link><Link href="/radio">Listen to the radio</Link></div>
               </>
             )}
           </div>
         )}
-      </section>
+      </LiveVideoFrame>
 
       {broadcast && status !== "ended" ? (
         <div className={styles.engage}>
@@ -198,6 +199,7 @@ export default function LiveViewer({ initial, ticker: initialTicker, unavailable
             <span aria-hidden="true">{liked ? "♥" : "♡"}</span> {liked ? "Liked" : "Like"} · {broadcast.likes.toLocaleString("en-NG")}
             {burst ? <span key={burst} className={styles.burst} aria-hidden="true">♥</span> : null}
           </button>
+          {playing ? <button type="button" className={styles.action} onClick={() => setWatchingId(null)}>Stop video</button> : null}
           <button type="button" className={styles.action} onClick={() => void share()}>Share</button>
           {broadcast.startedAt ? <span className={styles.meta}>On air for {minutesOnAir(broadcast.startedAt, now)}</span> : null}
         </div>

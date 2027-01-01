@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { WhepNotStarted, whepPlay, type WhepSession, type WhepState } from "../lib/whep";
 
 const RETRY_MS = 4_000;
-/** About 4 minutes of "not started yet" before the player stops trying (no endless polling). */
-const MAX_WAITS = 60;
+/** About 1 minute of "not started yet" before the player stops trying (no endless polling). */
+const MAX_WAITS = 15;
 
 const fill: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };
 const overlay: CSSProperties = {
@@ -18,7 +18,7 @@ const button: CSSProperties = {
 };
 
 /**
- * Plays a camera (WebRTC) broadcast over WHEP with sub-second delay. Starts muted
+ * Plays a camera (WebRTC) broadcast over WHEP using the low-latency transport. Starts muted
  * (browsers only autoplay muted video) with a "Tap for sound" button. While the
  * broadcaster is not sending yet it waits and retries by itself; unmounting ends
  * the session at once, so nothing downloads in the background.
@@ -33,9 +33,19 @@ export default function WhepPlayer({ url, title, muted: startMuted = true, style
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<WhepState>("connecting");
   const [muted, setMuted] = useState(startMuted);
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const change = () => { const shown = document.visibilityState === "visible"; setVisible(shown); if (!shown) setPaused(true); };
+    change(); document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+
+  useEffect(() => {
+    if (paused || !visible || document.visibilityState !== "visible") return;
+    const controller = new AbortController();
     let session: WhepSession | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
@@ -50,9 +60,10 @@ export default function WhepPlayer({ url, title, muted: startMuted = true, style
       if (stopped) return;
       try {
         const fresh = await whepPlay(url, (stream) => {
+          if (stopped) return;
           if (video.current && video.current.srcObject !== stream) video.current.srcObject = stream;
           void video.current?.play().catch(() => undefined);
-        });
+        }, controller.signal);
         if (stopped) { fresh.close(); return; }
         session = fresh;
         fresh.pc.addEventListener("connectionstatechange", () => {
@@ -61,8 +72,8 @@ export default function WhepPlayer({ url, title, muted: startMuted = true, style
           if (now === "connected") { waits = 0; setState("playing"); }
           if (now === "failed" || now === "closed") {
             // The broadcaster dropped or paused the connection: reconnect quietly.
-            fresh.close();
             session = null;
+            fresh.close();
             setState("waiting");
             retry(RETRY_MS);
           }
@@ -82,11 +93,12 @@ export default function WhepPlayer({ url, title, muted: startMuted = true, style
     void open();
     return () => {
       stopped = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
       session?.close();
       if (video.current) video.current.srcObject = null;
     };
-  }, [url, attempt]);
+  }, [url, attempt, paused, visible]);
 
   useEffect(() => {
     if (video.current) video.current.muted = muted;
@@ -95,8 +107,8 @@ export default function WhepPlayer({ url, title, muted: startMuted = true, style
   return (
     // A className may position the player (e.g. absolute fill); otherwise it is its own positioning box.
     <div className={className} style={{ ...(className ? {} : { position: "relative" as const }), background: "#0b1530", overflow: "hidden", ...style }}>
-      <video ref={video} title={title} style={{ ...fill, objectFit: "contain" }} autoPlay playsInline muted={muted} controls={state === "playing"} />
-      {state !== "playing" ? (
+      <video ref={video} title={title} style={{ ...fill, objectFit: "contain" }} autoPlay playsInline muted={muted} controls={state === "playing"} onPause={() => { if (state === "playing") setPaused(true); }} />
+      {paused ? <div style={overlay} role="status"><span>Playback stopped. No live video is being received.</span><button type="button" style={button} onClick={() => { setPaused(false); setAttempt((n) => n + 1); }}>Resume live video</button></div> : state !== "playing" ? (
         <div style={overlay} role="status" aria-live="polite">
           {state === "connecting" ? <span>Connecting to the live video…</span> : null}
           {state === "waiting" ? <span>The broadcast is about to start. Stay on this page — the video appears by itself.</span> : null}

@@ -28,7 +28,8 @@ type Props = {
   follow: boolean;
   handleRef: RefObject<LiveMapHandle | null>;
   onRoute: (result: RouteResult | null) => void;
-  onPin: (name: string) => void;
+  onPin: (pin: MapPin) => void;
+  onPick?: (point: MapPoint) => void;
   onLayerFallback: (to: MapLayer) => void;
   onFailed: () => void;
 };
@@ -72,7 +73,7 @@ function element(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-export default function LiveMap({ pins, user, route, layer, live, follow, handleRef, onRoute, onPin, onLayerFallback, onFailed }: Props) {
+export default function LiveMap({ pins, user, route, layer, live, follow, handleRef, onRoute, onPin, onPick, onLayerFallback, onFailed }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
@@ -82,8 +83,8 @@ export default function LiveMap({ pins, user, route, layer, live, follow, handle
   const routeLayerRef = useRef<Leaflet.LayerGroup | null>(null);
   const liveMarkerRef = useRef<Leaflet.Marker | null>(null);
   const boundsRef = useRef<Leaflet.LatLngBounds | null>(null);
-  const callbacks = useRef({ onRoute, onPin, onLayerFallback, onFailed });
-  callbacks.current = { onRoute, onPin, onLayerFallback, onFailed };
+  const callbacks = useRef({ onRoute, onPin, onPick, onLayerFallback, onFailed });
+  callbacks.current = { onRoute, onPin, onPick, onLayerFallback, onFailed };
   const [ready, setReady] = useState(false);
   const [light, setLight] = useState(true);
 
@@ -100,6 +101,7 @@ export default function LiveMap({ pins, user, route, layer, live, follow, handle
       created.attributionControl.setPrefix(false);
       pinLayerRef.current = L.layerGroup().addTo(created);
       routeLayerRef.current = L.layerGroup().addTo(created);
+      created.on("click", (event: Leaflet.LeafletMouseEvent) => { callbacks.current.onPick?.({ lat: event.latlng.lat, lng: event.latlng.lng }); });
       mapRef.current = created;
       setReady(true);
     }).catch(() => { if (!cancelled) callbacks.current.onFailed(); });
@@ -172,7 +174,7 @@ export default function LiveMap({ pins, user, route, layer, live, follow, handle
       dot.innerHTML = PIN;
       wrap.append(dot, element("div", "epe-pin-label", pin.name));
       const marker = L.marker([pin.lat, pin.lng], { icon: L.divIcon({ html: wrap, className: "", iconSize: [0, 0] }), title: pin.name, alt: pin.name, keyboard: true }).addTo(group);
-      marker.on("click", () => callbacks.current.onPin(pin.name));
+      marker.on("click", () => callbacks.current.onPin(pin));
       points.push([pin.lat, pin.lng]);
     }
     if (user) {

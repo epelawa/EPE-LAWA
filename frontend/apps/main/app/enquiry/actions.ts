@@ -1,6 +1,7 @@
 "use server";
+import { verifyFormChallenge } from "../../lib/form-challenge";
 import { randomUUID } from "node:crypto";
-import { formAdminClient, formRateAllowance, formRateMessage } from "../../lib/form-server";
+import { formAdminClient, formRateAllowance, formRateMessage, formRecipientAllowance, formRecipientLimitedMessage } from "../../lib/form-server";
 import { deliverResendMessage, emailShell, outgoingMailConfig } from "../../lib/auth-mail-hook";
 import { CONTACT_EMAIL } from "../../lib/site-identity";
 import { accessToken, addTicketMessage, newReference, sendTicketEmail, tokenHash, TICKET_COLUMNS, type TicketRow } from "../../lib/support/tickets";
@@ -27,6 +28,9 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
   const storedMessage = kind === "advertising" ? `WhatsApp: ${whatsapp}\n${phone ? `Alternative phone: ${phone}\n` : ""}\n${message}` : message;
   try {
     if (!(await formRateAllowance("enquiry", 5))) return { status: "error", message: await formRateMessage() };
+    const verification = await verifyFormChallenge(form.get("cf-turnstile-response"), "enquiry");
+    if (!verification.ok) return { status: "error", message: verification.message };
+    if (!(await formRecipientAllowance(email))) return { status: "error", message: formRecipientLimitedMessage };
     const db = formAdminClient();
     const subject = meta.subject(name).slice(0, 160);
     let ticket: TicketRow | null = null;
@@ -51,7 +55,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
       await db.from("support_tickets").delete().eq("id", ticket.id);
       return { status:"error", message:"We couldn't save your message. Nothing was kept — please try again." };
     }
-    await sendTicketEmail(ticket, "created", `${meta.ack}\n\nYour ticket number is ${ticket.reference}. You can follow the conversation and reply from your private ticket page at any time.`, `${ticket.id}/created`);
+    const emailed = await sendTicketEmail(ticket, "created", `${meta.ack}\n\nYour ticket number is ${ticket.reference}. You can follow the conversation and reply from your private ticket page at any time.`, `${ticket.id}/created`);
     try {
       const config = outgoingMailConfig(process.env);
       await deliverResendMessage({
@@ -62,18 +66,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
           idempotencyKey: `enquiry/${ticket.id}`,
         }, config);
     } catch { console.error("Support notification delivery unavailable; check the staff desk."); }
-    let acknowledgementStatus: "accepted" | "unavailable" = "unavailable";
-    try {
-      const config = outgoingMailConfig(process.env);
-      await deliverResendMessage({
-        to: email,
-        subject: `Your EPE LAWA ticket ${ticket.reference}`,
-        text: `${meta.ack} Your ticket number is ${ticket.reference}. Please keep it for reference.`,
-        html: emailShell("Your ticket is confirmed", `<p style="margin:0;line-height:1.6">${meta.ack} Your ticket number is <strong>${ticket.reference}</strong>. Please keep it for reference.</p>`, "Routed to the right team automatically."),
-        idempotencyKey: `enquiry-ack/${ticket.id}`,
-      }, config);
-      acknowledgementStatus = "accepted";
-    } catch { console.error("Enquiry acknowledgement delivery unavailable."); }
+    const acknowledgementStatus = emailed ? "accepted" : "unavailable";
     return { status:"success", message:`Your ${meta.label} has been received. Your ticket number is ${ticket.reference}. Please keep it for reference. Our team will get back to you soon.`, ticket: ticket.reference, acknowledgement: acknowledgementStatus };
   } catch { return { status:"error", message:"We couldn't accept your enquiry. Please try again later." }; }
 }

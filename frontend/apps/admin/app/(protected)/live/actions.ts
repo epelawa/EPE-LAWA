@@ -5,8 +5,7 @@ import { refreshPublic } from "../../../lib/public-refresh";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import {
-  audioDownloadStatus, cloudflareLooksDown, createAudioDownload, createCameraUpload, deleteRecordings, deleteVideo, ensureLiveInput, finishCameraUpload,
-  KEEP_DAYS, setInputEnabled, videoDetails, videoPlayback, whipUrl,
+  deleteRecordings, deleteVideo, ensureLiveInput, setInputEnabled, whipUrl,
 } from "../../../lib/cloudflare-stream";
 import type { LiveResult } from "./live-status";
 import { cronDatabase } from "../../../../main/lib/cron-database";
@@ -80,7 +79,8 @@ export async function createBroadcast(form: FormData): Promise<LiveResult> {
   const title = String(form.get("title") ?? "").trim();
   const summary = String(form.get("summary") ?? "").trim();
   const minutes = Math.round(Number(form.get("max_minutes") ?? 90));
-  const record = form.get("record") === "yes";
+  // Live is live-only. Ignore stale or forged recording opt-ins from older clients.
+  const record = false;
   // Camera only: the owner broadcasts from a phone or laptop; the encoder (RTMPS) option was removed.
   const source = "camera";
   if (title.length < 3 || title.length > 140 || summary.length > 600 || !Number.isFinite(minutes) || minutes < 5 || minutes > 360) return await finish("invalid");
@@ -260,49 +260,18 @@ export async function cameraWhip(id: string): Promise<WhipView> {
 
 export type UploadView = { ok: true; uploadUrl: string; uid: string } | { ok: false; message: string };
 
-const RECORDING_TTL_MS = KEEP_DAYS * 86_400_000;
-
 /**
  * Starts the upload of one part of a camera recording. Cloudflare does not record WebRTC
  * broadcasts, so the studio records in the browser and sends the file straight to
  * Cloudflare (resumable tus). The row starts private (status none, no replay).
  */
 export async function startCameraUpload(id: string, bytes: number, part: number, parts: number): Promise<UploadView> {
-  if (!UUID_RE.test(id) || !Number.isInteger(part) || !Number.isInteger(parts) || part < 1 || parts < 1 || part > parts || parts > 20) return { ok: false, message: "Unknown recording." };
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return { ok: false, message: "You need publishing rights to upload recordings." };
-  const { data } = await db.from("live_broadcasts").select("title,summary,source,started_at,created_at").eq("id", id).maybeSingle();
-  const row = data as { title: string; summary: string | null; source: string; started_at: string | null; created_at: string } | null;
-  if (!row || row.source !== "camera") return { ok: false, message: "Only camera broadcasts are uploaded from the studio." };
-  const name = parts > 1 ? `${row.title} (part ${part} of ${parts})` : row.title;
-  const upload = await createCameraUpload({ bytes, name, broadcastId: id });
-  if (upload.state === "unconfigured") return { ok: false, message: "Cloudflare Stream is not configured on the server." };
-  if (upload.state !== "ready") return { ok: false, message: upload.detail ?? "Cloudflare refused the upload." };
-  const { error } = await db.from("live_recordings").insert({
-    broadcast_id: id,
-    title: name.slice(0, 160),
-    summary: row.summary?.slice(0, 600) ?? null,
-    video_uid: upload.uid,
-    status: "none",
-    recorded_at: row.started_at ?? row.created_at,
-    expires_at: new Date(Date.now() + RECORDING_TTL_MS).toISOString(),
-  });
-  if (error) {
-    await deleteVideo(upload.uid);
-    return { ok: false, message: "The recording could not be registered. Try again." };
-  }
-  return { ok: true, uploadUrl: upload.uploadUrl, uid: upload.uid };
+  return { ok: false, message: "Live recordings have been removed." };
 }
 
 /** Called when the browser has sent the last byte: tags the video and schedules its deletion. */
 export async function finishCameraUploadAction(id: string, uid: string): Promise<LiveResult> {
-  if (!UUID_RE.test(id) || !/^[0-9a-f]{32}$/.test(uid)) return await finish("invalid");
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return await finish("denied");
-  const { data } = await db.from("live_recordings").select("title").eq("video_uid", uid).eq("broadcast_id", id).maybeSingle();
-  const title = (data as { title?: string } | null)?.title;
-  if (!title) return await finish("stale");
-  return await finish((await finishCameraUpload(uid, title, id)) ? "recording-uploaded" : "cloudflare");
+  return await finish("recordings-disabled");
 }
 
 /** A failed or cancelled upload: remove the half-made video and its row. */
@@ -317,62 +286,9 @@ export async function cancelCameraUpload(uid: string): Promise<LiveResult> {
 
 // ---- Recordings library: replays, past-show audio, delete -------------------------------
 
-type RecordingRow = { id: string; broadcast_id: string; status: string; replay: boolean };
-
-/**
- * Resolves a library card to its broadcast and checks the video really belongs to it
- * (a recording of the broadcast's input, a camera upload tagged for it, or a row we made).
- */
-async function libraryTarget(db: Db, form: FormData) {
-  const uid = String(form.get("uid") ?? "");
-  const broadcastId = String(form.get("broadcast") ?? "");
-  if (!/^[0-9a-f]{32}$/.test(uid) || !UUID_RE.test(broadcastId)) return null;
-  const [row, existing, video] = await Promise.all([
-    load(db, broadcastId),
-    db.from("live_recordings").select("id,broadcast_id,status,replay").eq("video_uid", uid).maybeSingle(),
-    videoDetails(uid),
-  ]);
-  if (!row || !video) return null;
-  const recording = (existing.data as RecordingRow | null) ?? null;
-  const belongs = (row.cf_input_uid && video.liveInput === row.cf_input_uid) || video.broadcastId === row.id || recording?.broadcast_id === row.id;
-  return belongs ? { uid, row, recording, video } : null;
-}
-
-function expiryFor(video: { created: string; deletesAt: string | null }): string {
-  if (video.deletesAt && Number.isFinite(Date.parse(video.deletesAt))) return video.deletesAt;
-  return new Date(Date.parse(video.created) + RECORDING_TTL_MS).toISOString();
-}
-
-async function broadcastDetails(db: Db, id: string) {
-  const { data } = await db.from("live_broadcasts").select("summary,started_at").eq("id", id).maybeSingle();
-  return data as { summary?: string | null; started_at?: string | null } | null;
-}
-
 /** Publishes a ready recording as a video replay ("Watch again" on /live). */
 export async function publishReplay(form: FormData): Promise<LiveResult> {
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return await finish("denied");
-  const target = await libraryTarget(db, form);
-  if (!target) return await finish("no-match");
-  if (target.video.state !== "ready") return await finish("replay-not-ready");
-  const playback = videoPlayback(target.uid);
-  if (!playback) return await finish("unconfigured");
-  const replay = { replay: true, replay_iframe: playback.iframe, replay_hls: playback.hls, duration_seconds: target.video.duration || null, expires_at: expiryFor(target.video) };
-  if (target.recording) {
-    const { error } = await db.from("live_recordings").update(replay).eq("id", target.recording.id);
-    return await finish(error ? "failed" : "replay-published");
-  }
-  const details = await broadcastDetails(db, target.row.id);
-  const { error } = await db.from("live_recordings").insert({
-    broadcast_id: target.row.id,
-    title: target.row.title.slice(0, 160),
-    summary: details?.summary?.slice(0, 600) ?? null,
-    video_uid: target.uid,
-    status: "none",
-    recorded_at: details?.started_at ?? target.video.created,
-    ...replay,
-  });
-  return await finish(error ? "failed" : "replay-published");
+  return await finish("recordings-disabled");
 }
 
 export async function unpublishReplay(form: FormData): Promise<LiveResult> {
@@ -392,33 +308,7 @@ export async function unpublishReplay(form: FormData): Promise<LiveResult> {
  * (checked when the page loads), and is public only until the recording expires.
  */
 export async function offerAudio(form: FormData): Promise<LiveResult> {
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return await finish("denied");
-  const target = await libraryTarget(db, form);
-  if (!target) return await finish("no-match");
-  if (target.video.state !== "ready") return await finish("replay-not-ready");
-  const download = await createAudioDownload(target.uid);
-  if (!download) return await finish("cloudflare");
-  const audio = {
-    audio_url: download.url,
-    status: download.status === "ready" && download.url ? "ready" : download.status === "error" ? "error" : "processing",
-    duration_seconds: target.video.duration || null,
-    expires_at: expiryFor(target.video),
-  };
-  if (target.recording) {
-    const { error } = await db.from("live_recordings").update(audio).eq("id", target.recording.id);
-    return await finish(error ? "failed" : "audio-offered");
-  }
-  const details = await broadcastDetails(db, target.row.id);
-  const { error } = await db.from("live_recordings").insert({
-    broadcast_id: target.row.id,
-    title: target.row.title.slice(0, 160),
-    summary: details?.summary?.slice(0, 600) ?? null,
-    video_uid: target.uid,
-    recorded_at: details?.started_at ?? target.video.created,
-    ...audio,
-  });
-  return await finish(error ? "failed" : "audio-offered");
+  return await finish("recordings-disabled");
 }
 
 export async function withdrawAudio(form: FormData): Promise<LiveResult> {
@@ -444,16 +334,5 @@ export async function deleteRecording(form: FormData): Promise<LiveResult> {
   return await finish((await deleteVideo(uid)) ? "recording-deleted" : "cloudflare");
 }
 
-/** Called by the page: flips "processing" past shows to ready once Cloudflare finishes (max 3 checks per load). */
-export async function refreshDownloadStatuses(rows: Array<{ id: string; video_uid: string; status: string }>): Promise<void> {
-  const pending = rows.filter((row) => row.status === "processing").slice(0, 3);
-  // Cloudflare just failed: do not make the desk wait on it again (next load retries).
-  if (!pending.length || cloudflareLooksDown()) return;
-  const db = await createStaffClient();
-  if (!(await allowed(db))) return;
-  await Promise.all(pending.map(async (row) => {
-    const download = await audioDownloadStatus(row.video_uid);
-    if (!download || download.status === "inprogress") return;
-    await db.from("live_recordings").update(download.status === "ready" && download.url ? { status: "ready", audio_url: download.url } : { status: "error" }).eq("id", row.id).eq("status", "processing");
-  }));
-}
+/** Retired compatibility action: never promote historical recordings to public media. */
+export async function refreshDownloadStatuses(_rows: Array<{ id: string; video_uid: string; status: string }>): Promise<void> {}

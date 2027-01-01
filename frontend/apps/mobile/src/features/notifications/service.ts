@@ -337,7 +337,6 @@ async function registerMemberDevice(session: Session, token: string): Promise<vo
     method: "POST",
     authorization: bearer(session),
     body: { token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION, deviceName: deviceName() },
-    retries: 2,
     source: "push_register",
   });
   if (!ok || data?.saved !== true) throw toAppError(new Error(data?.error ?? "push_register_failed"), "push_register");

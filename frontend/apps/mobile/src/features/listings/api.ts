@@ -132,7 +132,7 @@ export async function uploadListingPhotos(businessId: string, token: string | nu
     try {
       const data = await compressPhoto(photo);
       const result = await siteRequest<{ ok?: boolean }>("/api/mobile/business/photo", {
-        method: "POST", accessToken: accessToken ?? undefined, timeoutMs: 45_000, retries: 1, source: "listing_photo",
+        method: "POST", accessToken: accessToken ?? undefined, timeoutMs: 45_000, source: "listing_photo",
         body: { businessId, token, data, sort: index, cover: coverKey ? photo.key === coverKey : index === 0 },
       });
       if (!result.ok || !result.data?.ok) failed += 1;

@@ -97,7 +97,6 @@ function Dashboard() {
         <Section title="Broadcast">
           <View style={adminStyles.wrap}>
             {fullAdmin ? <Tile icon="radio-outline" label="Live studio" hint="Go live, pause, end, breaking ticker" tone="live" onPress={() => go("/admin/live")} /> : null}
-            {fullAdmin ? <Tile icon="film-outline" label="Recordings" hint="Replays for “Watch again”" tone="info" onPress={() => go("/admin/recordings")} /> : null}
             {fullAdmin ? <Tile icon="megaphone-outline" label="Alert everyone" hint="Push alert and in-app message" tone="warning" onPress={() => go("/admin/alerts")} /> : null}
           </View>
         </Section>

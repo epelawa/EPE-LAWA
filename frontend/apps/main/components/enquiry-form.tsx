@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import FormChallenge from "./form-challenge";
 import Link from "./site-link";
 import { controlError } from "@epelawa/ui";
 import { submitEnquiry, type EnquiryState } from "../app/enquiry/actions";
@@ -61,6 +62,7 @@ function EnquiryFormInner({kind,privacyHref,messageLabel,onPendingChange,onReset
       <div className="ui-field"><label htmlFor={`${id}-message`}>{messageLabel ? messageLabel : kind === "correction" ? "What needs correcting? Include the article link." : kind === "advertising" ? "Tell us about your business and advertising needs" : kind === "support" ? "How can we help? Include the page and steps to reproduce any error." : "Message"}</label><textarea ref={secondStep} id={`${id}-message`} name="message" minLength={10} maxLength={kind === "advertising" ? 4900 : kind === "support" ? 4980 : 5000} rows={5} required={step === 1} value={message} onChange={e=>setMessage(e.target.value)} /></div>
       {stepError && step === 1 ? <p role="alert" className="ep-live-field__message">{stepError}</p> : null}
       <p>We store your enquiry for staff review. Please avoid sensitive information. See our <Link href={privacyHref}>privacy notice</Link>.</p>
+      {step === 1 ? <FormChallenge action="enquiry" attempt={state} /> : null}
       <div className="ui-row"><button type="button" className="btn-secondary" disabled={pending} onClick={()=>setStep(0)}>Back</button><button className="btn-primary" disabled={pending || state.status === "success"} type="submit">{pending ? "Sending…" : kind === "support" ? "Send support request" : "Send enquiry"}</button></div>
     </div>
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>

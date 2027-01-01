@@ -11,7 +11,6 @@ You only need a phone or a laptop with a camera. No other app or equipment.
 
 1. **Prepare.** Give the show a title. You can add a short summary and change how
    long it may run before it stops by itself (90 minutes unless you change it).
-   Leave "Keep a recording" ticked if you want people to watch it again later.
 2. **Start camera.** Your phone or laptop asks for the camera and microphone.
    The back camera is used unless you switch it (on the website). In the app it is
    always the back camera. You see your picture, but nobody else does yet.
@@ -24,17 +23,29 @@ You only need a phone or a laptop with a camera. No other app or equipment.
 **Keep the page or the app open while you are live.** If you switch to another app
 or lock the phone, the camera stops. If the internet drops, it reconnects by itself.
 
-## After the show
+## Display controls
 
-Your phone or laptop keeps its own recording of the show. Press **Upload to
-recordings**. If the internet drops, the upload carries on when it comes back.
-On the website you can also press **Save to this device**.
+The website viewer and staff monitor offer **Portrait fullscreen**, **Landscape
+fullscreen**, **Rotate** (90° at a time) and **Exit fullscreen**. Changing the view
+keeps the running video attached. Browsers that cannot lock screen orientation
+ask you to rotate the device manually. iPhone's native player may own fullscreen
+and orientation instead. The native camera-viewer and studio pages have equivalent
+controls; real-device compatibility still requires release testing.
 
-Then open **Recordings** and choose **Publish replay**. It then shows under "Watch
-again" on the Live page and in the app.
+## Live-only — no recordings or past shows
 
-Recordings are kept for 30 days and then deleted. You can delete one sooner. Deleting
-a recording also takes down its replay.
+The current implementation removes the recording switch, recorded-media library,
+upload/replay publishing and Past Shows buttons. New broadcasts do not opt into
+recording, including requests from stale clients. Past-show bookmarks return to
+Live; they no longer load a recorded-media player.
+
+**Deployment/purge gate:** these are repository changes, not proof they are live.
+Migration `20270206092000_live_only_no_recordings.sql` withdraws existing public
+recordings and blocks public database reads, but has not been applied in this
+session. Provider-hosted media and existing phone downloads have **not** been
+physically deleted. Inventory/approve the provider purge and verify it against
+private recording identifiers before removing that inventory. Do not blindly
+replay historical migrations. See `platform-upgrade/PHASE1_BATCH9_REPORT.md`.
 
 ## Things to know
 
@@ -63,6 +74,22 @@ Live video uses Cloudflare Stream. In Vercel (admin and main projects, Productio
 | `CLOUDFLARE_STREAM_ACCOUNT_ID` | only if different from `R2_ACCOUNT_ID` |
 
 Then redeploy. The camera sends video with WebRTC (WHIP); viewers play it with
-WebRTC (WHEP). Cloudflare does not record camera shows, which is why the studio
-records its own copy. Tables: `live_broadcasts`, `live_broadcast_likes`,
+WebRTC (WHEP). The live-only studio does not record its own copy; input recording is
+configured off when a future authorized broadcast prepares/reuses an input. Tables: `live_broadcasts`, `live_broadcast_likes`,
 `news_ticker`, `live_recordings` (see `backend/supabase/migrations`).
+
+### Viewing minutes and automatic playback (repository update, batch 10)
+
+Cloudflare charges aggregate video **delivered to viewers**, not just time spent
+broadcasting. For example, ten viewers watching 100 minutes use 1,000 delivered
+minutes. Staff Viewer view is another viewer; mute does not stop delivery.
+
+Home in the updated app is discovery-only: open Live and then tap Watch. Website
+hidden tabs release the player immediately; app background/blur and broadcast
+pause/end release playback. Use **Stop video** to release an embedded player,
+not just its internal Pause control (it may buffer). WHEP pause releases its
+connection and requires explicit Resume. Old installed versions need an update.
+
+See [the batch 10 report](platform-upgrade/PHASE1_BATCH10_REPORT.md) for evidence,
+invoice-analysis limits and rollout gates. No Cloudflare input setting, old media
+purge or production deployment was performed by this repository update.

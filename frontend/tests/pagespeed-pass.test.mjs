@@ -4,14 +4,16 @@ import { existsSync, readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../apps/main/${path}`, import.meta.url), "utf8");
 
-test("Cloudflare Turnstile and the human check are gone from the code base (owner, turn 32)", () => {
+test("legacy site-wide human checks stay removed; spam verification is confined to public intake", () => {
   for (const path of ["lib/turnstile.ts", "lib/turnstile-actions.ts", "lib/human-check.ts", "components/human-check.tsx", "components/turnstile-field.tsx", "app/api/human-check/route.ts", "app/api/health/turnstile/route.ts"]) {
     assert.equal(existsSync(new URL(`../apps/main/${path}`, import.meta.url)), false, path);
   }
   assert.equal(existsSync(new URL("../apps/admin/app/api/human-check/route.ts", import.meta.url)), false);
-  assert.doesNotMatch(read("lib/csp.ts"), /challenges\.cloudflare\.com|TURNSTILE/);
+  // Exact CSP origin behavior is exercised in csp-form-challenge.test.ts.
+  assert.equal(existsSync(new URL("../apps/main/lib/form-challenge.ts", import.meta.url)), true);
+  assert.doesNotMatch(read("app/layout.tsx"), /FormChallenge|turnstile/);
   assert.doesNotMatch(readFileSync(new URL("../apps/admin/lib/csp.ts", import.meta.url), "utf8"), /challenges\.cloudflare\.com|TURNSTILE/);
-  assert.doesNotMatch(readFileSync(new URL("../../.env.example", import.meta.url), "utf8"), /TURNSTILE/);
+  assert.match(readFileSync(new URL("../../.env.example", import.meta.url), "utf8"), /TURNSTILE_SECRET_KEY/);
 });
 
 test("decorative motion waits for the first interaction, so the first view is complete when it paints", () => {

@@ -15,7 +15,7 @@
 
 import { siteUrl } from "../../lib/config";
 import { AppError } from "../../lib/errors";
-import { siteFetch, siteRequest } from "../../lib/http";
+import { releaseSiteResponse, siteFetch, siteRequest } from "../../lib/http";
 import type { AssistantEvent, AssistantTurn } from "./types";
 import type { DestinationContext, LocationContext } from "./location";
 
@@ -105,6 +105,7 @@ async function streamAnswer(
   }
   heardFromServer();
   if (!response.ok || !response.body) {
+    releaseSiteResponse(response);
     const message =
       response.status === 403
         ? "The assistant could not be reached from this device. Please update the app and try again."
@@ -156,6 +157,9 @@ async function streamAnswer(
       });
     }
     return;
+  } finally {
+    reader.releaseLock();
+    releaseSiteResponse(response);
   }
   if (!sawReply && !signal?.aborted) {
     onEvent({ type: "error", error: "The assistant stopped before answering. Please try again." });

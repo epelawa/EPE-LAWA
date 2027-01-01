@@ -694,3 +694,21 @@
 .form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* T147: with the map open, the Menu dropdown must sit above the conversation (the sheet gives every child z-index 2). */
 .root.root[data-map="true"] > .topbar { z-index: 3; }
+
+/* Direct map tools: no starter messages, keyboard-accessible coordinates and local saves. */
+.placeTools { display: grid; gap: 8px; max-height: min(38dvh, 360px); overflow: auto; overscroll-behavior: contain; margin-bottom: 6px; font-size: .85rem; }
+.selectedPlace { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--ask-line); border-radius: 14px; background: var(--ask-card); }
+.selectedPlace > span, .selectedPlace > p { color: var(--ask-soft); overflow-wrap: anywhere; margin: 0; }
+.coordinateForm { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.coordinateForm label { display: grid; gap: 4px; min-width: 0; }
+.coordinateForm label:first-child { grid-column: 1 / -1; }
+.coordinateForm input { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--ask-line); border-radius: 8px; background: var(--ask-sheet); color: var(--ask-text); padding: 8px; font: inherit; font-size: 16px; }
+.coordinateForm input:focus-visible { outline: 3px solid var(--ask-accent); }
+.savedPlaces { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.savedPlaces li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.root .mapPane:fullscreen { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; background: #F1F4FA; }
+.root .placeTools button, .root .placeTools a, .root .category { min-height: 44px; }
+.mapSelection { position: absolute; z-index: 500; left: 12px; bottom: 34px; max-width: calc(100% - 90px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #0A1023; color: #fff; padding: 8px; border-radius: 12px; box-shadow: 0 4px 20px #0A102333; font-size: 12px; }
+.mapSelection strong { max-width: 150px; overflow-wrap: anywhere; }
+.mapSelection button { min-height: 44px; min-width: 44px; border: 1px solid #A7C5F5; border-radius: 8px; background: #17264A; color: #fff; font: inherit; cursor: pointer; }
+.mapSelection button:focus-visible { outline: 3px solid #A7C5F5; outline-offset: 2px; }

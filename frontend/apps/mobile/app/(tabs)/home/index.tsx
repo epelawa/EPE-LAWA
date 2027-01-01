@@ -78,7 +78,7 @@ function Section<T>({
 const HOME_SECTIONS = ["latest", "trending", "businesses", "people"] as const;
 
 const SHORTCUTS = [
-  { key: "live", label: "Live", note: "Watch & past shows", icon: "videocam", colors: ["#D63B3B", "#8E1F1F"], href: "/live" },
+  { key: "live", label: "Live", note: "Watch live", icon: "videocam", colors: ["#D63B3B", "#8E1F1F"], href: "/live" },
   { key: "map", label: "Map AI", note: "Find your way", icon: "navigate", colors: tileGradients.blue, href: "/map-ai" },
   { key: "radio", label: "Radio", note: "Listen live", icon: "radio", colors: tileGradients.orange, href: "/(tabs)/radio" },
   { key: "square", label: "Square", note: "Chats & groups", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useId, useState } from "react";
+import FormChallenge from "./form-challenge";
 import Link from "./site-link";
 import { openSupportTicket, findSupportTicket, type TicketFormState, type ReplyState } from "../app/support/actions";
 import { SUPPORT_CATEGORIES } from "../lib/support/rules";
@@ -55,6 +56,7 @@ function SupportTicketFormInner({ onReset, category, subject }: { onReset: () =>
     <div className="ui-field"><label htmlFor={`${id}-message`}>Tell us what happened</label><textarea id={`${id}-message`} name="message" minLength={10} maxLength={5000} rows={6} required placeholder="Which page, what you tried, and what you saw." /></div>
     <p className="support-ticket-form__note">Don't include passwords, PINs or card details. Our AI assistant may answer first; anything it can't safely answer goes to a person. See our <Link href="/privacy">privacy notice</Link>.</p>
     <div hidden aria-hidden="true"><label>Leave this field empty<input name="website" autoComplete="off" tabIndex={-1} /></label></div>
+    <FormChallenge action="support_open" attempt={state} />
     <button className="btn-primary" type="submit" disabled={pending}>{pending ? "Opening ticket…" : "Open support ticket"}</button>
     {state.status === "error" && state.message ? <p role="alert">{state.message}</p> : null}
   </form>;
@@ -70,6 +72,7 @@ export function FindTicketForm() {
       <div className="ui-field"><label htmlFor={`${id}-ref`}>Ticket reference</label><input id={`${id}-ref`} name="reference" placeholder="EPE-7K3QX9" maxLength={10} required autoCapitalize="characters" /></div>
       <div className="ui-field"><label htmlFor={`${id}-email`}>Email you used</label><input id={`${id}-email`} name="email" type="email" autoComplete="email" maxLength={254} required /></div>
     </div>
+    <FormChallenge action="support_find" attempt={state} />
     <button className="btn-secondary" type="submit" disabled={pending}>{pending ? "Checking…" : "Email me the ticket link"}</button>
     {state.message ? <p role={state.status === "error" ? "alert" : "status"}>{state.message}</p> : null}
   </form>;
