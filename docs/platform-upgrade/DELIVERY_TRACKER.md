@@ -4,8 +4,15 @@
 acceptance](PHASE1_QUEUE_SAFETY.md). Checked persistence, bounded validation/
 capacity, serialized writes and owner-only uncertainty reconciliation are present.
 Only never-attempted changes dispatch automatically; server-side idempotency and
-native process-death/accessibility acceptance are not claimed. The latest full
-local suite has **1828 passed / 1 skipped**. Neither overall phase is complete.
+native process-death/accessibility acceptance are not claimed. That delivery
+had **1828 passed / 1 skipped** (historical evidence). Neither overall phase is complete.
+
+**Phase 1 snapshot/recovery source delivered:** [repair and evidence](PHASE1_SNAPSHOT_RECOVERY.md).
+Reviewed public-key shapes exclude personal Square blocks/GPS; saves and clear
+are serialized, late restoration is revoked and scoped recovery never restarts
+the runtime or clears mutation tracking. Latest full local suite: **1879 passed /
+1 skipped**; six typechecks, both web/admin builds and Android JS export passed.
+New-head remote checks and real-device/remaining Phase 1 gates are still open.
 
 **Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
 Local public **102/102** and staff **6/6** production-browser tests passed without

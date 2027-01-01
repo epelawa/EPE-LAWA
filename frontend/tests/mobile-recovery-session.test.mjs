@@ -13,7 +13,7 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, 
 
 // ---- Retry recovery (item 8) -----------------------------------------------
 
-test("Retry reloads at most twice in three minutes, so it can never loop", () => {
+test("Recovery guard permits at most two scoped attempts in three minutes", () => {
   assert.equal(MAX_RELOADS, 2);
   assert.equal(WINDOW_MS, 3 * 60_000);
   const t0 = 1_000_000;
@@ -31,26 +31,24 @@ test("Retry reloads at most twice in three minutes, so it can never loop", () =>
   assert.ok(withReload({ at: [1, 2, 3, 4, 5] }, t0).at.length <= MAX_RELOADS);
 });
 
-test("Retry clears caches only: never sign-in, downloads, saved stories or settings", () => {
+test("Retry resets reviewed public reads only, without restarting or clearing writes", () => {
   const recovery = code(mobile("src/lib/recovery.ts"));
-  assert.match(recovery, /dropOfflineSnapshot\(\)/);
-  assert.match(recovery, /queryClient\.clear\(\)/);
+  assert.match(recovery, /await dropOfflineSnapshot\(queryClient\)/);
+  assert.match(recovery, /queryClient\.cancelQueries/);
+  assert.match(recovery, /queryClient\.removeQueries/);
+  assert.match(recovery, /isPersistableKey/);
+  assert.match(recovery, /getMutationCache\(\)\.getAll/);
+  assert.match(recovery, /useOfflineQueue\.getState\(\)\.flushing/);
   assert.match(recovery, /Image\.clearDiskCache\(\)/);
-  assert.match(recovery, /new Directory\(Paths\.cache\)/);
-  assert.match(recovery, /if \(!mayReload\(log, now\)\) return "gave-up";/);
-  assert.match(recovery, /reloadAppAsync\(/);
-  for (const banned of [/SecureStore/, /signOut/, /Paths\.document/, /recordings/i, /saved/i, /removeItem/, /\.delete\(\)[^;]*document/]) {
-    assert.doesNotMatch(recovery, banned, `recovery.ts must not touch ${banned}`);
+  for (const banned of [/SecureStore/, /signOut/, /Paths\.document/, /Paths\.cache/, /reloadAppAsync/, /queryClient\.clear\(/, /removeQueries\(\)/]) {
+    assert.doesNotMatch(recovery, banned);
   }
-  // Downloads live in documents, never in the cache folder that Retry empties.
-  assert.match(mobile("src/features/recordings/downloads.ts"), /new Directory\(Paths\.document, "recordings"\)/);
-  assert.match(mobile("src/lib/storage.ts"), /new File\(Paths\.document, `epelawa-\$\{name\}\.json`\)/);
 });
 
-test("both error screens use the cache-clearing Retry and stop offering it after giving up", () => {
+test("both error screens use scoped recovery and explain pending writes without restarting", () => {
   for (const file of ["src/components/ui/route-error.tsx", "src/components/ui/error-boundary.tsx"]) {
     const src = mobile(file);
-    assert.match(src, /import \{ recoverAndReload \} from "\.\.\/\.\.\/lib\/recovery";/, file);
+    assert.match(src, /import \{ RECOVERY_COPY, recoverPublicReads \} from "\.\.\/\.\.\/lib\/recovery";/, file);
     assert.match(src, /label="Retry"/, file);
     assert.match(src, /signed in/, `${file} tells people they stay signed in`);
   }
@@ -60,7 +58,7 @@ test("both error screens use the cache-clearing Retry and stop offering it after
 test("an offline snapshot written by a different app build is dropped, not restored", () => {
   const cache = mobile("src/lib/offline-cache.ts");
   assert.match(cache, /version: APP_BUILD_ID/);
-  assert.match(cache, /export function dropOfflineSnapshot/);
+  assert.match(cache, /export async function dropOfflineSnapshot/);
   assert.match(mobile("src/lib/config.ts"), /APP_BUILD_ID/);
 });
 

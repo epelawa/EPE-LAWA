@@ -92,3 +92,12 @@ returned were older unrelated canceled Dependabot builds, not this branch.
 request. This is evidence of intentional preview suppression, **not** evidence
 of a successful preview or proof of the integration's pending-status cause.
 No project/env/domain settings were changed and no deployment was forced.
+
+
+## Subsequent snapshot/recovery unit
+
+[PHASE1_SNAPSHOT_RECOVERY.md](PHASE1_SNAPSHOT_RECOVERY.md) records the next repair:
+reviewed public-key persistence, serialized checked storage, clear/restore race
+handling and in-place recovery without mutation-cache clearing or runtime reload.
+It advances snapshot stress coverage but does not close native acceptance,
+server idempotency, the remaining download/connection controls or overall Phase 1.

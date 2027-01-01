@@ -1,7 +1,7 @@
 /**
  * Loop guard for "Retry" after a broken screen — pure (unit-tested).
- * At most MAX_RELOADS cache-clearing reloads inside WINDOW_MS; after that the
- * app stops reloading and offers Home / Report instead, so it can never loop.
+ * At most MAX_RELOADS scoped recovery attempts inside WINDOW_MS. Historical
+ * reload-named exports remain stable; recovery no longer restarts the runtime.
  */
 export type RecoveryLog = { at: number[] };
 export const MAX_RELOADS = 2;

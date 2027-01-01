@@ -10,7 +10,15 @@ The previous edition (last updated 2026-12-01, with the full phase-by-phase chan
 records checked local persistence, bounded/serialized queues and owner-only
 uncertainty reconciliation. Attempted writes are not automatically replayed;
 server idempotency/exactly-once delivery and native acceptance are not claimed.
-The full local suite passed 1828 tests with 1 skipped; neither overall phase is complete.
+The queue-delivery suite passed 1828 tests with 1 skipped (historical evidence).
+
+**Phase 1 snapshot/recovery repair:** [implementation and verification](platform-upgrade/PHASE1_SNAPSHOT_RECOVERY.md)
+records reviewed public query shapes, checked/serialized file operations, safe
+clear/restore cancellation and in-place public-read recovery without runtime
+reload or mutation-cache clearing. The latest full local suite passed **1879
+tests with 1 skipped**, six typechecks, both web/admin builds and an Android JS
+export. New-head remote checks and native acceptance remain gates; neither
+overall phase is complete.
 
 **Browser gate repair:** [report](platform-upgrade/BROWSER_GATE_REPAIR.md) records the isolated production harness, 102 public and 6 staff browser tests passed locally without retries. Remote checks still gate merging; this does not close either platform phase.
 

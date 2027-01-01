@@ -61,15 +61,18 @@ function useOfflineCache(): boolean {
   useEffect(() => {
     let stop: (() => void) | null = null;
     let cancelled = false;
+    const restore = new AbortController();
     // A slow disk must never hold the launch: 2.5 s at most, then carry on.
-    void withTimeout(restoreOfflineCache(queryClient), 2500, false)
+    void withTimeout(restoreOfflineCache(queryClient, restore.signal), 2500, false)
       .finally(() => {
+        restore.abort(); // A timed-out native read must not hydrate after launch.
         if (cancelled) return;
         setRestored(true);
         stop = persistOfflineCache(queryClient);
       });
     return () => {
       cancelled = true;
+      restore.abort();
       stop?.();
     };
   }, []);

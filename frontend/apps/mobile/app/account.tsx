@@ -152,11 +152,12 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
   const freeSpace = async (): Promise<boolean> => {
     const ok = await confirmDialog({ title: "Clear cache?", message: "Offline copies of news and businesses, pictures and downloaded chat files are removed and download again when needed. You stay signed in, unsent messages stay, and your chats, saved stories and settings are kept.", confirmLabel: "Clear cache", icon: "trash-outline" });
     if (!ok) return false;
-    await clearOfflineData(queryClient);
-    await clearCachedFiles();
-    haptic.success();
-    showToast("Cache cleared", { icon: "checkmark-circle-outline" });
-    return true;
+    const snapshotCleared = await clearOfflineData(queryClient);
+    const filesCleared = await clearCachedFiles();
+    const complete = snapshotCleared && filesCleared;
+    if (complete) haptic.success();
+    showToast(complete ? "Cache cleared" : "Some cache files could not be cleared. Your saved work was not reset.", { icon: complete ? "checkmark-circle-outline" : "alert-circle-outline" });
+    return complete;
   };
 
   useEffect(() => {

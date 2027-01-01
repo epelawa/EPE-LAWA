@@ -1,3 +1,6 @@
+import { WEATHER_PLACES } from "../features/weather/places";
+import { weatherCoordinates } from "../features/weather/core";
+
 /**
  * Rules for the offline snapshot — pure (unit-tested in frontend/tests).
  *
@@ -10,19 +13,28 @@
  *  3. whatever is read back is filtered with the same rules before use.
  */
 
-export const PERSISTED_ROOTS = new Set(["home", "news", "article", "weather", "discover", "business", "person", "radio", "square", "thread", "legal"]);
-
-/** `root:second` keys that are personal or short-lived — never kept offline. */
-export const NEVER_PERSIST = new Set(["square:unread"]);
+// This is a reviewed public-query shape allowlist, not permission for every
+// future query beneath a broad root. In particular Square blocks are personal.
+export const PERSISTED_ROOTS = new Set(["home", "news", "article", "weather", "discover", "business", "person", "radio", "legal"]);
+const LEGAL_PAGES = new Set(["terms", "privacy", "guidelines", "about"]);
 
 export function isPersistableKey(queryKey: unknown): boolean {
-  if (!Array.isArray(queryKey)) return false;
-  const [root, second, placeId] = queryKey as unknown[];
-  // Optional GPS weather queries contain a location even though the forecast is
-  // public data. Keep them in memory only, including the legacy query shape.
-  if (root === "weather" && (second === "forecast" || second === "forecast-v2") && placeId === "me") return false;
-  if (typeof root !== "string" || !PERSISTED_ROOTS.has(root)) return false;
-  return !(typeof second === "string" && NEVER_PERSIST.has(`${root}:${second}`));
+  if (!Array.isArray(queryKey) || queryKey.length < 2 || queryKey.length > 5 || !queryKey.every((part) => part === null || (typeof part === "string" && part.length <= 512))) return false;
+  const [root, second, third, fourth] = queryKey;
+  const length = queryKey.length;
+  if (typeof root !== "string" || !PERSISTED_ROOTS.has(root) || typeof second !== "string") return false;
+  switch (root) {
+    case "home": return length === 2 && ["latest", "trending", "businesses", "people"].includes(second);
+    case "news": return length === 2 && ["categories", "breaking"].includes(second) || length === 5 && second === "feed";
+    case "discover": return length === 2 && ["categories", "submit-categories"].includes(second) || length === 4 && second === "businesses" || length === 3 && second === "people";
+    case "article": return !!second && (length === 2 || length === 4 && ["body", "engagement", "related"].includes(third));
+    case "business": return !!second && (length === 2 || length === 3 && third === "extras" || length === 4 && third === "related");
+    case "person": return !!second && length === 2;
+    case "radio": return length === 2 && second === "schedule";
+    case "legal": return length === 2 && LEGAL_PAGES.has(second) || length === 3 && second === "edit" && LEGAL_PAGES.has(third);
+    case "weather": return length === 2 && second === "epe-v2" || length === 4 && second === "forecast-v2" && WEATHER_PLACES.some((place) => place.id === third && weatherCoordinates(place) === fourth);
+    default: return false;
+  }
 }
 
 const MAX_DEPTH = 12;

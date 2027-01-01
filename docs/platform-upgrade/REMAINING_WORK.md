@@ -5,6 +5,13 @@ Local public **102/102** and staff **6/6** production-browser tests passed witho
 retries. Remote checks on the repair commit remain a separate merge gate. Overall
 Phase 1 and Phase 2 are still open.
 
+**Latest Phase 1 repair:** [snapshot and recovery evidence](PHASE1_SNAPSHOT_RECOVERY.md).
+Public-key privacy, serialized saves/clear, late-restore cancellation, checked
+snapshot storage and mutation-preserving in-place recovery are implemented.
+Full local verification: **1879 passed / 1 skipped**, six typechecks, both web/admin
+builds and Android JS export passed. Native behavior and current-head remote
+checks are separate gates; neither overall phase is complete.
+
 ## Status and scope
 
 - Current implementation branch: `arena/7d478f83-epe-lawa`, based on merged main
@@ -227,8 +234,10 @@ path or second publishing system is implied.
 - [ ] Complete safe offline queues: durable server idempotency, uncertain-write
       review states, complete payload/time/byte validation, confirmed persistence,
       capacity feedback and explicit review/discard controls without silent loss.
-- [ ] Stress-test offline hydration, cancellation, synchronization and clear/write
-      races. Finish storage/download and connection-state controls where missing.
+- [ ] Complete native offline hydration/cancellation/synchronization and clear/write
+      stress acceptance. Snapshot race/privacy/recovery source tests now pass
+      ([evidence](PHASE1_SNAPSHOT_RECOVERY.md)); finish broader storage/download
+      and connection-state controls where missing.
 - [ ] Build separate owner-only all-content/all-backup deletion workflows with
       inventory, fencing, audit/progress/failure controls and recovery guidance.
       These are separate from unused-file cleanup and the Live recording purge.

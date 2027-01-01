@@ -13,23 +13,24 @@ import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
 import { reportError } from "../../lib/crash-guard";
-import { recoverAndReload } from "../../lib/recovery";
+import { RECOVERY_COPY, recoverPublicReads } from "../../lib/recovery";
 
 export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const insets = useSafeAreaInsets();
   useEffect(() => reportError(error, "route"), [error]);
   const [busy, setBusy] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Retry: clear the app's caches (not your sign-in, downloads or saved stories) and reload.
+  // Retry public reads in place; never restart unrelated drafts or writes.
   async function onRetry() {
     setBusy(true);
-    const result = await recoverAndReload("route");
-    if (result === "gave-up") {
-      setGaveUp(true);
-      setBusy(false);
-      void retry();
-    }
+    setNotice(null);
+    const result = await recoverPublicReads();
+    setBusy(false);
+    if (result === "gave-up") setGaveUp(true);
+    else if (result === "busy" || result === "incomplete") setNotice(RECOVERY_COPY[result]);
+    else { try { await retry(); } catch { setGaveUp(true); } }
   }
   return (
     <View style={[styles.wrap, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}>
@@ -42,8 +43,9 @@ export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <AppText variant="body" tone="muted" style={styles.center}>
         {gaveUp
           ? "Still not loading. Go home and try this screen later — your account, downloads and saved stories are safe."
-          : "The rest of EPE LAWA is fine. Retry refreshes the app (you stay signed in and keep your downloads), or head back home."}
+          : "Retry refreshes public reads on this screen without restarting the app. You stay signed in and keep your saved work, or you can head home."}
       </AppText>
+      {notice ? <AppText variant="body" tone="muted" style={styles.center}>{notice}</AppText> : null}
       <View style={styles.buttons}>
         {gaveUp ? null : <Button label="Retry" icon="refresh" loading={busy} onPress={() => void onRetry()} />}
         <Button

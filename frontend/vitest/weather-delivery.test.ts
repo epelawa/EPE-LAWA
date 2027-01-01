@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as core from '../apps/mobile/src/features/weather/core.ts';
+import * as places from '../apps/mobile/src/features/weather/places.ts';
 const requireMain = createRequire(new URL('../apps/main/package.json', import.meta.url));
 const React = requireMain('react');
 const { renderToStaticMarkup } = requireMain('react-dom/server');
@@ -27,7 +28,7 @@ test('weather requests specify units/location and optional air failure does not 
     if (url.includes('air-quality')) throw new Error('air endpoint unavailable');
     return { ok: true, json: async () => ({ current: { temperature_2m: 29 } }) };
   };
-  const network = load('src/features/weather/forecast.ts', { 'expo/fetch': { fetch }, './core': core });
+  const network = load('src/features/weather/forecast.ts', { 'expo/fetch': { fetch }, './core': core, './places': places });
   const result = await network.fetchForecast(core.EPE_TOWN);
   assert.equal(result.current.temperature, 29);
   assert.equal(result.air, null);
