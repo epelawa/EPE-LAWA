@@ -1,3 +1,4 @@
+import { OperationsPanel, IncidentForm, type Incident } from "../../../components/operations-panel";
 import { Notice, PageFrame, PageIntro, Panel, SubmitButton } from "@epelawa/ui";
 import { createStaffClient } from "../../../lib/supabase";
 import { clearProblems } from "./actions";
@@ -27,18 +28,22 @@ export default async function AppProblemsPage({ searchParams }: { searchParams?:
   const db = await createStaffClient();
   const { data, error } = await db.rpc("app_error_list", { p_days: 14, p_limit: 200 });
   const problems = (Array.isArray(data) ? data : []) as Problem[];
+  const diagnostics = await db.rpc("operations_snapshot");
+  const snapshot = !diagnostics.error && diagnostics.data && typeof diagnostics.data === "object" ? diagnostics.data as Record<string, unknown> : null;
+  const incidents = (Array.isArray(snapshot?.incidents) ? snapshot.incidents : []) as Incident[];
   const total = problems.reduce((sum, p) => sum + p.occurrences, 0);
   return (
     <PageFrame className="ui-stack">
       <PageIntro
-        title="App problems"
+        title="Operations & app problems"
         description="Errors people ran into in the app and on the website over the last 14 days. Each one is sent automatically, without names or emails. The same problem is counted, not repeated."
       />
+      <OperationsPanel snapshot={snapshot} />
       {cleared ? <Notice tone={cleared.tone} role="status">{cleared.text}</Notice> : null}
       {error ? (
         <Panel role="alert"><p>{/forbidden/.test(error.message) ? "Your role cannot see this page." : "The list could not be loaded just now. Refresh in a minute."}</p></Panel>
       ) : problems.length === 0 ? (
-        <Panel><h2>No problems reported</h2><p>Nobody has run into an error in the last 14 days.</p></Panel>
+        <Panel><h2>No problems reported</h2><p>No reports are available in this window. This does not prove every device/provider is reporting or error-free.</p></Panel>
       ) : (
         <>
           <Panel>
@@ -61,6 +66,7 @@ export default async function AppProblemsPage({ searchParams }: { searchParams?:
                   <pre style={{ whiteSpace: "pre-wrap", fontSize: ".8rem", maxHeight: 260, overflow: "auto" }}>{problem.stack}</pre>
                 </details>
               ) : null}
+              <IncidentForm id={problem.id} lastSeen={problem.last_seen} incident={incidents.find((i) => i.report_id === problem.id)} />
               <form action={clearProblems}>
                 <input type="hidden" name="id" value={problem.id} />
                 <SubmitButton pendingLabel="Clearing…" className="btn-secondary" useLegacyClasses>Mark as dealt with</SubmitButton>

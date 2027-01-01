@@ -1,13 +1,12 @@
 "use server";
 import "server-only";
+import { prepareBroadcast } from "../../../lib/broadcast-image";
 import { revalidatePath } from "next/cache";
 import { adminRedirect as redirect } from "../../../lib/admin-redirect";
 import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import { cronDatabase } from "../../../../main/lib/cron-database";
 import { fanoutPush } from "../../../../main/lib/push-fanout";
-import { storeLogoDataUrl } from "../../../../main/lib/media-r2";
-import { publicMediaUrl } from "../../../../main/lib/media";
 
 /** Optional tap target: a path on epelawa.com (or a full https://epelawa.com link). */
 function cleanLink(raw: string): string | undefined {
@@ -41,21 +40,11 @@ export async function broadcast(form: FormData) {
   if (authorized.error || authorized.data !== true) return await redirect(adminHref("/broadcast?status=error&reason=forbidden"));
 
   const link = cleanLink(String(form.get("url") ?? ""));
-  let image: string | undefined;
-  let imageFailed = false;
-  const imageData = form.get("image_data");
-  if (push && typeof imageData === "string" && imageData.trim()) {
-    const stored = await storeLogoDataUrl(imageData, "broadcast", "media/broadcast");
-    if ("key" in stored) image = publicMediaUrl(stored.key) ?? undefined;
-    if (!image) imageFailed = true;
-  }
-
-  let members = -1;
-  if (inApp) {
-    const { data, error } = await db.rpc("admin_member_message", { p_user_id: null, p_title: title, p_body: body });
-    if (error) throw new Error("Broadcast failed; no messages were sent. Check database availability and the 10,000 recipient limit.");
-    members = typeof data === "number" ? data : 0;
-  }
+  const { image, members } = await prepareBroadcast(db, {
+    title, body, url: link, inApp,
+    imageData: typeof form.get("image_data") === "string" ? String(form.get("image_data")).trim() : undefined,
+    imageAlt: String(form.get("image_alt") ?? ""),
+  });
 
   let devices = -1;
   if (push) {
@@ -73,6 +62,5 @@ export async function broadcast(form: FormData) {
   if (members >= 0) params.set("members", String(members));
   if (devices >= 0) params.set("devices", String(devices));
   if (devices === -2) params.set("push", "failed");
-  if (imageFailed) params.set("image", "failed");
   return await redirect(adminHref(`/broadcast?${params.toString()}`));
 }

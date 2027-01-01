@@ -106,7 +106,7 @@ test("swipe navigation: sections in bar order, sub-tabs hand over at the ends, c
   const account = mobile("app/account.tsx");
   for (const label of ["Swipe between sections", "Swipe between tabs inside sections", "Haptic feedback on swipe"]) assert.match(account, new RegExp(`label="${label}"`));
   assert.match(mobile("app/_layout.tsx"), /<GestureHandlerRootView style=\{styles\.flex\}>/);
-  assert.match(mobile("src/components/ui/tab-bar.tsx"), /position\.interpolate/);
+  assert.match(mobile("src/components/ui/tab-bar.tsx"), /railTouch\(true\)/, "scrolling the bar owns its gesture without pulling the section pager");
 });
 
 test("admin mode opens for every admin account with no step-up (owner, 2026-12-15)", () => {

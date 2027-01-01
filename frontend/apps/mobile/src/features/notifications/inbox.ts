@@ -7,7 +7,7 @@
 import { AppError } from "../../lib/errors";
 import { rows, run, supabase } from "../../lib/supabase";
 
-export type InboxItem = { id: string; kind: string; title: string; body: string; url: string | null; read_at: string | null; created_at: string };
+export type InboxItem = { id: string; kind: string; title: string; body: string; url: string | null; image_key?: string | null; image_alt?: string | null; read_at: string | null; created_at: string };
 export const INBOX_PAGE = 30;
 
 export const KIND_LABELS: Record<string, string> = {
@@ -58,7 +58,7 @@ export async function fetchInbox(page: number): Promise<InboxItem[]> {
   const from = Math.max(0, page) * INBOX_PAGE;
   return rows<InboxItem>(
     "notifications",
-    supabase().from("notifications").select("id,kind,title,body,url,read_at,created_at").order("created_at", { ascending: false }).range(from, from + INBOX_PAGE - 1),
+    supabase().from("notifications").select("id,kind,title,body,url,image_key,image_alt,read_at,created_at").order("created_at", { ascending: false }).range(from, from + INBOX_PAGE - 1),
   );
 }
 

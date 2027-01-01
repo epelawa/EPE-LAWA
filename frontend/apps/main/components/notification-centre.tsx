@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "./site-link";
+import { publicMediaUrl } from "../lib/media";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { BellIcon } from "./icons";
@@ -13,7 +14,7 @@ import {
 } from "../lib/push-client";
 import styles from "./notification-centre.module.css";
 
-type Item = { id: string; kind: string; title: string; body: string; url: string | null; read_at: string | null; created_at: string };
+type Item = { id: string; kind: string; title: string; body: string; url: string | null; image_key?: string | null; image_alt?: string | null; read_at: string | null; created_at: string };
 type FeedState = "loading" | "signedout" | "ready" | "error";
 type DeviceState = "checking" | "check-error" | "disabled" | "unsupported" | "denied" | "revoked" | "off" | "on";
 
@@ -80,7 +81,7 @@ export default function NotificationCentre() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
-      const { data, error } = await createClient().from("notifications").select("id,kind,title,body,url,read_at,created_at")
+      const { data, error } = await createClient().from("notifications").select("id,kind,title,body,url,image_key,image_alt,read_at,created_at")
         .eq("user_id", userId).order("created_at", { ascending: false }).limit(8).abortSignal(controller.signal);
       if (error) { setFeed("error"); return; }
       setItems((data ?? []) as Item[]);
@@ -226,6 +227,7 @@ export default function NotificationCentre() {
               <span className={styles.itemKind}>{!item.read_at ? <span className={styles.unreadDot} aria-label="Unread" /> : null}{KIND_LABEL[item.kind] ?? "Update"} · <time dateTime={item.created_at}>{when(item.created_at)}</time></span>
               <span className={styles.itemTitle}>{item.title}</span>
               <span className={styles.itemBody}>{item.body}</span>
+              {item.image_key && publicMediaUrl(item.image_key) ? <img src={publicMediaUrl(item.image_key)!} alt={item.image_alt || ""} loading="lazy" style={{ width: "100%", maxHeight: 180, objectFit: "contain", borderRadius: 10 }} /> : null}
             </>;
             return <li key={item.id}>{href ? <Link className={styles.item} href={href} onClick={() => setOpen(false)}>{content}</Link> : <div className={styles.item}>{content}</div>}</li>;
           })}</ul> : null}

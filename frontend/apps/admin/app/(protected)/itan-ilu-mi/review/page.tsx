@@ -1,3 +1,4 @@
+import { ItanDocuments } from "../../../../components/itan-documents";
 import { SubmitButton } from "@epelawa/ui";
 import { createStaffClient } from "../../../../lib/supabase";
 import { decideHistoryContribution, resolveHistoryCorrection } from "../../../../lib/history-actions";
@@ -58,6 +59,7 @@ export default async function HistoryReviewPage({ searchParams }: { searchParams
         description="Review submitted accounts, provenance, consent, lineage context and publication-rights evidence. Only explicitly approved account, family/lineage and citation fields are public; submitted source evidence, rights and consent remain private."
         meta={<StatusBadge tone="neutral">History review</StatusBadge>}
       />
+      {permitted ? <ItanDocuments db={supabase} /> : null}
       {notice ? <Notice tone={notice.tone} role={params.result === "saved" ? "status" : "alert"}>{notice.text}</Notice> : null}
       {!permitted ? (
         <EmptyPanel title="Review access required" description="This staff account does not have the history.review capability." />

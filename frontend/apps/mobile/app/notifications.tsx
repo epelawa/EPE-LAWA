@@ -1,3 +1,5 @@
+import { Image } from "expo-image";
+import { publicMediaUrl } from "../src/lib/media";
 /**
  * Notifications: the member's inbox (the same list as the website's
  * Notifications tab) and, on the second tab, which kinds of update appear here
@@ -126,6 +128,7 @@ function Inbox({ userId, bottom }: { userId: string; bottom: number }) {
             <AppText variant="caption">{[KIND_LABELS[item.kind] ?? "Update", relativeTime(item.created_at)].join(" · ")}</AppText>
             <AppText variant="body" style={!item.read_at ? styles.bold : undefined} numberOfLines={2}>{item.title}</AppText>
             <AppText variant="small" tone="muted" numberOfLines={3}>{item.body}</AppText>
+            {item.image_key && publicMediaUrl(item.image_key) ? <Image source={{ uri: publicMediaUrl(item.image_key)! }} style={{ width: "100%", height: 150, borderRadius: 10, marginTop: 8 }} contentFit="contain" accessibilityLabel={item.image_alt || "Notification picture"} /> : null}
           </View>
           {!item.read_at ? <View style={styles.dot} accessibilityElementsHidden /> : null}
         </Pressable>

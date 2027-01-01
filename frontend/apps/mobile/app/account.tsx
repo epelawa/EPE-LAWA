@@ -592,6 +592,8 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           {/* iPhones update from the App Store by themselves; "Update automatically" is Android's Google Play helper. */}
           {Platform.OS === "android" ? <AutoUpdateRow onOpenStore={() => void openStore(useAppUpdate.getState().settings?.iosUrl ?? "")} /> : null}
           <Row icon="star-outline" label={Platform.OS === "ios" ? "Rate on the App Store" : "Rate on Google Play"} note="It helps more people find EPE LAWA" onPress={rateApp} />
+          <Row icon="sparkles-outline" label="What’s new" note="Read the release history for this app" onPress={() => router.push("/whats-new" as Href)} />
+          <Row icon="pulse-outline" label="Diagnostics & recovery" note="Check this phone and refresh eligible reads without resetting saved data" onPress={() => router.push("/diagnostics" as Href)} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />

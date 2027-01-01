@@ -7,19 +7,18 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "../apps/mobile");
 const read = (path) => readFileSync(join(root, path), "utf8");
-const { computeNavLayout, activeWidth, OVERFLOW_PRIORITY, SECTION_LABELS } = await import("../apps/mobile/src/features/navigation/nav-fit.ts");
+const { computeNavLayout, referenceSlotWidth, OVERFLOW_PRIORITY, SECTION_LABELS } = await import("../apps/mobile/src/features/navigation/nav-fit.ts");
 const { badgeLabel } = await import("../apps/mobile/src/components/ui/count-badge.tsx").catch(() => ({ badgeLabel: null }));
 
 const ALL = ["home", "news", "square", "itan", "discover", "radio"];
 const layoutFor = (width, height, textScale = 1, userMore = null) => computeNavLayout({ width, height, textScale, userMore });
 
-/** The widest label any slot can show, plus 44 dp for every other slot, must fit inside the pill. */
+/** Every label has its own stable touch target; overflow scrolls, never squeezes. */
 function assertNoClipping(layout, label) {
-  const slots = layout.pill.length + (layout.more.length ? 1 : 0);
-  const inner = layout.pillWidth - layout.geometry.pillPadding * 2;
-  const labels = [...layout.pill.map((key) => SECTION_LABELS[key]), ...(layout.more.length ? ["More", ...layout.more.map((key) => SECTION_LABELS[key])] : [])];
-  const widest = Math.max(...labels.map((text) => activeWidth(text, layout.textScale, layout.geometry)));
-  assert.ok(widest + (slots - 1) * 44 <= inner, `${label}: ${widest} + ${(slots - 1) * 44} > ${inner}`);
+  assert.ok(layout.pillWidth > 0, label);
+  assert.equal(layout.geometry.stacked, true, label);
+  const labels = [...layout.pill.map(key => SECTION_LABELS[key]), ...(layout.more.length ? ["More"] : [])];
+  for (const text of labels) assert.ok(referenceSlotWidth(text, layout.textScale) >= 64, `${label}: ${text}`);
 }
 
 test("400 dp and wider: all six sections in the pill", () => {
@@ -84,13 +83,15 @@ test("bell badge: 1–9, then 9+, nothing at zero", () => {
   assert.match(read("src/components/ui/count-badge.tsx"), /count > 9 \? "9\+"/);
 });
 
-test("the tab bar: navy pill, sliding highlight, labels only on the active tab, Me outside", () => {
+test("the tab bar: navy pill, stable labelled targets, scrollable overflow and Me outside", () => {
   const bar = read("src/components/ui/tab-bar.tsx");
   assert.match(bar, /backgroundColor: colors\.midnight/);
   assert.match(bar, /const MOVE_MS = 250/);
   assert.match(bar, /Easing\.out\(Easing\.cubic\)/);
-  assert.match(bar, /if \(reduce\) \{/, "Reduce motion fades instead of sliding");
-  assert.match(bar, /\{focused \? \(\s+<AppText/, "label only on the active tab");
+  assert.match(bar, /duration: reduce \? 0 : MOVE_MS/, "Reduce motion does not slide");
+  assert.match(bar, /<AppText fixedSize variant="caption"/, "every target has its label");
+  assert.match(bar, /<ScrollView ref=\{scroll\} horizontal/);
+  assert.match(bar, /bounces=\{false\} overScrollMode="never"/);
   assert.match(bar, /function MeButton/);
   assert.match(bar, /<CountBadge count=\{unread\}/);
   assert.match(bar, /useUnreadAdminCount\(admin\)/);
@@ -133,9 +134,9 @@ test("highlight position and width retain animated identity across selections an
   assert.match(bar, /highlightLeft = useRef\(new Animated.Value\(targetLeft\)\)\.current/);
   assert.match(bar, /highlightWidth = useRef\(new Animated.Value\(targetWidth\)\)\.current/);
   assert.match(bar, /left: highlightLeft, width: highlightWidth/);
-  assert.match(bar, /\.\.\.targets, targetLeft, targetWidth/);
+  assert.match(bar, /referenceSlotWidth\(labelFor\(item.section\), textScale\)/);
   assert.match(bar, /return \(\) => animation\.stop\(\)/);
-  assert.match(bar, /if \(!finished\) return/);
-  assert.match(bar, /return \(\) => fade\.stopAnimation\(\)/);
+  assert.match(bar, /scroll.current\?\.scrollTo/);
+  assert.match(bar, /if \(!dragging.current\)/);
   assert.doesNotMatch(bar, /width: values\[activeIndex\]/, "don't swap indicator's animated width to a different tab mid-frame");
 });

@@ -30,6 +30,7 @@ const env = {
   NEXT_PUBLIC_SITE_URL: siteURL,
   PORT: port,
   NODE_ENV: "production",
+  NODE_OPTIONS: "--max-old-space-size=1536",
 };
 const nextBin = join(appPackageDir, "node_modules/next/dist/bin/next");
 let child;

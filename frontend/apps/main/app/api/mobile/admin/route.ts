@@ -1,3 +1,4 @@
+import { prepareBroadcast } from "../../../../../admin/lib/broadcast-image";
 import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
 import { checkAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
@@ -111,16 +112,18 @@ async function sendAlert(body: Record<string, unknown>) {
   const authorized = await db.rpc("staff_full_admin");
   if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a Super admin can message everyone." };
   const link = cleanAppLink(str(body, "url", 400));
-  let members = -1;
-  if (inApp) {
-    const { data, error } = await db.rpc("admin_member_message", { p_user_id: null, p_title: title, p_body: text });
-    if (error) return { ok: false, message: "Nothing was sent: the database refused the message. Try again in a moment." };
-    members = typeof data === "number" ? data : 0;
-  }
+  let prepared;
+  try {
+    prepared = await prepareBroadcast(db, { title, body: text, url: link, inApp,
+      imageData: typeof body.imageData === "string" ? body.imageData : undefined,
+      imageAlt: str(body, "imageAlt", 300),
+    });
+  } catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Nothing was sent." }; }
+  const { members, image } = prepared;
   let devices = -1;
   if (push) {
     try {
-      const outcome = await fanoutPush(cronDatabase(), "news", { title, body: text, kind: "broadcast", url: link ?? "/", tag: `broadcast-${Date.now()}` });
+      const outcome = await fanoutPush(cronDatabase(), "news", { title, body: text, kind: "broadcast", url: link ?? "/", image, tag: `broadcast-${Date.now()}` });
       devices = outcome ? outcome.sent : -2;
     } catch {
       devices = -2;

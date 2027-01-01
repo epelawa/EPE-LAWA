@@ -132,6 +132,7 @@ const server = createServer((request, response) => {
     return;
   }
   if (request.method === "GET" && url.pathname.startsWith("/rest/v1/")) {
+    if(url.pathname === "/rest/v1/news_ticker"){respond(response,200,[],{"content-range":"*/0"});return;}
     if (mode === "live" && url.pathname === "/rest/v1/live_broadcasts") {
       const broadcast = { id: "88888888-8888-4888-8888-888888888888", title: "Synthetic live display check", summary: "Local browser fixture only", status: "live", source: "camera", playback_iframe: "https://customer-synthetic.cloudflarestream.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/iframe", playback_hls: null, likes: 0, started_at: new Date().toISOString(), max_minutes: 90 };
       const singular = request.headers.accept?.includes("vnd.pgrst.object");

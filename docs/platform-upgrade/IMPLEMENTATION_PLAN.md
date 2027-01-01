@@ -2,6 +2,55 @@
 
 ## Delivery status and boundaries
 
+**Current implementation continuation:** PR #472 is merged as `630461a`; work is now on
+`arena/7d478f83-epe-lawa` at that base. See
+[REMAINING_WORK.md](REMAINING_WORK.md) for the consolidated current backlog,
+rollout gates and recommended order. [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md)
+records the new source and its verification/activation gaps. Scope includes
+ongoing release-note upkeep plus a PDF-first Itan Ilu Mi workflow: authorized
+upload, reader viewing/explicit download first; optional extraction into a
+staff-reviewed draft later. Full extraction/OCR fidelity is not guaranteed, and
+no automatic publication or unattended release-note publishing is implied.
+
+**New urgent operations scope:** [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md)
+records the supplied request/error/Fluid metrics, a small database-log sample and
+read-only confirmation of an anonymous ticker permission mismatch. Prioritize
+traffic/cost attribution and minimum-privilege repair, website Sentry, measured
+Redis caching, unified admin incident visibility and diagnostics-led recovery.
+Do not interpret an optimization button as permission to erase data/evidence,
+reset other devices, replay uncertain writes or claim arbitrary bugs are repaired.
+Application source now implements these paths; provider configuration and external
+cost/ingestion evidence remain separate acceptance work.
+
+**Urgent mobile navigation addition (U7, implementation requested):** reproduce the attached
+reference's floating pill/circular-action geometry with EPE LAWA destinations and
+per-tab active colours. Use smooth horizontal scrolling instead of pulling;
+preserve Customize, More and account access, and shrink the pill gracefully when
+fewer tabs are selected. Full scope and device/accessibility acceptance are in
+[URGENT_OPERATIONS.md](URGENT_OPERATIONS.md#u7--reference-led-mobile-bottom-navigation).
+The new navigation source is present; screenshot/device acceptance remains open.
+
+**Latest priority/authorization update:** the owner requested all urgent work as
+one coordinated implementation batch, U1–U11. In addition to U1–U7, deliver admin
+push image upload/user-side display (U8), safely verified five-hour unused-image
+cleanup (U9), first-delivery What's New (U10) and Itan PDF Stage A (U11). See
+[URGENT_OPERATIONS.md](URGENT_OPERATIONS.md) for acceptance and cleanup boundaries.
+This supersedes earlier planning-only scope for the batch, not the explicit gates
+for production changes/deletion, paid-service setup or native releases. Full managed
+release history and optional PDF extraction/OCR remain later; nothing in U1–U11
+is declared production-ready merely by its implementation.
+
+**Separate implemented Weather cleanup:** removed the explanatory model/location
+paragraph and model/download/provider row from the Weather page only. Retained
+forecast/location behavior and saved-data warnings. Evidence: 19 weather tests and
+mobile typecheck passed, recorded in
+[REMAINING_WORK.md](REMAINING_WORK.md#latest-completed-change--weather-page-cleanup).
+This does not complete the broader weather accuracy audit or native rollout.
+
+The baseline inventory and original workstream descriptions below are historical
+planning context, not a claim that their original branch or production state is
+current.
+
 **This is the saved audit baseline and phased implementation plan, not a completed platform upgrade.** Work starts from main commit `62d992d6580afcd601e2ece8467d704ed5bf1cfa` on the existing Arena feature branch. No new branch, automatic merge, production database change, DNS cutover or store build is part of this first containment change.
 
 The security incident is the first priority; see [SECURITY_INCIDENT.md](SECURITY_INCIDENT.md). The user requested a seven-phase program. Ship reviewable, vertical slices, with each phase's test and permission gates satisfied before marking it complete. Do not count an editor-only interface, unused cache adapter or hardcoded update list as the requested feature.

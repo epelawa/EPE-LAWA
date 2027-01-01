@@ -20,7 +20,7 @@ import { DetailHeader, DETAIL_BAR_HEIGHT } from "../src/components/ui/detail-hea
 import { EmptyState, Skeleton } from "../src/components/ui/state-views";
 import { describeWeather } from "../src/features/weather/queries";
 import { aqiLabel, compass, dayLabel, fetchForecast, hourLabel, weatherAdvice, WEATHER_PLACES, type Forecast, type WeatherPlace } from "../src/features/weather/forecast";
-import { formatMeasurement as value, lagosDate, usableLocationFix, forecastQueryKey, weatherFreshness } from "../src/features/weather/core";
+import { formatMeasurement as value, lagosDate, usableLocationFix, forecastQueryKey } from "../src/features/weather/core";
 import { useWeatherClock } from "../src/features/weather/use-weather-clock";
 import { withTimeout } from "../src/lib/with-timeout";
 import { haptic } from "../src/lib/haptics";
@@ -104,9 +104,6 @@ export default function WeatherScreen() {
               }} />
           ))}
         </ScrollView>
-        <AppText variant="caption" tone="muted" style={styles.note}>
-          Model estimates, not a local station reading. My location sends an approximate point directly to Open-Meteo for this forecast; Home always shows Epe town.
-        </AppText>
         {note ? (
           <AppText variant="caption" tone="muted" style={styles.note}>
             {note}
@@ -149,7 +146,6 @@ function ForecastView({ data }: { data: Forecast }) {
   const sky = describeWeather(now.code, now.isDay);
   const today = data.days.find((day) => day.date === lagosDate(clock));
   const advice = weatherAdvice(data, clock);
-  const freshness = weatherFreshness(data.currentAt, data.fetchedAt, clock);
   const days = data.days.filter((day) => day.date >= lagosDate(clock));
   const air = data.air?.currentAt != null && clock - data.air.currentAt <= 3 * 3600_000 ? data.air : null;
   const temps = days.flatMap((day) => [day.low, day.high]).filter((t): t is number => t !== null);
@@ -176,9 +172,6 @@ function ForecastView({ data }: { data: Forecast }) {
           </View>
           <Ionicons name={sky.icon as Icon} size={86} color={now.isDay ? "#FDE68A" : "#CBD5E1"} />
         </View>
-        <AppText variant="caption" tone="inverseMuted">
-          {freshness.label} · Open-Meteo
-        </AppText>
       </LinearGradient>
 
       <View style={styles.card}>

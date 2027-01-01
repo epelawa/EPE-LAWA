@@ -125,5 +125,17 @@ export function computeNavLayout(input: { width: number; height: number; textSca
   }
   const pill = SECTION_ORDER.filter((key) => inPill.includes(key));
   const more = SECTION_ORDER.filter((key) => !inPill.includes(key));
-  return { mode: "bar", pill, more, order: [...pill, ...more, "me"], fitLimit, compact, geometry, textScale, pillWidth };
+  const referenceGeometry = { ...geometry, stacked: true, fontSize: 11, iconSize: 22 };
+  const labels = [...pill.map((key) => SECTION_LABELS[key]), ...(more.length ? ["More"] : [])];
+  const naturalWidth = labels.reduce((sum, label) => sum + referenceSlotWidth(label, textScale), 0) + geometry.pillPadding * 2;
+  return { mode: "bar", pill, more, order: [...pill, ...more, "me"], fitLimit, compact, geometry: referenceGeometry, textScale, pillWidth: Math.min(pillWidth, naturalWidth) };
 }
+
+/** Stable icon-over-label targets: selection never pulls neighbouring tabs. */
+export function referenceSlotWidth(label: string, textScale = 1): number {
+  return Math.max(64, Math.ceil(textWidth(label, 11 * Math.min(Math.max(textScale, 1), 1.3)) + 20));
+}
+export const TAB_ACTIVE_COLORS: Record<SectionKey | "more", string> = {
+  home: "#A7C5F5", news: "#B6D8FA", square: "#C1C8EF", itan: "#D6CCF0",
+  discover: "#AFD9DD", radio: "#C8D4F4", more: "#C9D2E3",
+};

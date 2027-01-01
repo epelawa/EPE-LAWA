@@ -116,6 +116,22 @@ export async function runStorageCleanup(db: SupabaseClient, id: string, options:
     let failed = 0;
     const removedKeys: string[] = [];
     const attempted = await inBatches(plan, 8, deadline, async ({ bucket, object }) => {
+      const latest = await keysInUse(db, [object.key]);
+      if (!latest || latest.has(object.key)) { failed += 1; return; }
+      // Images use the same expiry fence as the automatic worker. A newly
+      // observed orphan waits its five-hour interval; never bypass the fence.
+      if (isImageObject(object)) {
+        const observed = await db.rpc("image_expiry_observe", { p_bucket: bucket, p_key: object.key });
+        const claim = crypto.randomUUID();
+        if (observed.error || observed.data !== true) { failed += 1; return; }
+        const reserved = await db.rpc("image_expiry_claim", { p_bucket: bucket, p_key: object.key, p_claim: claim });
+        if (reserved.error || reserved.data !== true) { failed += 1; return; }
+        if (!await removeObject(bucket, object.key)) { failed += 1; return; }
+        const completed = await db.rpc("image_expiry_finish", { p_bucket: bucket, p_key: object.key, p_claim: claim });
+        if (completed.error || completed.data !== true) { failed += 1; return; }
+        deleted += 1; freed += object.size; removedKeys.push(object.key);
+        return;
+      }
       if (await removeObject(bucket, object.key)) {
         deleted += 1;
         freed += object.size;

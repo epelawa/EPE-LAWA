@@ -1,8 +1,47 @@
 # Two-phase delivery tracker
 
-Current continuation base: merged main `dd98e669`; working branch `arena/01710698-epe-lawa`.
-Batches 1–4 were delivered in merged PR #470; batches 5–7 in merged PR #471.
-Their original bases were `07602b84` and `ff876c01`, respectively.
+Current continuation base: merged main `630461a43dd3cf113690cba406af5d34fd1b0d01`;
+working branch `arena/7d478f83-epe-lawa`.
+Batches 1–4 were delivered in merged PR #470, batches 5–7 in merged PR #471,
+and batches 8–10 in merged PR #472. Historical entries below retain their original
+branch, test and rollout context; they are not fresh production-state assertions.
+
+**Current consolidated remaining list and recommended order:**
+[REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
+release-by-release What's New upkeep and Itan Ilu Mi PDF upload/view/download,
+followed by optional staff-reviewed extraction. New urgent scope is recorded in
+[URGENT_OPERATIONS.md](URGENT_OPERATIONS.md): idle request/compute attribution,
+ticker permission failures, website Sentry, measured Redis caching, unified admin
+operations and diagnostics-led website/app recovery. The attachment was inspected
+and production grants were queried read-only; no permissions were changed.
+No application implementation or production change is authorized merely by
+updating this list.
+
+**Urgent UI source delivered; reference/device acceptance pending:** U7 in
+[URGENT_OPERATIONS.md](URGENT_OPERATIONS.md#u7--reference-led-mobile-bottom-navigation)
+records the screenshot-led floating bottom pill, per-tab active colours, smooth
+scrolling instead of pulling, working More/customization and compact sizing when
+fewer tabs are chosen. This is not completed by the historical highlight repair;
+the new source is recorded in [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md);
+reference review and real-device acceptance remain pending.
+
+**Combined urgent batch now requested:** U1–U11 in
+[URGENT_OPERATIONS.md](URGENT_OPERATIONS.md). New U8 covers admin-uploaded push
+images and user-side rendering/fallback; U9 covers five-hour genuinely-unused-image
+expiry and safe object/metadata cleanup. U10 promotes first-delivery What's New;
+U11 promotes Itan original PDF upload/view/explicit download (Stage A). Full managed
+release history and PDF extraction/OCR remain later. Source implementations are now present; see
+[URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for coverage and tests.
+Acceptance/activation items remain unchecked: source delivery is not
+production/destructive-release approval.
+
+**Separately completed source change:** Weather-page explanatory/model/download/
+provider copy was removed; Maps and the Home weather card were not changed.
+Location controls and saved-forecast/refresh-failure notices remain. Weather tests
+passed (19 across 2 files), mobile typecheck passed and diff checks passed. See
+[REMAINING_WORK.md](REMAINING_WORK.md#latest-completed-change--weather-page-cleanup)
+for commands and the missing-heading caveat. Native build/device verification and
+release-note eligibility remain pending; this is not a deployed-app claim.
 
 The owner approved implementation of the following two phases. This tracker is
 not a declaration that either phase is complete. No automatic merge or store
@@ -24,6 +63,11 @@ build; no production data deletion merely to test a control.
 - [x] Audit screenshot source layout and implement full-aspect geometry/named exports.
       Native device/export visual verification remains outstanding.
 - [ ] Audit weather location/provider/freshness; improve accuracy honestly.
+- [x] Remove the requested Weather-page technical copy in the working branch;
+      19 weather tests and mobile typecheck passed. Native rollout pending.
+- [ ] U7: reference-led floating bottom navigation, smooth scrolling, per-tab active
+      colours, working More/customization and compact sizing for fewer tabs;
+      implementation and real-device/reference acceptance pending.
 - [x] Repair discontinuous bottom-navigation highlight in repository. Stable animated
       coordinates and interruption cleanup; native motion/accessibility verification pending.
 - [ ] Audit unused-file cleanup; owner-only separate all-content/all-backup R2
@@ -52,7 +96,13 @@ build; no production data deletion merely to test a control.
 
 - Managed announcements/video with secure embeds, targeting, scheduling,
   dismissal/replay and privacy-conscious analytics.
-- Managed What's New history, categories/media/reads and platform/version matching.
+- Keep What's New current with each meaningful verified release using the existing
+  notes immediately; later deliver managed history, categories/media/reads and
+  platform/version matching. Do not advertise merged-but-unavailable features.
+- Itan Ilu Mi PDF support: Stage A staff upload, reader viewing and explicit device
+  download of the original; Stage B optional extraction into an editable,
+  staff-reviewed draft. Scanned documents/OCR and imperfect layouts need separate
+  review; no automatic publishing or promise to extract everything exactly.
 - Extend existing tours: editable safe content, optional video, completion/replay;
   restrained contextual help and gesture guidance with user controls.
 - Extend existing admin/media workflows and homepage featured-content management.

@@ -16,14 +16,15 @@ test("What's New opens only after the splash has finished, on a clear Home", () 
   assert.match(sheet, /<Sheet visible=\{visible\}/);
   // The one-time tour never starts over What's New.
   assert.match(mobile("src/features/tour/coach-tour.tsx"), /updateShowing \|\| whatsNewOpen\) return;/);
-  // Still keyed on the build and skipped on fresh installs.
-  assert.match(sheet, /seen === APP_BUILD_ID/);
+  // Approved note content is shown once, not repeated for unchanged builds.
+  assert.match(sheet, /seen === NOTES_KEY/);
   assert.match(sheet, /seen === null && !hasHistory/);
 });
 
 test("What's New lists members' changes only, never admin or newsroom tools", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
+  const manifest = mobile("src/features/library/release-notes.ts");
+  const list = manifest.slice(manifest.indexOf("export const LEGACY_NOTES"), manifest.indexOf("export const NEXT_RELEASE_NOTES"));
   for (const title of ["Your arrow leads the way", "Read your chats with no data", "Hold a message for the full menu", "See when they read your last message", "The radio tells you what's next"]) {
     assert.ok(list.includes(title), title);
   }

@@ -70,7 +70,7 @@ const systemPages: NavItem[] = [
   { label: "AI processes", href: "/ai-processes", hint: "Everything the AI did, skipped or escalated", group: "SYSTEM" },
   { label: "Emails", href: "/emails", hint: "Sent, delivered, bounced, failed and queued account emails", group: "SYSTEM" },
   { label: "Logs", href: "/logs", hint: "Admin sign-ins, actions, devices and locations", group: "SYSTEM" },
-  { label: "App problems", href: "/app-problems", hint: "Errors people ran into in the app and on the website", group: "SYSTEM" },
+  { label: "Operations & errors", href: "/app-problems", hint: "Diagnostics, incident workflow and app/website errors", group: "SYSTEM" },
   { label: "Danger zone", href: "/danger", hint: "Owner only: delete files, backups, all news or all content", group: "SYSTEM" },
 ];
 
