@@ -9,7 +9,8 @@ test("legacy site-wide human checks stay removed; spam verification is confined 
     assert.equal(existsSync(new URL(`../apps/main/${path}`, import.meta.url)), false, path);
   }
   assert.equal(existsSync(new URL("../apps/admin/app/api/human-check/route.ts", import.meta.url)), false);
-  assert.match(read("lib/csp.ts"), /challenges\.cloudflare\.com/);
+  // Exact CSP origin behavior is exercised in csp-form-challenge.test.ts.
+  assert.equal(existsSync(new URL("../apps/main/lib/form-challenge.ts", import.meta.url)), true);
   assert.doesNotMatch(read("app/layout.tsx"), /FormChallenge|turnstile/);
   assert.doesNotMatch(readFileSync(new URL("../apps/admin/lib/csp.ts", import.meta.url), "utf8"), /challenges\.cloudflare\.com|TURNSTILE/);
   assert.match(readFileSync(new URL("../../.env.example", import.meta.url), "utf8"), /TURNSTILE_SECRET_KEY/);
