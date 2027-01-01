@@ -10,6 +10,7 @@
  */
 import { supabase } from "../../lib/supabase";
 import { siteRequest } from "../../lib/http";
+import { withDeadline } from "../../lib/with-timeout";
 import { AppError } from "../../lib/errors";
 import { SERVER_BEHIND_MESSAGE, isServerBehind } from "../../lib/server-version";
 import { onlineManager } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ export type ActionResult = { ok: boolean; message?: string; status?: string } & 
 export async function adminAction<T extends ActionResult = ActionResult>(action: string, body: Record<string, unknown> = {}, timeoutMs = 25_000): Promise<T> {
   // Offline: safe decisions are kept on the phone and sent later.
   if (QUEUEABLE_ACTIONS.has(action) && !onlineManager.isOnline()) {
-    if (!(await useOfflineQueue.getState().add({ kind: "action", name: action, args: body }))) throw new AdminError("Sign in again to use admin mode.");
+    if (!(await useOfflineQueue.getState().add({ kind: "action", name: action, args: body }))) throw new AdminError("This change could not be saved offline. Check sign-in, storage and pending changes before trying again.");
     announceQueued(action);
     return { ok: true, queued: true, message: "Saved on this phone. It will be sent when you are back online." } as unknown as T;
   }
@@ -95,20 +96,19 @@ export function refusal(error: { message?: string; code?: string } | null): stri
 export async function staffRpc<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const queueable = QUEUEABLE_RPCS.has(name);
   if (queueable && !onlineManager.isOnline()) {
-    if (!(await useOfflineQueue.getState().add({ kind: "rpc", name, args }))) throw new AdminError("Sign in again to use admin mode.");
+    if (!(await useOfflineQueue.getState().add({ kind: "rpc", name, args }))) throw new AdminError("This change could not be saved offline. Check sign-in, storage and pending changes before trying again.");
     announceQueued(name);
     return null as T;
   }
   let result;
   try {
-    result = await supabase().rpc(name, args);
+    result = await withDeadline(Promise.resolve(supabase().rpc(name, args)), 25_000, "Staff decision");
   } catch (error) {
     result = { data: null, error: { message: error instanceof Error ? error.message : "Network request failed" } };
   }
   const { data, error } = result;
-  if (error && queueable && isNetworkFailure(error) && (await useOfflineQueue.getState().add({ kind: "rpc", name, args }))) {
-    announceQueued(name);
-    return null as T;
+  if (error && (isNetworkFailure(error) || !("code" in error) || !error.code)) {
+    throw new AdminError("The connection ended before we could confirm this change. Refresh and check before trying again. It was not queued for automatic resend.");
   }
   if (error) throw new AdminError(refusal(error));
   return data as T;
@@ -118,17 +118,16 @@ export async function staffRpc<T = unknown>(name: string, args: Record<string, u
 registerActionSender(async (item) => {
   try {
     // A queued change is only ever sent with the token of the staff member who made it.
-    const { data } = await supabase().auth.getSession();
+    const { data } = await withDeadline(supabase().auth.getSession(), 5000, "Queued staff session");
     const session = data.session;
-    if (!session || (item.owner && session.user.id !== item.owner)) return "network";
+    if (!session || (item.owner && session.user.id !== item.owner)) return "not-dispatched";
     const response = await siteRequest<ActionResult>("/api/mobile/admin", { method: "POST", body: { ...item.args, action: item.name }, accessToken: session.access_token, timeoutMs: 25_000, source: `admin:${item.name}:queued` });
-    if (response.data?.ok) return "sent";
-    // The server could not check admin access just now: keep the change and try later.
-    if (response.status === 503) return "network";
+    if (response.status >= 200 && response.status < 300 && response.data?.ok) return "sent";
+    // A provider failure/malformed answer is not proof that a write failed.
+    if (response.status >= 500 || !response.data) return "network";
     return { refused: response.data?.message ?? "refused" };
-  } catch (error) {
-    if (error instanceof AppError && (error.kind === "offline" || error.kind === "timeout")) return "network";
-    return { refused: "refused" };
+  } catch {
+    return "network";
   }
 });
 

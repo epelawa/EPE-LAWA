@@ -38,7 +38,10 @@ the existing five-device geometry assertions are unchanged.
 - `git diff --check`: passed before commit.
 
 Earlier intermediate runs were not green; the completed runs above supersede
-those local attempts. Remote CI/Vercel on the new commit must still be inspected.
+those local attempts. GitHub Browser smoke run `53160936585` subsequently passed at repair commit
+`8a497ea` (7m59s), along with CI, CodeQL, mobile quality and production audit.
+Vercel remained pending; see [preview evidence](PHASE1_QUEUE_SAFETY.md#browserpreview-gate-evidence).
+Later commits still require their own checks.
 Do not merge based solely on these local checks. No production/provider changes,
 migrations, native build or destructive activation were performed.
 

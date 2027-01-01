@@ -1,5 +1,12 @@
 # Two-phase delivery tracker
 
+**Phase 1 queue safety source delivered:** [implementation, tests and remaining
+acceptance](PHASE1_QUEUE_SAFETY.md). Checked persistence, bounded validation/
+capacity, serialized writes and owner-only uncertainty reconciliation are present.
+Only never-attempted changes dispatch automatically; server-side idempotency and
+native process-death/accessibility acceptance are not claimed. The latest full
+local suite has **1828 passed / 1 skipped**. Neither overall phase is complete.
+
 **Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
 Local public **102/102** and staff **6/6** production-browser tests passed without
 retries. Remote checks on the repair commit remain a separate merge gate. Overall
@@ -72,7 +79,7 @@ build; no production data deletion merely to test a control.
       19 weather tests and mobile typecheck passed. Native rollout pending.
 - [ ] U7: reference-led floating bottom navigation, smooth scrolling, per-tab active
       colours, working More/customization and compact sizing for fewer tabs;
-      implementation and real-device/reference acceptance pending.
+      source delivered in U7; real-device/reference acceptance remains pending.
 - [x] Repair discontinuous bottom-navigation highlight in repository. Stable animated
       coordinates and interruption cleanup; native motion/accessibility verification pending.
 - [ ] Audit unused-file cleanup; owner-only separate all-content/all-backup R2

@@ -11,13 +11,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../src/theme";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
+import { confirmDialog } from "../../src/components/ui/dialog";
 import { haptic } from "../../src/lib/haptics";
 import { memberName, useAuth } from "../../src/stores/auth";
 import { can, roleLabel, useAdminMode } from "../../src/features/admin/mode";
 import { ADMIN_KEY, fetchCounts, fetchOnAir } from "../../src/features/admin/queries";
 import { AdminGate, AdminScreen, Card, Pill, Section, Tile, ToggleRow, adminStyles, toMemberApp } from "../../src/features/admin/ui";
 import { adminToolsFor } from "../../src/features/admin/tools";
-import { sendableFor, useOfflineQueue } from "../../src/features/admin/offline-queue";
+import { queueChangeLabel, queueReviewTarget, sendableFor, uncertainFor, useOfflineQueue } from "../../src/features/admin/offline-queue";
 
 export default function AdminHome() {
   return (
@@ -48,6 +49,17 @@ function Dashboard() {
   const owner = can(capabilities, "staff.roles.manage");
   const fullAdmin = can(capabilities, "admin.access");
   // Only this account's own waiting changes (another staff member's stay hidden and unsent).
+  const queueItems = useOfflineQueue((q) => q.items);
+  const queueFlushing = useOfflineQueue((q) => q.flushing);
+  const queueError = useOfflineQueue((q) => q.error);
+  const uncertain = uncertainFor(queueItems, session?.user.id ?? null);
+  const acknowledge = async (id: string) => {
+    if (await confirmDialog({
+      title: "Have you checked the affected record?",
+      message: "This change may already be saved, or may still finish on the server. This removes only the local reminder. It does not undo or resend the change. Refresh the affected record before deciding whether a new action is needed.",
+      confirmLabel: "I checked; remove reminder",
+    })) await useOfflineQueue.getState().acknowledge(id);
+  };
   const offline = useOfflineQueue((q) => sendableFor(q.items, session?.user.id ?? null).length);
 
   return (
@@ -59,8 +71,23 @@ function Dashboard() {
     >
       {offline ? (
         <Card>
-          <AppText variant="subtitle">{offline} change{offline === 1 ? "" : "s"} waiting for internet</AppText>
-          <AppText variant="small" tone="muted">You made these while offline. They are sent on their own as soon as the phone is back online.</AppText>
+          <AppText variant="subtitle">{offline} change{offline === 1 ? "" : "s"} waiting to send</AppText>
+          <AppText variant="small" tone="muted">You made these while offline. Only never-attempted changes send automatically when the phone is back online.</AppText>
+          <Button label="Send waiting changes" variant="secondary" loading={queueFlushing} onPress={() => { void useOfflineQueue.getState().flush(); }} />
+        </Card>
+      ) : null}
+
+      {queueError ? <Card><AppText variant="small">{queueError}</AppText></Card> : null}
+      {uncertain.length ? (
+        <Card>
+          <AppText variant="subtitle">Check {uncertain.length} unconfirmed change{uncertain.length === 1 ? "" : "s"}</AppText>
+          <AppText variant="small" tone="muted">These may already be saved. They will not be resent automatically. Open the affected records and refresh before making any change again.</AppText>
+          {uncertain.map((item) => <View key={item.id} style={adminStyles.gap}>
+            <AppText variant="small">{queueChangeLabel[item.name] ?? "Staff change"} · {new Date(item.at).toLocaleString()}</AppText>
+            {queueReviewTarget(item).reference ? <AppText variant="small" selectable>Reference: {queueReviewTarget(item).reference}</AppText> : null}
+            <Button label="Open affected records" variant="secondary" onPress={() => go(queueReviewTarget(item).path)} />
+            <Button label="I checked this change" variant="secondary" onPress={() => { void acknowledge(item.id); }} />
+          </View>)}
         </Card>
       ) : null}
 

@@ -2,17 +2,17 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppError, errorCopy, isRetryable } from "../apps/mobile/src/lib/errors";
 
 const io = vi.hoisted(() => ({
-  request: vi.fn(), add: vi.fn(), announce: vi.fn(), session: vi.fn(), online: true,
+  request: vi.fn(), add: vi.fn(), rpc: vi.fn(), announce: vi.fn(), session: vi.fn(), online: true,
 }));
 vi.mock("../apps/mobile/src/lib/http", () => ({ siteRequest: (...args: unknown[]) => io.request(...args) }));
-vi.mock("../apps/mobile/src/lib/supabase", () => ({ supabase: () => ({ auth: { getSession: () => io.session() } }) }));
+vi.mock("../apps/mobile/src/lib/supabase", () => ({ supabase: () => ({ auth: { getSession: () => io.session() }, rpc: (...args: unknown[]) => io.rpc(...args) }) }));
 vi.mock("../apps/mobile/node_modules/@tanstack/react-query", () => ({ onlineManager: { isOnline: () => io.online } }));
 vi.mock("../apps/mobile/src/features/admin/offline-queue", () => ({
-  QUEUEABLE_ACTIONS: new Set(["support.reply"]), QUEUEABLE_RPCS: new Set(),
-  announceQueued: (...args: unknown[]) => io.announce(...args), isNetworkFailure: () => false,
+  QUEUEABLE_ACTIONS: new Set(["support.reply"]), QUEUEABLE_RPCS: new Set(["staff_support_update"]),
+  announceQueued: (...args: unknown[]) => io.announce(...args), isNetworkFailure: (error: { message?: string }) => /network|timeout/i.test(error?.message ?? ""),
   registerActionSender: vi.fn(), useOfflineQueue: { getState: () => ({ add: (...args: unknown[]) => io.add(...args) }) },
 }));
-import { adminAction } from "../apps/mobile/src/features/admin/api";
+import { adminAction, staffRpc } from "../apps/mobile/src/features/admin/api";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,7 +45,7 @@ it("preserves explicit pre-dispatch offline queue behavior without sending a req
 it("does not fabricate a queued success when pre-dispatch queueing refuses", async () => {
   io.online = false;
   io.add.mockResolvedValue(false);
-  await expect(adminAction("support.reply")).rejects.toThrow(/Sign in again/);
+  await expect(adminAction("support.reply")).rejects.toThrow(/could not be saved offline/);
   expect(io.request).not.toHaveBeenCalled();
   expect(io.announce).not.toHaveBeenCalled();
 });
@@ -75,4 +75,20 @@ it("does not let the shared query retry policy replay cancellation or an uncerta
   expect(isRetryable(new AppError("offline", "synthetic", { code: "outcome_unknown" }))).toBe(false);
   expect(isRetryable(new AppError("unknown", "synthetic", { code: "aborted" }))).toBe(false);
   expect(isRetryable(new AppError("offline", "synthetic-read"))).toBe(true);
+});
+
+
+it.each(["resolved-error", "throw"])("never automatically queues an attempted RPC with a lost answer: %s", async (mode) => {
+  if (mode === "throw") io.rpc.mockRejectedValue(new Error("Network request failed"));
+  else io.rpc.mockResolvedValue({ data: null, error: { message: "Network request failed" } });
+  await expect(staffRpc("staff_support_update", { id: "synthetic" })).rejects.toThrow(/not queued for automatic resend/);
+  expect(io.rpc).toHaveBeenCalledOnce();
+  expect(io.add).not.toHaveBeenCalled();
+});
+
+it("queues a supported RPC only before any dispatch while offline", async () => {
+  io.online = false;
+  await staffRpc("staff_support_update", { id: "synthetic" });
+  expect(io.rpc).not.toHaveBeenCalled();
+  expect(io.add).toHaveBeenCalledExactlyOnceWith({ kind: "rpc", name: "staff_support_update", args: { id: "synthetic" } });
 });
