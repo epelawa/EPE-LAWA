@@ -96,6 +96,9 @@ test("app inbox only updates read_at and the switches cover every group", () => 
   assert.match(screen, /useUnreadCount\(\)/, "the inbox uses the account-wide unread count, including later pages");
   assert.match(inbox, /inApp: "in_app_forum", push: "push_forum"/, "Square preferences are visible in the app");
   const dashboard = read("frontend/apps/main/app/dashboard/page.tsx");
+  assert.match(dashboard, /count: "exact"/, "the website uses an exact account-wide unread count");
+  assert.match(dashboard, /unreadCount=\{unreadCount\}/, "the notification panel receives the exact count");
+  assert.doesNotMatch(dashboard, /notifications\.filter\(\(row\) => !row\.read_at\)/);
   assert.match(dashboard, /key: "in_app_forum"/, "Square in-app preference is visible on the website");
   assert.match(dashboard, /key: "push_forum"/, "Square push preference is visible on the website");
   assert.match(dashboard, /key: "push_news"/, "news topic preference is visible on the website");

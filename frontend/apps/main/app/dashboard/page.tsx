@@ -230,15 +230,14 @@ function notificationStamp(value: string) {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : formatLagosDateTime(date.toISOString()) ?? "Date unavailable";
 }
 
-function DashboardNotifications({ notifications, error, preferences, busy = false }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null; busy?: boolean }) {
-  const unread = notifications.filter((row) => !row.read_at).length;
+function DashboardNotifications({ notifications, error, preferences, unreadCount, busy = false }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null; unreadCount: number | null; busy?: boolean }) {
   return <section className={`${styles.panel} ${styles.notificationsPanel}`} aria-labelledby="notifications-title">
     <header className={styles.notificationsHeading}>
       <div>
         <h1 id="notifications-title">Your notifications</h1>
         <p className={styles.helper}>Replies, moderation decisions and newsroom updates addressed to your member account.</p>
       </div>
-      {unread > 0 ? <form action={markNotificationsRead}><SubmitButton pendingLabel="Marking…" className="btn-secondary" useLegacyClasses>Mark all as read</SubmitButton></form> : <span className={styles.handle}>All read</span>}
+      {unreadCount === null ? <span className={styles.handle}>Unread count unavailable</span> : unreadCount > 0 ? <form action={markNotificationsRead}><SubmitButton pendingLabel="Marking…" className="btn-secondary" useLegacyClasses>Mark all as read</SubmitButton></form> : <span className={styles.handle}>All read</span>}
     </header>
     {busy ? <p className={styles.error} role="alert">Too many changes from this network in the last hour. Nothing was changed — please wait a while and try again.</p> : null}
     <NotificationSoundSettings />
@@ -391,7 +390,13 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
     .order("created_at", { ascending: false })
     .limit(40);
   const notifications = (notificationRows ?? []) as NotificationRow[];
-  const unreadCount = notifications.filter((row) => !row.read_at).length;
+  const { count: unreadTotal, error: unreadError } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .is("read_at", null);
+  if (unreadError) console.error("notifications unread count failed", { code: unreadError.code });
+  const unreadCount = unreadError ? null : unreadTotal ?? 0;
   const { data: preferenceRow, error: preferencesError } = await supabase
     .from("notification_preferences")
     .select("in_app_news,in_app_radio,in_app_comments,in_app_forum,push_news,push_radio,push_comments,push_forum,in_app_social,push_social,in_app_messages,push_messages,in_app_submissions,push_submissions,in_app_support,push_support")
@@ -416,7 +421,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
         </header> : null}
         {activeTab === "home" ? <DashboardHomeNews client={supabase} />
           : activeTab === "discover" ? <DashboardDiscoverNews client={supabase} query={query} category={category} page={page} />
-            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true, in_app_support: true, push_support: true })} />
+            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} unreadCount={unreadCount} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true, in_app_support: true, push_support: true })} />
               : activeTab === "saved" ? <DashboardSaved /> : <div className={styles.grid}>
                 <section className={styles.panel} aria-labelledby="profile-title">
                   <div className={styles.profileIdentity}><span className={styles.profileAvatar} aria-hidden="true">{publicMediaUrl(profile.avatar_key) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={publicMediaUrl(profile.avatar_key) ?? ""} alt="" width={56} height={56} style={{ borderRadius: "inherit" }} /> : profile.display_name.trim().slice(0, 1).toUpperCase()}</span><div><h2 id="profile-title">{profile.display_name}</h2><span className={styles.handle}>@{profile.handle}</span>{profile.created_at ? <span className={styles.helper}>Member since {formatPublishedDate(profile.created_at)}</span> : null}</div></div>

@@ -288,11 +288,12 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
       The current source also adds published events to site search with safe event links.
       Supported event/calendar/share/map journeys and remaining discovery improvements
       are still open, preserving published visibility and route safety.
-- [ ] **Notifications/history/profiles/preferences:** the inbox now uses the
-      account-wide unread query, so “Mark all as read” includes unread items on
-      later pages. Square/forum and news/radio topic switches are now visible on
-      both web and mobile. Extend the remaining surfaces, read history and supported
-      user preferences without duplicate systems; cross-platform acceptance remains open.
+- [ ] **Notifications/history/profiles/preferences:** the mobile inbox and web
+      dashboard now use exact account-wide unread counts, so “Mark all as read”
+      includes unread items on later pages. Square/forum and news/radio topic
+      switches are visible on both web and mobile. Extend the remaining surfaces,
+      read history and supported user preferences without duplicate systems;
+      cross-platform acceptance remains open.
 - [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
       preferences, controlled delivery and real recipient budgets. Fifty per day
       is at most 350 per week, not an unlimited weekly guarantee.
