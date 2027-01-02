@@ -28,7 +28,7 @@ test('urgent migrations enforce ticker RLS, role gates, image retention fences a
  insert into itan_stories values('${STORY}','synthetic-record','Synthetic record','draft',null,null);
  create table public.test_content(id int,body text);
  `);
- for(const name of ['20270208090000_urgent_ticker_read.sql','20270208091000_operations_desk.sql','20270208092000_notification_images.sql','20270208093000_five_hour_image_expiry.sql','20270208094000_itan_pdf_documents.sql'])await db.exec(await migration(name));
+ for(const name of ['20270208090000_urgent_ticker_read.sql','20270208091000_operations_desk.sql','20270208092000_notification_images.sql','20270208093000_five_hour_image_expiry.sql','20270208094000_itan_pdf_documents.sql','20270210096000_itan_pdf_only_metadata.sql'])await db.exec(await migration(name));
  await db.exec('set role anon');assert.deepEqual((await db.query('select id from news_ticker where active=true')).rows,[{id:1}]);
  await assert.rejects(db.query('select public.operations_snapshot()'),e=>e.code==='42501');
  await assert.rejects(db.query("select public.image_expiry_observe('public','media/covers/x.webp')"),e=>e.code==='42501');
@@ -75,6 +75,12 @@ test('urgent migrations enforce ticker RLS, role gates, image retention fences a
  await db.query('select public.staff_itan_document_save($1,null,$2,$3)',['11111111-1111-4111-8111-111111111111','documents/itan/22222222-2222-4222-8222-222222222222.pdf',meta]);
  await db.exec('reset role;set role anon');assert.equal((await db.query('select * from public.itan_document_catalog()')).rows.length,1);
  await db.exec('reset role;delete from history_records');assert.equal((await db.query('select * from itan_documents where record_id is not null')).rows.length,0);
+ await db.exec(`reset role;set role authenticated;select set_config('test.uid','${OWNER}',false)`);
+ const pdfOnlyMeta={...meta,author_source:'',rights_note:''};
+ await db.query('select public.staff_itan_document_save($1,$2,$3,$4)',[STORY,doc,'documents/itan/33333333-3333-4333-8333-333333333333.pdf',pdfOnlyMeta]);
+ await db.exec('reset role');
+ const pdfOnly=(await db.query('select author_source,rights_note from public.itan_documents where story_id=$1',[STORY])).rows[0];
+ assert.equal(pdfOnly.author_source,'');assert.equal(pdfOnly.rights_note,'');
 
  }finally{await db.close();}
 });

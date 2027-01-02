@@ -20,7 +20,7 @@ export function ItanDocumentActions({storyId}:{storyId:string}){
  if(result.isError)return <AppText variant="caption">Document details are unavailable. Please refresh when connected.</AppText>;
  if(!doc)return null;
  const url=siteLink(`/api/itan/documents/${storyId}`);
- return <View style={{gap:10}}><AppText variant="subtitle">{doc.title}</AppText><AppText variant="caption">{doc.page_count} pages · {(doc.byte_size/1024/1024).toFixed(1)} MB · {doc.author_source}</AppText>
+ return <View style={{gap:10}}><AppText variant="subtitle">{doc.title}</AppText><AppText variant="caption">{doc.page_count} pages · {(doc.byte_size/1024/1024).toFixed(1)} MB{doc.author_source?` · ${doc.author_source}`:''}</AppText>
  {doc.description?<AppText variant="small">{doc.description}</AppText>:null}
  <Button label="Read PDF" variant="secondary" onPress={()=>void WebBrowser.openBrowserAsync(url).catch(()=>showToast('PDF could not be opened. Try Download PDF instead.'))}/>
  <Button label={busy?'Downloading…':'Download PDF'} disabled={busy} loading={busy} onPress={()=>void(async()=>{

@@ -102,7 +102,12 @@ test("Itan Ilu Mi: a normal tab in the bar, reader screens, admin-only publishin
   for (const piece of ["useAudioPlayer", "markItanOpened", "openShare", "toggle(s.id)"]) assert.ok(story.includes(piece), `story screen lost ${piece}`);
   const admin = read("app/admin/itan.tsx");
   assert.match(admin, /capability="history.review"/);
-  for (const piece of ["staff_itan_save", "Publish now", "Schedule", "Save draft", "Featured", "Pinned", "reads"]) assert.ok(admin.includes(piece), `Itan admin lost ${piece}`);
+  for (const piece of ["staff_itan_save", "Publish now", "Schedule", "Save draft", "Featured", "Pinned", "reads", "Add cover from device", "saveItanPdf"]) assert.ok(admin.includes(piece), `Itan admin lost ${piece}`);
+  const documentEditor = read("src/features/itan/admin-document.tsx");
+  assert.ok(documentEditor.includes("Choose PDF from device"), "Itan admin lost the device PDF picker");
+  for (const piece of ["form.set('description', '')", "form.set('language', '')", "form.set('author_source', '')", "form.set('rights_note', '')"]) assert.ok(documentEditor.includes(piece), `Itan PDF omitted required internal metadata ${piece}`);
+  assert.ok(admin.indexOf("if (pdf && story)") < admin.indexOf("const initialStatus"), "existing stories upload the PDF before publication changes");
+  for (const piece of ["Story text", "Summary", "Cover description", "Credit", "Pictures in the story", "Audio reading", "PDF author", "Publication rights"]) assert.doesNotMatch(admin, new RegExp(piece), `Itan admin retained obsolete field ${piece}`);
   // Members never publish: the reader code has no write path.
   assert.doesNotMatch(read("src/features/itan/api.ts"), /\.insert\(|\.update\(|staff_itan_save/);
   const home = read("app/(tabs)/home/index.tsx");
