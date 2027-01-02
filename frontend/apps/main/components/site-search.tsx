@@ -6,7 +6,7 @@ import { SearchIcon } from "./icons";
 import { OPEN_SEARCH_EVENT, trapTabKey, type OpenSearchDetail } from "../lib/site-search-events";
 import styles from "./site-search.module.css";
 
-type Category = "all" | "news" | "businesses" | "places" | "people" | "updates";
+type Category = "all" | "news" | "businesses" | "places" | "events" | "people" | "updates";
 type Hit = { title: string; href: string; subline: string | null };
 type Group = { key: Exclude<Category, "all">; label: string; items: Hit[] };
 type Status = "idle" | "short" | "loading" | "ok" | "empty" | "error";
@@ -17,10 +17,11 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: "news", label: "News" },
   { key: "businesses", label: "Businesses" },
   { key: "places", label: "Places" },
+  { key: "events", label: "Events" },
   { key: "people", label: "People" },
   { key: "updates", label: "What’s New" },
 ];
-const BROWSE: Array<[string, string]> = [["/news", "News"], ["/business-directory", "Businesses"], ["/tourism", "Places"], ["/who-is-who", "People"], ["/updates", "What’s New"]];
+const BROWSE: Array<[string, string]> = [["/news", "News"], ["/business-directory", "Businesses"], ["/tourism", "Places"], ["/events", "Events"], ["/who-is-who", "People"], ["/updates", "What’s New"]];
 const MIN = 2;
 const DEBOUNCE_MS = 320;
 /** Answers kept in the tab for 2 minutes, so retyping or switching filters back does not hit the server again. */

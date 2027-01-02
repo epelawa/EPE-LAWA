@@ -15,6 +15,8 @@ test('site-wide search queries every public collection through the search API an
   assert.match(search, /published_articles/);
   assert.match(search, /business_discovery_search/);
   assert.match(search, /tourism_destinations/);
+  assert.match(search, /from\("events"\)/);
+  assert.match(search, /key: "events"/);
   assert.match(search, /published_people/);
   assert.match(search, /searchManagedUpdates/);
   assert.match(search, /isMissingPostgrestSchema/);
