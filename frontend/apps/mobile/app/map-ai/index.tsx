@@ -46,7 +46,7 @@ import { ENTER_EASING, ENTER_MS } from "../../src/lib/motion";
 import { useKeyboardInset } from "../../src/lib/keyboard";
 
 /**
- * Map AI — a conversational guide to Epe. Location is permission-first: the
+ * Ably — a conversational guide to Epe. Location is permission-first: the
  * reason is explained before Android's dialog, refusing is never a dead end
  * (the area picker opens), and GPS is rounded to ~110 m, used only for the
  * current question and never persisted. Answers stream word by word from the
@@ -117,7 +117,7 @@ export default function MapAiScreen() {
     (text) => sendRef.current(text),
   );
 
-  // Other screens (Emergency help) can open Map AI with a question ready to send;
+  // Other screens (Emergency help) can open Ably with a question ready to send;
   // a business page's "Directions" opens it with that business as the destination.
   const { q: preset, to, lat, lng } = useLocalSearchParams<{ q?: string; to?: string; lat?: string; lng?: string }>();
   useEffect(() => {
@@ -222,7 +222,7 @@ export default function MapAiScreen() {
   const reportAnswer = async (index: number, message: Message) => {
     const choice = await showDialog({
       title: "Report this answer",
-      message: "Map AI answers are generated automatically. Tell us what is wrong and a person will review it. Your name and location are not sent.",
+      message: "Ably answers are generated automatically. Tell us what is wrong and a person will review it. Your name and location are not sent.",
       icon: "flag-outline",
       actions: [
         { id: "cancel", label: "Cancel", style: "cancel" },
@@ -357,7 +357,7 @@ export default function MapAiScreen() {
           setMessages((prev) => [...prev, { role: "assistant", text: reply.answer, reply }]);
           // A gentle tap and a spoken cue when the answer is ready (for screen readers too).
           haptic.success();
-          AccessibilityInfo.announceForAccessibility("Map AI answered");
+          AccessibilityInfo.announceForAccessibility("Ably answered");
           if (useMapAiHistory.getState().speakAnswers) {
             // The question was appended above, so the answer lands at messages.length + 1.
             const index = messages.length + 1;
@@ -459,7 +459,7 @@ export default function MapAiScreen() {
     me: journeyPos ? { ...journeyPos, heading: journeyPhase === "active" ? journeyHeading : null } : null,
     follow: journeyPhase === "active",
   }, [journeyPhase, journeyRoute, journeyDest, journeyPos, journeyHeading]);
-  // Leaving Map AI ends a preview; a running journey keeps guiding (with its notification).
+  // Leaving Ably ends a preview; a running journey keeps guiding (with its notification).
   useEffect(() => () => { if (useJourney.getState().phase !== "active") void useJourney.getState().close(); }, []);
   const latestAnswerIndex = messages.map((m) => m.role).lastIndexOf("assistant");
 
@@ -742,7 +742,7 @@ export default function MapAiScreen() {
             </Pressable>
             <View style={styles.sheetHead}>
               <Ionicons name="sparkles" size={22} color={colors.royalSteel} />
-              <AppText variant="headline" style={styles.sheetTitle}>Map AI</AppText>
+              <AppText variant="headline" style={styles.sheetTitle}>Ably</AppText>
               <View style={styles.flex} />
               <Pressable onPress={() => setHistoryOpen(true)} accessibilityRole="button" accessibilityLabel="Past conversations" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
                 <Ionicons name="time-outline" size={20} color={ask.text} />
@@ -750,7 +750,7 @@ export default function MapAiScreen() {
               <Pressable onPress={newChat} disabled={!messages.length} accessibilityRole="button" accessibilityLabel="New conversation" style={({ pressed }) => [styles.headButton, !messages.length && styles.dim, pressed && styles.pressed]}>
                 <Ionicons name="create-outline" size={20} color={ask.text} />
               </Pressable>
-              <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Close Map AI" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
+              <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Close Ably" style={({ pressed }) => [styles.headButton, pressed && styles.pressed]}>
                 <Ionicons name="close" size={21} color={ask.text} />
               </Pressable>
             </View>
@@ -806,7 +806,7 @@ export default function MapAiScreen() {
                     <Pressable onPress={() => void Clipboard.setStringAsync(plainAnswer(message)).then(() => showToast("Answer copied", { icon: "copy-outline" }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Copy answer" style={styles.answerAction}>
                       <Ionicons name="copy-outline" size={17} color={ask.muted} />
                     </Pressable>
-                    <Pressable onPress={() => openShare({ title: "Map AI · EPE LAWA", url: siteLink("/map"), text: plainAnswer(message) })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share answer" style={styles.answerAction}>
+                    <Pressable onPress={() => openShare({ title: "Ably · EPE LAWA", url: siteLink("/map"), text: plainAnswer(message) })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share answer" style={styles.answerAction}>
                       <Ionicons name="share-social-outline" size={17} color={ask.muted} />
                     </Pressable>
                     <Pressable onPress={() => void reportAnswer(index, message)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report answer" style={styles.answerAction}>
@@ -901,7 +901,7 @@ export default function MapAiScreen() {
                 multiline
                 maxLength={500}
                 style={styles.input}
-                accessibilityLabel="Question for Map AI"
+                accessibilityLabel="Question for Ably"
                 onFocus={() => { if (restingHeight < snaps.mid) snapTo(snaps.mid); }}
                 onSubmitEditing={() => void send(draft)}
                 blurOnSubmit
@@ -1030,7 +1030,7 @@ export default function MapAiScreen() {
               <Ionicons name="chatbubbles-outline" size={28} color={colors.silver} />
               <AppText variant="subtitle">No past conversations yet</AppText>
               <AppText variant="small" tone="muted" style={styles.centerText}>
-                Questions you ask Map AI will be kept here so you can pick them up again — even offline.
+                Questions you ask Ably will be kept here so you can pick them up again — even offline.
               </AppText>
             </View>
           ) : (
@@ -1073,7 +1073,7 @@ export default function MapAiScreen() {
               })}
               <Pressable
                 onPress={() => {
-                  void confirmDialog({ title: "Clear all conversations?", message: "This removes Map AI history from this phone.", confirmLabel: "Clear all", destructive: true, icon: "trash-outline" }).then((ok) => {
+                  void confirmDialog({ title: "Clear all conversations?", message: "This removes Ably history from this phone.", confirmLabel: "Clear all", destructive: true, icon: "trash-outline" }).then((ok) => {
                     if (ok) history.clear();
                   });
                 }}

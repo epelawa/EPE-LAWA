@@ -1,4 +1,4 @@
-// Yorùbá interface strings, batch 9 (T146 website tidy-up: hero search, Shop local, Map AI, footer, page copy).
+// Yorùbá interface strings, batch 9 (T146 website tidy-up: hero search, Shop local, Ably, footer, page copy).
 // Keys are the exact English UI text. Machine-assisted first pass; native-speaker review still required.
 export const PART_9: Record<string, string> = {
   // Homepage
@@ -10,7 +10,7 @@ export const PART_9: Record<string, string> = {
   "No places listed yet.": "Kò sí ibi tí a tíì kọ sílẹ̀.",
   "Know a beach, shrine, market or lagoon view visitors should see?": "Ṣé o mọ etíkun, ojúbọ, ọjà tàbí ibi tí a ti ń wo ọ̀sà tí àwọn àlejò yẹ kí wọ́n rí?",
   "Suggest a place": "Dábàá ibì kan",
-  "Map AI": "Map AI",
+  "Ably": "Ably",
   "Where do you want to go?": "Ibo lo fẹ́ lọ?",
   "Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.": "Ọ̀nà, owó ọkọ̀, àkókò ìṣísílẹ̀ àti àwọn ibi níbikíbi ní Ẹ̀kùn Ẹpẹ́, lórí máàpù. Gẹ̀ẹ́sì, Yorùbá àti Pidgin ló ń ṣiṣẹ́.",
   "Find the nearest": "Wá èyí tó súnmọ́ jù",
@@ -25,7 +25,7 @@ export const PART_9: Record<string, string> = {
   "Motor park": "Gáréèjì",
   "Try asking": "Gbìyànjú láti béèrè",
   "Asked recently": "Èyí tí o béèrè láìpẹ́",
-  "Open Map AI": "Ṣí Map AI",
+  "Open Ably": "Ṣí Ably",
   "How do I get to Epe General Hospital?": "Báwo ni mo ṣe lè dé Ilé-ìwòsàn Àpapọ̀ Ẹpẹ́?",
   "How much is a keke from Epe garage to Lagos Road?": "Èló ni kẹ̀kẹ́ láti gáréèjì Ẹpẹ́ sí Lagos Road?",
   "Where can I eat fresh fish in Epe?": "Níbo ni mo ti lè jẹ ẹja tútù ní Ẹpẹ́?",
@@ -75,7 +75,7 @@ export const PART_9: Record<string, string> = {
   "Customers can call, WhatsApp or get directions in one tap": "Oníbàárà lè pè, kọ WhatsApp tàbí rí ọ̀nà pẹ̀lú ìfọwọ́kàn kan",
   "Open a store later and sell your products here": "Ṣí ṣọ́ọ̀bù lẹ́yìn náà kí o sì ta ọjà rẹ níbí",
   "Open now only": "Èyí tó ṣí báyìí nìkan",
-  "Ask Map AI for the way": "Béèrè ọ̀nà lọ́wọ́ Map AI",
+  "Ask Ably for the way": "Béèrè ọ̀nà lọ́wọ́ Ably",
   "Routes, bike and bus fares from where you are": "Ọ̀nà, owó ọ̀kadà àti bọ́ọ̀sì láti ibi tí o wà",
   "Share": "Pín",
   "Link copied": "A ti da ìjápọ̀ kọ",

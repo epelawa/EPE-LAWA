@@ -32,6 +32,7 @@ const shortcuts = [
   { label: "Roles", hint: "Capabilities per role", href: "/roles" },
   { label: "Analytics", hint: "Reads and clicks", href: "/analytics" },
   { label: "Enquiries", hint: "Private inbox", href: "/enquiries" },
+  { label: "Communication", hint: "Private birthdays and check-ins", href: "/settings/communication" },
 ];
 
 const iconFor: Record<string, ReactNode> = {
@@ -41,6 +42,8 @@ const iconFor: Record<string, ReactNode> = {
   "Web push": <ChartIcon size={22} />,
   "Firebase Cloud Messaging": <BoltIcon size={22} />,
   "Public media": <ImageIcon size={22} />,
+  "Sentry monitoring": <ShieldIcon size={22} />,
+  "Redis public cache": <BoltIcon size={22} />,
 };
 
 const shortcutIcon: Record<string, ReactNode> = {
@@ -49,6 +52,7 @@ const shortcutIcon: Record<string, ReactNode> = {
   Roles: <ShieldIcon size={22} />,
   Analytics: <ChartIcon size={22} />,
   Enquiries: <InboxIcon size={22} />,
+  Communication: <InboxIcon size={22} />,
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string; appupdate?: string; storepolicy?: string}> }) {
@@ -154,7 +158,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </label>
           <label className={styles.note}>
             What’s new (optional)
-            <textarea name="notes" defaultValue={appUpdate.notes} maxLength={500} rows={3} placeholder="For example: Faster Map AI, a new tour of the app and bug fixes." />
+            <textarea name="notes" defaultValue={appUpdate.notes} maxLength={500} rows={3} placeholder="For example: Faster Ably, a new tour of the app and bug fixes." />
           </label>
           <label className={styles.note}>
             App Store link (iPhone, later)

@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     { label: "Ads", detail: "Businesses shown in the ad carousel.", category: "Business", href: "/ads", icon: "people", allowed: capabilities["advertising.manage"] === true },
     { label: "Events", detail: "Approve community events.", category: "Community", href: "/events", icon: "people", allowed: capabilities["events.review"] === true },
     { label: "Map suggestions", detail: "Check fixes people sent for the map.", category: "Community", href: "/map-corrections", icon: "people", allowed: capabilities["map.review"] === true },
-    { label: "Map places", detail: "Villages, facilities and locations the Map AI uses.", category: "Community", href: "/map-places", icon: "people", allowed: capabilities["map.places.manage"] === true || capabilities["map.places.import"] === true },
+    { label: "Map places", detail: "Villages, facilities and locations Ably uses.", category: "Community", href: "/map-places", icon: "people", allowed: capabilities["map.places.manage"] === true || capabilities["map.places.import"] === true },
     { label: "History", detail: "Stories people shared about the town's past.", category: "Community", href: "/itan-ilu-mi/review", icon: "history", allowed: capabilities["history.review"] === true },
     { label: "Tourism", detail: "Places to visit sent in by readers.", category: "Community", href: "/tourism", icon: "people", allowed: capabilities["tourism.review"] === true },
     { label: "Broadcasters", detail: "Radio presenters and their shows.", category: "Radio", href: "/broadcasters", icon: "radio", allowed: capabilities["radio.manage"] === true },

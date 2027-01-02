@@ -18,28 +18,21 @@ or deployed; **Open** = implementation or required scope is unfinished;
 **Acceptance** = rollout/provider/device/release evidence still required;
 **Clarify** = original detail could not be recovered. These are not interchangeable.
 
-## Explicitly recovered omission: map name change
+## Map name change — confirmed and implemented in current source
 
-**Open + Clarify:** the owner explicitly re-raised the requested map name change.
-The implementation still contains `Map` / `Map AI` / `Map & Navigation`:
+**Implemented source; acceptance and rollout remain:** the owner confirmed the exact
+display name is **Ably**. Current source uses Ably across:
 
-- `frontend/apps/main/lib/navigation.ts`: navigation label `Map`, secondary label
-  `Map & Navigation`.
-- `frontend/apps/main/app/map/map-assistant.tsx`: visible heading `Map AI`.
-- `frontend/apps/main/app/map/page.tsx`: metadata `Map & Directions in Epe`.
-- `frontend/apps/mobile/app/map-ai/index.tsx`: visible heading, accessibility,
-  share, history and explanatory copy still use `Map AI`.
-- Mobile Home/Discover/Emergency and admin map-place copy also use `Map AI`.
+- `frontend/apps/main/lib/navigation.ts` and mobile navigation labels.
+- `frontend/apps/main/app/map/map-assistant.tsx` and the web map metadata/share cards.
+- `frontend/apps/mobile/app/map-ai/index.tsx` headings, accessibility, share, history
+  and explanatory copy.
+- Mobile Home/Discover/Emergency, admin/editor copy, legal text, release notes,
+  localization, permission text and the knowledge-prompt data.
 
-Plans repeatedly call this feature **Ably**, but that does not recover the exact
-original rename instruction or confirm its spelling/styling. Confirm whether the
-intended display name is **Ably**, then implement an explicit consistency matrix:
-web/mobile navigation and headings, Home/Discover/Emergency, search/help/tours,
-share/accessibility text, admin/editor copy, metadata/share cards and release notes.
-Preserve existing `/map`, `/map-ai`, deep links, history and stored preferences
-unless route/storage changes are separately specified. Do not rename the unrelated
-Ably realtime integration merely because the names match. No rename code was
-changed in this documentation-only reconciliation.
+Existing `/map` and `/map-ai` routes, deep links, history and stored preferences are
+preserved. The unrelated Ably realtime integration was not renamed or changed.
+Rendered browser/device acceptance and production rollout remain separate gates.
 
 ## A. Repairs, presentation and foundational requirements
 
@@ -58,7 +51,7 @@ changed in this documentation-only reconciliation.
 | R11 | Continuous navigation highlight and reference-led floating bottom pill | Initial highlight repair and U7 redesign exist. Compare reference and real devices: distinct active colours, smooth scroll/not pulling, More/customization/account access, compact fewer-tab sizing, safe areas, large text and reduced motion. |
 | R12 | Weather correctness and requested copy cleanup | Validation/location/age handling source exists; technical explanatory/timestamp/provider copy removed from the Weather page. Accuracy/provider/location acceptance remains. It was Weather, not Maps; no finding/removal of a literal “Location Info” heading was established. |
 | R13 | Small-screen/long-name layout fixes and shared UI polish | Directory/sponsor and selected map/Live fixes have synthetic browser coverage. Full rendered web/admin/mobile review, every overlay/form, keyboard/screen reader/zoom/large text/320px and physical-device checks remain. |
-| R14 | Offline use, automatic saving, safe retries/queues and recovery | Bounded queues, uncertain-send protection, durable receipt source and public-only snapshots exist. Complete storage/download/connection/sync/undo controls and interruption/device/concurrency acceptance; preserve drafts, attachments, saved stories, keys and unsent work. |
+| R14 | Offline use, automatic saving, safe retries/queues and recovery | Bounded queues, uncertain-send protection, durable receipt source, public-only snapshots and a mobile Diagnostics connection/sync panel exist. The panel uses real connection state, account-scoped counts, safe retry and session-only confirmation time. Complete remaining storage/download/undo controls and interruption/device/concurrency acceptance; preserve drafts, attachments, saved stories, keys and unsent work. |
 | R15 | Owner-only separate all-content/all-backup deletion | Existing phrase-gated actions are not the finished durable workflow. Inventories, scope/concurrent-write fencing, durable progress/retry/audit and restore guidance remain open. Never execute production deletion as a test. |
 | R16 | Reduce Vercel Fluid/database costs; Redis/CDN/failover | Public cache/fallback and idle/retry/playback optimizations exist. Provisioning/interoperability/load/invalidation, comparable measured costs and independent secondary-origin failover remain open. |
 | R17 | Breached-password/auth, native Supabase/API/permissions security | Server-side new-password controls exist; direct-provider coverage, pending challenges, real account flows, supported entitlement and historical security findings still require review. Native dependency/permission and RLS/capability audit remain. |
@@ -68,7 +61,7 @@ changed in this documentation-only reconciliation.
 
 | ID | Recorded request | Repository status and what is still required |
 | --- | --- | --- |
-| R19 | Change the map feature's name | **Open**; see explicit evidence and exact-name clarification above. Do not count language caching as completing the rename. |
+| R19 | Change the map feature's name | **Implemented in current source:** the owner confirmed **Ably**. Web/mobile labels, accessibility/share text, admin/legal/release copy, metadata and knowledge prompts use Ably; routes, history and the unrelated realtime integration are preserved. Device acceptance and rollout remain. |
 | R20 | Start with a clean map, without prefilled messages/questions | Web/mobile starter lists removed in batch 9; explicit history/tool access retained. Verify actual fresh/returning-device experience without deleting genuine history. |
 | R21 | Functional direct map improvements, not only assistant responses | Web point/coordinate selection, explicit destination/routes, local saved places, copy/external links/fullscreen/clear-route source exists. Device/usability/accessibility and correct real-world routing acceptance remain. No fabricated POIs, live-traffic or offline-tiles guarantee. |
 | R22 | Language-aware answers/cache and preservation of language/direction/choices | English/Pidgin/Yorùbá versioned cache partitioning and request continuity source exists. Static copy, speech/voice selection, language quality and broader contextual privacy/offline review remain open. |
@@ -103,12 +96,12 @@ changed in this documentation-only reconciliation.
 | --- | --- | --- |
 | R26 | Managed announcements with safe video/media | PR #476 source includes admin records, targeting/schedule/publication, safe embeds, web/mobile rendering and uploads. Remaining: full create-to-display/dismiss/replay and denied-role acceptance, consent-aware analytics/retention and provider/production rollout. |
 | R27 | Shared managed What's New/history, not just a hardcoded list | PR #476 source includes admin workflows, public history/media/platform/version/filter/read/offline behavior. PR #477 adds web state sync. Validate exact end-to-end semantics, actual release approval and rollout. |
-| R28 | Editable tours with progress, skip/resume/replay | Managed source merged in #476; native existing CoachTour progress/integration merged in #477. Web currently has tour content and state sync, not demonstrated equivalent guided overlay/replay. Finish/reconcile web guided behavior and test interruptions, version changes, missing targets, completion, account-scoped progress and real devices. |
+| R28 | Editable tours with progress, skip/resume/replay | Managed source merged in #476; native existing CoachTour progress/integration merged in #477. The current source adds a web guided-tour player with start/resume/replay/back/next/finish/skip, local progress and signed-in synchronization. Test interruptions, version changes, missing targets, completion, account-scoped progress, browser/real devices and rollout. |
 | R29 | Reuse existing admin/media; upload videos/animations from device | Shared editor/device-upload/reference-expiry source exists in #476. Actual upload limits/content checks/capabilities/storage and media lifecycle/cleanup acceptance remain. Do not conflate managed-media expiry with five-hour unused-image cleanup. |
 | R30 | Homepage featured-content management | PR #476 selection/publication source exists. Verify publication/schedule/archive propagation and web/device rendering after rollout. |
-| R31 | Discovery/search/events/calendar/share/map journeys | Managed updates are already a site-search category. Events are not in inspected `SEARCH_CATEGORIES`; event search and journey/discovery improvements remain open. |
-| R32 | Notifications/history/profiles/preferences | Existing surfaces are not proof of full requested extension. Finish supported history/preferences and cross-platform read/dismiss/destination/opt-in acceptance without duplicate systems. |
-| R33 | Optional private birthdays, consented greetings and check-ins | Open: explicit consent, private preference model, controlled delivery/budgets and tests. Fifty recipients/day permits at most 350/week, not unlimited weekly delivery. |
+| R31 | Discovery/search/events/calendar/share/map journeys | Managed updates and published events are site-search categories in the current source. Event links use the existing events page anchors. Event/calendar/share/map journeys and remaining discovery improvements remain open, preserving published visibility and route safety. |
+| R32 | Notifications/history/profiles/preferences | Mobile and web now use exact account-wide unread counts, including later pages, and Square/forum plus news/radio topic switches are visible on both platforms. Finish supported history/preferences and cross-platform read/dismiss/destination/opt-in acceptance without duplicate systems. |
+| R33 | Optional private birthdays, consented greetings and check-ins | Source implemented on web/mobile with private preferences, owner controls, bounded claims, token unsubscribe and suppression. Production migration, provider/cron activation, authorized test delivery and device acceptance remain open. Fifty shared attempts/day permits at most 350/week, not unlimited delivery. |
 | R34 | Operational health and supported app-update flow | Existing diagnostics/update source does not establish complete health or Android/Play/iOS rollout. Verify supported platform behavior; no silent arbitrary installation or forced relaunch. |
 | R35 | Optional extraction/OCR of uploaded PDFs into editable drafts | Stage B remains open. Preserve original, isolate/bound processing, review OCR provider/cost/privacy/language quality, show progress/failure and require staff review/rights confirmation/explicit publication. No promise of exact layout extraction. |
 | R36 | Owner analytics/paid-order reset | PR #476 records source and migration `20270210092000`; `admin/lib/danger.ts` invokes the owner/phrase-gated reset. Migration, actual scope/retention/rollback and authorized acceptance remain. Existing legacy-record reset is not authorization to reintroduce selling/payments. |
@@ -136,5 +129,5 @@ visible. It also lagged merged #476/#477 source, the additional five migrations,
 current-main audit failure and the #476 Android binary build evidence. This ledger
 restores those items without claiming to recover absent original chat wording or
 to certify every implementation. See [REMAINING_WORK.md](REMAINING_WORK.md) for
-execution gates. Exact map replacement name remains a clarification, not a reason
-to drop the rename again.
+execution gates. The map replacement name is now confirmed as **Ably** and is
+implemented in current source; only acceptance and rollout remain open.

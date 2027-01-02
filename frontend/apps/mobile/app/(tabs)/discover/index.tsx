@@ -90,7 +90,7 @@ export default function DiscoverScreen() {
 
   const header = (
     <View style={styles.listHeader}>
-      <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Map AI for directions" style={({ pressed }) => pressed && styles.pressed}>
+      <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Ably for directions" style={({ pressed }) => pressed && styles.pressed}>
         <LinearGradient colors={[...tileGradients.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mapBanner}>
           <Ionicons name="navigate-circle" size={34} color={colors.white} />
           <View style={styles.flex}>
@@ -98,7 +98,7 @@ export default function DiscoverScreen() {
               Not sure where something is?
             </AppText>
             <AppText variant="caption" tone="inverse" style={styles.dim}>
-              Ask Map AI for routes, fares and nearby places.
+              Ask Ably for routes, fares and nearby places.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.white} />

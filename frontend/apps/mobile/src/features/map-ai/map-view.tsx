@@ -1,5 +1,5 @@
 /**
- * Map AI's live map: a locked-down WebView (see map-html.ts). The parent
+ * Ably's live map: a locked-down WebView (see map-html.ts). The parent
  * passes plain data (pins, the person's approximate position, the route to
  * draw and how much of the map the answer sheet covers); this component turns
  * changes into small commands for the page.

@@ -130,7 +130,7 @@ export function ensureChannels(): Promise<void> {
       }),
       Notifications.setNotificationChannelAsync("journey", {
         name: "Journeys",
-        description: "Arrival alerts while Map AI guides a journey",
+        description: "Arrival alerts while Ably guides a journey",
         importance: Notifications.AndroidImportance.HIGH,
         lightColor: colors.cobalt,
         showBadge: false,

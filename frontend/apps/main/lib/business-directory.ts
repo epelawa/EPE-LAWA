@@ -126,7 +126,7 @@ export function directionsHref(address: string | null, area: string | null): str
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(located)}`;
 }
 
-/** The in-site Map AI, asked for the way to this listing (it answers routes, fares and landmarks in Epe). */
+/** The in-site Ably, asked for the way to this listing (it answers routes, fares and landmarks in Epe). */
 export function mapAskHref(name: string, address: string | null, area: string | null): string {
   const where = [address, area && !/^online$/i.test(area) ? area : null].filter(Boolean).join(", ");
   return `/map?ask=${encodeURIComponent(`How do I get to ${name}${where ? `, ${where}` : ""}?`)}`;

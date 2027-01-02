@@ -1,5 +1,5 @@
 // C8 (turn 101): the website directory works like the app's Discover tab —
-// Businesses / Who is who switch, the Map AI banner, and the sponsored carousel
+// Businesses / Who is who switch, Ably banner, and the sponsored carousel
 // above the list while nothing is filtered.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,11 +24,11 @@ test("both pages carry the same two Discover segments as the app", () => {
   assert.equal(withTabs, intros);
 });
 
-test("the Map AI banner and sponsored carousel sit above the list, like the app", () => {
+test("Ably banner and sponsored carousel sit above the list, like the app", () => {
   assert.match(app, /Not sure where something is\?/);
-  assert.match(app, /Ask Map AI for routes, fares and nearby places\./);
+  assert.match(app, /Ask Ably for routes, fares and nearby places\./);
   assert.match(tabs, /Not sure where something is\?/);
-  assert.match(tabs, /Ask Map AI for routes, fares and nearby places\./);
+  assert.match(tabs, /Ask Ably for routes, fares and nearby places\./);
   assert.match(tabs, /href="\/map"/);
   // The app shows the carousel only with no search or category; the website the same (and only on page 1).
   assert.match(app, /segment === "businesses" && !q && !category \? <View style=\{styles\.bleed\}><SponsoredCarousel/);

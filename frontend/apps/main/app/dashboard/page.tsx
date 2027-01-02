@@ -16,6 +16,7 @@ import type { DashboardTab } from "../../lib/dashboard-swipe";
 import LayoutVariation from "../../components/layout-variation";
 import SessionGuard from "../../components/session-guard";
 import ProfileEditor from "./profile-editor";
+import CommunicationPreferencesForm from "./communication-preferences-form";
 import SecurityCard from "./security-card";
 import AppealsPanel from "./appeals-panel";
 import AvatarEditor from "./avatar-editor";
@@ -61,6 +62,11 @@ type NotificationRow = {
   read_at: string | null;
   created_at: string;
 };
+type CommunicationPreferences = {
+  birth_month?: number | null; birth_day?: number | null;
+  birthday_emails?: boolean; checkin_emails?: boolean;
+};
+
 type NotificationPreferences = {
   in_app_news: boolean; in_app_radio: boolean; in_app_comments: boolean; in_app_forum: boolean;
   push_news: boolean; push_radio: boolean; push_comments: boolean; push_forum: boolean;
@@ -72,6 +78,7 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
   { key: "in_app_news", title: "Newsroom updates", description: "New stories in news topics you follow." },
   { key: "in_app_social", title: "New followers", description: "When a member starts following you." },
   { key: "in_app_messages", title: "Chats", description: "New messages and @mentions in your Village Square chats and groups (in the app)." },
+  { key: "in_app_forum", title: "Village Square posts", description: "Replies and mentions in your Square discussions." },
   { key: "in_app_comments", title: "Replies to your comments", description: "When someone replies to a comment you left on a story." },
   { key: "in_app_submissions", title: "Listing updates", description: "Decisions on business listings and events you sent us, and when a listing goes live or ends." },
   { key: "in_app_support", title: "Ticket replies", description: "When our team replies to your support ticket." },
@@ -79,6 +86,9 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
 
 const pushPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: "push_messages", title: "Chats", description: "Alert your phone when someone messages you or @mentions you." },
+  { key: "push_forum", title: "Village Square posts", description: "Alert your devices when someone replies to or mentions you in Square." },
+  { key: "push_news", title: "News & community", description: "Alert your devices about important stories, approved events and live news." },
+  { key: "push_radio", title: "Radio reminders", description: "When a scheduled EPE LAWA programme goes on air." },
   { key: "push_social", title: "New followers", description: "Alert your devices when someone follows you." },
   { key: "push_comments", title: "Replies to your comments", description: "Alert your devices when someone replies to your comment." },
   { key: "push_submissions", title: "Listing updates", description: "Alert your devices when we publish or decline your listing or event." },
@@ -226,15 +236,14 @@ function notificationStamp(value: string) {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : formatLagosDateTime(date.toISOString()) ?? "Date unavailable";
 }
 
-function DashboardNotifications({ notifications, error, preferences, busy = false }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null; busy?: boolean }) {
-  const unread = notifications.filter((row) => !row.read_at).length;
+function DashboardNotifications({ notifications, error, preferences, unreadCount, busy = false }: { notifications: NotificationRow[]; error: boolean; preferences: NotificationPreferences | null; unreadCount: number | null; busy?: boolean }) {
   return <section className={`${styles.panel} ${styles.notificationsPanel}`} aria-labelledby="notifications-title">
     <header className={styles.notificationsHeading}>
       <div>
         <h1 id="notifications-title">Your notifications</h1>
         <p className={styles.helper}>Replies, moderation decisions and newsroom updates addressed to your member account.</p>
       </div>
-      {unread > 0 ? <form action={markNotificationsRead}><SubmitButton pendingLabel="Marking…" className="btn-secondary" useLegacyClasses>Mark all as read</SubmitButton></form> : <span className={styles.handle}>All read</span>}
+      {unreadCount === null ? <span className={styles.handle}>Unread count unavailable</span> : unreadCount > 0 ? <form action={markNotificationsRead}><SubmitButton pendingLabel="Marking…" className="btn-secondary" useLegacyClasses>Mark all as read</SubmitButton></form> : <span className={styles.handle}>All read</span>}
     </header>
     {busy ? <p className={styles.error} role="alert">Too many changes from this network in the last hour. Nothing was changed — please wait a while and try again.</p> : null}
     <NotificationSoundSettings />
@@ -387,13 +396,21 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
     .order("created_at", { ascending: false })
     .limit(40);
   const notifications = (notificationRows ?? []) as NotificationRow[];
-  const unreadCount = notifications.filter((row) => !row.read_at).length;
+  const { count: unreadTotal, error: unreadError } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .is("read_at", null);
+  if (unreadError) console.error("notifications unread count failed", { code: unreadError.code });
+  const unreadCount = unreadError ? null : unreadTotal ?? 0;
   const { data: preferenceRow, error: preferencesError } = await supabase
     .from("notification_preferences")
     .select("in_app_news,in_app_radio,in_app_comments,in_app_forum,push_news,push_radio,push_comments,push_forum,in_app_social,push_social,in_app_messages,push_messages,in_app_submissions,push_submissions,in_app_support,push_support")
     .eq("user_id", user.id)
     .maybeSingle();
   if (preferencesError) console.error("notification_preferences read failed", { code: preferencesError.code });
+  const { data: communicationData, error: communicationError } = await supabase.rpc("member_privacy_get");
+  const communication = !communicationError && communicationData && typeof communicationData === "object" ? communicationData as CommunicationPreferences : null;
 
   return (
     <>
@@ -412,7 +429,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
         </header> : null}
         {activeTab === "home" ? <DashboardHomeNews client={supabase} />
           : activeTab === "discover" ? <DashboardDiscoverNews client={supabase} query={query} category={category} page={page} />
-            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true, in_app_support: true, push_support: true })} />
+            : activeTab === "notifications" ? <DashboardNotifications busy={params.notice === "busy"} notifications={notifications} unreadCount={unreadCount} error={Boolean(notificationsError)} preferences={preferencesError ? null : ((preferenceRow as unknown as NotificationPreferences) ?? { in_app_news: true, in_app_radio: false, in_app_comments: true, in_app_forum: true, push_news: false, push_radio: false, push_comments: false, push_forum: false, in_app_social: true, push_social: false, in_app_messages: true, push_messages: true, in_app_submissions: true, push_submissions: true, in_app_support: true, push_support: true })} />
               : activeTab === "saved" ? <DashboardSaved /> : <div className={styles.grid}>
                 <section className={styles.panel} aria-labelledby="profile-title">
                   <div className={styles.profileIdentity}><span className={styles.profileAvatar} aria-hidden="true">{publicMediaUrl(profile.avatar_key) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={publicMediaUrl(profile.avatar_key) ?? ""} alt="" width={56} height={56} style={{ borderRadius: "inherit" }} /> : profile.display_name.trim().slice(0, 1).toUpperCase()}</span><div><h2 id="profile-title">{profile.display_name}</h2><span className={styles.handle}>@{profile.handle}</span>{profile.created_at ? <span className={styles.helper}>Member since {formatPublishedDate(profile.created_at)}</span> : null}</div></div>
@@ -423,6 +440,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
                   <p className={styles.helper}>Your display name and handle appear beside your posts. Keep private contact details out of your public name.</p>
                   <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/chats">Chats (in the app)</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
                   <ProfileEditor displayName={profile.display_name} handle={profile.handle} />
+                  {communicationError ? <p className={styles.error} role="alert">Private email preferences could not be loaded. Nothing has been changed.</p> : <CommunicationPreferencesForm birthMonth={communication?.birth_month ?? null} birthDay={communication?.birth_day ?? null} birthdayEmails={communication?.birthday_emails === true} checkinEmails={communication?.checkin_emails === true} />}
                   <p><Link className="ui-text-link" href="/diagnostics">Diagnostics & recovery</Link></p>
                   <SecurityCard email={user.email ?? "your email address"} memberSince={profile.created_at ? formatPublishedDate(profile.created_at) : null} />
                   <AppealsPanel />

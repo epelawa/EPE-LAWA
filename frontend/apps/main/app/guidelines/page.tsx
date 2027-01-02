@@ -47,7 +47,7 @@ export default function GuidelinesPage() {
         <li>AI stories never carry another outlet&apos;s logo or branding. Their cover is a picture from a report, a freely licensed photo, or a clearly AI-generated illustration; when none is suitable we show our own fallback image.</li>
         <li>The assistant answers simple enquiries and support tickets, labelled as AI replies. Corrections, complaints, legal, privacy, payment and safety matters always go to a person.</li>
         <li>The assistant may hide spam or abusive comments with a stated reason. Staff review its actions and can restore anything it got wrong.</li>
-        <li>Map AI answers are estimates. Check important routes and times yourself.</li>
+        <li>Ably answers are estimates. Check important routes and times yourself.</li>
       </ul>
 
       <h2>3. The Village Square: everyone</h2>

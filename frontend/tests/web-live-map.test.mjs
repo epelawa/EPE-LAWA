@@ -1,4 +1,4 @@
-// C7 (turn 101): the website map works like the app's Map AI map — the newest
+// C7 (turn 101): the website map works like the app's Ably map — the newest
 // answer's places are pins, the road route is drawn with its time and distance,
 // map styles switch with a backup, and the visitor can follow the way.
 import test from "node:test";

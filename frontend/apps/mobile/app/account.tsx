@@ -564,6 +564,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
         {show("privacy") && session ? (
           <Group label="Chat privacy">
             <Row icon="eye-outline" label="Last seen, online and read receipts" note="Who sees your last seen, online, photo and about; “Seen” ticks; typing; who can add or message you" onPress={() => router.push("/chat-privacy" as Href)} />
+            <Row icon="mail-outline" label="Birthday and check-in emails" note="Private month/day and separate optional email preferences" onPress={() => router.push("/communication-preferences" as Href)} />
           </Group>
         ) : null}
 

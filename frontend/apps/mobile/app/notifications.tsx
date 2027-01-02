@@ -26,7 +26,7 @@ import { relativeTime } from "../src/lib/dates";
 import { haptic } from "../src/lib/haptics";
 import { resolveDeepLink } from "../src/lib/deep-links";
 import { PhoneAlertsSection, TurnOnCard } from "../src/features/notifications/push-controls";
-import { unreadKey } from "../src/features/notifications/unread";
+import { unreadKey, useUnreadCount } from "../src/features/notifications/unread";
 import {
   INBOX_PAGE, KIND_ICONS, KIND_LABELS, PREFERENCE_GROUPS, fetchInbox, fetchPreferences, markRead, savePreference,
   type InboxItem, type PreferenceKey, type Preferences,
@@ -77,7 +77,7 @@ function Inbox({ userId, bottom }: { userId: string; bottom: number }) {
     refetchInterval: 60_000,
   });
   const items = inbox.data?.pages.flat() ?? [];
-  const unread = items.filter((item) => !item.read_at).length;
+  const unread = useUnreadCount();
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["notifications", userId] }), client.invalidateQueries({ queryKey: unreadKey(userId) })]);
   const readAll = useMutation({
     mutationFn: () => markRead(userId),

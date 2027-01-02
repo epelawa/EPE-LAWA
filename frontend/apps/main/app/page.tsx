@@ -409,7 +409,7 @@ async function HomeStores({ storesPromise }: { storesPromise: Promise<HomeStore[
   );
 }
 
-/** Same quick questions as the app's Map AI; each opens /map and asks straight away. */
+/** Same quick questions as the app's Ably; each opens /map and asks straight away. */
 const MAP_AI_QUICK = [
   { label: "Hospital", question: "Where is the nearest hospital to me?" },
   { label: "Pharmacy", question: "Find the nearest pharmacy" },
@@ -426,7 +426,7 @@ function HomeMapAi() {
     <HomeSectionReveal><div className="ep-container">
       <section className="home-mapai" aria-labelledby="home-mapai-title">
         <div className="home-mapai__copy">
-          <p className="home-kicker home-kicker--light">Map AI</p>
+          <p className="home-kicker home-kicker--light">Ably</p>
           <h2 id="home-mapai-title">Where do you want to go?</h2>
           <p>Routes, fares, opening hours and places anywhere in Epe Division, shown on the map. English, Yorùbá and Pidgin all work.</p>
           <ul className="home-mapai__quick" aria-label="Find the nearest">
@@ -435,7 +435,7 @@ function HomeMapAi() {
         </div>
         <ul className="home-mapai__asks" aria-label="Try asking">
           {MAP_AI_ASK.map((question) => <li key={question}><Link href={askHref(question)}><RoadIcon size={18} aria-hidden="true" /><span>{question}</span><ArrowUpRightIcon size={16} aria-hidden="true" /></Link></li>)}
-          <li><Link className="home-mapai__open" href="/map">Open Map AI <ArrowRightIcon size={16} aria-hidden="true" /></Link></li>
+          <li><Link className="home-mapai__open" href="/map">Open Ably <ArrowRightIcon size={16} aria-hidden="true" /></Link></li>
         </ul>
       </section>
     </div></HomeSectionReveal>

@@ -21,7 +21,7 @@ const FOOTER_LINKS: ReadonlyArray<readonly [string, string]> = [
   ["/news", "News"],
   ["/radio", "Radio"],
   ["/business-directory", "Business Directory"],
-  ["/map", "Map"],
+  ["/map", "Ably"],
   ["/itan-ilu-mi", "\u00cct\u00e0n Il\u00fa Mi"],
   ["/events", "Events"],
   ["/stores", "Stores"],

@@ -92,5 +92,33 @@ export function systemReadiness(env: NodeJS.ProcessEnv): ReadinessTile[] {
     set: storage.set,
   });
 
+  const sentry = allSet(env, ["NEXT_PUBLIC_SENTRY_DSN", "SENTRY_DSN"]);
+  tiles.push({
+    label: "Sentry monitoring",
+    description: sentry.missing.length === 0
+      ? "Browser and server Sentry DSNs are present; verify redacted ingestion, releases, source maps and alerts."
+      : sentry.set.length === 0
+        ? "Optional. No Sentry DSN is configured; the existing app-problem queue remains available."
+        : "One Sentry DSN is present; configure the other for browser and server coverage.",
+    state: sentry.missing.length === 0 ? "ready" : sentry.set.length === 0 ? "optional" : "incomplete",
+    missing: sentry.missing,
+    set: sentry.set,
+    href: "/app-problems",
+  });
+
+  const redis = allSet(env, ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]);
+  tiles.push({
+    label: "Redis public cache",
+    description: redis.missing.length === 0
+      ? "Redis REST variables are present; verify real cache hits, invalidation, cost and database fallback."
+      : redis.set.length === 0
+        ? "Optional. No Redis cache is configured; eligible reads use the authoritative database."
+        : "Redis is only partially configured; complete both REST variables before enabling it.",
+    state: redis.missing.length === 0 ? "ready" : redis.set.length === 0 ? "optional" : "incomplete",
+    missing: redis.missing,
+    set: redis.set,
+    href: "/settings/cron",
+  });
+
   return tiles;
 }

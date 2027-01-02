@@ -9,11 +9,11 @@ export const dynamic = "force-static";
 export function GET(): Response {
   const body = `# EPE LAWA
 
-EPE LAWA is a web platform for Epe Division, Lagos State. Its current web scope covers eight core areas: Trending News; Itan Ilu Mi / My Community History; Village Square community chats (in the app); Map & Navigation; Epe Business Directory; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Availability of individual features and records may vary; do not infer facts or live integrations from a page existing.
+EPE LAWA is a web platform for Epe Division, Lagos State. Its current web scope covers eight core areas: Trending News; Itan Ilu Mi / My Community History; Village Square community chats (in the app); Ably; Epe Business Directory; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Availability of individual features and records may vary; do not infer facts or live integrations from a page existing.
 
 Event ticketing, emergency contacts, scholarships/jobs, e-learning, English/Yoruba support and an AI-powered local assistant remain future roadmap work. Native mobile apps are deferred.
 
-Map & Navigation currently provides safe outbound Google Maps search/directions links. It does not use a configured Google Maps API, Places or geocoding integration. Offline map access is optional future work.
+Ably currently provides safe outbound Google Maps search/directions links. It does not use a configured Google Maps API, Places or geocoding integration. Offline map access is optional future work.
 
 ## Pages
 

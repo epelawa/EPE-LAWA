@@ -29,7 +29,7 @@ export default function MemberTopbar({
 }: {
   displayName: string;
   handle: string;
-  unreadCount: number;
+  unreadCount: number | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname() ?? "/dashboard";
@@ -48,7 +48,7 @@ export default function MemberTopbar({
             title="Notifications"
           >
             <BellIcon size={20} />
-            {unreadCount > 0 ? <span className={styles.notificationBadge} aria-hidden="true">{unreadCount > 9 ? "9+" : unreadCount}</span> : null}
+            {unreadCount !== null && unreadCount > 0 ? <span className={styles.notificationBadge} aria-hidden="true">{unreadCount > 9 ? "9+" : unreadCount}</span> : null}
           </Link>
           <form action={signOut} className={styles.topbarForm}>
             <button className={`${styles.iconButton} ${styles.signOutTop}`} type="submit" aria-label="Sign out" title="Sign out">

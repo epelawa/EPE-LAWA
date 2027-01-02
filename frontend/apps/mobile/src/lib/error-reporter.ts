@@ -12,6 +12,7 @@
 import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
 import { onErrorReported } from "./crash-guard";
+import { captureNativeError } from "./native-monitoring";
 import { APP_VERSION } from "./config";
 import { siteRequest } from "./http";
 import { readJson, writeJson } from "./storage";
@@ -128,8 +129,10 @@ export function startErrorReporting(): void {
     seen.delete(key);
     seen.set(key, now);
     if (seen.size > MAX_SEEN) seen.delete(seen.keys().next().value!);
-    queue.push({ eventId: randomUUID(), platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message: clean, stack: scrubReportText(stack, 4000), screen: scrubReportText(screen, 120), at: now });
+    const cleanStack = scrubReportText(stack, 4000);
+    queue.push({ eventId: randomUUID(), platform: Platform.OS === "ios" ? "ios" : "android", version: APP_VERSION, place: where, message: clean, stack: cleanStack, screen: scrubReportText(screen, 120), at: now });
     queue = queue.slice(-MAX_KEPT);
+    captureNativeError({ message: clean, stack: cleanStack });
     save();
     schedule();
   });

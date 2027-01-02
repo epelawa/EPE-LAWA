@@ -1,4 +1,4 @@
-// T143: Map AI knows Epe Division (owner's knowledge base), a phone turned
+// T143: Ably knows Epe Division (owner's knowledge base), a phone turned
 // sideways fills the screen again, long sheets keep their buttons visible
 // (steps), and the stores directory and store pages are richer.
 import assert from "node:assert/strict";
@@ -49,7 +49,7 @@ test("knowledge base: known places get an answer, not a question back", () => {
   }
 });
 
-test("Map AI: the knowledge reaches the model and the needless questions are ruled out", () => {
+test("Ably: the knowledge reaches the model and the needless questions are ruled out", () => {
   const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
   assert.match(ai, /import \{ knowledgeForModel \} from "\.\.\/epe-knowledge";/);
   assert.match(ai, /EPE_KNOWLEDGE \(EPE LAWA's reference guide; \[S\] sourced, \[V\] confirm first\)/);

@@ -1,5 +1,5 @@
 /**
- * Journey mode on the Map AI screen.
+ * Journey mode on Ably screen.
  *
  * JourneyCard (above the answer sheet): the live "3.2 km away · about 9 min by
  * car" line with Driving / Walking / Okada, Start Journey, then remaining

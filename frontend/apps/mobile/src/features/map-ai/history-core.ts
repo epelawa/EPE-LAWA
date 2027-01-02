@@ -1,5 +1,5 @@
 /**
- * Map AI conversation history — pure helpers (no Expo imports, unit-tested).
+ * Ably conversation history — pure helpers (no Expo imports, unit-tested).
  * Conversations live only on this phone. Location is never part of a saved
  * conversation; only the questions and the answers the server returned.
  */

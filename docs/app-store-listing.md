@@ -40,12 +40,12 @@ Everything App Store Connect asks for during submission, prepared and truthful (
 **Export compliance** — the app uses standard HTTPS plus open-source encryption (libsignal) for chat, with server-held history keys; it is not end-to-end encrypted. Answer the App Store Connect encryption question truthfully at upload (the workflow warns if it is pre-declared; there is deliberately no blanket "false" claim in the plist). If France/US rules require it, file the annual self-classification report.
 
 **Screenshots (must be real app UI, not mockups)**
-- 6.7" iPhone (1290×2796): Home feed · News article · Map AI with Start card · Chat list with ticks · Radio player · Me
+- 6.7" iPhone (1290×2796): Home feed · News article · Ably with Start card · Chat list with ticks · Radio player · Me
 - 6.5" iPhone (1242×2688): same set from the same screens
 - iPad Pro 12.9" (2048×2732): Home · News · Map (side-rail layout is test-pinned)
 - Use the in-app branded screenshot maker for consistent framing; the app name must be visible.
 
-**Review notes** — sign-up is open to the public (state "no special access required"); if a demo account is preferred, create one in the app and note the credentials in the review notes box. Mention: chats use encrypted messages with server-held history keys; Map AI needs location permission only while the map/journey is open.
+**Review notes** — sign-up is open to the public (state "no special access required"); if a demo account is preferred, create one in the app and note the credentials in the review notes box. Mention: chats use encrypted messages with server-held history keys; Ably needs location permission only while the map/journey is open.
 
 **Before you press Submit (owner checklist, from production.md §21)**
 1. Apple Developer membership (organisation) + ASC app `com.epelawa.mobile`

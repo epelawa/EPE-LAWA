@@ -347,7 +347,7 @@ export async function answerMapQuestionStream(
     within(wikipedia(lookup), LOOKUP_BUDGET_MS, []),
     within(webSearch(lookup), LOOKUP_BUDGET_MS, []),
   ]);
-  // A named place with no point yet: the Map AI finds it on the map itself and keeps it for staff to confirm.
+  // A named place with no point yet: Ably finds it on the map itself and keeps it for staff to confirm.
   const located = await within(
     locateMissing(db, named, PIN_LOOKUP_MS, Boolean(gazetteerIndex), osm.map((row) => ({ display_name: row.place, type: row.type, lat: String(row.latitude), lon: String(row.longitude) }))),
     PIN_LOOKUP_MS + 1500, named,

@@ -46,7 +46,7 @@ function managedFixtureRows() {
   return [
     row("000000000001", "update", "managed-spring-update", "Synthetic managed update", { featured: true, media: { video_url: "https://www.youtube.com/watch?v=smokeVideo123" } }),
     row("000000000002", "announcement", "managed-announcement", "Synthetic managed announcement"),
-    row("000000000003", "tour", "managed-tour", "Synthetic managed tour"),
+    row("000000000003", "tour", "managed-tour", "Synthetic managed tour", { body: [{ type: "heading", text: "Welcome to the tour" }, { type: "paragraph", text: "First guided step" }, { type: "paragraph", text: "Second guided step" }] }),
     row("000000000004", "update", "managed-draft", "Synthetic draft must stay hidden", { status: "draft" }),
     row("000000000005", "update", "managed-scheduled", "Synthetic scheduled must stay hidden", { publish_at: new Date(now + 3_600_000).toISOString() }),
     row("000000000006", "update", "managed-expired", "Synthetic expired must stay hidden", { expires_at: new Date(now - 1000).toISOString() }),
@@ -338,7 +338,7 @@ const handler = (request, response) => {
 
     // Turn 5: other public, read-only collections answer with an honest empty list (instead of 405) so
     // their empty states and filter forms can be checked.
-    if (["/rest/v1/published_people", "/rest/v1/people_offices", "/rest/v1/history_records", "/rest/v1/history_record_sources", "/rest/v1/notification_preferences", "/rest/v1/tourism_destinations"].includes(url.pathname)) {
+    if (["/rest/v1/published_people", "/rest/v1/people_offices", "/rest/v1/history_records", "/rest/v1/history_record_sources", "/rest/v1/notification_preferences", "/rest/v1/tourism_destinations", "/rest/v1/events"].includes(url.pathname)) {
       respond(response, 200, [], { "content-range": "*/0" });
       return;
     }

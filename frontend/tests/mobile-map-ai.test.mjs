@@ -92,11 +92,16 @@ test("place pins hand off to Google Maps without any in-app map key", () => {
   assert.ok(!/googleMapsApiKey|MAPBOX|apiKeyValue/i.test(appConfig), "no map API key may be committed");
 });
 
-test("Map AI is reachable from Home and Discover, not buried", () => {
+test("Ably is reachable from Home and Discover, not buried", () => {
   const home = mobile("app/(tabs)/home/index.tsx");
   const discover = mobile("app/(tabs)/discover/index.tsx");
+  assert.match(home, /label: "Ably"/);
   assert.match(home, /router\.push\("\/map-ai"\)/);
+  assert.match(discover, /Ask Ably for directions/);
   assert.match(discover, /router\.push\("\/map-ai"\)/);
+  assert.match(main("lib/navigation.ts"), /label: "Ably", href: "\/map"/);
+  assert.match(main("components/site-header.tsx"), /\["\/map", "Ably"\]/);
+  assert.match(main("components/news-footer.tsx"), /\["\/map", "Ably"\]/);
   const layout = mobile("app/_layout.tsx");
   assert.match(layout, /map-ai\/index/);
 });
@@ -111,7 +116,7 @@ test("expo-location is installed and registered", () => {
 // Owner report (turn 114): with a destination picked on the map the AI still
 // asked "Are you looking for directions within Epe, or are you travelling to
 // Epe from another location?".
-test("Map AI finds the phone's position by itself and sends it with every question", () => {
+test("Ably finds the phone's position by itself and sends it with every question", () => {
   const screen = mobile("app/map-ai/index.tsx");
   const history = mobile("src/features/map-ai/history.ts");
   // On by default; v1 prefs (off by default) do not carry auto-location over.

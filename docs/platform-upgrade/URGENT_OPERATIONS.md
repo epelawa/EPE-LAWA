@@ -5,8 +5,8 @@
 U1–U11 source is merged through #474, with managed content/account and tour/admin
 extensions merged in #476/#477. The acceptance checkboxes below are requirements,
 not claims that all corresponding source is absent. See the
-[individual request ledger](REQUEST_RECONCILIATION.md) for the omitted map rename
-and the [current checklist](REMAINING_WORK.md) for rollout and remaining scope.
+[individual request ledger](REQUEST_RECONCILIATION.md) for the confirmed Ably map
+rename and the [current checklist](REMAINING_WORK.md) for rollout and remaining scope.
 
 ## Status and authorization boundary
 
@@ -146,8 +146,12 @@ a complete hour or all 83 reported errors:
 - [ ] Verify source maps, handled/unhandled failures, sampling, ingestion outages
       and separation of production/preview/local noise. Alert on significant new
       regressions rather than sending one email per repeated error.
-- [ ] Native Sentry/crash SDK coverage is a separate later decision; the website
-      request does not imply a native binary integration has been completed.
+- [ ] Optional native JavaScript error forwarding is implemented behind
+      `EXPO_PUBLIC_SENTRY_DSN`; it reuses the scrubbed app-problem reports and
+      disables native crash handling, automatic global handlers, breadcrumbs,
+      replay and performance collection. Configure a separate native DSN and
+      verify redacted delivery before any native build. Native crash SDK coverage
+      remains a separate later decision; no native binary integration is claimed.
 
 ## U4 — measure and integrate Redis where it helps
 

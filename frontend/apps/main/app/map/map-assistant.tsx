@@ -142,7 +142,7 @@ const HISTORY_MAX = 30;
 type HistoryEntry = { id: string; at: number; turns: Turn[] };
 type SavedAnswer = { question: string; reply: Reply };
 
-/** One tap asks for the nearest of these: the same list as the app's Map AI (mobile map-tools QUICK_CATEGORIES). */
+/** One tap asks for the nearest of these: the same list as the app's Ably (mobile map-tools QUICK_CATEGORIES). */
 const QUICK_CATEGORIES: ReadonlyArray<{ key: string; label: string; question: string }> = [
   { key: "hospital", label: "Hospital", question: "Where is the nearest hospital to me?" },
   { key: "pharmacy", label: "Pharmacy", question: "Find the nearest pharmacy" },
@@ -407,7 +407,7 @@ export default function MapAssistant() {
   const [goalOpen, setGoalOpen] = useState(false);
   const setGoal = (next: DestinationContext | null) => { goalRef.current = next; setGoalState(next); setRouteCleared(!next); };
   const [lowData, setLowData] = useState(false);
-  // The live map (same as the app's Map AI screen): style, route summary, hide, follow.
+  // The live map (same as the app's Ably screen): style, route summary, hide, follow.
   const [layer, setLayer] = useState<MapLayer>("light");
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const mapPaneRef = useRef<HTMLDivElement>(null);
@@ -951,7 +951,7 @@ export default function MapAssistant() {
   return <section className={`${styles.root} page-full-bleed map-shell`} data-empty={empty ? "true" : "false"} data-map={showMap ? "true" : "false"} aria-labelledby="map-assistant-title">
     <header className={styles.topbar}>
       <button type="button" className={styles.iconButton} aria-label="Map tools" title="Places, saved points and nearby services" aria-expanded={toolsOpen} onClick={() => setToolsOpen((open) => !open)}><Svg><PinPath /></Svg></button>
-      <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></Svg></span>Map AI</p>
+      <p className={styles.topbarTitle}><span className={styles.topbarPin} aria-hidden="true"><Svg size={15}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></Svg></span>Ably</p>
       <div className={styles.topbarActions}>
         {turns.length ? <button type="button" className={styles.iconButton} onClick={newChat} disabled={busy}>
           <Svg size={17}><path d="M12 5v14M5 12h14" /></Svg><span>New chat</span>

@@ -1,7 +1,7 @@
 /**
  * Business profile — parity with epelawa.com/business-directory/<slug>:
  * logo, verified + featured badges, call / WhatsApp / Message (Square chat
- * with the owner) / Directions (Map AI) / Google Maps / website,
+ * with the owner) / Directions (Ably) / Google Maps / website,
  * opening hours with "Open now", photo gallery, "More in <category>" and the
  * owner claim. Shows the list row instantly (from the Discover/Home cache)
  * while the full profile loads; the gallery/featured/claimed details come
@@ -182,7 +182,7 @@ export default function BusinessScreen() {
       setMessaging(false);
     }
   };
-  // Directions: Map AI with this business as the destination; it asks the way at once.
+  // Directions: Ably with this business as the destination; it asks the way at once.
   const goThere = () => {
     haptic.select();
     const point = extras.data?.point;

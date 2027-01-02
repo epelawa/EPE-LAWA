@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Linking, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import NetInfo from "@react-native-community/netinfo";
 import { StatusBar } from "expo-status-bar";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,7 +20,7 @@ import { Button } from "../../components/ui/button";
 import { showToast } from "../../components/ui/dialog";
 import { useNotificationStore } from "../notifications/store";
 import { useTour } from "../tour/store";
-import { storeLinks } from "./decide";
+import { shouldAutoOpenUpdate, storeLinks } from "./decide";
 import { appPackageName, currentAppVersion, useAppUpdate } from "./store";
 import { usePrefs } from "../library/prefs";
 import { readJson, writeJson } from "../../lib/storage";
@@ -28,15 +29,20 @@ import { ENTER_EASING, ENTER_MS } from "../../lib/motion";
 const SHOW_DELAY_MS = 1200;
 const AUTO_OPENED_FILE = "app-update-auto-opened.v1";
 
-export async function openStore(iosUrl: string): Promise<void> {
+export async function openStore(iosUrl: string): Promise<boolean> {
   const links = storeLinks(Platform.OS, appPackageName(), iosUrl);
   try {
     await Linking.openURL(links.primary);
+    return true;
   } catch {
     try {
       await Linking.openURL(links.fallback);
+      return true;
     } catch {
-      showToast("The store could not be opened. Search for EPE LAWA in the Play Store.", { icon: "alert-circle" });
+      showToast(Platform.OS === "ios"
+        ? "The App Store could not be opened. Search for EPE LAWA in the App Store."
+        : "The store could not be opened. Search for EPE LAWA in the Play Store.", { icon: "alert-circle" });
+      return false;
     }
   }
 }
@@ -67,17 +73,34 @@ export function AppUpdatePrompt() {
   // this app can't replace itself without the store (see the T133 notes).
   useEffect(() => {
     if (decision.kind !== "optional" || Platform.OS !== "android") return;
-    const prefs = usePrefs.getState();
-    if (!prefs.autoUpdate || prefs.cellular) return;
     const latest = decision.latest;
     let live = true;
-    void readJson<string | null>(AUTO_OPENED_FILE, null).then((opened) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const run = async () => {
+      const prefs = usePrefs.getState();
+      const network = await NetInfo.fetch().catch(() => null);
+      if (!live || !shouldAutoOpenUpdate({
+        platform: Platform.OS,
+        autoUpdate: prefs.autoUpdate,
+        decision,
+        connection: network?.type ?? "unknown",
+        expensive: (network?.details as { isConnectionExpensive?: boolean } | null)?.isConnectionExpensive === true,
+      })) return;
+      const opened = await readJson<string | null>(AUTO_OPENED_FILE, null);
       if (!live || opened === latest) return;
-      void writeJson(AUTO_OPENED_FILE, latest);
       showToast(`Opening Google Play to update EPE LAWA to ${latest}…`, { icon: "cloud-download-outline" });
-      setTimeout(() => void openStore(iosUrl), 1800);
-    });
-    return () => { live = false; };
+      timer = setTimeout(() => {
+        void (async () => {
+          const didOpen = await openStore(iosUrl);
+          if (didOpen && live) await writeJson(AUTO_OPENED_FILE, latest);
+        })().catch(() => undefined);
+      }, 1800);
+    };
+    void run().catch(() => undefined);
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [decision, iosUrl]);
 
   const required = decision.kind === "required";

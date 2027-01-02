@@ -1,7 +1,7 @@
 /**
- * The owner's Epe Division Map AI Knowledge Bank (T143 follow-up), kept as the
+ * The owner's Epe Division Ably Knowledge Bank (T143 follow-up), kept as the
  * original JSON in lib/data/epe-knowledge-bank.json so its sources, verification
- * levels and notes stay intact. This module indexes it for the Map AI:
+ * levels and notes stay intact. This module indexes it for Ably:
  *
  * - settlements: the 142-place directory of Epe LGA grouped into four
  *   TRADITIONAL districts (Epe, Ejinrin, Eredo, Agbowa). Every record is
@@ -17,7 +17,7 @@
  *
  * T145: the same matcher also runs over the database gazetteer
  * (gazetteer_places: the bank's settlements plus staff-added and imported
- * places, facilities and the points staff confirmed or the Map AI found), via
+ * places, facilities and the points staff confirmed or Ably found), via
  * createGazetteerIndex. The bundled bank stays the fallback when the database
  * can't be reached. Misspellings are matched with lib/place-spelling.
  *

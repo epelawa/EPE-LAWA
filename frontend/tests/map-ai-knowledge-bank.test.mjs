@@ -1,5 +1,5 @@
-// T143 follow-up: the owner's "Epe Division Map AI Knowledge Bank" (142-place
-// settlement directory, 42 answers, sources and answering rules) feeds the Map AI.
+// T143 follow-up: the owner's "Epe Division Ably Knowledge Bank" (142-place
+// settlement directory, 42 answers, sources and answering rules) feeds Ably.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -66,7 +66,7 @@ test("the right bank answers reach the model, with readable sources and no inter
   assert.doesNotMatch(odomola, /Ejinrin traditional district|unconfirmed/);
 });
 
-test("the Map AI reads the bank and follows its rules; old saved answers retire", () => {
+test("Ably reads the bank and follows its rules; old saved answers retire", () => {
   const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
   assert.match(ai, /import \{ gazetteerForModel, settlementsIn \} from "\.\.\/epe-gazetteer";/);
   assert.match(ai, /EPE_GAZETTEER \(knowledge bank records for this question\)/);

@@ -6,7 +6,7 @@ import MapAssistant from "./map-assistant";
 // /map link shared on WhatsApp previews as the directions assistant, not the homepage.
 // The preview image is app/map/opengraph-image.tsx (file-based, overrides share.png).
 export const metadata: Metadata = pageMetadata({
-  title: "Map & Directions in Epe",
+  title: "Ably directions in Epe",
   description: "Ask the EPE LAWA directions assistant about roads, markets and landmarks in Epe Division: routes, bike, cab and bus fares, and Google Maps directions you can share on WhatsApp.",
   path: "/map",
 });

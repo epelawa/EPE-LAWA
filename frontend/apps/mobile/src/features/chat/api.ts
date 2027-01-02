@@ -79,6 +79,7 @@ export type DiscoverRow = { id: string; kind: ChatKind; title: string; about: st
 export type Privacy = {
   last_seen: Visibility; photo: Visibility; about: Visibility; online: Visibility; read_receipts: boolean; typing: boolean;
   who_can_add: Visibility; disappearing_default: number | null; message_policy: "everyone" | "following" | "nobody"; phone_discoverable: boolean;
+  birth_month?: number | null; birth_day?: number | null; birthday_emails?: boolean; checkin_emails?: boolean; checkin_unsubscribed_at?: string | null;
 };
 export type Visibility = "everyone" | "contacts" | "nobody";
 
@@ -239,6 +240,12 @@ export const membersList = (id: string, query = "", offset = 0) =>
   call<MemberRow[]>("chat_members_list", { p_conversation: id, p_query: query.trim() || null, p_offset: offset }).then((r) => r ?? []);
 export const privacyGet = () => call<Privacy>("member_privacy_get");
 export const privacySet = (patch: Partial<Privacy>) => call<void>("member_privacy_set", { p_patch: patch });
+export const communicationPreferencesSet = (input: { birthMonth: number | null; birthDay: number | null; birthdayEmails: boolean; checkinEmails: boolean }) => call<void>("member_communication_preferences_set", {
+  p_birth_month: input.birthMonth,
+  p_birth_day: input.birthDay,
+  p_birthday_emails: input.birthdayEmails,
+  p_checkin_emails: input.checkinEmails,
+});
 export const presencePing = () => call<void>("chat_presence_ping").catch(() => undefined);
 /** Who of these people (you have a private chat with) is online now, under their privacy settings. */
 export const presenceMany = (users: string[]) =>

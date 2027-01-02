@@ -18,12 +18,12 @@ including the **map name change**, account self-deletion, owner metric reset,
 managed-media cleanup and startup/loading/overlay refinements. It distinguishes
 recoverable recorded requests from details missing from the available chat history.
 
-- [ ] **Map feature rename — explicit missing implementation:** web/mobile still
-      expose `Map` / `Map AI`; plans mention Ably, but the exact original naming
-      instruction was not recovered. Confirm spelling/styling and consistently
-      update headings, navigation, entry points, accessibility/share/help/tour/admin
-      copy and metadata/release notes. Preserve routes/history/preferences unless
-      changes are separately specified. Language-cache work does not do this rename.
+- [x] **Ably map rename source:** the owner confirmed **Ably** as the display name.
+      Current source uses Ably across web/mobile navigation, headings, entry points,
+      accessibility/share/help/tour/admin copy, metadata, release notes and knowledge
+      prompts. Existing `/map` and `/map-ai` routes, deep links, stored history and
+      preferences, and the unrelated Ably realtime integration are preserved.
+      **Still open:** rendered browser/device acceptance and production rollout.
 - [ ] **Account and owner-reset acceptance:** #476 added member self-deletion,
       privacy/Play information and owner-only analytics/legacy paid-order reset.
       Reconcile their SQL and verify permissions, scope, protection, retention and
@@ -32,10 +32,11 @@ recoverable recorded requests from details missing from the available chat histo
 - [ ] **Startup/dashboard/overlay acceptance:** #476 source changes still require
       cold/warm-start, splash/unlock/loading, navigation, update/notification/tour/
       What's New ordering, accessibility and physical-device review.
-- [ ] **Web guided-tour parity:** #477 adds native CoachTour progress and managed
-      tour integration; inspected web source provides content/state sync, not a
-      demonstrated equivalent step-by-step guided replay engine. Reconcile and
-      complete the web behavior before calling tours finished on both platforms.
+- [ ] **Web guided-tour acceptance:** #477 adds native CoachTour progress and managed
+      tour integration. The current source adds a web player with start, resume,
+      replay, back, next, finish and skip, local progress and signed-in synchronization.
+      Browser/device interruption, version-change, missing-target, account-scoped
+      progress and rollout checks remain before calling tours finished on both platforms.
 
 Historical #477 local verification is recorded in its PR: six typechecks, two
 builds, Node 1170 passed/1 skipped, Vitest 778, browser public 105/staff 6. Not rerun
@@ -176,8 +177,10 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
       reconciliation before deleting receipts or resuming post-restore writes.
       A database receipt is not email delivery; exactly-once external effects
       and idempotency of every online action have not been implemented/claimed.
-- [ ] **Broader offline/storage/connection work:** finish missing storage/download
-      controls, connection/sync status, redacted reporting and undo where
+- [ ] **Broader offline/storage/connection work:** the current source adds a mobile
+      Diagnostics connection/sync panel with real connection state, account-scoped
+      pending/review counts, safe retry and session-only confirmed-sync time.
+      Finish remaining storage/download controls, redacted reporting and undo where
       appropriate; reuse existing systems. Audit contextual offline answer reuse
       and state restoration. Stress-test hydration/cancellation/synchronization,
       clear/write races, backgrounding, low storage and interruption on devices;
@@ -276,20 +279,35 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 - [x] **Native editable-tour source:** the existing Tour Guide now persists resume,
       replay, completed and skipped state. Managed tour records start in the same
       CoachTour and sync started/completed/skipped state through the member RPC.
-      **Still open:** web guided-tour/replay behavior, account-scoped progress review,
-      interruption/version-change/missing-target tests, real-device acceptance and rollout.
+      The current source also includes the web guided-tour player. **Still open:**
+      account-scoped progress review, interruption/version-change/missing-target tests,
+      browser/real-device acceptance and rollout.
 - [x] **Featured homepage source:** secure selection/publication and accurate
       visibility are merged in PR #476; rollout and device checks remain.
-- [ ] **Discovery/search/events:** managed-update search is merged in PR #476.
-      Supported event/calendar/share/map journeys and remaining discovery
-      improvements are still open, preserving published visibility and route safety.
-- [ ] **Notifications/history/profiles/preferences:** extend the existing surfaces,
-      read history and supported user preferences without duplicate systems.
-- [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
-      preferences, controlled delivery and real recipient budgets. Fifty per day
-      is at most 350 per week, not an unlimited weekly guarantee.
+- [ ] **Discovery/search/events acceptance:** managed-update search is merged in PR #476.
+      The current source also adds published events to site search with safe event links.
+      Supported event/calendar/share/map journeys and remaining discovery improvements
+      are still open, preserving published visibility and route safety.
+- [ ] **Notifications/history/profiles/preferences:** the mobile inbox and web
+      dashboard now use exact account-wide unread counts, so “Mark all as read”
+      includes unread items on later pages. Square/forum and news/radio topic
+      switches are visible on both web and mobile. Extend the remaining surfaces,
+      read history and supported user preferences without duplicate systems;
+      cross-platform acceptance remains open.
+- [x] **Optional private birthdays/greetings/check-ins source:** private month/day
+      preferences, separate consent, owner-only message/channel controls, bounded
+      delivery claims, rotating reviewed copy, token-hash unsubscribe links,
+      bounce/complaint suppression and account-deletion cleanup are implemented
+      on web and mobile. **Still open:** production migration, Resend and cron
+      activation, an authorized test send, and browser/device acceptance. The
+      channels are disabled by default; no email was sent. Fifty shared recipient
+      attempts per day is at most 350 per week, not an unlimited guarantee.
 - [ ] **Operational health/update flows:** supported Android/Play and appropriate
-      iOS update paths; no silent arbitrary installs or forced relaunches.
+      iOS update paths; no silent arbitrary installs or forced relaunches. The
+      automatic-update path now checks actual unmetered Wi-Fi and records a
+      store opening only after a successful handoff; Play in-app flexible updates,
+      provider health ingestion and store rollout remain open. Settings now show
+      presence-only Sentry/Redis readiness, not provider health.
 - [ ] **Optional PDF Stage B:** searchable-PDF extraction into an editable,
       staff-reviewed draft; preserve the original and show progress/failure.
       Scanned files/OCR require separate provider/cost/privacy/language review.

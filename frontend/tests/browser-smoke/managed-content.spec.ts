@@ -49,3 +49,17 @@ test("homepage features and update search use the same managed content", async (
   expect(updates.map((item: { title: string }) => item.title)).toEqual(["Synthetic managed update"]);
   expect(updates[0].href).toBe("/updates/managed-spring-update");
 });
+
+test("managed tours start, advance, skip and replay through the dialog", async ({ page, request }) => {
+  await managedMode(request);
+  await page.goto("/tours");
+  await page.getByRole("button", { name: "Start guided tour" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await expect(dialog.getByText("Step 2 of 3", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Skip tour" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay guided tour" }).first()).toBeVisible();
+});

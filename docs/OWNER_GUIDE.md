@@ -125,10 +125,10 @@ Every show has a time limit (90 minutes unless you choose another). When it is
 reached, the show ends by itself, even if the phone or laptop was left on or lost its
 connection. The website checks every minute and switches the camera link off.
 
-## Map AI with no internet
+## Ably with no internet
 
-If you ask Map AI something with no connection, the question waits and is asked by
-itself as soon as the phone is back online. Meanwhile, Map AI shows matching answers
+If you ask Ably something with no connection, the question waits and is asked by
+itself as soon as the phone is back online. Meanwhile, Ably shows matching answers
 it gave you before (saved on your phone), marked "may be out of date".
 
 ---

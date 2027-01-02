@@ -95,7 +95,7 @@ test('main has honest indexable metadata, working public links and security head
       /Trending News/,
       /Ìtàn Ilú Mi|Itan Ilu Mi/,
       /Village Square/,
-      /Map &amp; Navigation|Map & Navigation/,
+      /Ably/,
       /Local businesses|Business Directory/,
       /Tourism/,
       /EPE LAWA Radio/,

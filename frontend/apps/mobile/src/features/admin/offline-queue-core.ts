@@ -22,7 +22,7 @@ export type QueueDependencies = {
   owner: () => Promise<string | null>;
   send: (item: QueuedItem) => Promise<QueueOutcome>;
   online: () => boolean;
-  changed: (items: QueuedItem[], loaded: boolean, flushing: boolean) => void;
+  changed: (items: QueuedItem[], loaded: boolean, flushing: boolean, lastConfirmedAt: number | null) => void;
   notice: (message: string) => void;
   now?: () => number;
   id?: () => string;
@@ -85,20 +85,22 @@ export class AdminOfflineQueue {
   private items: QueuedItem[] = [];
   private loaded = false;
   private flushing = false;
+  private lastConfirmedAt: number | null = null;
   private loading: Promise<void> | null = null;
   private mutations: Promise<void> = Promise.resolve();
   private sequence = 0;
   constructor(private readonly deps: QueueDependencies) {}
   private now() { return (this.deps.now ?? Date.now)(); }
-  private publish() { this.deps.changed(this.items, this.loaded, this.flushing); }
+  private publish() { this.deps.changed(this.items, this.loaded, this.flushing, this.lastConfirmedAt); }
   private serial<T>(work: () => Promise<T>): Promise<T> {
     const result = this.mutations.then(work);
     this.mutations = result.then(() => {}, () => {});
     return result;
   }
-  private async commit(items: QueuedItem[]) {
+  private async commit(items: QueuedItem[], confirmedAt?: number) {
     await this.deps.write({ version: 3, items });
     this.items = items;
+    if (confirmedAt !== undefined) this.lastConfirmedAt = confirmedAt;
     this.publish();
   }
   load(): Promise<void> {
@@ -181,7 +183,8 @@ export class AdminOfflineQueue {
           if (result === "not-dispatched") {
             await this.commit(this.items.map((entry) => entry.id === item.id ? { ...entry, state: "queued" } : entry));
           } else {
-            await this.commit(this.items.filter((entry) => entry.id !== item.id));
+            const confirmedAt = result === "sent" ? this.now() : undefined;
+            await this.commit(this.items.filter((entry) => entry.id !== item.id), confirmedAt);
             this.deps.notice(result === "sent" ? "An offline change was confirmed saved." : "An offline change was refused. Refresh its record before deciding again.");
           }
         });

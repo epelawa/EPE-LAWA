@@ -80,7 +80,7 @@ const HOME_SECTIONS = ["latest", "trending", "businesses", "people"] as const;
 
 const SHORTCUTS = [
   { key: "live", label: "Live", note: "Watch live", icon: "videocam", colors: ["#D63B3B", "#8E1F1F"], href: "/live" },
-  { key: "map", label: "Map AI", note: "Find your way", icon: "navigate", colors: tileGradients.blue, href: "/map-ai" },
+  { key: "map", label: "Ably", note: "Find your way", icon: "navigate", colors: tileGradients.blue, href: "/map-ai" },
   { key: "radio", label: "Radio", note: "Listen live", icon: "radio", colors: tileGradients.orange, href: "/(tabs)/radio" },
   { key: "square", label: "Square", note: "Chats & groups", icon: "chatbubbles", colors: tileGradients.green, href: "/(tabs)/square" },
   { key: "discover", label: "Discover", note: "Local places", icon: "compass", colors: tileGradients.purple, href: "/(tabs)/discover" },
@@ -291,8 +291,8 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Map AI */}
-        <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Map AI" style={({ pressed }) => [styles.section, pressed && styles.pressed]}>
+        {/* Ably */}
+        <Pressable onPress={() => router.push("/map-ai")} accessibilityRole="button" accessibilityLabel="Ask Ably" style={({ pressed }) => [styles.section, pressed && styles.pressed]}>
           <TourSpot id="home.mapai">
           <LinearGradient colors={[...tileGradients.blue]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mapCard}>
             <View style={styles.mapIcon}>
@@ -300,7 +300,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.flex}>
               <AppText variant="title" tone="inverse">
-                Map AI
+                Ably
               </AppText>
               <AppText variant="small" tone="inverseMuted">
                 Ask how to get anywhere in Epe — routes, fares and places, in English, Yorùbá or Pidgin.

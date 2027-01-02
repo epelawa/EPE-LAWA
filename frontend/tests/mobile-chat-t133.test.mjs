@@ -145,7 +145,8 @@ test("Update automatically: off by default, Wi-Fi only, once per version", () =>
   assert.match(prefs, /autoUpdate: false/);
   assert.match(prefs, /autoUpdate: file\?\.autoUpdate === true/);
   const prompt = mobile("src/features/app-update/update-prompt.tsx");
-  assert.match(prompt, /if \(!prefs\.autoUpdate \|\| prefs\.cellular\) return;/);
+  assert.match(prompt, /shouldAutoOpenUpdate/);
+  assert.match(prompt, /NetInfo\.fetch/);
   assert.match(prompt, /AUTO_OPENED_FILE = "app-update-auto-opened\.v1"/);
   assert.match(mobile("src/features/settings/sections.tsx"), /label="Update automatically"/);
   assert.match(mobile("app/account.tsx"), /<AutoUpdateRow/);

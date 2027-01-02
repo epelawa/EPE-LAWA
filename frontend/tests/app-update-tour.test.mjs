@@ -4,11 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, snoozeFor, storeLinks, updateFormProblem, updatePayload, SNOOZE_MS } = await import("../apps/mobile/src/features/app-update/decide.ts");
+const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, shouldAutoOpenUpdate, snoozeFor, storeLinks, updateFormProblem, updatePayload, SNOOZE_MS } = await import("../apps/mobile/src/features/app-update/decide.ts");
 const { TOURS, TOUR_VERSION, arrowLeft, bubblePlacement, usableRect, stepOrder } = await import("../apps/mobile/src/features/tour/steps.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const settings = (patch = {}) => ({ latestVersion: "1.1.0", minVersion: "", notes: "Faster Map AI", iosUrl: "", ...patch });
+const settings = (patch = {}) => ({ latestVersion: "1.1.0", minVersion: "", notes: "Faster Ably", iosUrl: "", ...patch });
 const NOW = Date.UTC(2026, 10, 26, 9);
 
 test("versions compare as numbers, and malformed ones are ignored", () => {
@@ -23,7 +23,7 @@ test("versions compare as numbers, and malformed ones are ignored", () => {
 
 test("older builds get the popup; Remind me later is quiet for a day, for that version only", () => {
   const base = { current: "1.0.0", settings: settings(), snooze: null, now: NOW, platform: "android" };
-  assert.deepEqual(decideUpdate(base), { kind: "optional", latest: "1.1.0", notes: "Faster Map AI" });
+  assert.deepEqual(decideUpdate(base), { kind: "optional", latest: "1.1.0", notes: "Faster Ably" });
   assert.equal(decideUpdate({ ...base, current: "1.1.0" }).kind, "none", "already up to date");
   assert.equal(decideUpdate({ ...base, current: "1.2.0" }).kind, "none", "newer than the store (a test build)");
   assert.equal(decideUpdate({ ...base, settings: settings({ latestVersion: "" }) }).kind, "none", "no latest version: no popup");
@@ -39,7 +39,7 @@ test("older builds get the popup; Remind me later is quiet for a day, for that v
 
 test("below the minimum the update is required, even while snoozed", () => {
   const decision = decideUpdate({ current: "1.0.0", settings: settings({ minVersion: "1.0.5" }), snooze: snoozeFor("1.1.0", NOW), now: NOW, platform: "android" });
-  assert.deepEqual(decision, { kind: "required", latest: "1.1.0", notes: "Faster Map AI" });
+  assert.deepEqual(decision, { kind: "required", latest: "1.1.0", notes: "Faster Ably" });
   assert.equal(decideUpdate({ current: "1.0.5", settings: settings({ minVersion: "1.0.5" }), snooze: null, now: NOW, platform: "android" }).kind, "optional");
 });
 
@@ -48,6 +48,18 @@ test("iPhones only see it once an App Store link is set; store links", () => {
   assert.equal(decideUpdate({ ...base, settings: settings() }).kind, "none");
   assert.equal(decideUpdate({ ...base, settings: settings({ iosUrl: "https://apps.apple.com/ng/app/id1" }) }).kind, "optional");
   assert.deepEqual(storeLinks("android", "com.epelawa.mobile", ""), { primary: "market://details?id=com.epelawa.mobile", fallback: "https://play.google.com/store/apps/details?id=com.epelawa.mobile" });
+});
+
+test("automatic store opening requires Android, opt-in, an optional update and unmetered Wi-Fi", () => {
+  const optional = { kind: "optional", latest: "1.1.0", notes: "" };
+  const base = { platform: "android", autoUpdate: true, decision: optional, connection: "wifi", expensive: false };
+  assert.equal(shouldAutoOpenUpdate(base), true);
+  assert.equal(shouldAutoOpenUpdate({ ...base, platform: "ios" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, autoUpdate: false }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, decision: { kind: "none" } }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, connection: "cellular" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, connection: "unknown" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, expensive: true }), false);
 });
 
 test("the admin form gives plain messages and the same rules as the database", () => {
@@ -69,6 +81,9 @@ test("the popup: Update now + Remind me later, required has no way out, never st
   assert.match(prompt, /onRequestClose=\{required \? \(\) => undefined : later\}/, "Android back cannot close a required update");
   assert.match(prompt, /What’s new/);
   assert.match(prompt, /required \|\| \(!notificationsBusy && !tourActive\)/, "an optional update waits for the notifications popup and the tour");
+  assert.match(prompt, /NetInfo\.fetch/);
+  assert.match(prompt, /shouldAutoOpenUpdate/);
+  assert.match(prompt, /if \(didOpen && live\) await writeJson/);
   const notifications = read("frontend/apps/mobile/src/components/ui/notification-prompt.tsx");
   assert.match(notifications, /otherOverlay/, "the notifications popup waits for a required update or the tour");
   const layout = read("frontend/apps/mobile/app/_layout.tsx");
@@ -176,7 +191,7 @@ test("the guide: animated hand previews, one sentence per tip, Back and Skip", (
   assert.match(read("frontend/apps/mobile/src/features/tour/store.ts"), /back: \(\) => \{/);
 });
 
-test("business pages have Message (chat with the owner) and Directions (Map AI)", () => {
+test("business pages have Message (chat with the owner) and Directions (Ably)", () => {
   const page = read("frontend/apps/mobile/app/business/[slug].tsx");
   assert.match(page, /<Button label="Message"/);
   assert.match(page, /<Button label="Directions"/);

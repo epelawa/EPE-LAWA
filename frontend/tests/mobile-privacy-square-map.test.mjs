@@ -1,4 +1,4 @@
-// Turn 132: chat privacy settings, 20 Square upgrades, 15 Map AI upgrades.
+// Turn 132: chat privacy settings, 20 Square upgrades, 15 Ably upgrades.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -81,7 +81,7 @@ test("Square: filter chips, counts, search, previews and the ⋯ menu", () => {
   assert.match(mobile("app/chat-search.tsx"), /useState\(typeof q === "string" \? q\.slice\(0, 100\) : ""\)/);
 });
 
-test("Map AI: categories, recent questions, places, arrival, weather and sharing", () => {
+test("Ably: categories, recent questions, places, arrival, weather and sharing", () => {
   assert.ok(tools.QUICK_CATEGORIES.length >= 8);
   assert.ok(tools.QUICK_CATEGORIES.some((c) => c.key === "hospital"));
   const conversations = [
@@ -122,7 +122,7 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
   assert.match(screen, /\{ id: "save", label: saved \? "Remove from saved places" : "Save this place" \}/);
   assert.match(screen, /\{ id: "towns", label: "Jump to a town" \}/);
   assert.match(screen, /accessibilityLabel=\{`Clear destination \$\{goal\.label\}`\}/);
-  assert.match(screen, /AccessibilityInfo\.announceForAccessibility\("Map AI answered"\)/);
+  assert.match(screen, /AccessibilityInfo\.announceForAccessibility\("Ably answered"\)/);
   assert.match(screen, /tripWeatherLine\(/);
   assert.match(mobile("src/features/map-ai/map-html.ts"), /L\.control\.scale\(\{ imperial: false, position: "bottomleft", maxWidth: 110 \}\)/);
   const answer = mobile("src/features/map-ai/ask-answer.tsx");

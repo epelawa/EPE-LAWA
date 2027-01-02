@@ -6,6 +6,7 @@ import { createClient } from "../../lib/supabase";
 import { formRateAllowance } from "../../lib/form-server";
 import { deleteMediaObject, storeAvatarDataUrl } from "../../lib/media-r2";
 import { deleteOwnedAvatar, registerAvatar } from "../../lib/avatar-ownership";
+import { validBirthDate } from "../../lib/member-communication-core";
 
 export type MemberProfileState = {
   status: "idle" | "success" | "error";
@@ -130,6 +131,8 @@ const NOTIFICATION_PREFERENCE_KEYS = [
   "in_app_social",
   "in_app_messages",
   "push_forum",
+  "push_news",
+  "push_radio",
   "push_social",
   "push_messages",
   "in_app_comments",
@@ -152,4 +155,34 @@ export async function updateNotificationPreferences(data: FormData): Promise<voi
     .upsert({ user_id: user.id, ...preferences });
   if (result.error) throw new Error("Could not save notification preferences");
   revalidatePath("/dashboard");
+}
+
+export async function updateCommunicationPreferences(_state: MemberProfileState, data: FormData): Promise<MemberProfileState> {
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) redirect("/login?next=%2Fdashboard");
+    const month = text(data, "birthMonth");
+    const day = text(data, "birthDay");
+    const birthdayEmails = data.get("birthdayEmails") === "on";
+    const checkinEmails = data.get("checkinEmails") === "on";
+    if (!validBirthDate(month, day)) return { status: "error", message: "Enter a valid birth month and day, or leave both blank." };
+    if (birthdayEmails && (!month || !day)) return { status: "error", message: "Add your birth month and day before turning on birthday emails." };
+    if (!(await formRateAllowance("notification_update", 60))) return { status: "error", message: "Too many changes from this network. Please wait a while and try again." };
+    const { error } = await supabase.rpc("member_communication_preferences_set", {
+      p_birth_month: month ? Number(month) : null,
+      p_birth_day: day ? Number(day) : null,
+      p_birthday_emails: birthdayEmails,
+      p_checkin_emails: checkinEmails,
+    });
+    if (error) {
+      if (error.message === "email_confirmation_required") return { status: "error", message: "Verify your email before opting into check-in emails." };
+      return { status: "error", message: genericError };
+    }
+    revalidatePath("/dashboard");
+    return { status: "success", message: "Your private email preferences have been saved." };
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    return { status: "error", message: genericError };
+  }
 }

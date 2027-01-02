@@ -1,5 +1,5 @@
 /**
- * The page inside Map AI's map (a locked-down WebView running Leaflet).
+ * The page inside Ably's map (a locked-down WebView running Leaflet).
  *
  * - Always a light map, even when the phone is in dark mode: Esri Light Gray
  *   Canvas (default), OpenStreetMap (streets) and Esri World Imagery with

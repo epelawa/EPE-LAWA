@@ -214,7 +214,7 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
     </nav> : null}
 
     <div className={styles.container}>
-      {/* As in the app's Discover: Map AI first, then the sponsored carousel while nothing is filtered. */}
+      {/* As in the app's Discover: Ably first, then the sponsored carousel while nothing is filtered. */}
       <div className={styles.discoverTop}>
         <MapAiBanner />
         {!filtered && query.page === 1 ? <Suspense fallback={<AdvertiseCallout />}><SponsorSlot /></Suspense> : null}
@@ -284,7 +284,7 @@ async function BusinessDirectory({ searchParams }: { searchParams: Promise<Searc
           <li><strong>Show only “Open now”</strong> businesses by their real opening hours</li>
           <li><strong>Trust the badge</strong> — show only businesses the desk verified</li>
           <li><strong>Open a profile</strong> for photos, hours, contacts and the map</li>
-          <li><strong>Get directions</strong> or ask Map AI for the way there</li>
+          <li><strong>Get directions</strong> or ask Ably for the way there</li>
           <li><strong>Reach out</strong> — WhatsApp or call the business in one tap</li>
           <li><strong>Share</strong> a business with anyone on WhatsApp or anywhere else</li>
           <li><strong>List or claim</strong> a business — submit a new one or claim yours</li>

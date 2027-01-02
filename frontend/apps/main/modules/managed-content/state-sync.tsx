@@ -8,6 +8,7 @@ export function ManagedContentStateSync({ id, kind, revision }: { id: string; ki
   useEffect(() => {
     let cancelled = false;
     async function sync() {
+      if (kind === "tour") return;
       const db = createClient();
       const { data } = await db.auth.getSession();
       if (!data.session?.user || cancelled) return;
@@ -17,7 +18,7 @@ export function ManagedContentStateSync({ id, kind, revision }: { id: string; ki
       if (state?.revision === revision && state.state && state.state !== "dismissed") return;
       await db.rpc("managed_content_mark_state", {
         p_content_id: id,
-        p_state: kind === "tour" ? "started" : "read",
+        p_state: "read",
       });
     }
     void sync().catch(() => undefined);

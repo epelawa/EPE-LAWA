@@ -1,5 +1,5 @@
 // T145: misspelt place names, Odomola in Epe District, and the database gazetteer
-// (tables, review/import tools, GIS ingestion, role-based access) used by the Map AI.
+// (tables, review/import tools, GIS ingestion, role-based access) used by Ably.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,7 +27,7 @@ test("spelling: sound-alike and one-slip names match, different places do not", 
   assert.equal(soundKey("Ejinrin"), soundKey("Ejirin"));
 });
 
-test("spelling: the Map AI finds misspelt villages, landmarks and local names", () => {
+test("spelling: Ably finds misspelt villages, landmarks and local names", () => {
   assert.deepEqual(places("where is agbowah"), ["Agbowa~"]);
   assert.deepEqual(places("where is imokunn"), ["Imokun~"]);
   assert.deepEqual(places("ibowon please"), ["Ibonwon~"]);
@@ -78,7 +78,7 @@ const row = (over) => ({
   source_ids: ["S3"], address: null, description: null, phone: null, notes: null, ...over,
 });
 
-test("the Map AI reads the database gazetteer: facilities, found points and confirmed points, misspellings included", () => {
+test("Ably reads the database gazetteer: facilities, found points and confirmed points, misspellings included", () => {
   const index = createGazetteerIndex([
     placeFromRow(row({})),
     placeFromRow(row({ slug: "epe-general-hospital", name: "Epe General Hospital", aliases: ["General Hospital Epe"], kind: "facility", category: "health", traditional_district: null, latitude: "6.586100", longitude: "3.981200", location_source: "staff", location_confirmed: true, verification_status: "VERIFIED_OFFICIAL" })),
@@ -100,7 +100,7 @@ test("the Map AI reads the database gazetteer: facilities, found points and conf
   assert.match(placeFromRow(row({ slug: "epe-odo-mola", name: "Odo Mola", traditional_district: "Epe District" })).note, /Epe traditional district/);
 });
 
-test("the Map AI finds a missing village on the map itself, only when the result really is that place", () => {
+test("Ably finds a missing village on the map itself, only when the result really is that place", () => {
   const rows = [
     { display_name: "Agbowa Road, Ikorodu, Lagos", name: "Agbowa Road", type: "secondary", category: "highway", lat: "6.65", lon: "3.55" },
     { display_name: "Lekki, Lagos", name: "Lekki", type: "suburb", category: "place", lat: "6.45", lon: "3.6" },

@@ -1,5 +1,5 @@
 /**
- * Map AI's saved places (starred from a pin) and recent destinations, kept
+ * Ably's saved places (starred from a pin) and recent destinations, kept
  * only on this phone. Names and the point the answer already showed — never
  * the phone's own position or a location history.
  */

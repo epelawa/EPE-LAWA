@@ -43,13 +43,13 @@ Consequence: the contacts/target-SDK investigation (§5) is **incomplete**.
 
 | Permission | Source | Why the app needs it | Essential | Runtime? | Play declaration | Decision |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ACCESS_COARSE_LOCATION` | expo-location plugin | Distances, "near me", Map AI, journeys | No | Yes | Location | Keep |
-| `ACCESS_FINE_LOCATION` | expo-location plugin | Turn-by-turn journeys, Map AI precision | No | Yes | Location | Keep |
+| `ACCESS_COARSE_LOCATION` | expo-location plugin | Distances, "near me", Ably, journeys | No | Yes | Location | Keep |
+| `ACCESS_FINE_LOCATION` | expo-location plugin | Turn-by-turn journeys, Ably precision | No | Yes | Location | Keep |
 | `FOREGROUND_SERVICE` | expo-location plugin (`isAndroidForegroundServiceEnabled: true`) | Journey guidance with the screen locked | No | No | Foreground service | Keep |
 | `FOREGROUND_SERVICE_LOCATION` | expo-location plugin (same flag) | Required on Android 14+ for a `location` service | No | No | Foreground service | Keep |
 | `POST_NOTIFICATIONS` | expo-location + expo-notifications | Journey notification, news/chat alerts | No | Yes (Android 13+) | None | Keep |
 | `CAMERA` | expo-image-picker / camera | Profile, posts, listings, QR scan, staff live | No | Yes | Camera | Keep |
-| `RECORD_AUDIO` | expo-image-picker / speech-recognition | Voice notes, spoken Map AI | No | Yes | Microphone | Keep |
+| `RECORD_AUDIO` | expo-image-picker / speech-recognition | Voice notes, spoken Ably | No | Yes | Microphone | Keep |
 | `READ_CONTACTS` | expo-contacts | "Find people from my contacts" (hashed lookup) | No | Yes | **Contacts — declaration required** | Keep for now; see §5 |
 | `INTERNET` | implicit | All network access | Yes | No | None | Keep |
 

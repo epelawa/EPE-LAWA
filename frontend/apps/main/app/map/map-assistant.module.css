@@ -413,7 +413,7 @@
 /* "Going to …" under the composer when a destination is picked. */
 .goalLine { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: #eef4fd; color: #16233c; font-size: .85rem; }
 
-/* ---------- live map (same as the app's Map AI screen) ----------
+/* ---------- live map (same as the app's Ably screen) ----------
    Phones: the map sits under the top bar and the chat scrolls beneath it.
    Wide screens: the map fills the left, the conversation is a column on the right. */
 .mapPane {
@@ -529,7 +529,7 @@
 }
 
 /* ===========================================================================
-   T146: the website's Map AI now looks like the app's Map AI screen.
+   T146: the website's Ably now looks like the app's Ably screen.
    Light map with white controls and From/To chips on top; the conversation is
    the app's dark sheet (midnight, navy cards, raised #1F3160, ice-blue accent,
    hairlines rgba(167,197,245,.16)) with quick "nearest" pills, "Try asking"

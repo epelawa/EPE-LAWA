@@ -1,10 +1,10 @@
 /**
- * Database gazetteer rows → the Map AI's place records, plus the small
+ * Database gazetteer rows → Ably's place records, plus the small
  * decisions the assistant makes around them (T145):
  *
  * - which facility a question asks for ("nearest hospital" → health);
  * - which OpenStreetMap result really is the village the visitor named, when
- *   the Map AI looks a missing location up itself;
+ *   Ably looks a missing location up itself;
  * - the label shown on a map pin, by where its point came from.
  *
  * Pure functions, no server-only imports; tested in Node.
@@ -34,7 +34,7 @@ export type GazetteerRow = {
   notes: string | null;
 };
 
-/** Columns the Map AI reads (published, unmerged places only). */
+/** Columns Ably reads (published, unmerged places only). */
 export const GAZETTEER_COLUMNS = "slug,name,aliases,kind,category,traditional_district,lga,latitude,longitude,location_source,location_confirmed,location_note,verification_status,source_ids,address,description,phone,notes";
 
 const SOURCES = new Set<LocationSource>(["knowledge_bank", "staff", "openstreetmap", "import"]);

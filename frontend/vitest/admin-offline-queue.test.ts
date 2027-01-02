@@ -17,15 +17,17 @@ function harness(initial: unknown = null) {
   let user: string | null = A;
   let online = true;
   let id = 0;
+  let now = NOW;
   let snapshot: QueuedItem[] = [];
+  let lastConfirmedAt: number | null = null;
   const notice = vi.fn();
   const write = vi.fn(async (document: QueueDocument) => { disk = structuredClone(document); });
   const read = vi.fn(async () => structuredClone(disk));
   const owner = vi.fn(async () => user);
   const send = vi.fn(async (_item: QueuedItem): Promise<QueueOutcome> => "sent");
-  const changed = vi.fn((items: QueuedItem[]) => { snapshot = items; });
-  const queue = new AdminOfflineQueue({ read, write, owner, send, online: () => online, changed, notice, now: () => NOW, id: () => `fixture-${++id}` });
-  return { queue, read, write, send, owner, notice, changed, items: () => snapshot, disk: () => disk as QueueDocument, user: (value: string | null) => { user = value; }, online: (value: boolean) => { online = value; } };
+  const changed = vi.fn((items: QueuedItem[], _loaded: boolean, _flushing: boolean, confirmedAt: number | null) => { snapshot = items; lastConfirmedAt = confirmedAt; });
+  const queue = new AdminOfflineQueue({ read, write, owner, send, online: () => online, changed, notice, now: () => now, id: () => `fixture-${++id}` });
+  return { queue, read, write, send, owner, notice, changed, items: () => snapshot, lastConfirmedAt: () => lastConfirmedAt, disk: () => disk as QueueDocument, user: (value: string | null) => { user = value; }, online: (value: boolean) => { online = value; }, setNow: (value: number) => { now = value; } };
 }
 
 describe("strict bounded validation", () => {
@@ -113,6 +115,17 @@ describe("durable serialized transitions", () => {
     const h = harness(); await h.queue.add(input); h.online(false);
     await h.queue.flush(); expect(h.send).not.toHaveBeenCalled();
     expect(h.items()[0].state).toBe("queued");
+  });
+  it("reports a confirmation time only after a confirmed send", async () => {
+    const h = harness(); await h.queue.add(input);
+    expect(h.lastConfirmedAt()).toBeNull();
+    await h.queue.flush();
+    expect(h.lastConfirmedAt()).toBe(NOW);
+    h.setNow(NOW + 1000);
+    h.send.mockResolvedValueOnce("network");
+    await h.queue.add(input); await h.queue.flush();
+    expect(h.lastConfirmedAt()).toBe(NOW);
+    expect(h.items()[0].state).toBe("uncertain");
   });
   it("blocks dispatch when the write-ahead marker cannot be persisted", async () => {
     const h = harness(); await h.queue.add(input);
