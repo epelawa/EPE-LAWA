@@ -33,3 +33,9 @@ export function buildOrIlikeContains(columns: readonly string[], rawTerm: string
   const quoted = `"${pattern.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
   return columns.map((column) => `${column}.ilike.${quoted}`).join(",");
 }
+
+export function isMissingPostgrestSchema(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("code" in error)) return false;
+  const code = String((error as { code?: unknown }).code ?? "");
+  return code === "42P01" || code === "42703" || code === "PGRST204" || code === "PGRST205";
+}

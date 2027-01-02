@@ -1,6 +1,6 @@
 import "server-only";
 import { publicDb } from "./supabase-public";
-import { buildOrIlikeContains, buildOrTimestampWindow } from "./postgrest-search";
+import { buildOrIlikeContains, buildOrTimestampWindow, isMissingPostgrestSchema } from "./postgrest-search";
 import { managedContentAudienceEligible, managedContentPlatformEligible } from "@epelawa/managed-content";
 
 /**
@@ -36,6 +36,26 @@ const shortDate = (value: unknown) => typeof value === "string"
 
 const LIMITS = { all: 5, single: 12 };
 
+async function searchManagedUpdates(supabase: ReturnType<typeof publicDb>, query: string, limit: number, now: number) {
+  const timestamp = new Date(now).toISOString();
+  const full = await supabase.from("managed_content").select("slug,title,subtitle,publish_at,expires_at,media_expires_at,platform,audience")
+    .eq("kind", "update").eq("status", "published").eq("visibility", "public")
+    .lte("publish_at", timestamp)
+    .or(buildOrTimestampWindow("expires_at", timestamp))
+    .or(buildOrTimestampWindow("media_expires_at", timestamp))
+    .or(buildOrIlikeContains(["title", "subtitle"], query))
+    .order("publish_at", { ascending: false, nullsFirst: false }).limit(limit);
+  if (!full.error || !isMissingPostgrestSchema(full.error)) return full;
+  const legacy = await supabase.from("managed_content").select("slug,title,subtitle,publish_at,expires_at,platform,audience")
+    .eq("kind", "update").eq("status", "published").eq("visibility", "public")
+    .lte("publish_at", timestamp)
+    .or(buildOrTimestampWindow("expires_at", timestamp))
+    .or(buildOrIlikeContains(["title", "subtitle"], query))
+    .order("publish_at", { ascending: false, nullsFirst: false }).limit(limit);
+  if (legacy.error && isMissingPostgrestSchema(legacy.error)) return { data: [], error: null };
+  return legacy;
+}
+
 export async function searchSite(query: string, category: SearchCategory = "all"): Promise<SearchOutcome> {
   if (query.length < SEARCH_MIN_LENGTH) return { state: "ok", query, total: 0, groups: [] };
   const limit = category === "all" ? LIMITS.all : LIMITS.single;
@@ -56,13 +76,7 @@ export async function searchSite(query: string, category: SearchCategory = "all"
       wants("people") ? supabase.from("published_people").select("slug,full_name,preferred_name,is_verified")
         .or(buildOrIlikeContains(["full_name", "preferred_name"], query))
         .order("full_name", { ascending: true }).limit(limit) : empty,
-      wants("updates") ? supabase.from("managed_content").select("slug,title,subtitle,publish_at,expires_at,media_expires_at,platform,audience")
-        .eq("kind", "update").eq("status", "published").eq("visibility", "public")
-        .lte("publish_at", new Date(now).toISOString())
-        .or(buildOrTimestampWindow("expires_at", new Date(now).toISOString()))
-        .or(buildOrTimestampWindow("media_expires_at", new Date(now).toISOString()))
-        .or(buildOrIlikeContains(["title", "subtitle"], query))
-        .order("publish_at", { ascending: false, nullsFirst: false }).limit(limit) : empty,
+      wants("updates") ? searchManagedUpdates(supabase, query, limit, now) : empty,
     ]);
     if ([articles, businesses, destinations, people, updates].some((result) => Boolean(result.error))) return { state: "error", query };
     const rows = (result: { data: unknown }) => (Array.isArray(result.data) ? result.data : []) as Row[];
