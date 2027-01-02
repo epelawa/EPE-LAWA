@@ -1,5 +1,13 @@
 # Urgent batch — operations, navigation, media and first delivery
 
+## Current reconciliation
+
+U1–U11 source is merged through #474, with managed content/account and tour/admin
+extensions merged in #476/#477. The acceptance checkboxes below are requirements,
+not claims that all corresponding source is absent. See the
+[individual request ledger](REQUEST_RECONCILIATION.md) for the omitted map rename
+and the [current checklist](REMAINING_WORK.md) for rollout and remaining scope.
+
 ## Status and authorization boundary
 
 The owner has now requested implementation of the combined urgent batch U1–U11
@@ -122,7 +130,7 @@ a complete hour or all 83 reported errors:
 - [ ] Set provider-supported alerts and spend/usage thresholds. Monitoring must
       itself have a bounded request/logging budget. Do not assume alerts are caps.
 
-## U3 — add Sentry to the website (planned, not installed)
+## U3 — website Sentry (source merged; provider activation/acceptance open)
 
 - [ ] Configure the correct project/environment/release ownership and retention.
       Capture browser and server-side unhandled exceptions plus selected route/

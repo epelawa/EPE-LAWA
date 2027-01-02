@@ -1,42 +1,71 @@
-# Remaining work — canonical checklist after PR #476
+# Remaining work — canonical checklist after PR #477
 
-Documentation refresh: 2027-01-02. Neither overall Phase 1 nor Phase 2 is complete.
+Status reconciled against base `4cb8e6d` and GitHub run metadata. Neither overall Phase 1 nor Phase 2 is complete.
 This list separates unfinished source work from rollout, provider approval and
 real-device acceptance. A merged implementation is not an activated feature.
 
-## Current task implementation (this branch)
+## Latest repository reconciliation — after PR #477
 
-PR #476 is merged at `c5d01e81099827a2c6edef346fd0e6c58414ba3e`. The current
-task branch adds persisted Tour Guide progress with resume, replay, completed and
-skipped states; managed tours reuse the existing CoachTour and sync started,
-completed and skipped state through the member-state RPC. Web managed-content
-details also sync read/started state without a new analytics pipeline. These
-changes are not merged or deployed yet. The branch also converts the admin Live
-monitor and broadcast controls to accessible icon buttons with an in-fullscreen
-End confirmation, and adds privacy-preserving admin Sentry instrumentation.
+Active branch: `arena/40e225f9-epe-lawa`, base
+`4cb8e6ddcfec70c6fb7fe7d0ff870ec98e16cd1f` (merged PR #477).
+PRs #476 and #477 are both merged. Their managed-content, upload, account controls,
+tour progress, admin Live icon/End confirmation and admin Sentry source must not
+be described as unmerged. Merged source does not establish rollout or full scope.
 
-Full verification for this branch: six typecheck projects and both production
-builds pass; 1,170 Node tests pass with one documented skip; 778 Vitest tests pass;
-105 public browser-smoke tests and 6 admin browser-smoke tests pass; schema,
-secret, dependency and documentation checks pass. No production SQL, destructive
-cleanup, deployment, test email, native build or store distribution was performed.
-The remaining items below are still open, including broader consent-aware analytics,
-web/device tour acceptance, actual release approval, provider rollout and
-physical-device acceptance.
+**Read the [request-by-request reconciliation](REQUEST_RECONCILIATION.md).** It
+restores individual requests omitted or obscured by the previous summary,
+including the **map name change**, account self-deletion, owner metric reset,
+managed-media cleanup and startup/loading/overlay refinements. It distinguishes
+recoverable recorded requests from details missing from the available chat history.
+
+- [ ] **Map feature rename — explicit missing implementation:** web/mobile still
+      expose `Map` / `Map AI`; plans mention Ably, but the exact original naming
+      instruction was not recovered. Confirm spelling/styling and consistently
+      update headings, navigation, entry points, accessibility/share/help/tour/admin
+      copy and metadata/release notes. Preserve routes/history/preferences unless
+      changes are separately specified. Language-cache work does not do this rename.
+- [ ] **Account and owner-reset acceptance:** #476 added member self-deletion,
+      privacy/Play information and owner-only analytics/legacy paid-order reset.
+      Reconcile their SQL and verify permissions, scope, protection, retention and
+      rollback in isolation. Do not test by deleting real accounts or records;
+      do not reintroduce selling/payments.
+- [ ] **Startup/dashboard/overlay acceptance:** #476 source changes still require
+      cold/warm-start, splash/unlock/loading, navigation, update/notification/tour/
+      What's New ordering, accessibility and physical-device review.
+- [ ] **Web guided-tour parity:** #477 adds native CoachTour progress and managed
+      tour integration; inspected web source provides content/state sync, not a
+      demonstrated equivalent step-by-step guided replay engine. Reconcile and
+      complete the web behavior before calling tours finished on both platforms.
+
+Historical #477 local verification is recorded in its PR: six typechecks, two
+builds, Node 1170 passed/1 skipped, Vitest 778, browser public 105/staff 6. Not rerun
+by this documentation recheck. Current-main CI `53253998747`, browser `53253998773`
+and mobile quality `53253998820` passed. **Production audit
+[53253998800](https://github.com/epelawa/EPE-LAWA/actions/runs/53253998800) failed**
+at the read-only audit step; this latest failure's cause has not been diagnosed.
+Earlier failure evidence is not proof of the latest failure's cause.
+
+Android production run
+[53243224981](https://github.com/epelawa/EPE-LAWA/actions/runs/53243224981)
+passed a signed APK/AAB build and GitHub artifact uploads on #476 merge `c5d01e8`.
+That predates #477; it is not evidence of installation, physical-device acceptance
+or Google Play publication. The workflow's “Google Play” upload step uses
+`actions/upload-artifact`. No new build/deploy or production mutation was initiated
+by this recheck.
 
 ## Environment and logging audit
 
 The names-only [Vercel environment audit](VERCEL_ENV_AUDIT.md) records the 2027-01-02
-metadata comparison. Vercel currently has no Sentry keys; admin Sentry source is
-added on this branch, but provider setup and redacted ingestion verification remain
+metadata comparison. The saved audit found no Sentry keys; admin Sentry source is
+now merged in PR #477, but provider setup and redacted ingestion verification remain
 owner gates. GitHub Actions variable/secret metadata could not be read because the
 integration received `403 Resource not accessible by integration`.
 
 ## Current branch, merge and verification
 
 - [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
-  `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work must use a new `vibe/`
-  task branch and pull request; the earlier `arena/` branches are historical.
+  `6773598f5dca4096afe02603103a6bb8f8b33e7d`. Current work stays on
+  `arena/40e225f9-epe-lawa`; older delivery branches are historical.
 - [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) is **MERGED** at
   `c5d01e81099827a2c6edef346fd0e6c58414ba3e`. Its Vercel check was left pending
   when it was merged at the owner's request; that is not deployment evidence.
@@ -49,7 +78,7 @@ integration received `403 Resource not accessible by integration`.
   passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
   remote CI/CodeQL/mobile/production audit passed, plus **102 public + 6 staff
   browser tests**. These are completed historical checks, not fresh device tests.
-- **Post-merge main:** [CI passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171210),
+- **Historical post-#474 main:** [CI passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171210),
   [mobile passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171211),
   [browser smoke passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171215).
   **[Production audit failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**
@@ -77,9 +106,11 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
 
 - [ ] **Post-merge production audit:** inspect failure evidence, distinguish an
       application defect from deployment/provider/test conditions, fix the
-      confirmed cause and obtain a passing read-only audit.
-- [ ] **Deployed revision/live smoke:** Vercel aliases were confirmed to point to
-      the READY `b897e50` deployment; run live read-only smoke checks. Merge, CI
+      confirmed cause and obtain stable passing live evidence. The latest current-base
+      audit `53253998800` failed; earlier #475 audit passes do not supersede it.
+- [ ] **Deployed revision/live smoke:** the earlier saved audit found aliases on
+      READY `b897e50`; refresh the actual current deployed SHA/aliases and run
+      live read-only smoke checks. That historical result is not current deployment proof. Merge, CI
       builds and disabled preview status do not establish a successful production deployment.
 - [ ] **Migration reconciliation:** compare the production ledger with reviewed
       source; test fresh/upgrade paths in an authorized disposable environment.
@@ -87,12 +118,17 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
       Include earlier error delivery, atomic storage jobs, live-only recordings,
       authenticated support/chat/source/radio guards. Drain storage workers before
       the atomic-job rollout.
-- [ ] **Eleven newer repo migration files:** at the 2027-01-02 read-only audit,
-      their version prefixes were newer than production ledger head `20270205093000`;
+- [ ] **Sixteen repo migration files newer than the saved ledger head:** the
+      earlier live audit recorded head `20270205093000`; the current source adds
+      five more files beyond the eleven recorded then. Live application status
+      has not been refreshed;
       review/reconcile each individually rather than bulk-applying:
       `20270206090000`, `20270206091000`, `20270206092000`, `20270207090000`,
       `20270208090000`, `20270208091000`, `20270208092000`, `20270208093000`,
-      `20270208094000`, `20270208095000`, `20270209090000`. The ticker column grant
+      `20270208094000`, `20270208095000`, `20270209090000`, `20270210090000`,
+      `20270210091000`, `20270210092000`, `20270210093000`, `20270210094000`. The
+      last five cover managed content/uploads, metric reset, member self-deletion
+      and managed-media cleanup. At the earlier audit the ticker column grant
       and staff queue receipt table were confirmed absent; other per-file schema
       effects still require review.
 - [ ] **Turnstile/form controls:** verify site/server keys, canonical hostname,
@@ -113,9 +149,10 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
       cleanup only after reference/inventory review and explicit approval, then
       verify R2 deletion and metadata completion. The database cron only marks
       expiry; it does not delete R2 objects.
-- [ ] **Native rollout:** separately approve a signed binary, physical-device
-      verification and distribution. Old installed apps retain old behavior;
-      JavaScript exports are not installed-device or store-release evidence.
+- [ ] **Native rollout:** a signed #476 Android build exists (see above), not current
+      installed-device or store-release acceptance. Verify current-source artifacts,
+      physical devices and separately authorized distribution; old installed apps
+      retain old behavior. JavaScript exports alone are not device verification.
 
 ## 2. Phase 1 — unfinished source and reliability/security acceptance
 
@@ -205,7 +242,7 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 | U7 — floating navigation | Reference comparison and phone/tablet checks: tab counts/overflow, compact pill, More/customization persistence, account reachability, large text, safe areas, reduced motion, taps and scroll/pager gesture smoothness. It is implemented, not an outstanding redesign. |
 | U8 — push images | Real browser/Android authorized upload-to-push/inbox delivery, text/link fallback and partial-send handling; iOS rich images need notification service-extension/native setup and acceptance. Protect scheduled/sent image references. |
 | U9 — five-hour unused images | Real overlapping PostgreSQL claims/reference fences, inventory/load bounds and dry-run review. Keep cleanup disabled until separate schedule/destructive activation approval. Count five continuous hours of verified non-use, not upload age; unknown/incomplete usage is not unused. No deletion SLA is promised. |
-| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history source is on this branch; actual release approval and rollout remain. |
+| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history source is merged in #476; actual release approval and rollout remain. |
 | U11 — original Itan PDFs | Private storage/role/publication/replacement/unpublish/race/timeout checks, safe delivery/rights review and real browser/device view/download/share acceptance. Keep delivery disabled until approved. Original PDFs are preserved; extraction/OCR is separate. |
 
 ### PDF Stage A acceptance details
@@ -224,26 +261,27 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 - [ ] Preserve original attachments and no whole-PDF prefetch/automatic download.
       Only explicitly saved files may be available offline; unsaved PDFs are not.
 
-## 4. Phase 2 — still to deliver
+## 4. Phase 2 — source status and remaining scope/acceptance
 
 - [x] **Managed content source:** admin records and device uploads, safe media/
       embeds, targeting, schedule, public/web/mobile display, dismissal and
-      per-member read/started state are implemented on this branch. **Still open:**
+      per-member read/started state are merged through PRs #476/#477. **Still open:**
       broader consent-aware analytics, web/device replay acceptance, provider/device
       acceptance and production activation; no automatic billable playback is enabled.
 - [x] **Managed What's New source:** shared admin draft/preview/publish/archive,
       media/feature links, actual dates/platform/version eligibility, public
-      history and public-only offline fallback are implemented on this branch.
+      history and public-only offline fallback are merged through PRs #476/#477.
       **Still open:** actual release-note approval, read-state acceptance and
       rollout. Keep bundled notes useful; do not advertise unavailable changes.
-- [x] **Editable tours source:** the existing Tour Guide now persists resume,
+- [x] **Native editable-tour source:** the existing Tour Guide now persists resume,
       replay, completed and skipped state. Managed tour records start in the same
       CoachTour and sync started/completed/skipped state through the member RPC.
-      **Still open:** web replay acceptance, real-device acceptance and rollout.
+      **Still open:** web guided-tour/replay behavior, account-scoped progress review,
+      interruption/version-change/missing-target tests, real-device acceptance and rollout.
 - [x] **Featured homepage source:** secure selection/publication and accurate
-      visibility are implemented on this branch; rollout and device checks remain.
-- [ ] **Discovery/search/events:** managed-update search is implemented on this
-      branch. Supported event/calendar/share/map journeys and remaining discovery
+      visibility are merged in PR #476; rollout and device checks remain.
+- [ ] **Discovery/search/events:** managed-update search is merged in PR #476.
+      Supported event/calendar/share/map journeys and remaining discovery
       improvements are still open, preserving published visibility and route safety.
 - [ ] **Notifications/history/profiles/preferences:** extend the existing surfaces,
       read history and supported user preferences without duplicate systems.
