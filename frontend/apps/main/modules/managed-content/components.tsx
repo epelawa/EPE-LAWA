@@ -2,6 +2,7 @@ import Link from "../../components/site-link";
 import { publicMediaUrl } from "../../lib/media";
 import type { ManagedContentRow } from "@epelawa/managed-content";
 import { SafeVideo } from "./safe-video";
+import { ManagedContentStateSync } from "./state-sync";
 
 export function ManagedContentBlocks({ blocks }: { blocks: ManagedContentRow["body"] }) {
   return (
@@ -64,6 +65,7 @@ export function ManagedContentDetail({ row }: { row: ManagedContentRow }) {
       <ManagedContentMedia row={row} />
       <ManagedContentBlocks blocks={row.body} />
       <ManagedContentAction row={row} />
+      <ManagedContentStateSync id={row.id} kind={row.kind} revision={row.revision} />
     </article>
   );
 }

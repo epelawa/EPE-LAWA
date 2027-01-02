@@ -1,10 +1,13 @@
 # Two-phase delivery tracker
 
-## Current status after PR #475
+## Current status after PR #476
 
 - [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
   `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work continues from `main`
   through a new task branch and pull request; earlier `arena/` branches are historical.
+- [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) is **MERGED** at
+  `c5d01e81099827a2c6edef346fd0e6c58414ba3e`. Its Vercel check was left pending
+  at merge time and is not deployment evidence.
 - [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED** at
   `b897e508740bc2fe58d5b82dc34de38740b2ad79`, following PRs #470–#472.
 - Merged source includes [U1–U11](URGENT_IMPLEMENTATION.md),
@@ -30,11 +33,13 @@
   from provider, production and physical-device gates. Historical entries below
   retain their original evidence and must not be read as fresh status checks.
 
-**Current task branch:** managed content records/admin uploads, web and mobile
-consumers, public-only offline caching, analytics/paid-order reset, member
-self-deletion with purchase anonymisation, and reference-checked managed-media
-cleanup are implemented locally but are not merged or deployed. The branch's
-full local/build/browser/security checks pass; production and device gates remain.
+**Current task branch:** persisted Tour Guide progress and managed-tour CoachTour
+state, web managed-content read-state sync, the admin Live icon/fullscreen End
+redesign, and privacy-preserving admin Sentry instrumentation are implemented
+locally but are not merged or deployed. Full local/build/browser/security checks
+pass; production and device gates remain. The
+names-only [Vercel environment audit](VERCEL_ENV_AUDIT.md) records missing Sentry
+and other provider variables without exposing values.
 
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
@@ -60,8 +65,8 @@ reference review and real-device acceptance remain pending.
 images and user-side rendering/fallback; U9 covers five-hour genuinely-unused-image
 expiry and safe object/metadata cleanup. U10 promotes first-delivery What's New;
 U11 promotes Itan original PDF upload/view/explicit download (Stage A). Managed
-release-history source is on the current task branch but is not merged or activated;
-PDF extraction/OCR remains later. Source implementations are now present; see
+release-history source was merged in PR #476; the current branch adds tour progress
+and admin Live/Sentry source, while PDF extraction/OCR remains later. See
 [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for coverage and tests.
 Acceptance/activation items remain unchecked: source delivery is not
 production/destructive-release approval.

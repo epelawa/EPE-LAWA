@@ -9,7 +9,11 @@ import { DetailHeader, DETAIL_BAR_HEIGHT } from "../../components/ui/detail-head
 import { Button } from "../../components/ui/button";
 import { AppText } from "../../components/ui/text";
 import { EmptyState, ErrorState, SkeletonRow } from "../../components/ui/state-views";
+import { showToast } from "../../components/ui/dialog";
+import { useAuth } from "../../stores/auth";
+import { useTour } from "../tour/store";
 import { ManagedContentCard, ManagedContentDetail } from "./components";
+import { markManagedContentState } from "./api";
 import { useManagedContent } from "./hooks";
 
 export function ManagedContentScreen({ kind, title, description, footer }: { kind: ManagedContentKind; title: string; description: string; footer?: ReactNode }) {
@@ -18,14 +22,23 @@ export function ManagedContentScreen({ kind, title, description, footer }: { kin
   const params = useLocalSearchParams<{ slug?: string }>();
   const slug = typeof params.slug === "string" ? params.slug : null;
   const result = useManagedContent(kind, { limit: 50 });
+  const session = useAuth((state) => state.session);
   const item = slug ? result.data?.items.find((row) => row.slug === slug) : null;
   const back = () => router.push(slug ? `/${kind === "update" ? "whats-new" : kind === "tour" ? "tours" : "announcements"}` : "/");
+  const startTour = () => {
+    if (!item || item.kind !== "tour") return;
+    useTour.getState().startManaged(item, (state) => {
+      if (!session) return;
+      void markManagedContentState(item.id, state).catch(() => showToast("Tour progress could not be saved. Try again when you’re online.", { icon: "alert-circle" }));
+    });
+  };
 
   return (
     <View style={styles.screen}>
       <DetailHeader title={item?.title ?? title} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + DETAIL_BAR_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.xxl, paddingHorizontal: spacing.lg, gap: spacing.md }}>
         {slug ? <Button label="Back" variant="ghost" onPress={back} /> : null}
+        {item?.kind === "tour" ? <Button label="Start guided tour" icon="play" variant="secondary" onPress={startTour} /> : null}
         {result.isPending ? <><SkeletonRow height={120} /><SkeletonRow height={120} /></> : result.isError ? (
           <ErrorState error={result.error} onRetry={() => void result.refetch()} />
         ) : item ? <ManagedContentDetail row={item} /> : slug ? (

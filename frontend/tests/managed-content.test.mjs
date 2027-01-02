@@ -62,3 +62,24 @@ test("mobile managed content is wired without putting member rows in the public 
   assert.match(read("frontend/apps/mobile/app/whats-new.tsx"), /Release history/);
   assert.match(read("frontend/apps/mobile/app/(tabs)/home/index.tsx"), /ManagedAnnouncementBanner/);
 });
+
+test("managed tours use the existing coach and sync their state", () => {
+  const screen = read("frontend/apps/mobile/src/features/managed-content/screen.tsx");
+  const coach = read("frontend/apps/mobile/src/features/tour/coach-tour.tsx");
+  const store = read("frontend/apps/mobile/src/features/tour/store.ts");
+  assert.match(screen, /Start guided tour/);
+  assert.match(screen, /startManaged/);
+  assert.match(screen, /markManagedContentState/);
+  assert.match(coach, /kind: "text"/);
+  assert.match(store, /startManaged/);
+  assert.match(store, /active\.onState\?\.\(status\)/);
+});
+
+test("web managed content detail syncs read state without a new analytics pipeline", () => {
+  const components = read("frontend/apps/main/modules/managed-content/components.tsx");
+  const sync = read("frontend/apps/main/modules/managed-content/state-sync.tsx");
+  assert.match(components, /ManagedContentStateSync/);
+  assert.match(sync, /managed_content_state_get/);
+  assert.match(sync, /managed_content_mark_state/);
+  assert.match(sync, /kind === "tour" \? "started" : "read"/);
+});

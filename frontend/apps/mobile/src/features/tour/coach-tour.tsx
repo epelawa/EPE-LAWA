@@ -23,7 +23,7 @@ import { useNotificationStore } from "../notifications/store";
 import { useNavChrome } from "../navigation/nav-layout";
 import { useAppUpdate } from "../app-update/store";
 import { useLaunch } from "../../lib/launch";
-import { arrowLeft, bubblePlacement, stepOrder, TOURS, usableRect, type Rect, type TourPreview, type TourTarget } from "./steps";
+import { arrowLeft, bubblePlacement, stepOrder, TOURS, usableRect, type Rect, type TourPreview, type TourTarget, type TourText } from "./steps";
 // The animated previews load only when the guide runs (most launches never show it).
 const loadPreviews = () => import("./previews");
 const TourPreviewView = lazy(() => loadPreviews().then((m) => ({ default: m.TourPreviewView })));
@@ -51,7 +51,8 @@ function Meter({ index, total }: { index: number; total: number }) {
 
 type Shown =
   | { kind: "point"; rect: Rect; target: TourTarget; index: number; total: number }
-  | { kind: "preview"; preview: TourPreview; index: number; total: number };
+  | { kind: "preview"; preview: TourPreview; index: number; total: number }
+  | { kind: "text"; text: TourText; index: number; total: number };
 
 function useAutoStart() {
   const segments = useSegments() as string[];
@@ -96,7 +97,7 @@ export function CoachTour() {
 
   // A required update always wins: the tour steps aside.
   useEffect(() => {
-    if (updateRequired && active) useTour.getState().end();
+    if (updateRequired && active) useTour.getState().end("interrupted");
   }, [updateRequired, active]);
 
   // Find the next step that has something on screen to point at.
@@ -107,17 +108,23 @@ export function CoachTour() {
     }
     let cancelled = false;
     void (async () => {
-      const steps = TOURS[active.tour];
+      const steps = active.steps ?? (active.tour === "app" ? TOURS[active.tour] : []);
       // Forwards after Next, backwards after Back, skipping what is not on screen.
       for (const index of stepOrder(active.index, active.dir, steps.length)) {
         const step = steps[index];
         const settle = () => {
-          if (index !== active.index) useTour.setState({ active: { tour: active.tour, index, dir: active.dir } });
+          if (index !== active.index) useTour.getState().goTo(index, active.dir);
         };
         if (step.preview) {
           settle();
           setShown({ kind: "preview", preview: step.preview, index, total: steps.length });
           AccessibilityInfo.announceForAccessibility(`${step.preview.title}. ${step.preview.body}`);
+          return;
+        }
+        if (step.text) {
+          settle();
+          setShown({ kind: "text", text: step.text, index, total: steps.length });
+          AccessibilityInfo.announceForAccessibility(`${step.text.title}. ${step.text.body}`);
           return;
         }
         for (const target of step.targets) {
@@ -133,7 +140,7 @@ export function CoachTour() {
       }
       if (cancelled) return;
       // Nothing earlier could be shown: stay where we were; nothing later: the tour is over.
-      if (active.dir === -1) useTour.setState({ active: { tour: active.tour, index: active.index + 1, dir: 1 } });
+      if (active.dir === -1) useTour.getState().goTo(active.index + 1, 1);
       else useTour.getState().end();
     })();
     return () => {
@@ -167,7 +174,7 @@ export function CoachTour() {
     haptic.select();
     useTour.getState().back();
   };
-  const skip = () => useTour.getState().end();
+  const skip = () => useTour.getState().skip();
   const actions = (
     <View style={styles.actions}>
       {last ? <View style={styles.flex} /> : <Button label="Skip" variant="ghost" size="sm" onPress={skip} accessibilityLabel="Skip tour" />}
@@ -178,24 +185,26 @@ export function CoachTour() {
     </View>
   );
 
-  if (shown.kind === "preview") {
+  if (shown.kind === "preview" || shown.kind === "text") {
     const cardWidth = Math.min(BUBBLE_MAX + 20, screen.width - spacing.lg * 2);
     const previewWidth = cardWidth - spacing.lg * 2;
+    const title = shown.kind === "preview" ? shown.preview.title : shown.text.title;
+    const body = shown.kind === "preview" ? shown.preview.body : shown.text.body;
     return (
       <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={skip}>
         <StatusBar style="light" hidden={false} />
         <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade }]}>
           <Pressable style={[StyleSheet.absoluteFill, styles.dimFull]} onPress={next} accessible={false} />
           <Animated.View style={[styles.bubble, styles.previewCard, bubbleLift, { width: cardWidth, maxHeight: screen.height - spacing.xl * 2 }]} accessibilityViewIsModal>
-            <Suspense fallback={<View style={{ height: PREVIEW_SPACE }} />}>
+            {shown.kind === "preview" ? <Suspense fallback={<View style={{ height: PREVIEW_SPACE }} />}>
               <TourPreviewView key={shown.preview.kind} kind={shown.preview.kind} width={previewWidth} reduce={reduce} />
-            </Suspense>
+            </Suspense> : null}
             <View style={[styles.countRow, styles.previewCount]}>
               <Meter index={index} total={total} />
               <AppText variant="caption" tone="accent">{`${index + 1} of ${total}`}</AppText>
             </View>
-            <AppText variant="subtitle" accessibilityRole="header">{shown.preview.title}</AppText>
-            <AppText variant="small" tone="muted">{shown.preview.body}</AppText>
+            <AppText variant="subtitle" accessibilityRole="header">{title}</AppText>
+            <AppText variant="small" tone="muted">{body}</AppText>
             {actions}
           </Animated.View>
         </Animated.View>

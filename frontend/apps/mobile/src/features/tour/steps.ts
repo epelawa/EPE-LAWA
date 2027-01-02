@@ -9,6 +9,7 @@
 
 export type TourId = "app";
 export type TourTarget = { id: string; title: string; body: string };
+export type TourText = { title: string; body: string };
 /** Animated previews: a small picture of a screen with a hand that scrolls, swipes and taps. */
 export type PreviewKind = "news" | "swipe" | "radio" | "business" | "chat" | "stores" | "help" | "settings";
 export type TourPreview = { kind: PreviewKind; title: string; body: string };
@@ -17,7 +18,7 @@ export type TourPreview = { kind: PreviewKind; title: string; body: string };
  * wins) or shows an animated preview in the middle of the screen (`preview`,
  * always shown; its `targets` list is empty).
  */
-export type TourStep = { targets: TourTarget[]; preview?: TourPreview };
+export type TourStep = { targets: TourTarget[]; preview?: TourPreview; text?: TourText };
 
 /** Bump when the tour changes enough that everyone should see it again. */
 export const TOUR_VERSION: Record<TourId, number> = { app: 3 };
@@ -53,6 +54,23 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { targets: [], preview: { kind: "settings", title: "Make it yours", body: "In Me, turn on dark mode, Data Saver or the app lock whenever you like." } },
   ],
 };
+
+export type ManagedTourInput = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  body: readonly { type?: string; text?: string }[];
+  revision: number;
+};
+
+export function managedTourSteps(input: ManagedTourInput): TourStep[] {
+  const blocks = (Array.isArray(input.body) ? input.body : []).filter((block) => block && typeof block.text === "string" && block.text.trim());
+  if (!blocks.length) return [{ targets: [], text: { title: input.title, body: input.subtitle || "Read this guided tour." } }];
+  return blocks.map((block) => ({
+    targets: [],
+    text: { title: block.type === "heading" ? block.text!.trim() : input.title, body: block.text!.trim() },
+  }));
+}
 
 /** The step indexes to try, from `from` towards the end (dir 1) or the start (dir -1). */
 export function stepOrder(from: number, dir: 1 | -1, length: number): number[] {

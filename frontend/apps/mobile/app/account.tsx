@@ -284,7 +284,7 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
     haptic.select();
     router.navigate("/(tabs)/home" as Href);
     // Give Home a moment to settle so the tips point at the right places.
-    setTimeout(() => useTour.getState().start("app", { force: true }), 500);
+    setTimeout(() => useTour.getState().replay("app"), 500);
   };
   const checkUpdates = async () => {
     const decision = await useAppUpdate.getState().check({ manual: true });
