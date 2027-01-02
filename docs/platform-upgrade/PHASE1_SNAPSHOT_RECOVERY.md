@@ -1,5 +1,14 @@
 # Phase 1 — public offline snapshots and scoped recovery
 
+> **Status update after PR #474:** merged at `b897e50`; current continuation is
+> `arena/009bd6a4-epe-lawa`. The original branch/test/awaiting-check statements
+> below describe delivery-time evidence. Final PR head `37adec5` passed its
+> executable CI/security/mobile/audit and public 102/staff 6 browser checks.
+> Main CI/mobile/browser subsequently passed, but production audit
+> [53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed;
+> cause is not yet established. See [the current checklist](REMAINING_WORK.md).
+> Seven new migrations remain unapplied by this agent. Neither phase is complete.
+
 Date: 2026-11-26. Branch: `arena/7d478f83-epe-lawa`, PR #474.
 This completes a source-level snapshot/recovery repair unit, not overall Phase 1,
 production activation, a native release or physical-device acceptance.
@@ -81,13 +90,14 @@ file locking, accessibility, startup latency or image-clear behavior.
   writes/clear, upgrade from legacy snapshots, background stress, offline to
   online reconciliation and unsent-picker/chat attachment preservation.
 - Remaining downloads/connection controls, full synchronization/state-restoration
-  stress work and the durable server-side idempotency gap in
-  [PHASE1_QUEUE_SAFETY.md](PHASE1_QUEUE_SAFETY.md).
+  stress work. The original server-side idempotency source gap was subsequently
+  addressed by [durable receipts](PHASE1_DECISION_RECEIPTS_LANGUAGE.md); migration,
+  lifecycle, real database concurrency and device acceptance remain open.
 - Credential-incident external closure; deployed chunk/chat/report-clear checks;
   separately scoped owner-only deletion; authorized backup restore; measured
   provider cost/Redis/failover; auth/permissions, native APIs, accessibility,
   weather accuracy, SEO and language-aware answers. The canonical checklist is
-  [REMAINING_WORK.md](REMAINING_WORK.md#phase-1--finish-remaining-reliabilitysecurity-work).
+  [REMAINING_WORK.md](REMAINING_WORK.md).
 - GitHub checks must verify this new head. The previous head `703d6a7` passed
   browser public 102/staff 6 and CI/security/mobile/audit checks; its Vercel status
   remained pending with automatic arena previews disabled. Those passes must

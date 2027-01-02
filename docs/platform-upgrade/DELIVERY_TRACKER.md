@@ -1,36 +1,31 @@
 # Two-phase delivery tracker
 
-**Phase 1 queue safety source delivered:** [implementation, tests and remaining
-acceptance](PHASE1_QUEUE_SAFETY.md). Checked persistence, bounded validation/
-capacity, serialized writes and owner-only uncertainty reconciliation are present.
-Only never-attempted changes dispatch automatically; server-side idempotency and
-native process-death/accessibility acceptance are not claimed. That delivery
-had **1828 passed / 1 skipped** (historical evidence). Neither overall phase is complete.
+## Current status after PR #474
 
-**Phase 1 snapshot/recovery source delivered:** [repair and evidence](PHASE1_SNAPSHOT_RECOVERY.md).
-Reviewed public-key shapes exclude personal Square blocks/GPS; saves and clear
-are serialized, late restoration is revoked and scoped recovery never restarts
-the runtime or clears mutation tracking. Latest full local suite: **1879 passed /
-1 skipped**; six typechecks, both web/admin builds and Android JS export passed.
-New-head remote checks and real-device/remaining Phase 1 gates are still open.
-
-**Phase 1 decision receipts/language source delivered:** [evidence and open gates](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
-Atomic account-bound receipts cover all 11 queueable database decisions, with
-read-only reconciliation and no blind resend. Shared/web/mobile answer reuse
-is language-scoped. The migration is **unapplied**; native/provider/remaining
-source gates stay open. Latest full local suite: **1923 passed / 1 skipped**,
-six typechecks, both web/admin builds and Android JS export passed.
-
-**Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
-Local public **102/102** and staff **6/6** production-browser tests passed without
-retries. Remote checks on the repair commit remain a separate merge gate. Overall
-Phase 1 and Phase 2 are still open.
-
-Current continuation base: merged main `630461a43dd3cf113690cba406af5d34fd1b0d01`;
-working branch `arena/7d478f83-epe-lawa`.
-Batches 1–4 were delivered in merged PR #470, batches 5–7 in merged PR #471,
-and batches 8–10 in merged PR #472. Historical entries below retain their original
-branch, test and rollout context; they are not fresh production-state assertions.
+- Active branch: `arena/009bd6a4-epe-lawa`; base main
+  `b897e508740bc2fe58d5b82dc34de38740b2ad79`.
+- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED**, following
+  PRs #470–#472. The old `arena/7d478f83-epe-lawa` references in delivery reports
+  describe historical work, not the current branch.
+- Merged source includes [U1–U11](URGENT_IMPLEMENTATION.md),
+  [queue safety](PHASE1_QUEUE_SAFETY.md),
+  [snapshot/recovery](PHASE1_SNAPSHOT_RECOVERY.md) and
+  [atomic decision receipts/language-scoped answers](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
+  All 11 queued database decisions have the receipt path; migration/real-device
+  acceptance and external email exactly-once delivery are not established.
+- Tested PR head `37adec5`: **1923 tests passed / 1 skipped**, six typechecks,
+  both web/admin builds and Android JS export. PR CI/security/mobile/audit and
+  **102 public + 6 staff browser tests passed**. Vercel preview remained pending
+  under the disabled arena-preview policy, not a passed preview.
+- On merged main `b897e50`, CI `53220171210`, mobile `53220171211` and browser
+  `53220171215` passed. **[Production audit 53220171203 failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**;
+  the read-only audit step failed and detailed logs could not be retrieved.
+  Diagnosis, repair/rerun and deployed-revision verification remain open.
+- **Neither Phase 1 nor Phase 2 is complete.** Seven new forward migrations
+  remain unapplied by this agent; no destructive/native rollout is established.
+  The current [remaining-work list](REMAINING_WORK.md) separates unfinished source
+  from provider, production and physical-device gates. Historical entries below
+  retain their original evidence and must not be read as fresh status checks.
 
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
@@ -65,20 +60,22 @@ production/destructive-release approval.
 provider copy was removed; Maps and the Home weather card were not changed.
 Location controls and saved-forecast/refresh-failure notices remain. Weather tests
 passed (19 across 2 files), mobile typecheck passed and diff checks passed. See
-[REMAINING_WORK.md](REMAINING_WORK.md#latest-completed-change--weather-page-cleanup)
-for commands and the missing-heading caveat. Native build/device verification and
+[REMAINING_WORK.md](REMAINING_WORK.md)
+for the remaining rollout and missing-heading caveat. Native build/device verification and
 release-note eligibility remain pending; this is not a deployed-app claim.
 
 The owner approved implementation of the following two phases. This tracker is
-not a declaration that either phase is complete. No automatic merge or store
-build; no production data deletion merely to test a control.
+not a declaration that either phase is complete. Standing merge authorization requires verified checks; store builds and
+production data deletion remain separately gated. Never delete production data
+merely to test a control.
 
 ## Phase 1 — security, repairs, reliability and foundation
 
 - [ ] Close the credential incident where provider/GitHub permissions permit;
       retain evidence and explicit external blockers.
 - [ ] Verify merged CI, diagnose failures, preserve security/lockfile gates.
-      Batch-1 PR checks passed except skipped services/pending Vercel; recheck new commits.
+      PR #474 and main CI/browser/mobile passed; post-merge production audit
+      failed and needs diagnosis/rerun. Recheck every new code head.
 - [x] Remove Eagle FM from runtime website/mobile/relay and current product copy
       (repository implementation; installed apps/hosted relay need rollout).
 - [x] Version-only member-facing app footer; internal build IDs retained

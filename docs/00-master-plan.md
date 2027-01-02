@@ -4,35 +4,42 @@
 
 The previous edition (last updated 2026-12-01, with the full phase-by-phase changelog) is kept unchanged at [`docs/archive/00-master-plan-2026-12-01.md`](archive/00-master-plan-2026-12-01.md). Older snapshots are in `docs/archive/` and git history.
 
-**Active initiative:** platform experience/UI/admin upgrade, starting with credential containment. The current branch is `arena/7d478f83-epe-lawa`, based on merged main `630461a43dd3cf113690cba406af5d34fd1b0d01` (PR #472). Batches 1–10 were merged through PRs #470, #471 and #472; implementation does not establish production activation or a native release. The [consolidated remaining-work list](platform-upgrade/REMAINING_WORK.md) and [two-phase delivery tracker](platform-upgrade/DELIVERY_TRACKER.md) distinguish delivered source, urgent implementation and rollout gates.
+**Active initiative:** platform experience/UI/admin upgrade. Work now continues on
+`arena/009bd6a4-epe-lawa`, based on main merge commit
+`b897e508740bc2fe58d5b82dc34de38740b2ad79`.
+[PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **merged**; the former
+`arena/7d478f83-epe-lawa` is its historical delivery branch. Batches 1–10 were
+previously merged through PRs #470–#472. **Neither overall phase is complete.**
+The [canonical remaining-work checklist](platform-upgrade/REMAINING_WORK.md)
+and [delivery tracker](platform-upgrade/DELIVERY_TRACKER.md) distinguish source
+work, provider/production activation and physical-device acceptance.
 
-**Phase 1 queue repair:** [source and evidence](platform-upgrade/PHASE1_QUEUE_SAFETY.md)
-records checked local persistence, bounded/serialized queues and owner-only
-uncertainty reconciliation. Attempted writes are not automatically replayed;
-server idempotency/exactly-once delivery and native acceptance are not claimed.
-The queue-delivery suite passed 1828 tests with 1 skipped (historical evidence).
+**Merged source/evidence:** [U1–U11](platform-upgrade/URGENT_IMPLEMENTATION.md),
+[browser repair](platform-upgrade/BROWSER_GATE_REPAIR.md),
+[checked offline queue](platform-upgrade/PHASE1_QUEUE_SAFETY.md),
+[public snapshots/scoped recovery](platform-upgrade/PHASE1_SNAPSHOT_RECOVERY.md),
+and [durable receipts/language-scoped answers](platform-upgrade/PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
+Atomic receipts cover all 11 queueable database decisions; no blind resend or
+exactly-once external email is claimed. The seven new migrations remain unapplied
+by this agent. Native JS exports are not signed or installed-device releases.
 
-**Phase 1 snapshot/recovery repair:** [implementation and verification](platform-upgrade/PHASE1_SNAPSHOT_RECOVERY.md)
-records reviewed public query shapes, checked/serialized file operations, safe
-clear/restore cancellation and in-place public-read recovery without runtime
-reload or mutation-cache clearing. The latest full local suite passed **1879
-tests with 1 skipped**, six typechecks, both web/admin builds and an Android JS
-export. New-head remote checks and native acceptance remain gates; neither
-overall phase is complete.
+**Latest completed PR verification:** tested head `37adec5`: **1923 local tests
+passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
+CI/security/mobile/production-audit checks and **102 public + 6 staff browser
+tests passed before merge**. Vercel preview remained pending with automatic
+arena previews disabled; it was not reported as passed or overridden.
 
-**Phase 1 decision receipts/language repair:** [source, verification and remaining gates](platform-upgrade/PHASE1_DECISION_RECEIPTS_LANGUAGE.md)
-adds atomic account-bound receipts for the 11 queueable database decisions,
-read-only uncertain-write reconciliation and language-scoped map answer reuse.
-The receipt migration is unapplied; external email exactly-once delivery is not
-claimed. Latest local verification: **1923 passed / 1 skipped**, six typechecks,
-both web/admin builds and Android JS export. Overall Phase 1 remains open,
-including source gaps and provider/device gates listed in the report.
+**Post-merge main verification:** CI `53220171210`, mobile `53220171211` and
+browser smoke `53220171215` passed on `b897e50`. **Production audit
+[53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed**
+at its read-only audit step. Detailed log retrieval failed, so cause and repair
+remain open; successful production deployment/operation is not established.
+No production mutation, deletion activation, test email or native distribution
+was performed by this documentation refresh.
 
-**Browser gate repair:** [report](platform-upgrade/BROWSER_GATE_REPAIR.md) records the isolated production harness, 102 public and 6 staff browser tests passed locally without retries. Remote checks still gate merging; this does not close either platform phase.
+**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Full managed release history and optional staff-reviewed PDF extraction/OCR remain later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
 
-**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Full managed release history and optional staff-reviewed PDF extraction/OCR remain later. The separate Weather-page copy cleanup is implemented on the current branch, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
-
-See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). Production configuration/migrations, provider recording purge, backup/restore and physical-device/release verification remain explicit gates. Earlier release entries below are historical, not current security attestations. No automatic merge, production mutation or store build is authorized by updating this plan.
+See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). Production configuration/migrations, provider recording purge, backup/restore and physical-device/release verification remain explicit gates. Earlier release entries below are historical, not current security attestations. Standing merge authorization remains subject to verification; updating this plan does not authorize production mutations, destructive activation or native/store distribution.
 
 **Plan update:** 2026-11-26 (Lagos) · owner: Epe Lawa (hello@epelawa.com) · operator named in the legal pages: Toyin Kawojue Communications.
 

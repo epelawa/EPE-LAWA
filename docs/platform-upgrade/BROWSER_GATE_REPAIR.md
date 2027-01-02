@@ -1,5 +1,14 @@
 # Browser gate repair — PR #474
 
+> **Status update after PR #474:** merged at `b897e50`; current continuation is
+> `arena/009bd6a4-epe-lawa`. The original branch/test/awaiting-check statements
+> below describe delivery-time evidence. Final PR head `37adec5` passed its
+> executable CI/security/mobile/audit and public 102/staff 6 browser checks.
+> Main CI/mobile/browser subsequently passed, but production audit
+> [53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed;
+> cause is not yet established. See [the current checklist](REMAINING_WORK.md).
+> Seven new migrations remain unapplied by this agent. Neither phase is complete.
+
 ## Completed source/verification
 
 The failed remote run `53149661855` reported two route-sweep failures and seven

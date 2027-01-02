@@ -2,8 +2,14 @@
 
 ## Delivery status and boundaries
 
-**Current implementation continuation:** PR #472 is merged as `630461a`; work is now on
-`arena/7d478f83-epe-lawa` at that base. See
+**Current implementation continuation:** PR #474 is merged at
+`b897e508740bc2fe58d5b82dc34de38740b2ad79`; work now continues on
+`arena/009bd6a4-epe-lawa` from that main base. Neither phase is complete.
+U1–U11, snapshot/queue/recovery repairs and durable receipts/language scopes
+are merged source, not production/native activation. The post-merge main
+production audit failed (`53220171203`); CI/mobile/browser passed. Root cause,
+production deployment verification and the broader acceptance gates remain open.
+See
 [REMAINING_WORK.md](REMAINING_WORK.md) for the consolidated current backlog,
 rollout gates and recommended order. [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md)
 records the new source and its verification/activation gaps. Scope includes
@@ -44,7 +50,7 @@ is declared production-ready merely by its implementation.
 paragraph and model/download/provider row from the Weather page only. Retained
 forecast/location behavior and saved-data warnings. Evidence: 19 weather tests and
 mobile typecheck passed, recorded in
-[REMAINING_WORK.md](REMAINING_WORK.md#latest-completed-change--weather-page-cleanup).
+[REMAINING_WORK.md](REMAINING_WORK.md).
 This does not complete the broader weather accuracy audit or native rollout.
 
 The baseline inventory and original workstream descriptions below are historical

@@ -1,304 +1,239 @@
-# Remaining work — recommended delivery order
+# Remaining work — canonical checklist after PR #474
 
-**Latest browser-gate repair:** [evidence and harness boundaries](BROWSER_GATE_REPAIR.md).
-Local public **102/102** and staff **6/6** production-browser tests passed without
-retries. Remote checks on the repair commit remain a separate merge gate. Overall
-Phase 1 and Phase 2 are still open.
+Documentation refresh: 2026-11-26. Neither overall Phase 1 nor Phase 2 is complete.
+This list separates unfinished source work from rollout, provider approval and
+real-device acceptance. A merged implementation is not an activated feature.
 
-**Latest Phase 1 repair:** [snapshot and recovery evidence](PHASE1_SNAPSHOT_RECOVERY.md).
-Public-key privacy, serialized saves/clear, late-restore cancellation, checked
-snapshot storage and mutation-preserving in-place recovery are implemented.
-Full local verification: **1879 passed / 1 skipped**, six typechecks, both web/admin
-builds and Android JS export passed. Native behavior and current-head remote
-checks are separate gates; neither overall phase is complete.
+## Current branch, merge and verification
 
-**Latest Phase 1 continuation:** [decision receipts and language-cache repair](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
-All 11 queued database decisions now have an atomic receipt path and read-only
-reconciliation; migration remains unapplied and uncertain work is not blindly
-resent. Language-aware cache reuse is implemented/tested, not full translation
-acceptance. **1923 passed / 1 skipped**, six typechecks, both web/admin builds and
-Android JS export passed. The report enumerates remaining source/external gates.
+- Active continuation: `arena/009bd6a4-epe-lawa`, based on main merge commit
+  `b897e508740bc2fe58d5b82dc34de38740b2ad79`.
+- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED**, not open.
+  It delivered U1–U11 source, the browser-gate repair, queue/snapshot/recovery
+  safety, durable decision receipts and language-scoped answer caching. Batches
+  1–10 were previously merged through PRs #470, #471 and #472.
+- Tested PR head `37adec57fddd43d3b2c9e20c23e315f3efc8df79`: **1923 local tests
+  passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
+  remote CI/CodeQL/mobile/production audit passed, plus **102 public + 6 staff
+  browser tests**. These are completed historical checks, not fresh device tests.
+- **Post-merge main:** [CI passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171210),
+  [mobile passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171211),
+  [browser smoke passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171215).
+  **[Production audit failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**
+  at the read-only audit step. Root cause is **not established**: detailed log
+  retrieval failed at the log-download host. Investigate, repair if necessary
+  and rerun; do not describe the merged revision as fully production-verified.
+- The PR's Vercel preview status remained pending, not passed. Automatic `arena/*`
+  previews are disabled by repository policy; the inspected preview listing
+  showed unrelated canceled builds, not an active build of this branch. The
+  standing merge order was honored after executable PR checks passed, without
+  overriding a status or changing preview policy. Production deployment/revision
+  still needs independent confirmation.
+- No production migrations, destructive activation, test emails or native/store
+  distribution were performed by this work. Production/provider state has not
+  been re-audited merely by editing this checklist. Standing merge authorization
+  does not authorize destructive activation, production SQL or native releases.
 
-## Status and scope
+Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
+[browser harness](BROWSER_GATE_REPAIR.md), [queue safety](PHASE1_QUEUE_SAFETY.md),
+[snapshot/recovery](PHASE1_SNAPSHOT_RECOVERY.md),
+[decision receipts/languages](PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
 
-- Current implementation branch: `arena/7d478f83-epe-lawa`, based on merged main
-  `630461a43dd3cf113690cba406af5d34fd1b0d01` (PR #472).
-- Batches 1–10 are merged through PRs #470, #471 and #472. Merged implementation
-  is not proof of production activation, migration application or a native release.
-- PR #472's final CI, CodeQL, dependency audit, mobile quality, public/admin browser
-  tests and production audit passed before merge. Do not list the repaired regex
-  findings or patched dependency advisories as unresolved merge blockers.
-- Neither overall phase is complete. The owner has now requested implementation
-  of the combined urgent batch U1–U11; source implementations are now present.
-  See [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for exact coverage,
-  verification and incomplete provider/browser/device/activation gates.
-  The separately requested Weather-page cleanup is implemented in
-  the working branch, as recorded below. No production settings, migrations,
-  provider media or native app release were changed by this work.
-- Production and provider items below reflect the last recorded evidence; they
-  have not been rechecked merely by updating this list. Reconcile historical notes
-  with current state before acting.
+## 1. Immediate production and activation gates
 
-## Latest source batch — U1–U11
+- [ ] **Post-merge production audit:** inspect failure evidence, distinguish an
+      application defect from deployment/provider/test conditions, fix the
+      confirmed cause and obtain a passing read-only audit.
+- [ ] **Deployed revision:** establish the actual website deployment/SHA and run
+      live read-only smoke checks. Merge, CI builds and disabled preview status
+      do not establish a successful production deployment.
+- [ ] **Migration reconciliation:** compare the production ledger with reviewed
+      source; test fresh/upgrade paths in an authorized disposable environment.
+      Review/apply approved outstanding migrations, not the whole directory.
+      Include earlier error delivery, atomic storage jobs, live-only recordings,
+      authenticated support/chat/source/radio guards. Drain storage workers before
+      the atomic-job rollout.
+- [ ] **Seven newly delivered forward migrations:** review/test/apply separately:
+      `20270208090000` ticker read; `20270208091000` Operations;
+      `20270208092000` notification images; `20270208093000` image expiry;
+      `20270208094000` Itan PDFs; `20270208095000` integrity;
+      `20270209090000` staff queue receipts. None was applied by this agent.
+- [ ] **Turnstile/form controls:** verify site/server keys, canonical hostname,
+      CSP and existing rate-limit secret; test success/refusal/expiry/retry in
+      isolation. Actual mailbox receipt needs an explicitly authorized recipient
+      and send; do not send test email under a documentation or read-only audit.
+- [ ] **Privacy content:** check whether admin-edited legal content overrides the
+      updated fallback; review the effective published wording.
+- [ ] **Cloudflare invoice/playback:** reconcile full invoice and delivery windows,
+      shows/previews/downloads/recordings/simulcast; establish supported usage
+      alerts/budgets, without promising a hard spending cap.
+- [ ] **Existing recordings:** inventory and complete the separately approved
+      withdrawal/permanent provider purge, preserving cleanup IDs until deletion
+      is verified. Removal of recording controls/Past Shows UI is delivered source,
+      not proof that stored recordings or legacy device copies are gone.
+- [ ] **Native rollout:** separately approve a signed binary, physical-device
+      verification and distribution. Old installed apps retain old behavior;
+      JavaScript exports are not installed-device or store-release evidence.
 
-[Urgent implementation report](URGENT_IMPLEMENTATION.md): ticker repair, public
-cache/attribution, website Sentry, Operations, safe recovery, navigation, push
-images, dry-run expiry, bundled release history and original PDF workflows.
-Unapplied migrations and disabled delivery/cleanup are deliberate rollout gates,
-not proof of live fixes. Provider cost investigation and full browser/device
-acceptance remain open. Preserve every other production/security/Phase 1/2 item.
+## 2. Phase 1 — unfinished source and reliability/security acceptance
 
-## Latest completed change — Weather-page cleanup
+- [ ] **Credential incident:** verify Google/Firebase key/API/application
+      restrictions, usage/billing/audit review, coordinated replacement/revocation,
+      authorized alert closure and repository/collaborator/artifact/history-access
+      decisions. No rotation/history rewrite is established. Preserve incident
+      evidence; do not mark an alert resolved because a tracked file was removed.
+      See [SECURITY_INCIDENT.md](SECURITY_INCIDENT.md).
+- [ ] **Chunk/chat/report recovery:** verify deployment skew and old static-asset
+      retention, real chunk-error recovery, chat device initialization/recovery
+      and durable old-report clearing on legacy clients and actual devices.
+      Clearing a report list must not suppress a new incident.
+- [ ] **Queued-decision rollout:** review/apply the receipt migration, exercise real
+      PostgreSQL multi-connection races/roles/rollback and native process death,
+      ownership switches, lost responses, local storage capacity/failure and
+      reconciliation. Atomic idempotency source covers all 11 queued database
+      decisions; missing migration leaves never-dispatched work queued with no
+      unsafe direct-RPC fallback. Uncertain sends are not blindly replayed.
+- [ ] **Receipt lifecycle:** review retention/tombstones and backup-restore
+      reconciliation before deleting receipts or resuming post-restore writes.
+      A database receipt is not email delivery; exactly-once external effects
+      and idempotency of every online action have not been implemented/claimed.
+- [ ] **Broader offline/storage/connection work:** finish missing storage/download
+      controls, connection/sync status, redacted reporting and undo where
+      appropriate; reuse existing systems. Audit contextual offline answer reuse
+      and state restoration. Stress-test hydration/cancellation/synchronization,
+      clear/write races, backgrounding, low storage and interruption on devices;
+      preserve drafts, saved stories, downloads, keys and unsent attachments.
+      Snapshot/public-key/race/recovery source fixes are already merged.
+- [ ] **Separate owner-only deletion workflows:** complete reviewed all-content
+      versus all-backup inventories, scope-change/concurrent-write fencing,
+      durable progress/failure/retry/audit and recovery guidance. Existing
+      phrase-gated deletion and unused-image expiry do not complete this work.
+      Do not execute production deletion as a test or combine these scopes.
+- [ ] **Backup/restore:** verify the weekly job operates on main; perform an
+      authorized restore exercise with integrity/role/retention/rollback evidence
+      and post-backup-write reconciliation. Existing scripts/historical tests are
+      not fresh operation or recovery proof.
+- [ ] **Measured costs/cache:** compare equivalent Vercel/database/provider
+      request/billing/idle/cron/retry windows and before/after measurements.
+      Verify real Redis provisioning/runtime use, REST/Lua interoperability,
+      invalidation, stampede behavior, latency/hit rate/load/outage fallback.
+      The bounded public-read adapter is merged, not absent; no savings are proved.
+- [ ] **Independent failover:** design and exercise secondary-origin/CDN failure
+      and recovery without leaking private state or replaying uncertain writes;
+      a Redis cache is not independent origin failover.
+- [ ] **Auth/security/mail audit:** complete provider-wide breached-password and
+      direct-auth coverage, historical semantic/RLS/capability review and public
+      mail/automated follow-up budget/abuse controls. Turnstile is not proof of
+      mailbox ownership or a monthly mail budget. Do not disable gates to pass CI.
+- [ ] **Playback restrictions:** review copied URL/origin/hotlink controls with the
+      provider. UI Watch authorization alone does not prevent external playback.
+- [ ] **Native API/permissions:** finish Supabase/native dependency and permission
+      review; no privileged client credentials or broad unnecessary device access.
+- [ ] **Weather accuracy:** review provider/location/coordinates/freshness and
+      fallback honesty. Requested Weather-page copy removal is merged; Maps and
+      the Home weather card were not changed by that cleanup. “Location Info” was
+      not found, so no removal of that exact heading is claimed.
+- [ ] **Rendered/device/accessibility review:** web/admin/mobile visual parity;
+      keyboard, screen reader, zoom/large text, reduced motion and 320px layouts;
+      actual-device screenshot exports, map tools, deletion confirmations, Live
+      fullscreen/rotation/portrait/landscape and navigation safe areas/gesture
+      conflicts. Source geometry tests are not physical-device acceptance.
+- [ ] **SEO/discovery:** finish crawlability, metadata/structured-data and accurate
+      AI discovery/sitelink eligibility. Do not guarantee ranking or result layout.
+- [ ] **Ably/map language acceptance:** language-scoped English/Pidgin/Yorùbá
+      caching and explicit reply-language preservation are merged. Finish static
+      prompt/error copy, voice selection, language-quality and broader contextual
+      cache/privacy review; support additional languages only after review.
+      Preserve geographical direction, chosen destinations and user choices.
 
-- [x] Remove the long model/location explanation and the model-time/downloaded/
-      Open-Meteo row from the mobile Weather page
-      (`frontend/apps/mobile/app/weather.tsx`). Maps and the Home weather card
-      remain unchanged; location controls, forecasts and saved/older-forecast and
-      refresh-failure notices are retained.
-- [x] Verify with `pnpm exec vitest run frontend/vitest/weather.test.ts
-      frontend/vitest/weather-delivery.test.ts` — **19 tests passed across 2 files**;
-      `pnpm --filter @epelawa/mobile typecheck` — **passed**;
-      `git diff --check` — **passed**. The added rendered-page regressions check
-      removed copy, retained controls and saved-forecast/refresh-failure notices.
-- “Location Info” was not found in the inspected current source; no removal of
-  that exact heading is claimed.
-- [ ] Include this cleanup in the next explicitly approved native build and
-      physical-device verification. Source completion is not an installed-app
-      update or a verified release; review What's New eligibility at that time.
+## 3. U1–U11 — remaining rollout/acceptance, not missing implementations
 
-## Urgent batch — operations, navigation, push images, cleanup and first delivery
+All eleven items have merged source. Checkboxes below remain open for their
+specific provider/rollout/acceptance work, not to request duplicate implementations.
+Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 
-See [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md) for evidence, scope and acceptance
-criteria. These are urgent alongside production activation. The owner has now
-requested implementation together, including first-delivery What's New and Itan
-PDF scope. Production activation/deletion and native releases remain separate
-approval gates; no urgent item is marked complete by this documentation update.
+| Item | What still remains |
+| --- | --- |
+| U1 — ticker/traffic | Approve/apply the minimal column-read repair with RLS intact; exercise the exact anonymous query in isolation and after approved rollout. Use coarse request hints honestly, not as verified identities. |
+| U2 — costs | Matching metric/window labels, invoice/request attribution, jobs/idle/retry review and measured before/after results; no zero-cost promise. |
+| U3 — Sentry | SDK/hooks/privacy filtering are merged. Configure/verify project, DSNs, environment/release, least-privilege tokens, retention, alerts and redacted browser/server events with actionable source maps. Native SDK scope is separate. |
+| U4 — Redis | Adapter/coalescing/fenced invalidation/bounded fallback are merged. Verify provisioning and actual REST/Lua/runtime/load/hit-rate/cost behavior before activation. |
+| U5 — Operations | Validate supported provider ingestion/alerts, ownership and runbooks. Surface unsupported database/Vercel/Cloudflare gaps; issue-list access is not an ingestion heartbeat or automatic repair. |
+| U6 — safe recovery | Browser/native interruption, connection and offline acceptance. Preserve drafts, pending writes, permanent files, keys and other devices; no universal repair/reset claim. |
+| U7 — floating navigation | Reference comparison and phone/tablet checks: tab counts/overflow, compact pill, More/customization persistence, account reachability, large text, safe areas, reduced motion, taps and scroll/pager gesture smoothness. It is implemented, not an outstanding redesign. |
+| U8 — push images | Real browser/Android authorized upload-to-push/inbox delivery, text/link fallback and partial-send handling; iOS rich images need notification service-extension/native setup and acceptance. Protect scheduled/sent image references. |
+| U9 — five-hour unused images | Real overlapping PostgreSQL claims/reference fences, inventory/load bounds and dry-run review. Keep cleanup disabled until separate schedule/destructive activation approval. Count five continuous hours of verified non-use, not upload age; unknown/incomplete usage is not unused. No deletion SLA is promised. |
+| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history remains Phase 2. |
+| U11 — original Itan PDFs | Private storage/role/publication/replacement/unpublish/race/timeout checks, safe delivery/rights review and real browser/device view/download/share acceptance. Keep delivery disabled until approved. Original PDFs are preserved; extraction/OCR is separate. |
 
-- [ ] **U1 — traffic/error attribution and ticker repair:** investigate unexpected
-      requests and repeat failures. The attached sample has 7 `42501` ticker
-      permission errors among 22 events; read-only metadata confirms anonymous
-      queries filter an `active` column the anonymous role cannot SELECT. Fix the
-      minimum public-read contract with RLS intact; do not grant broad access.
-- [ ] **U2 — database/Vercel cost audit:** confirm matching time windows/metric
-      labels, review idle cron/retry/polling behavior, CI production-audit traffic
-      and cache misses, and measure before/after rather than promising zero usage.
-- [ ] **U3 — website Sentry:** browser/server error capture, actionable source maps,
-      environment/release tags, privacy filtering, conservative sampling and alerts.
-      Not installed/configured yet; native SDK coverage is a separate decision.
-- [ ] **U4 — measured Redis caching:** verify provisioning/runtime use, then add
-      justified public-read caching with invalidation, stampede protection and
-      bounded fallback. No active integration found in inspected application code.
-- [ ] **U5 — unified Admin Operations:** extend existing App problems/Cron/Logs
-      with Sentry and supported database/Vercel/provider signals, grouped incidents,
-      trends, ownership, runbooks and honest ingestion-gap states. Not a promise
-      that every provider-internal log is available or that every fix is automatic.
-- [ ] **U6 — website/app diagnostics and safe recovery:** diagnostics first, then
-      named/confirmed cache refresh, eligible connection reset and temporary-cache
-      cleanup. Preserve drafts, pending writes, downloads, user files and keys;
-      clearing an error list is not fixing a bug. No universal "repair everything"
-      operation or silent reset of other/offline devices.
-- [ ] **U7 — reference-led mobile bottom navigation:** use the supplied screenshot's
-      floating rounded pill, icon-over-label tabs, inset active capsule and separate
-      circular action as the layout reference, with EPE LAWA colours and a distinct
-      active colour for each tab. Replace the pulling interaction with smooth
-      horizontal scrolling, reliable taps and smooth active-tab reveal. Preserve
-      Customize ordering/visibility and the working More menu for consolidated
-      tabs; keep Me/account reachable. Fit the pill to the chosen tab count so fewer
-      tabs produce a shorter, balanced bar, not stretched gaps. Keep usable touch
-      targets, readable labels, safe-area clearance and reduced-motion support.
-      Verify narrow screens, overflow, tab counts, persistence and real-device
-      gesture smoothness. **Not implemented yet.** Full acceptance scope
-      is in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md#u7--reference-led-mobile-bottom-navigation).
+### PDF Stage A acceptance details
 
-- [ ] **U8 — admin-uploaded push-notification images:** let authorized staff upload
-      or select an image, preview it and attach it to a notification. Carry the
-      image through the existing push pipeline and user-facing notification/inbox
-      surfaces with text-only fallback on unsupported devices. Validate uploads,
-      enforce capabilities and protect scheduled/sent notification image references.
-- [ ] **U9 — automatic five-hour unused-image cleanup:** expire genuinely unused
-      images after five hours and remove both stored objects and their eligible
-      database metadata safely. Define/confirm the unused interval before enabling
-      destructive cleanup; preserve drafts, scheduled/sent notifications, existing
-      content and other live references. Use reference rechecks, bounded jobs,
-      audit/retry controls and a dry-run rollout; unknown usage is not unused.
-- [ ] **U10 — What's New first delivery, promoted to urgent:** update the existing
-      release-note experience for meaningful approved changes with accurate
-      descriptions, dates, platform/version eligibility, dated history and existing
-      dismissal/offline/unlock behavior. Do not advertise unshipped features.
-      The full shared admin-managed history remains a separate later scope.
-- [ ] **U11 — Itan Ilu Mi first delivery (PDF Stage A), promoted to urgent:**
-      authorized original PDF upload, safe storage/access, reader viewing and
-      explicit download on website/app, source/rights metadata and failure/device
-      tests. Preserve staff-only publishing. Optional extraction/OCR Stage B is
-      not part of this urgent first delivery.
+- [ ] Validate permissions and actual file content/limits in the deployed upload
+      and worker path; structural validation is not antivirus or a complete
+      hostile-parser sandbox/total-process-memory bound.
+- [ ] Confirm drafts are private, rights/source metadata is recorded and public
+      identity/publication is rechecked around retrieval. Decide legacy shared-URL,
+      replacement/archive/removal/cache behavior without promising recall of bytes
+      already delivered or explicitly saved by readers.
+- [ ] Test progress, malformed/encrypted/active/corrupt/oversized documents,
+      narrow screens, poor/low-data connections and viewer fallbacks. Downloads
+      must require a reader action, avoid broad storage permissions and report
+      cancellation/failure honestly; do not promise an arbitrary device save path.
+- [ ] Preserve original attachments and no whole-PDF prefetch/automatic download.
+      Only explicitly saved files may be available offline; unsaved PDFs are not.
 
-## Priority 0 — activate and verify the merged safeguards
+## 4. Phase 2 — still to deliver
 
-- [ ] Verify the deployed website revision after merge and smoke-test the live site.
-- [ ] Configure/verify Turnstile site and server keys, canonical hostname, CSP and
-      the existing form-rate secret. Test success, refusal, expiration/retry and
-      actual mailbox receipt with an authorized test recipient. Production intake
-      fails closed if verification is not configured correctly.
-- [ ] Reconcile the production migration ledger and review/apply or verify the
-      outstanding migrations, including error delivery, atomic storage jobs,
-      live-only recordings and authenticated mobile support guards. Review older
-      queued chat/source/radio migrations as well; do not replay the directory.
-      Drain storage workers before the atomic storage-job rollout.
-- [ ] Check whether admin-edited privacy content overrides the updated fallback.
-- [ ] Reconcile the Cloudflare invoice using full invoice details and delivery
-      analytics; check shows, previews, recordings/downloads and simulcast outputs.
-      Set supported usage alerts/budgets without claiming a hard spending cap.
-- [ ] Inventory and complete the separately approved withdrawal/permanent purge of
-      existing recordings. Preserve cleanup IDs until provider deletion is verified.
-      Address legacy device downloads; copied files/URLs cannot simply be recalled.
-- [ ] Prepare an explicitly approved native binary, physical-device verification
-      and distribution. Old installed apps retain old playback behavior.
+- [ ] **Managed announcements/video:** safe media/embeds, targeting, schedule,
+      dismissal/replay, restrained consent-aware analytics and no automatic
+      billable playback by default.
+- [ ] **Managed What's New/history:** shared admin draft/preview/publish/archive,
+      categories/media/feature links, actual dates/platform/version eligibility,
+      read/dismiss state and offline fallback using existing launch/overlay rules.
+      Keep the current bundled notes useful in the meantime; do not advertise
+      merged-but-unavailable changes or expose private security/moderation details.
+- [ ] **Editable tours:** safe content/optional media, accurate in-progress/
+      completion/skipped state, replay and user-controlled contextual guidance;
+      extend the existing Tour Guide rather than building another engine.
+- [ ] **Featured homepage content:** reuse existing admin/media workflows with
+      secure selection/publication and accurate visibility.
+- [ ] **Discovery/search/events:** supported discovery/search improvements, events/
+      calendar/share/map journeys, preserving published visibility and route safety.
+- [ ] **Notifications/history/profiles/preferences:** extend the existing surfaces,
+      read history and supported user preferences without duplicate systems.
+- [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
+      preferences, controlled delivery and real recipient budgets. Fifty per day
+      is at most 350 per week, not an unlimited weekly guarantee.
+- [ ] **Operational health/update flows:** supported Android/Play and appropriate
+      iOS update paths; no silent arbitrary installs or forced relaunches.
+- [ ] **Optional PDF Stage B:** searchable-PDF extraction into an editable,
+      staff-reviewed draft; preserve the original and show progress/failure.
+      Scanned files/OCR require separate provider/cost/privacy/language review.
+      Enforce bounded isolated input/page/time/output limits; handle tables,
+      images, reading order, diacritics and layouts as review items, not guaranteed
+      exact extraction. Retries must not duplicate published records; rights
+      confirmation, correction and explicit staff publication are mandatory.
+      Extraction failure must not remove a valid approved original PDF.
 
-## Urgent U10 and standing release task — keep What's New current
+## 5. Final acceptance and release gates
 
-**Recommendation:** maintain the existing release notes with each meaningful
-release immediately; build the managed history separately rather than waiting
-for the CMS before making the notes useful.
+- [ ] Fresh/upgrade migrations, real roles/RLS/capabilities/concurrency, retention,
+      rollback and authorized recovery evidence.
+- [ ] Full real-browser and Android/iOS acceptance: auth/staff journeys, 320/375/
+      768/1024/1440 widths, keyboard/screen reader, zoom/large text and reduced motion.
+- [ ] Security/dependency/credential, upload/document delivery, performance/capacity
+      and provider/origin/cache outage/recovery exercises.
+- [ ] Exact release notes, platform/version eligibility, supported update paths
+      and verified production deployment/operation; retain measured evidence.
+- [ ] Explicit approvals where required for production SQL/configuration,
+      destructive purge/cleanup, provider setup and signed native/store distribution.
+      Continue the standing verified-merge order without treating it as approval
+      for those separate actions. Every new code head needs its own checks.
 
-- [ ] Include a What's New content review in each future approved user-visible
-      release: new features, useful improvements and important fixes.
-- [ ] Each entry has a clear title, short plain-language explanation, category,
-      actual release date and applicable platform/version. Link to the feature
-      where appropriate. Omit private moderation/security details and internal
-      implementation notes that do not help readers.
-- [ ] Distinguish drafted/merged changes from features verified available to the
-      reader. Do not announce native features to installed versions lacking them,
-      or activation-dependent features before configuration/migrations are ready.
-- [ ] Keep a dated history; do not replace old release dates or manufacture new
-      announcements just because time has passed. Avoid repeatedly showing the
-      same update after dismissal/read completion.
-- [ ] Later deliver the shared admin-managed history: draft/preview/publish/archive,
-      categories/media, eligibility, read state, offline fallback and existing
-      splash/unlock/one-overlay behavior. Reuse existing app/admin components.
+## Recommended continuation
 
-This is a standing delivery checklist, not an autonomous publishing job or a
-promise that the assistant runs unattended between conversations.
-
-## Urgent U11 — Itan Ilu Mi PDF-first delivery
-
-**Recommendation:** first ship reliable upload, viewing and explicit download of
-the original PDF. Add extraction only as a second, optional staff-reviewed workflow.
-Keep the existing staff-only publishing permissions; no anonymous/member upload
-path or second publishing system is implied.
-
-### Stage A — original document upload, view and download
-
-- [ ] Audit the current Itan editor, media/storage conventions and website/native
-      detail pages before choosing the exact schema/API changes.
-- [ ] Allow authorized staff to attach a PDF to an Itan record with title,
-      description, author/source, language where known, cover/thumbnail if supplied
-      and recorded publication rights/permission.
-- [ ] Validate actual PDF content/type as well as extension; define and enforce
-      file-size limits. Use safe filenames and the existing managed object-storage
-      conventions rather than database blobs or Cloudflare Stream video storage.
-      Review malware/embedded-content handling and define a release gate for safe
-      public document delivery, not a claim that a signature check proves safety.
-- [ ] Keep draft/unpublished documents inaccessible to unauthorized readers;
-      enforce staff mutation permissions on the server/storage boundary. Decide
-      replacement, archive, unpublish and deletion behavior for previously shared
-      public URLs and caches before promising revocation.
-- [ ] Show a clear Read PDF / Download PDF choice, with available size/page-count
-      metadata. Use browser/system viewers where supported and a download/open
-      fallback rather than promising identical inline rendering on every device.
-- [ ] Downloads begin only after a reader chooses them. Use supported browser/OS
-      save/share flows with honest completion/cancellation/failure feedback; do
-      not request broad device-storage permission or claim an arbitrary save path.
-- [ ] Preserve the original PDF when an accompanying article exists. Do not
-      automatically download or prefetch whole PDFs on page arrival.
-- [ ] Test upload progress, rejected/corrupt/oversized files, access rules, narrow
-      screens, low-data/poor connections, downloads and supported real devices.
-      An explicitly saved PDF may be readable offline; unsaved documents are not.
-
-### Stage B — optional extraction into a draft
-
-- [ ] Extract text from searchable PDFs into an editable Itan draft. Retain the
-      original document/source link and provide extraction progress/error states.
-- [ ] Identify scanned/image-only PDFs; OCR is a separate capability requiring
-      provider/cost/privacy and language-quality review, not a guaranteed fallback.
-- [ ] Preserve usable headings/paragraphs where possible. Treat images, tables,
-      reading order, diacritics and page layouts as review items; do not promise
-      exact extraction of everything or invent missing content.
-- [ ] Process untrusted documents in a bounded, isolated path: explicit input/page/
-      time/output limits, safe parsing, abuse limits and no execution of embedded
-      actions. Retrying extraction must not create duplicate published records.
-- [ ] Staff preview, correct, confirm rights and explicitly publish. Never publish
-      extracted/OCR text automatically. Extraction failure must not remove an
-      otherwise valid, approved original PDF or break its download workflow.
-
-## Phase 1 — finish remaining reliability/security work
-
-- [ ] Close the historical Firebase/Google exposure incident with actual key/API
-      restrictions, usage review, coordinated replacement/revocation where needed,
-      authorized alert closure and repository/history/artifact access decisions.
-- [ ] Verify deployment skew/old static-asset retention and real chunk-error
-      recovery; verify chat initialization/recovery and durable old-report clearing
-      against real devices and legacy clients.
-- [ ] Complete offline queue rollout/acceptance: source now includes durable
-      database idempotency for all 11 queued decisions, uncertain-write review,
-      checked bounded persistence/capacity and receipt lookup
-      ([evidence](PHASE1_DECISION_RECEIPTS_LANGUAGE.md)). Apply/review the forward
-      migration separately; verify real multi-connection/native behavior. This
-      does not establish exactly-once email or idempotency of all online writes.
-- [ ] Complete native offline hydration/cancellation/synchronization and clear/write
-      stress acceptance. Snapshot race/privacy/recovery source tests now pass
-      ([evidence](PHASE1_SNAPSHOT_RECOVERY.md)); finish broader storage/download
-      and connection-state controls where missing.
-- [ ] Build separate owner-only all-content/all-backup deletion workflows with
-      inventory, fencing, audit/progress/failure controls and recovery guidance.
-      These are separate from unused-file cleanup and the Live recording purge.
-- [ ] Verify weekly backup operation and perform an authorized restore exercise.
-- [ ] Measure Vercel cost changes. Decide/provision/integrate Redis only with a
-      justified workload; independently design/test secondary-origin/CDN failover.
-- [ ] Finish provider-wide breached-password/direct-auth coverage and historical
-      semantic security review. Audit other public mail/automated follow-up paths;
-      Turnstile admission is not proof of email ownership or a monthly mail budget.
-- [ ] Review copied playback URL/origin restrictions with the provider; UI Watch
-      gating alone does not prevent external playback/hotlinking.
-- [ ] Finish the native API/permission audit, weather/provider/location accuracy
-      checks, rendered web/admin/mobile accessibility and visual parity review.
-      Verify screenshot exports, navigation motion, deletion confirmations, map
-      tools and Live orientation/playback on actual devices.
-- [ ] Complete SEO/crawlability/structured-data and language-aware Ably answer/cache
-      improvements while preserving routing accuracy and user language choices.
-
-## Phase 2 — managed experiences, engagement and operations
-
-- [ ] Managed announcements/video: secure media, targeting, schedule, dismissal/
-      replay and restrained analytics; no automatic billable playback by default.
-- [ ] Managed What's New history and release upkeep as detailed above.
-- [ ] Extend the existing Tour Guide with editable safe content, optional media,
-      accurate progress/completion/replay and user-controlled contextual guidance.
-- [ ] Reuse admin/media workflows and implement homepage featured-content selection.
-- [ ] Extend discovery/search, events/calendar/share/map journeys, notifications,
-      read history and supported profile/preferences surfaces.
-- [ ] Itan Ilu Mi PDF Stage A is now urgent U11; optional Stage B remains later
-      after first-delivery acceptance. Do not implement the same workflow twice.
-- [ ] Optional private birthday preferences, consented greetings and controlled
-      check-ins with real recipient budgets (50/day is at most 350/week).
-- [ ] Operational health dashboard and supported Android/iOS update flows, not
-      silent arbitrary installs or forced relaunches.
-
-## Final acceptance and release gates
-
-- [ ] Fresh/upgrade migration tests, roles/RLS/capabilities, rollback and retention.
-- [ ] Real-device Android/iOS, real-browser, keyboard/screen-reader/zoom/320px checks.
-- [ ] Security, dependency/credential checks, upload/document-delivery controls,
-      performance/capacity and provider/origin/cache outage/recovery exercises.
-- [ ] Exact release notes, platform/version readiness and production verification.
-- [ ] Explicit approvals for production mutations, destructive purges, native/store
-      builds/releases and future merges. Planning approval does not perform them.
-
-**Recommended sequence:** activate/reconcile merged safeguards while attributing
-urgent errors and cost drivers; deliver U1–U11 as the requested coordinated batch
-with reviewable slices: monitoring/admin visibility and measured caching/recovery,
-reference-led navigation, notification image upload/delivery and safe five-hour
-unused-image cleanup, plus first-delivery What's New and Itan PDF Stage A. Protect
-all new media references before enabling cleanup. Continue remaining Phase 1 work,
-optional PDF extraction and broader managed Phase 2 scope, then complete release
-acceptance. Track external setup, destructive activation and native rollout
-separately; they are not completed by code or documentation alone.
+The user paused coding to request this documentation update. No deletion-safeguard
+implementation was performed in that interrupted turn. Resume with the confirmed
+post-merge production-audit failure and the remaining source work (especially
+owner-only deletion safeguards), while separately reconciling activation approvals.
+Do not mark either phase complete until its source and acceptance gates are met.
