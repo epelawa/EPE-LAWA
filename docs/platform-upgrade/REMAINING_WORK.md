@@ -294,9 +294,14 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
       switches are visible on both web and mobile. Extend the remaining surfaces,
       read history and supported user preferences without duplicate systems;
       cross-platform acceptance remains open.
-- [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
-      preferences, controlled delivery and real recipient budgets. Fifty per day
-      is at most 350 per week, not an unlimited weekly guarantee.
+- [x] **Optional private birthdays/greetings/check-ins source:** private month/day
+      preferences, separate consent, owner-only message/channel controls, bounded
+      delivery claims, rotating reviewed copy, token-hash unsubscribe links,
+      bounce/complaint suppression and account-deletion cleanup are implemented
+      on web and mobile. **Still open:** production migration, Resend and cron
+      activation, an authorized test send, and browser/device acceptance. The
+      channels are disabled by default; no email was sent. Fifty shared recipient
+      attempts per day is at most 350 per week, not an unlimited guarantee.
 - [ ] **Operational health/update flows:** supported Android/Play and appropriate
       iOS update paths; no silent arbitrary installs or forced relaunches. The
       automatic-update path now checks actual unmetered Wi-Fi and records a

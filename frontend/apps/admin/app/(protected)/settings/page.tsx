@@ -32,6 +32,7 @@ const shortcuts = [
   { label: "Roles", hint: "Capabilities per role", href: "/roles" },
   { label: "Analytics", hint: "Reads and clicks", href: "/analytics" },
   { label: "Enquiries", hint: "Private inbox", href: "/enquiries" },
+  { label: "Communication", hint: "Private birthdays and check-ins", href: "/settings/communication" },
 ];
 
 const iconFor: Record<string, ReactNode> = {
@@ -51,6 +52,7 @@ const shortcutIcon: Record<string, ReactNode> = {
   Roles: <ShieldIcon size={22} />,
   Analytics: <ChartIcon size={22} />,
   Enquiries: <InboxIcon size={22} />,
+  Communication: <InboxIcon size={22} />,
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{maintenance?: string; authority?: string; appupdate?: string; storepolicy?: string}> }) {

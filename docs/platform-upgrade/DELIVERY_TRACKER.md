@@ -161,7 +161,9 @@ merely to test a control.
 - Extend existing admin/media workflows and homepage featured-content management.
 - Discovery/search/events/notifications/profiles/preferences improvements.
 - Optional private birthday settings/consented greetings and controlled check-ins
-  (50 recipients/day is at most 350/week, not an unlimited weekly guarantee).
+  have web/mobile source, private preferences, bounded claims and token unsubscribe.
+  Production migration, provider/cron activation and device acceptance remain open;
+  50 shared attempts/day is at most 350/week, not an unlimited weekly guarantee.
 - Operational health dashboard; supported Play update flow, not silent arbitrary
   installation/relaunch; platform-appropriate iOS handling.
 - Final UI polish, isolated migration/RLS tests, real-device/browser/accessibility,

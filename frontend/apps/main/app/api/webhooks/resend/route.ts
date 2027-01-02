@@ -28,8 +28,12 @@ export async function POST(request: Request) {
   }
   const tracked = resendEvent(payload);
   if (!tracked) return NextResponse.json({ ok: true, ignored: true }, { headers: NO_STORE });
-  const { data, error } = await formAdminClient().rpc("auth_email_provider_event", { p_provider_id: tracked.providerId, p_event: tracked.event });
+  const admin = formAdminClient();
+  const { data, error } = await admin.rpc("auth_email_provider_event", { p_provider_id: tracked.providerId, p_event: tracked.event });
   // 5xx makes Resend retry later; "unknown" (not an auth email) and "duplicate" are final.
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503, headers: NO_STORE });
+  if (tracked.event === "mail_bounced" || tracked.event === "mail_complained") {
+    await admin.rpc("member_communication_suppress", { p_provider_id: tracked.providerId, p_event: tracked.event }).then(() => undefined, () => undefined);
+  }
   return NextResponse.json({ ok: true, result: typeof data === "string" ? data : null }, { headers: NO_STORE });
 }

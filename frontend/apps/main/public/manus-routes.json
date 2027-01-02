@@ -37,6 +37,9 @@
       "path": "/get-the-app"
     },
     {
+      "path": "/communication/unsubscribe"
+    },
+    {
       "path": "/contact"
     },
     {
@@ -281,6 +284,9 @@
     },
     {
       "path": "/admin/dashboard"
+    },
+    {
+      "path": "/admin/settings/communication"
     },
     {
       "path": "/admin/settings/cron"

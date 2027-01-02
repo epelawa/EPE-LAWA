@@ -16,6 +16,7 @@ import type { DashboardTab } from "../../lib/dashboard-swipe";
 import LayoutVariation from "../../components/layout-variation";
 import SessionGuard from "../../components/session-guard";
 import ProfileEditor from "./profile-editor";
+import CommunicationPreferencesForm from "./communication-preferences-form";
 import SecurityCard from "./security-card";
 import AppealsPanel from "./appeals-panel";
 import AvatarEditor from "./avatar-editor";
@@ -61,6 +62,11 @@ type NotificationRow = {
   read_at: string | null;
   created_at: string;
 };
+type CommunicationPreferences = {
+  birth_month?: number | null; birth_day?: number | null;
+  birthday_emails?: boolean; checkin_emails?: boolean;
+};
+
 type NotificationPreferences = {
   in_app_news: boolean; in_app_radio: boolean; in_app_comments: boolean; in_app_forum: boolean;
   push_news: boolean; push_radio: boolean; push_comments: boolean; push_forum: boolean;
@@ -403,6 +409,8 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
     .eq("user_id", user.id)
     .maybeSingle();
   if (preferencesError) console.error("notification_preferences read failed", { code: preferencesError.code });
+  const { data: communicationData, error: communicationError } = await supabase.rpc("member_privacy_get");
+  const communication = !communicationError && communicationData && typeof communicationData === "object" ? communicationData as CommunicationPreferences : null;
 
   return (
     <>
@@ -432,6 +440,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
                   <p className={styles.helper}>Your display name and handle appear beside your posts. Keep private contact details out of your public name.</p>
                   <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/chats">Chats (in the app)</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
                   <ProfileEditor displayName={profile.display_name} handle={profile.handle} />
+                  {communicationError ? <p className={styles.error} role="alert">Private email preferences could not be loaded. Nothing has been changed.</p> : <CommunicationPreferencesForm birthMonth={communication?.birth_month ?? null} birthDay={communication?.birth_day ?? null} birthdayEmails={communication?.birthday_emails === true} checkinEmails={communication?.checkin_emails === true} />}
                   <p><Link className="ui-text-link" href="/diagnostics">Diagnostics & recovery</Link></p>
                   <SecurityCard email={user.email ?? "your email address"} memberSince={profile.created_at ? formatPublishedDate(profile.created_at) : null} />
                   <AppealsPanel />

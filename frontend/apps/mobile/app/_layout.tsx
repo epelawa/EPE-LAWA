@@ -249,6 +249,7 @@ export default function RootLayout() {
                   <Stack.Screen name="chat-safety/[user]" />
                   <Stack.Screen name="chat-devices" />
                   <Stack.Screen name="chat-privacy" />
+                  <Stack.Screen name="communication-preferences" />
                   <Stack.Screen name="settings-navigation" />
                   <Stack.Screen name="diagnostics" />
                   <Stack.Screen name="whats-new" />
