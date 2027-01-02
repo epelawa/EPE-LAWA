@@ -1,20 +1,25 @@
 # Migration ledger reconciliation — repo files vs the live `supabase_migrations` ledger
 
-Written 2026-11-26 after a full live audit (`PROJECT_CLOSEOUT_AUDIT.md`, item E2).
-Everything below was measured against production (`igqmybuiovaxqmrteebd`) on this
-date; nothing is inferred from memory.
+Historical audit written 2026-11-26 after a full live audit (`PROJECT_CLOSEOUT_AUDIT.md`, item E2).
+Updated 2027-01-02 with read-only production metadata; the historical matching
+counts below are not a current repo-head attestation.
 
 ## The counts, and why they differ
 
-| Measure | Value |
+| Measure | Value at the 2027-01-02 read-only audit |
 |---|---|
 | Rows in the live ledger (`supabase_migrations.schema_migrations`) | **251** |
-| Migration files in `backend/supabase/migrations/*.sql` | **224** |
-| Ledger rows matched by a repo file (basename = `name` **or** = `version_name`) | **91** |
-| Ledger rows whose SQL lives only in the ledger (the "extra" rows) | **160** |
-| Newest ledger row | `20270205093000` = repo's newest file ✅ head in sync |
+| Migration files in `backend/supabase/migrations/*.sql` | **235** |
+| Newest ledger row | `20270205093000` |
+| Newest repo file | `20270209090000_staff_queue_receipts.sql` |
+| Head status | **Not in sync** |
 
-The 160 extra rows are **history, not missing schema**. They come from the era
+The 2026-11-26 audit recorded 224 repo files, 91 matched ledger rows and 160
+ledger-only rows. Those historical matching counts were not recomputed in this
+update. The live ledger and repo use different version/name conventions, so exact
+per-file reconciliation remains required.
+
+The historical 160 extra rows are **history, not missing schema**. They come from the era
 before 2026-12-06 when migrations were applied through tooling that stores the SQL
 inside the ledger row itself (the connector's `create_migration` and the Supabase
 dashboard's `apply_migration` — the two `supabase_*_apply_migration` rows are
@@ -28,17 +33,17 @@ name (for example ledger `article_engagement` @ `20261116092827` vs repo file
 re-applied under new names after repairs). The exact per-row comparison was not
 run (it needs ~1.2 MB of ledger SQL pulled row by row); the honest statement is:
 
-- **The repo's 224 files are the canonical rebuild source** and are what CI, tests
+- **The repo's SQL files are the canonical rebuild source** and are what CI, tests
   and the release flows use. They build the schema that production runs.
-- **The live ledger (and every R2 backup taken since) preserves the complete
-  original SQL** of all 160 rows — nothing is lost; it is simply not duplicated
-  into the repo. Duplicating 1.2 MB of already-applied, partly superseded SQL into
-  `migrations/` would risk double-apply confusion in any future replay, so this
-  document + the live ledger is the chosen record (decided 2026-11-26, item E2 of
-  the close-out audit).
-- A **full fresh-DB replay of only the 224 repo files has never been run
-  end-to-end**; the weekly restore drill restores from backups instead. If a
-  from-scratch rebuild is ever needed, diff the replay against the ledger first.
+- The historical audit states that **the live ledger and R2 backups preserve the
+  complete original SQL of all 160 rows**. That row-by-row claim was not re-verified
+  in the 2027-01-02 update. Duplicating 1.2 MB of already-applied, partly superseded
+  SQL into `migrations/` would risk double-apply confusion in any future replay, so
+  the historical decision was to keep the repo files and live ledger as separate records.
+- The historical reconciliation states that a **full fresh-DB replay of the repo
+  migration directory has never been run end-to-end**; no such replay was performed
+  in the 2027-01-02 audit. If a from-scratch rebuild is ever needed, diff the replay
+  against the ledger first.
 
 ## Verification queries (rerun any time)
 

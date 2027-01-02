@@ -1,17 +1,19 @@
-# Remaining work — canonical checklist after PR #474
+# Remaining work — canonical checklist after PR #475
 
-Documentation refresh: 2026-11-26. Neither overall Phase 1 nor Phase 2 is complete.
+Documentation refresh: 2027-01-02. Neither overall Phase 1 nor Phase 2 is complete.
 This list separates unfinished source work from rollout, provider approval and
 real-device acceptance. A merged implementation is not an activated feature.
 
 ## Current branch, merge and verification
 
-- Active continuation: `arena/009bd6a4-epe-lawa`, based on main merge commit
-  `b897e508740bc2fe58d5b82dc34de38740b2ad79`.
-- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED**, not open.
-  It delivered U1–U11 source, the browser-gate repair, queue/snapshot/recovery
-  safety, durable decision receipts and language-scoped answer caching. Batches
-  1–10 were previously merged through PRs #470, #471 and #472.
+- [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
+  `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work must use a new `vibe/`
+  task branch and pull request; the earlier `arena/` branches are historical.
+- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is also **MERGED** at
+  `b897e508740bc2fe58d5b82dc34de38740b2ad79`. It delivered U1–U11 source, the
+  browser-gate repair, queue/snapshot/recovery safety, durable decision receipts
+  and language-scoped answer caching. Batches 1–10 were previously merged through
+  PRs #470, #471 and #472.
 - Tested PR head `37adec57fddd43d3b2c9e20c23e315f3efc8df79`: **1923 local tests
   passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
   remote CI/CodeQL/mobile/production audit passed, plus **102 public + 6 staff
@@ -20,15 +22,16 @@ real-device acceptance. A merged implementation is not an activated feature.
   [mobile passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171211),
   [browser smoke passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171215).
   **[Production audit failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**
-  at the read-only audit step. Root cause is **not established**: detailed log
-  retrieval failed at the log-download host. Investigate, repair if necessary
-  and rerun; do not describe the merged revision as fully production-verified.
+  at the read-only audit step. The retrieved log records **3 failed, 3 flaky,
+  2 skipped and 235 passed**. Failed routes included `/support` at 1440px and
+  `/terms` at 360/390px; errors included cached `404 text/plain` Next.js chunks
+  associated with old and new deployment IDs. Deployment skew is suspected, not
+  proven. Investigate, repair if necessary and rerun with approval.
 - The PR's Vercel preview status remained pending, not passed. Automatic `arena/*`
-  previews are disabled by repository policy; the inspected preview listing
-  showed unrelated canceled builds, not an active build of this branch. The
-  standing merge order was honored after executable PR checks passed, without
-  overriding a status or changing preview policy. Production deployment/revision
-  still needs independent confirmation.
+  previews are disabled by repository policy. Vercel aliases for `epelawa.com` and
+  `www.epelawa.com` were separately confirmed to point to the READY `b897e50`
+  deployment; the later docs-only deployment was canceled. Live read-only smoke
+  checks remain open.
 - No production migrations, destructive activation, test emails or native/store
   distribution were performed by this work. Production/provider state has not
   been re-audited merely by editing this checklist. Standing merge authorization
@@ -44,20 +47,23 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
 - [ ] **Post-merge production audit:** inspect failure evidence, distinguish an
       application defect from deployment/provider/test conditions, fix the
       confirmed cause and obtain a passing read-only audit.
-- [ ] **Deployed revision:** establish the actual website deployment/SHA and run
-      live read-only smoke checks. Merge, CI builds and disabled preview status
-      do not establish a successful production deployment.
+- [ ] **Deployed revision/live smoke:** Vercel aliases were confirmed to point to
+      the READY `b897e50` deployment; run live read-only smoke checks. Merge, CI
+      builds and disabled preview status do not establish a successful production deployment.
 - [ ] **Migration reconciliation:** compare the production ledger with reviewed
       source; test fresh/upgrade paths in an authorized disposable environment.
       Review/apply approved outstanding migrations, not the whole directory.
       Include earlier error delivery, atomic storage jobs, live-only recordings,
       authenticated support/chat/source/radio guards. Drain storage workers before
       the atomic-job rollout.
-- [ ] **Seven newly delivered forward migrations:** review/test/apply separately:
-      `20270208090000` ticker read; `20270208091000` Operations;
-      `20270208092000` notification images; `20270208093000` image expiry;
-      `20270208094000` Itan PDFs; `20270208095000` integrity;
-      `20270209090000` staff queue receipts. None was applied by this agent.
+- [ ] **Eleven newer repo migration files:** at the 2027-01-02 read-only audit,
+      their version prefixes were newer than production ledger head `20270205093000`;
+      review/reconcile each individually rather than bulk-applying:
+      `20270206090000`, `20270206091000`, `20270206092000`, `20270207090000`,
+      `20270208090000`, `20270208091000`, `20270208092000`, `20270208093000`,
+      `20270208094000`, `20270208095000`, `20270209090000`. The ticker column grant
+      and staff queue receipt table were confirmed absent; other per-file schema
+      effects still require review.
 - [ ] **Turnstile/form controls:** verify site/server keys, canonical hostname,
       CSP and existing rate-limit secret; test success/refusal/expiry/retry in
       isolation. Actual mailbox receipt needs an explicitly authorized recipient
@@ -232,8 +238,8 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 
 ## Recommended continuation
 
-The user paused coding to request this documentation update. No deletion-safeguard
-implementation was performed in that interrupted turn. Resume with the confirmed
-post-merge production-audit failure and the remaining source work (especially
-owner-only deletion safeguards), while separately reconciling activation approvals.
-Do not mark either phase complete until its source and acceptance gates are met.
+Resume with the confirmed post-merge production-audit failure, read-only live smoke
+checks, credential containment and migration reconciliation. Repository documentation
+fixes do not authorize production SQL/configuration, destructive activation, test
+email, provider changes or native/store distribution. Do not mark either phase complete
+until its source and acceptance gates are met.

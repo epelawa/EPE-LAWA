@@ -285,8 +285,8 @@ Final permission list in the release manifest:
 
 ## 10. Push notifications (FCM V1)  [YOU]
 
-- [DONE] `google-services.json` for `com.epelawa.mobile` is in `frontend/apps/mobile/` (a public client config, safe to commit). `app.config.js` also accepts an EAS file env `GOOGLE_SERVICES_JSON`.
-- [DONE] FCM V1 service-account key generated and uploaded to EAS (you, Nov 2026). Never commit the JSON.
+- [OPEN] Historical `google-services.json` was removed from current `main`, but the repository is public and historical copies remain retrievable. Keep it out of git, supply any replacement through the EAS file variable `GOOGLE_SERVICES_JSON`, and complete provider restriction/rotation review before closing the incident.
+- [OPEN — verify] FCM V1 service-account key: historical notes say it was generated and uploaded to EAS (Nov 2026). Re-verify restrictions, usage and rotation evidence; never commit the JSON.
 - [ ] Test on the first signed APK: turn alerts on in the app → Admin → send a test push. Also send yourself a private
   message and follow yourself from a second account — both arrive as pushes (channel *Community*) and open the right screen.
 - [DONE] The push token is removed on sign-out (guest alerts keep working).
@@ -295,13 +295,12 @@ Final permission list in the release manifest:
 
 ## 11. Secrets and environment variables  [YOU — do these first]
 
-### 11.1 Rotate the leaked or shared secrets — ✅ done by you (Nov 2026)
-Kept for reference, in case a key is ever shared again:
-- [DONE] **Firebase Admin key** (id starting `932c40f…`): Firebase → Service accounts → delete that key → generate a new one.
-  Update Vercel `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (update the existing vars; do not create duplicates).
-- [DONE] **Google OAuth client secret** (client `471449644624-e046…`): Google Cloud → Credentials → reset the secret → paste it into **Supabase → Auth → Providers → Google**.
-- [DONE] Supabase `service_role` / `sb_secret_…` key: rotate it if it was ever pasted anywhere, then update Vercel and GitHub secrets.
-- [DONE] Any Resend, OpenRouter, Cloudflare or R2 key that was shared in chat: rotate it.
+### 11.1 Rotate the leaked or shared secrets — **OPEN; historical completion claims are not current evidence**
+Historical notes below are not closure evidence. Re-verify, replace or revoke each provider credential and update Vercel/GitHub secrets before closing the incident:
+- [ ] **Firebase Admin key** (historical id starting `932c40f…`): verify provider restrictions and usage, then rotate/revoke as required. Update Vercel `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` without creating duplicates.
+- [ ] **Google OAuth client secret** (historical client `471449644624-e046…`): reset/rotate and update **Supabase → Auth → Providers → Google** after provider review.
+- [ ] Supabase `service_role` / `sb_secret_…` key: rotate if it was ever exposed, then update Vercel and GitHub secrets.
+- [ ] Any Resend, OpenRouter, Cloudflare or R2 key that was shared in chat: rotate after usage/audit review.
 
 ### 11.2 Vercel (project `prj_iCr02kZMXVOclp2cww6KDPcdimPM`)
 - [DONE] Replace the **7 placeholder** values (were `REPLACE_ME…`) with the real Firebase **web app** config (Firebase → Project settings → Your apps → Web app):
@@ -310,7 +309,7 @@ Kept for reference, in case a key is ever shared again:
 - [DONE] Admin app, for Live News: set `CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN` (required) and a Cloudflare API token with **Stream:Edit** (`CLOUDFLARE_STREAM_API_TOKEN`, or reuse `CLOUDFLARE_API_TOKEN`).
 - [ ] Confirm the following are set for **Production**: `DATABASE_URL`, Supabase URL and keys, `RESEND_*`, `AI_KEYS_SECRET`, `OPENROUTER…`, `PUSH_DISPATCH_SECRET`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `EMAIL_HEALTH_TOKEN`, `RESEND_WEBHOOK_SECRET`, `BACKUP_*`. They were confirmed present in this audit.
 
-- [DONE] R2 direct uploads: bucket CORS for `https://epelawa.com`, the R2 S3 keys, and `R2_DIRECT_UPLOADS=1`.
+- [VERIFY] R2 direct uploads: re-verify bucket CORS for `https://epelawa.com`, the R2 S3 keys and `R2_DIRECT_UPLOADS=1` before release.
 
 ### 11.3 GitHub repository secrets
 - [ ] `EXPO_TOKEN` (for the Android workflows).
@@ -334,7 +333,7 @@ Kept for reference, in case a key is ever shared again:
 
 ## 13. Launch-day runbook
 
-1. ~~Rotate the secrets (11.1) → update Vercel (11.2)~~ ✅ done. ~~FCM V1 key (10)~~ ✅ done.
+1. Historical runbook only: re-run the open credential checks in §11.1 and the FCM key review in §10 before release.
 2. `eas credentials` → keystore (2), if EAS has not made one yet.
 3. **Actions → Android release build → Run workflow** (single) → AAB + APK 1.0.0 (build 1) → install the APK on your phones → upload the AAB by hand to **Internal testing** (5).
 4. Complete **every App content item** (9) and the store listing (7).
@@ -520,7 +519,7 @@ Everything that can live in the repository is done; the remaining steps need App
 5. Vercel env `APPLE_TEAM_ID` (10 characters) so Universal Links work (§15).
 6. GitHub → Settings → Variables → `ASC_APP_ID` = the app's Apple ID (App Store Connect → App Information).
 7. Actions → **iOS release build** → Run workflow (tick *testflight* to upload). It uses the same version as the newest Android release; EAS raises the build number.
-8. App Store Connect: export compliance (the app uses standard encryption, including end-to-end encrypted chats), App Privacy answers (match the Play Data safety form, §9.7), screenshots (6.7" and 6.5" iPhone; iPad as the app supports tablets), review notes with a demo account, then TestFlight testers and review. Every listing field (name, subtitle, description, keywords, privacy answers, screenshot list) is pre-written in `docs/app-store-listing.md` — paste, adjust, upload real screenshots.
+8. App Store Connect: export compliance (the app uses standard encryption, including encrypted chats with server-held history keys; chats are not end-to-end encrypted), App Privacy answers (match the Play Data safety form, §9.7), screenshots (6.7" and 6.5" iPhone; iPad as the app supports tablets), review notes with a demo account, then TestFlight testers and review. Every listing field (name, subtitle, description, keywords, privacy answers, screenshot list) is pre-written in `docs/app-store-listing.md` — paste, adjust, upload real screenshots.
 
 ### Reference facts
 - Package: `com.epelawa.mobile` · scheme `epelawa://` · portrait (ignored on tablets on API 36)

@@ -2,13 +2,16 @@
 
 ## Delivery status and boundaries
 
-**Current implementation continuation:** PR #474 is merged at
-`b897e508740bc2fe58d5b82dc34de38740b2ad79`; work now continues on
-`arena/009bd6a4-epe-lawa` from that main base. Neither phase is complete.
+**Current delivery status:** PR #474 is merged at
+`b897e508740bc2fe58d5b82dc34de38740b2ad79`, and documentation PR #475 is merged at
+`6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work continues from `main` through
+a new task branch and pull request. Neither phase is complete.
 U1–U11, snapshot/queue/recovery repairs and durable receipts/language scopes
 are merged source, not production/native activation. The post-merge main
-production audit failed (`53220171203`); CI/mobile/browser passed. Root cause,
-production deployment verification and the broader acceptance gates remain open.
+production audit failed (`53220171203`); CI/mobile/browser passed. The retrieved
+log shows cached Next.js chunk 404s, so deployment skew is suspected but not proven.
+Vercel aliases were confirmed for the `b897e50` deployment; live smoke checks,
+an audit rerun and the broader acceptance gates remain open.
 See
 [REMAINING_WORK.md](REMAINING_WORK.md) for the consolidated current backlog,
 rollout gates and recommended order. [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md)

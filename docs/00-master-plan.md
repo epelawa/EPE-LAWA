@@ -4,13 +4,12 @@
 
 The previous edition (last updated 2026-12-01, with the full phase-by-phase changelog) is kept unchanged at [`docs/archive/00-master-plan-2026-12-01.md`](archive/00-master-plan-2026-12-01.md). Older snapshots are in `docs/archive/` and git history.
 
-**Active initiative:** platform experience/UI/admin upgrade. Work now continues on
-`arena/009bd6a4-epe-lawa`, based on main merge commit
-`b897e508740bc2fe58d5b82dc34de38740b2ad79`.
-[PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **merged**; the former
-`arena/7d478f83-epe-lawa` is its historical delivery branch. Batches 1–10 were
-previously merged through PRs #470–#472. **Neither overall phase is complete.**
-The [canonical remaining-work checklist](platform-upgrade/REMAINING_WORK.md)
+**Active initiative:** platform experience/UI/admin upgrade. [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474)
+and [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) are **merged**. New
+work continues from `main` through a new task branch and pull request; the earlier
+`arena/7d478f83-epe-lawa` and `arena/009bd6a4-epe-lawa` branches are historical.
+Batches 1–10 were previously merged through PRs #470–#472. **Neither overall phase
+is complete.** The [canonical remaining-work checklist](platform-upgrade/REMAINING_WORK.md)
 and [delivery tracker](platform-upgrade/DELIVERY_TRACKER.md) distinguish source
 work, provider/production activation and physical-device acceptance.
 
@@ -20,8 +19,10 @@ work, provider/production activation and physical-device acceptance.
 [public snapshots/scoped recovery](platform-upgrade/PHASE1_SNAPSHOT_RECOVERY.md),
 and [durable receipts/language-scoped answers](platform-upgrade/PHASE1_DECISION_RECEIPTS_LANGUAGE.md).
 Atomic receipts cover all 11 queueable database decisions; no blind resend or
-exactly-once external email is claimed. The seven new migrations remain unapplied
-by this agent. Native JS exports are not signed or installed-device releases.
+exactly-once external email is claimed. At the 2027-01-02 read-only audit, eleven
+repo migration files had version prefixes newer than the production ledger head
+and required individual reconciliation; no production migration was applied by
+the audit. Native JS exports are not signed or installed-device releases.
 
 **Latest completed PR verification:** tested head `37adec5`: **1923 local tests
 passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
@@ -32,10 +33,11 @@ arena previews disabled; it was not reported as passed or overridden.
 **Post-merge main verification:** CI `53220171210`, mobile `53220171211` and
 browser smoke `53220171215` passed on `b897e50`. **Production audit
 [53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed**
-at its read-only audit step. Detailed log retrieval failed, so cause and repair
-remain open; successful production deployment/operation is not established.
-No production mutation, deletion activation, test email or native distribution
-was performed by this documentation refresh.
+at its read-only audit step. The retrieved log records 3 failed, 3 flaky, 2 skipped
+and 235 passed, with cached Next.js chunk 404s; deployment skew is suspected but
+not proven. Vercel aliases were confirmed for the READY `b897e50` deployment, but
+live smoke checks and an approved audit rerun remain open. No production mutation,
+deletion activation, test email or native distribution was performed by the audit.
 
 **Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Full managed release history and optional staff-reviewed PDF extraction/OCR remain later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
 

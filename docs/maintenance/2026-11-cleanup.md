@@ -1,5 +1,7 @@
 # November 2026 cleanup (after PR #276)
 
+> **Historical report:** Later changes reintroduced server-verified Turnstile for public support/enquiry/recovery flows. Do not treat this note's Turnstile-removal statements as current production status; see `docs/platform-upgrade/REMAINING_WORK.md`.
+
 This note covers the open-ended cleanup pass after the business, radio and responsive redesign shipped. Every result below was measured; anything not measured is listed as not measured.
 
 ## 1. Shared rate ceilings (Strix finding on PR #275, CWE-770, LOW)

@@ -4,7 +4,7 @@
 
 ## Current release scope
 
-EPE LAWA has a website (`frontend/apps/main`, with the staff area under `/admin`) and an Android app (`frontend/apps/mobile`). Areas: News; Itan Ilu Mi / My Community History (staff-published); the Square — chats and groups that replaced the old forum, with end-to-end encrypted private chats; Map with Map AI; Epe Business Directory with paid listing plans; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Listing payments are manual (bank transfer, cash or POS recorded by staff) — there is no card checkout. The app is not yet on Google Play, and iOS comes last. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
+EPE LAWA has a website (`frontend/apps/main`, with the staff area under `/admin`) and an Android app (`frontend/apps/mobile`). Areas: News; Itan Ilu Mi / My Community History (staff-published); the Square — chats and groups that replaced the old forum, with encrypted messages and server-held history keys (not end-to-end encrypted); Map with Map AI; Epe Business Directory with paid listing plans; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Listing payments are manual (bank transfer, cash or POS recorded by staff) — there is no card checkout. The app is not yet on Google Play, and iOS comes last. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
 
 A route or database object existing does not prove a feature is complete or in current scope. Historical schema inventory is not a release claim.
 
@@ -36,7 +36,7 @@ The public app is `frontend/apps/main`; the staff app is `frontend/apps/admin`.
 
 ## Deployment status
 
-Verified 2026-11-21 against `https://epelawa.vercel.app` (read-only HTTP checks, no writes): `main` is `e3e791f7787cd8992f71ab6df6e1ad2609081fc8` (merge of PR #238) with CI verify, CodeQL and browser smoke all green on that exact head. The live alias serves all eight approved modules: homepage and News are populated with real published stories; Business Directory shows one verified business (Founda Technologies); Map, Tourism, Itan Ilu Mi, Who is Who and Gallery serve honest empty states; `/admin/login` and `/api/health` (`{"status":"ok"}`) respond 200. One verified live defect: `/forum` renders the error boundary ("Try once more, or take another route") instead of the forum listing. The production Supabase migration-ledger drift documented in the 2026-11-20 reconciliation (now in git history) has since been resolved for the feature-program migrations; no production writes were made during this verification.
+Verified 2027-01-02 through read-only Vercel metadata: the `epelawa.com` and `www.epelawa.com` aliases point to READY deployment `dpl_2pcAGbyymxEq5Y2Tk9CHQV4UVy3e` for merged commit `b897e508740bc2fe58d5b82dc34de38740b2ad79` (PR #474). The later docs-only PR #475 deployment was canceled. The post-merge production audit failed with cached Next.js chunk 404s; live smoke checks and an approved rerun remain open. See [the remaining-work checklist](docs/platform-upgrade/REMAINING_WORK.md). No production writes were made during the audit.
 
 ## Key documents
 

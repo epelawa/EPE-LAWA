@@ -1,13 +1,15 @@
 # Phase 1 — durable decision receipts and language-scoped answers
 
-> **Status update after PR #474:** merged at `b897e50`; current continuation is
-> `arena/009bd6a4-epe-lawa`. The original branch/test/awaiting-check statements
-> below describe delivery-time evidence. Final PR head `37adec5` passed its
-> executable CI/security/mobile/audit and public 102/staff 6 browser checks.
-> Main CI/mobile/browser subsequently passed, but production audit
+> **Status update after PR #474/#475:** both PRs are merged; new work continues from
+> `main` through a new task branch/PR. The original branch/test/awaiting-check
+> statements below describe delivery-time evidence. Final PR head `37adec5` passed
+> its executable CI/security/mobile/audit and public 102/staff 6 browser checks.
+> Main CI/mobile/browser passed on `b897e50`, but production audit
 > [53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed;
-> cause is not yet established. See [the current checklist](REMAINING_WORK.md).
-> Seven new migrations remain unapplied by this agent. Neither phase is complete.
+> its retrieved log shows cached Next.js chunk 404s, so deployment skew is suspected
+> but not proven. At the 2027-01-02 read-only audit, eleven repo migration files had
+> version prefixes newer than the production ledger head and required reconciliation.
+> See [the current checklist](REMAINING_WORK.md). Neither phase is complete.
 
 Date: 2026-11-26. Working branch `arena/7d478f83-epe-lawa`, PR #474.
 This is verified source delivery, not a declaration that overall Phase 1 is done.
@@ -17,8 +19,8 @@ This is verified source delivery, not a declaration that overall Phase 1 is done
 Forward migration `20270209090000_staff_queue_receipts.sql` adds a restricted
 receipt ledger and two authenticated RPCs. It is **not applied to production**.
 
-- `staff_queue_execute` accepts only the ten reviewed queueable RPC names and
-  `support.reply`. It uses static calls to the existing permission-checked
+- `staff_queue_execute` accepts only the eleven reviewed queueable RPC names,
+  including `support.reply`. It uses static calls to the existing permission-checked
   functions, not caller-controlled SQL or a service-role client.
 - Caller account + saved operation ID is the receipt identity. A standard
   SHA-256 digest of canonical JSONB binds that identity to the original payload;

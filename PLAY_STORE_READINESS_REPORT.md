@@ -1,16 +1,18 @@
 # Play Store Readiness Report — EPE LAWA (Android)
 
+> **Current status correction (2027-01-02):** This is a historical audit, not a current release attestation. The later mobile audit documents server-held `chat_history_keys`, so chats are **not end-to-end encrypted**. The credential incident, signed-build verification and physical-device gates remain open. See `docs/mobile/GOOGLE_PLAY_READINESS_AUDIT.md` and `docs/platform-upgrade/REMAINING_WORK.md`.
+
 **Date:** 2026 December 16 · **Branch audited:** `arena/011c464e-epe-lawa` (base: main `68e2c38`) · **Auditor:** independent code+config audit against the live repository. Nothing in this report is assumed; every claim cites a file, a command run in this audit, or a test executed here. Where a check could not be executed in this environment it is marked **NEEDS MANUAL VERIFICATION** — no test result is fabricated.
 
 ---
 
 ## 1. Executive summary
 
-The Android app (Expo SDK 58 managed workflow, `com.epelawa.mobile`) is **submission-ready at the code, security and policy level**. The technical requirement that historically blocks submissions — target API level — is already satisfied: the app ships `targetSdk 36` (Android 16), which is exactly what Google Play requires of new apps and updates from **31 August 2026**. Account deletion (in-app + public web resource), a live public privacy policy, UGC reporting/blocking/moderation, least-privilege permissions, E2EE chats, signed-server-side privileged operations, and an empty production dependency-audit were all verified directly.
+The Android app (Expo SDK 58 managed workflow, `com.epelawa.mobile`) was assessed as submission-ready in this historical audit, but **current release readiness is not established**. The app ships `targetSdk 36` (Android 16). Account deletion, a public privacy policy, UGC controls, least-privilege permissions, signed-server-side privileged operations and a production dependency audit were assessed historically; current chat encryption claims, credential containment, signed-build verification and device acceptance require fresh review.
 
 **Nothing in this audit found a new P0/P1 defect.** What remains between today and a Play submission is a bounded list of manual, non-code tasks: one EAS cloud build (this sandbox has no Java/Gradle, so the AAB could not be generated here), the Play Console forms (Data safety incl. the deletion URL, content rating, foreground-service declaration), listing assets, and on-device verification. The full breakdown is in §14.
 
-**Final recommendation:** READY FOR PLAY STORE SUBMISSION **after** the manual items in §14 are completed. No claim is made or implied that Play approval is guaranteed — review outcomes depend on Google.
+**Current recommendation:** **DO NOT SUBMIT based on this historical report.** Re-run the security, credential, signed-build and physical-device gates in `docs/mobile/GOOGLE_PLAY_READINESS_AUDIT.md` and `docs/platform-upgrade/REMAINING_WORK.md`. No Play approval is guaranteed.
 
 ---
 
@@ -27,7 +29,7 @@ The Android app (Expo SDK 58 managed workflow, `com.epelawa.mobile`) is **submis
 | Signing | EAS-managed credentials (`eas.json` `appVersionSource: remote`, production `buildType: app-bundle`) |
 | Tests | 43 mobile node test suites (`frontend/tests/mobile-*.test.mjs`), backend schema suite (68), vitest (80 files), Playwright smokes (CI), CodeQL (CI) |
 
-Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2EE), Google Sign-In, expo-* module set, react-native-webview (origin-locked, §4), zustand, react-query. **No ad SDK, no analytics/tracker SDK, no crash-reporting SDK.**
+Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (encrypted chat with server-held history keys), Google Sign-In, expo-* module set, react-native-webview (origin-locked, §4), zustand, react-query. **No ad SDK, no analytics/tracker SDK, no crash-reporting SDK.**
 
 ---
 
@@ -53,7 +55,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 | HTTPS everywhere | **PASS** | All origins normalised to https; config validation rejects localhost/IP hosts (`config.ts:41`); R2/Supabase/OSRM/Cloudflare origins pinned in CSP on web and origin-allowlists in app WebViews |
 | Token storage | **PASS** | `expo-secure-store`; generated `AndroidManifest.xml` carries `allowBackup=true` **with** `fullBackupContent=@xml/secure_store_backup_rules` + `dataExtractionRules=@xml/secure_store_data_extraction_rules` — the XMLs ship inside `expo-modules.securestore-58.0.4.aar` and **exclude the SecureStore prefs from cloud backup and device transfer** (AAR contents unzipped and read in this audit). Chat keys and sessions never leave the device via backup |
 | Privileged ops server-side | **PASS** | Account deletion → website `/api/auth/mobile` intent `delete_account` → `db.auth.admin.deleteUser(user.id)` with service role on the server (`frontend/apps/main/app/api/auth/mobile/route.ts:315`); app holds **no** privileged key (`account.ts` header documents the design; secret-pattern scan over `src/`, `app.json`, `eas.json` found nothing) |
-| E2EE | **PASS** | Private chats/groups sealed with libsignal envelopes before they leave the phone; server-side filtering intentionally only for readable-text rooms (migration `20270205090000` comments) |
+| Chat encryption | **NOT E2EE** | The later mobile audit documents server-held `chat_history_keys`; EPE LAWA can access or restore chat history, so do not claim end-to-end encryption |
 | WebView | **PASS** | Map WebView: `originWhitelist=[MAP_BASE_URL]`, strict `onShouldStartLoadWithRequest` allowlist, `setSupportMultipleWindows={false}` (tapjacking/task-hijack vector closed); live player: `originWhitelist=["https://epelawa.com"]` + URL regex (`live-player.tsx:153-218`) |
 | Deep links / App Links | **PASS** | `+native-intent.tsx` routes only the allowlisted path set (`src/lib/deep-links.ts`); unknown external URLs fall back to Home; `https://epelawa.com` intent filter is `autoVerify` and the site serves `/.well-known/assetlinks.json` (file present in repo, pinned by `mobile-data.test.mjs`) |
 | Logging | **PASS** | No `console.log` in `src/` outside dev guards (grep in this audit); the app never logs message content (design rule enforced by test pins) |
@@ -62,7 +64,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 | `google-services.json` | **REMEDIATION IN PROGRESS** | Removed from this branch and gitignored after the secret-scanning alert. Historical copies still exist; key restrictions, rotation/revocation, and Google Cloud usage review are unverified. Supply the replacement file through the `GOOGLE_SERVICES_JSON` EAS file variable before the next production build. Do not close the alert as revoked without provider evidence. |
 | Cleartext traffic | **PASS** | No `usesCleartextTraffic`, no `networkSecurityConfig` needed; default platform policy applies (cleartext blocked on targetSdk 28+) |
 
-**Unresolved critical findings: none.**
+**Current release findings remain open:** see the current mobile security audit and remaining-work checklist; this historical “none” statement is not a current security attestation.
 
 ---
 
@@ -81,7 +83,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 | Precise/coarse location | Yes, **while app open only** | No stored server-side beyond map queries | Background location **removed** (`blockedPermissions`); Map AI/journeys foreground-only |
 | Contacts | Yes, **hashed** ("only scrambled numbers are compared") | Hashes only | `expo-contacts`; disclosure string in `app.json` |
 | Photos/videos | User-picked only | No | `READ_MEDIA_VISUAL_USER_SELECTED` (photo-picker scoped) |
-| Chat content | **Not readable by the developer** (E2EE) | — | Declare accordingly: content encrypted end-to-end |
+| Chat content | **Server-held history keys; not E2EE** | — | Declare accurately: EPE LAWA can access or restore chat history |
 | Push tokens | Yes | — | FCM via expo-notifications |
 | Advertising ID | **Blocked** (`AD_ID` in `blockedPermissions`) | — | Ads declaration: **no ads** |
 | Crash logs / diagnostics | No SDK | — | Nothing collected |
@@ -100,7 +102,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (E2E
 
 ## 6. Functional testing results
 
-Executed in this audit (node `--test`, `--conditions=react-server`): **43 mobile suites + admin-newsroom-mobile-overflow + the entire backend schema suite → 352 passed, 0 failed, 1 skipped** (the skip is the documented `pg_cron` presence guard in the test harness, not a defect). These suites cover, with real assertions: registration/sign-in/password-reset/sign-out flows (incl. Google paths and remember-me), account deletion client contract, chats (E2EE engine, 300-message offline cache, receipts, hold-menu, blocked words), Map AI (suggestions, offline answer cache, arrow/Start-journey), news offline, radio slots, notifications prefs, screenshots maker, admin parity/overflow, legal bundles, data-usage transparency. `vitest run`: **80 files / 391 tests passed**. Cross-checked in CI on the same lineage: CI/verify, Mobile quality, CodeQL, and the 244-test live Production audit — all green.
+Executed in this audit (node `--test`, `--conditions=react-server`): **43 mobile suites + admin-newsroom-mobile-overflow + the entire backend schema suite → 352 passed, 0 failed, 1 skipped** (the skip is the documented `pg_cron` presence guard in the test harness, not a defect). These suites cover, with real assertions: registration/sign-in/password-reset/sign-out flows (incl. Google paths and remember-me), account deletion client contract, chats (encrypted engine with server-held history keys, 300-message offline cache, receipts, hold-menu, blocked words), Map AI (suggestions, offline answer cache, arrow/Start-journey), news offline, radio slots, notifications prefs, screenshots maker, admin parity/overflow, legal bundles, data-usage transparency. `vitest run`: **80 files / 391 tests passed**. Cross-checked in CI on the same lineage: CI/verify, Mobile quality, CodeQL, and the 244-test live Production audit — all green.
 
 Guest access works (public tabs browse without an account; sign-in gated features gate, verified by auth suites). Loading/empty/error states are asserted across the suites (e.g. offline banners, "no data yet" empties, retry messages).
 
@@ -216,7 +218,7 @@ None required in code — deliberately. The audit's operating rule "inspect befo
 5. Closed testing (required for newer personal accounts): add 12+ testers, run the 14-day window, watch pre-launch report.
 6. Production: staged rollout (e.g. 20% → 100%) after the closed window clears and the pre-launch report is clean.
 
-Suggested truthful store copy (no approval guarantees, no superlatives): **Short:** "Epe community news, live radio, chats with end-to-end encryption, offline maps and journeys." **Full:** summarise the shipped, test-pinned features only — local news with offline reading, Map AI that answers offline, WhatsApp-style chats (E2EE, read ticks, 300-message offline), Epe Division business directory, Thursday 1:30 pm radio alerts, account deletion in Me → Account → Security.
+Suggested truthful store copy (no approval guarantees, no superlatives): **Short:** "Epe community news, live radio, encrypted chats with server-held history keys, offline maps and journeys." **Full:** summarise the shipped, test-pinned features only — local news with offline reading, Map AI that answers offline, WhatsApp-style chats (encrypted messages with server-held history keys, read ticks, 300-message offline), Epe Division business directory, Thursday 1:30 pm radio alerts, account deletion in Me → Account → Security.
 
 ## 16. Final release recommendation
 

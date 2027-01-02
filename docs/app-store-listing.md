@@ -1,5 +1,7 @@
 # App Store listing pack — EPE LAWA (iOS)
 
+> **Current correction (2027-01-02):** Do not use the historical E2EE wording below. Chat messages are encrypted, but history keys are server-held, so EPE LAWA can access or restore chat history; these chats are not end-to-end encrypted. See `docs/mobile/GOOGLE_PLAY_READINESS_AUDIT.md`.
+
 Everything App Store Connect asks for during submission, prepared and truthful (matches audited, test-pinned features only — no approval guarantees, no superlatives). Screenshots must come from the real app on devices (see §Screenshots below); every other field can be pasted as-is.
 
 **App information**
@@ -12,7 +14,7 @@ Everything App Store Connect asks for during submission, prepared and truthful (
 - Age rating questionnaire: real answers — 17+ only if the UGC chat controls question forces it; answer honestly (unrestricted web access: **none** — WebViews are origin-locked; gambling: none; UGC with blocking/reporting: yes, which the questionnaire expects)
 
 **Promotional text** (170 max, editable without review)
-> Your town, live in your pocket. Read Epe Division's news with no data, ask the map for any place, chat end-to-end encrypted, and catch the Thursday 1:30 pm radio show live.
+> Your town, live in your pocket. Read Epe Division's news with no data, ask the map for any place, chat with encrypted messages and server-held history keys, and catch the Thursday 1:30 pm radio show live.
 
 **Description** (4000 max)
 > EPE LAWA is Epe Division in your pocket: local news you can read with no data, a map that answers when you ask, chats that work like home, and the radio, live.
@@ -21,7 +23,7 @@ Everything App Store Connect asks for during submission, prepared and truthful (
 >
 > A MAP THAT ANSWERS — Ask for any place in plain English ("How do I get to Epe General Hospital?") and the map shows your position as an arrow, the route and a Start button. Answers you asked for before work offline too.
 >
-> CHATS LIKE HOME — Private chats and groups are end-to-end encrypted: only the people in the chat can read them, not even us. Read receipts you control, up to 300 of the latest messages saved offline, hold-a-message menu, blocked words, report and block on every profile.
+> CHATS LIKE HOME — Private chats and groups use encrypted messages with server-held history keys; EPE LAWA can access or restore chat history. Read receipts you control, up to 300 of the latest messages saved offline, hold-a-message menu, blocked words, report and block on every profile.
 >
 > THE RADIO, LIVE — Epe Lawa Radio with an Up next guide, and a Thursday 1:30 pm alert so you never miss Epelawa on Radio Lagos.
 >
@@ -33,9 +35,9 @@ Everything App Store Connect asks for during submission, prepared and truthful (
 **Keywords** (100 max, comma-separated)
 `epe,lawa,news,nigeria,lagos,community,radio,chat,map,local,directory,events,itan,market`
 
-**Privacy ("App Privacy" answers)** — mirror the Play Data safety mapping (production.md §9.7): email/name/photo (account), precise location (app function, while using), contacts (hashed), user content (encrypted in transit, E2EE chat content not readable by the developer), identifiers (push token); **no tracking, no advertising, no third-party data sharing**. Data deletion questions: in-app deletion + `https://epelawa.com/delete-account`.
+**Privacy ("App Privacy" answers)** — mirror the Play Data safety mapping (production.md §9.7): email/name/photo (account), precise location (app function, while using), contacts (hashed), user content (encrypted in transit; chat history keys are server-held), identifiers (push token); **no tracking, no advertising, no third-party data sharing**. Data deletion questions: in-app deletion + `https://epelawa.com/delete-account`.
 
-**Export compliance** — the app uses standard HTTPS plus open-source end-to-end encryption (libsignal) for chat. Answer the App Store Connect encryption question truthfully at upload (the workflow warns if it is pre-declared; there is deliberately no blanket "false" claim in the plist). If France/US rules require it, file the annual self-classification report.
+**Export compliance** — the app uses standard HTTPS plus open-source encryption (libsignal) for chat, with server-held history keys; it is not end-to-end encrypted. Answer the App Store Connect encryption question truthfully at upload (the workflow warns if it is pre-declared; there is deliberately no blanket "false" claim in the plist). If France/US rules require it, file the annual self-classification report.
 
 **Screenshots (must be real app UI, not mockups)**
 - 6.7" iPhone (1290×2796): Home feed · News article · Map AI with Start card · Chat list with ticks · Radio player · Me
@@ -43,7 +45,7 @@ Everything App Store Connect asks for during submission, prepared and truthful (
 - iPad Pro 12.9" (2048×2732): Home · News · Map (side-rail layout is test-pinned)
 - Use the in-app branded screenshot maker for consistent framing; the app name must be visible.
 
-**Review notes** — sign-up is open to the public (state "no special access required"); if a demo account is preferred, create one in the app and note the credentials in the review notes box. Mention: chats are end-to-end encrypted; Map AI needs location permission only while the map/journey is open.
+**Review notes** — sign-up is open to the public (state "no special access required"); if a demo account is preferred, create one in the app and note the credentials in the review notes box. Mention: chats use encrypted messages with server-held history keys; Map AI needs location permission only while the map/journey is open.
 
 **Before you press Submit (owner checklist, from production.md §21)**
 1. Apple Developer membership (organisation) + ASC app `com.epelawa.mobile`
