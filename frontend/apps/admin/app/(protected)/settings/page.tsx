@@ -41,6 +41,8 @@ const iconFor: Record<string, ReactNode> = {
   "Web push": <ChartIcon size={22} />,
   "Firebase Cloud Messaging": <BoltIcon size={22} />,
   "Public media": <ImageIcon size={22} />,
+  "Sentry monitoring": <ShieldIcon size={22} />,
+  "Redis public cache": <BoltIcon size={22} />,
 };
 
 const shortcutIcon: Record<string, ReactNode> = {

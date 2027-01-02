@@ -61,6 +61,20 @@ export function snoozeFor(latest: string, now: number): NonNullable<Snooze> {
   return { version: latest, until: now + SNOOZE_MS };
 }
 
+export function shouldAutoOpenUpdate(input: {
+  platform: string;
+  autoUpdate: boolean;
+  decision: UpdateDecision;
+  connection: string;
+  expensive: boolean;
+}): boolean {
+  return input.platform === "android"
+    && input.autoUpdate
+    && input.decision.kind === "optional"
+    && input.connection === "wifi"
+    && !input.expensive;
+}
+
 export function storeLinks(platform: string, packageName: string, iosUrl: string): { primary: string; fallback: string } {
   if (platform === "ios") return { primary: iosUrl, fallback: iosUrl };
   return { primary: `market://details?id=${packageName}`, fallback: `https://play.google.com/store/apps/details?id=${packageName}` };

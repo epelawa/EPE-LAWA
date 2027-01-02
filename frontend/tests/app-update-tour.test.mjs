@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, snoozeFor, storeLinks, updateFormProblem, updatePayload, SNOOZE_MS } = await import("../apps/mobile/src/features/app-update/decide.ts");
+const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, shouldAutoOpenUpdate, snoozeFor, storeLinks, updateFormProblem, updatePayload, SNOOZE_MS } = await import("../apps/mobile/src/features/app-update/decide.ts");
 const { TOURS, TOUR_VERSION, arrowLeft, bubblePlacement, usableRect, stepOrder } = await import("../apps/mobile/src/features/tour/steps.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -50,6 +50,18 @@ test("iPhones only see it once an App Store link is set; store links", () => {
   assert.deepEqual(storeLinks("android", "com.epelawa.mobile", ""), { primary: "market://details?id=com.epelawa.mobile", fallback: "https://play.google.com/store/apps/details?id=com.epelawa.mobile" });
 });
 
+test("automatic store opening requires Android, opt-in, an optional update and unmetered Wi-Fi", () => {
+  const optional = { kind: "optional", latest: "1.1.0", notes: "" };
+  const base = { platform: "android", autoUpdate: true, decision: optional, connection: "wifi", expensive: false };
+  assert.equal(shouldAutoOpenUpdate(base), true);
+  assert.equal(shouldAutoOpenUpdate({ ...base, platform: "ios" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, autoUpdate: false }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, decision: { kind: "none" } }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, connection: "cellular" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, connection: "unknown" }), false);
+  assert.equal(shouldAutoOpenUpdate({ ...base, expensive: true }), false);
+});
+
 test("the admin form gives plain messages and the same rules as the database", () => {
   assert.equal(updateFormProblem(settings({ minVersion: "1.0.5" })), null);
   assert.match(updateFormProblem(settings({ latestVersion: "v2" })), /like 1\.1\.0/);
@@ -69,6 +81,9 @@ test("the popup: Update now + Remind me later, required has no way out, never st
   assert.match(prompt, /onRequestClose=\{required \? \(\) => undefined : later\}/, "Android back cannot close a required update");
   assert.match(prompt, /What’s new/);
   assert.match(prompt, /required \|\| \(!notificationsBusy && !tourActive\)/, "an optional update waits for the notifications popup and the tour");
+  assert.match(prompt, /NetInfo\.fetch/);
+  assert.match(prompt, /shouldAutoOpenUpdate/);
+  assert.match(prompt, /if \(didOpen && live\) await writeJson/);
   const notifications = read("frontend/apps/mobile/src/components/ui/notification-prompt.tsx");
   assert.match(notifications, /otherOverlay/, "the notifications popup waits for a required update or the tour");
   const layout = read("frontend/apps/mobile/app/_layout.tsx");

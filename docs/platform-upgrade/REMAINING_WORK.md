@@ -298,7 +298,11 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
       preferences, controlled delivery and real recipient budgets. Fifty per day
       is at most 350 per week, not an unlimited weekly guarantee.
 - [ ] **Operational health/update flows:** supported Android/Play and appropriate
-      iOS update paths; no silent arbitrary installs or forced relaunches.
+      iOS update paths; no silent arbitrary installs or forced relaunches. The
+      automatic-update path now checks actual unmetered Wi-Fi and records a
+      store opening only after a successful handoff; Play in-app flexible updates,
+      provider health ingestion and store rollout remain open. Settings now show
+      presence-only Sentry/Redis readiness, not provider health.
 - [ ] **Optional PDF Stage B:** searchable-PDF extraction into an editable,
       staff-reviewed draft; preserve the original and show progress/failure.
       Scanned files/OCR require separate provider/cost/privacy/language review.
