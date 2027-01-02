@@ -60,6 +60,7 @@ const systemPages: NavItem[] = [
   { label: "Roles", href: "/roles", hint: "Configure staff roles and capabilities", group: "SYSTEM" },
   { label: "Broadcast", href: "/broadcast", hint: "Notify verified members", group: "SYSTEM" },
   { label: "Site pages", href: "/site-pages", hint: "Edit the About page and public page notes", group: "SYSTEM" },
+  { label: "Managed content", href: "/managed-content", hint: "Announcements, What’s New, tours and homepage features", group: "SYSTEM" },
   { label: "Legal pages", href: "/legal-pages", hint: "Maintain the Privacy, Terms and Guidelines notes", group: "SYSTEM" },
   { label: "Backups", href: "/backups", hint: "Database backups and restore in R2", group: "SYSTEM" },
   { label: "Storage", href: "/storage", hint: "Space used by the database and files; clean up and compress", group: "SYSTEM" },
@@ -71,7 +72,7 @@ const systemPages: NavItem[] = [
   { label: "Emails", href: "/emails", hint: "Sent, delivered, bounced, failed and queued account emails", group: "SYSTEM" },
   { label: "Logs", href: "/logs", hint: "Admin sign-ins, actions, devices and locations", group: "SYSTEM" },
   { label: "Operations & errors", href: "/app-problems", hint: "Diagnostics, incident workflow and app/website errors", group: "SYSTEM" },
-  { label: "Danger zone", href: "/danger", hint: "Owner only: delete files, backups, all news or all content", group: "SYSTEM" },
+  { label: "Danger zone", href: "/danger", hint: "Owner only: delete files, backups, content, analytics or paid orders", group: "SYSTEM" },
 ];
 
 // Combine all pages in order
@@ -130,6 +131,7 @@ export const itemCapabilities: Record<string, string[]> = {
   "/support": ["moderation.review"],
   "/media": ["site.content"],
   "/site-pages": ["site.content"],
+  "/managed-content": ["site.content"],
   "/legal-pages": ["site.content"],
   "/backups": ["backup.read", "backup.create", "backup.restore"],
   "/emails": ["audit.read"],

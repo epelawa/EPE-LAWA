@@ -7,6 +7,9 @@
       "path": "/about"
     },
     {
+      "path": "/announcements"
+    },
+    {
       "path": "/advertise"
     },
     {
@@ -106,6 +109,15 @@
       "path": "/tourism"
     },
     {
+      "path": "/tours"
+    },
+    {
+      "path": "/updates"
+    },
+    {
+      "path": "/updates/:slug"
+    },
+    {
       "path": "/who-is-who"
     },
     {
@@ -146,6 +158,9 @@
     },
     {
       "path": "/admin/map-places"
+    },
+    {
+      "path": "/admin/managed-content"
     },
     {
       "path": "/admin/login"

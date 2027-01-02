@@ -104,6 +104,14 @@ export default function DiscoverScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.white} />
         </LinearGradient>
       </Pressable>
+      <View style={styles.contentLinks}>
+        {[{ label: "What’s New", href: "/whats-new" }, { label: "Announcements", href: "/announcements" }, { label: "Guided tours", href: "/tours" }].map((item) => (
+          <Pressable key={item.href} onPress={() => router.push(item.href as never)} accessibilityRole="link" style={styles.contentLink}>
+            <AppText variant="small" tone="accent">{item.label}</AppText>
+            <Ionicons name="chevron-forward" size={14} color={colors.royalSteel} />
+          </Pressable>
+        ))}
+      </View>
       {segment === "businesses" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.bleed}>
           <Chip label="All" selected={!category} onPress={() => setCategory("")} />
@@ -207,6 +215,8 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   mapBanner: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, ...shadow.raised },
+  contentLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+  contentLink: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 36 },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../src/components/ui/route-error";

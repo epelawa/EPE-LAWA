@@ -21,7 +21,7 @@ a command was actually run and passed.
 | P1-1 | P1 | Privacy policy stated "No analytics or tracking scripts … are used", but `record_site_visit` records a visit per browser per UTC day. | Fixed |
 | P1-2 | P1 | Privacy policy described background location on Android as a live capability, including "Allow all the time". | Fixed |
 | P1-3 | P1 | `isAndroidForegroundServiceEnabled` was implicit. It defaults to the value of `isAndroidBackgroundLocationEnabled`, so disabling background location would have silently removed `FOREGROUND_SERVICE_LOCATION` and broken screen-locked journeys. | Fixed |
-| P1-4 | P1 | Account deletion still refuses users with purchase records (`api/auth/mobile`). **Play requires deletion for ordinary users.** | **NOT FIXED** |
+| P1-4 | P1 | Account deletion refused users with purchase records (`api/auth/mobile`). The new `member_delete_self` RPC deletes ordinary accounts and anonymises purchase accounts; source and PGlite tests are complete, but deployment and live verification remain. | **Source fixed; rollout pending** |
 | P1-5 | P1 | `site_pages` DB override replaces the legal page entirely. Corrected source text is invisible while a stale row exists. | **Needs owner action** |
 | P2-1 | P2 | Android `targetSdkVersion` not confirmed (CNG prebuild not run). Contacts/target-SDK investigation incomplete. | **Unverified** |
 | P2-2 | P2 | `docs/legal/encryption.md`, referenced by `crypto/e2ee.ts:13`, does not exist. | Open |
@@ -117,13 +117,23 @@ Linked from: `app/guidelines/page.tsx` §9 and the in-app Account screen (`app/a
 
 ---
 
-## 6. Account deletion — NOT FIXED
+## 6. Account deletion — source implementation added
 
-`frontend/apps/main/app/api/auth/mobile/route.ts` still refuses to delete accounts with purchase records. This is a Google Play requirement for ordinary users and remains a **P1 blocker**.
+`backend/supabase/migrations/20270210093000_member_delete_self.sql` adds the user-scoped
+`public.member_delete_self(text)` RPC. It requires the member JWT and `DELETE`, rejects staff,
+revokes sessions, deletes ordinary auth accounts, and falls back to anonymisation when purchase
+or other required records prevent deletion. Purchase contact, delivery, payment-access and
+profile identity fields are removed or replaced; financial totals and audit evidence remain.
 
-Not done because: the work requires mapping every order/payment foreign key, cascade behaviour, triggers and legally-retained fields, then a new migration plus anonymisation logic and tests. That is a separate, careful piece of work and was not started rather than done badly. No migration was written. No production data was touched.
+`frontend/apps/main/app/api/auth/mobile/route.ts` now calls this RPC through a client carrying
+the member's bearer JWT, rather than calling `auth.admin.deleteUser` directly. The app and web
+deletion/privacy copy describe the anonymised purchase-record behavior.
 
-Staff-account deletion remains blocked, as required, and was not modified.
+The PGlite schema suite passes both ordinary deletion and purchase-record anonymisation. No
+production migration, production deletion, deployment or physical-device test has been run.
+Apply the migration and verify both paths with throwaway accounts before submission.
+
+Staff-account deletion remains blocked, as required.
 
 ---
 
@@ -132,7 +142,7 @@ Staff-account deletion remains blocked, as required, and was not modified.
 **POLICY REVIEW REQUIRED.** Not ready for production submission.
 
 Blocking items:
-1. Account deletion with purchase records (P1-4).
+1. Deploy and verify the self-delete RPC, including purchase-record anonymisation (P1-4 rollout gate).
 2. `site_pages` legal override — stale DB rows would keep the old E2EE and background-location wording visible (P1-5).
 3. Physical-device journey verification (untested).
 4. `/child-safety` not deployed.

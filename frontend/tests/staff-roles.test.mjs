@@ -33,7 +33,7 @@ test("each role's menu lists only the pages that role can open", () => {
   assert.deepEqual(menu("Radio manager"), ["/", "/broadcasters", "/radio"]);
   assert.deepEqual(menu("Business admin"), ["/", "/ads", "/analytics", "/business-review", "/business-review/moderation"]);
   assert.deepEqual(menu("News reviewer"), ["/", "/corrections", "/newsroom"]);
-  assert.deepEqual(menu("Editor"), ["/", "/analytics", "/corrections", "/events", "/legal-pages", "/media", "/newsroom", "/newsroom/new", "/site-pages"]);
+  assert.deepEqual(menu("Editor"), ["/", "/analytics", "/corrections", "/events", "/legal-pages", "/managed-content", "/media", "/newsroom", "/newsroom/new", "/site-pages"]);
   const everything = staffNavigation(true).map((item) => item.href).sort();
   assert.deepEqual(menu("Owner"), everything, "the owner sees every link");
   const ownerOnly = ["/danger", "/roles", "/users"];

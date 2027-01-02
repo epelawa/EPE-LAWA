@@ -435,6 +435,12 @@ body:has(.focused-error-shell) .site-main { display: grid; min-height: calc(100d
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 .ui-loading__message { display:flex; align-items:center; gap:18px; }
+.managed-content-card { transition:transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out); }
+.managed-content-card:hover { transform:translateY(-2px); box-shadow:0 10px 24px rgb(10 16 35 / .10); }
+.managed-announcement { animation:managed-announcement-in 220ms var(--ease-out) both; }
+.managed-content-detail { animation:managed-announcement-in 220ms var(--ease-out) both; }
+@keyframes managed-announcement-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .managed-content-card,.managed-announcement,.managed-content-detail { animation:none; transition:none; transform:none; } }
 
 /* Errors announce with a single short shake; reduced motion switches it off. */
 @keyframes epe-shake { 10%,90% { transform: translateX(-1px); } 20%,80% { transform: translateX(2px); } 30%,50%,70% { transform: translateX(-3px); } 40%,60% { transform: translateX(3px); } }

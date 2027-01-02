@@ -1,12 +1,13 @@
 # U1–U11 — source delivery and activation gates
 
 Historical delivery branch: `arena/7d478f83-epe-lawa`, base `630461a` (PR #472).
-PR #474 is now **merged** at `b897e50`; active continuation is
-`arena/009bd6a4-epe-lawa`. The initial checks below are historical. Final tested
-PR head `37adec5` had 1923 local tests passed/1 skipped and green executable PR
-checks, including public 102/staff 6 browser tests. On merged main, CI/mobile/
-browser passed but production audit `53220171203` failed; detailed cause is not
-yet established. See [current checklist](REMAINING_WORK.md) for remaining work.
+PR #474 is **merged** at `b897e50`; documentation PR #475 is merged at `6773598`.
+New work continues from `main` through a new task branch and pull request. The
+initial checks below are historical. Final tested PR head `37adec5` had 1923 local
+tests passed/1 skipped and green executable PR checks, including public 102/staff 6
+browser tests. On merged main, CI/mobile/browser passed but production audit
+`53220171203` failed. Its retrieved log shows cached Next.js chunk 404s; deployment
+skew is suspected but not proven. See [current checklist](REMAINING_WORK.md) for remaining work.
 This report supersedes the earlier **planning-only implementation statuses**, not
 its acceptance criteria or the rest of the Phase 1/2 backlog. No production
 migration, provider configuration, cleanup activation, schedule, native binary,
@@ -30,10 +31,13 @@ store release or deployment is established by this source work.
 
 ## Data safety and limitations
 
-- New migrations `20270208090000` through `20270208095000` are **unapplied**.
-  The final integrity migration adds FK indexes/update triggers, retains incident
-  evidence independently of the clearable report list, and amends the existing
-  owner-confirmed wipe inventory without executing it or adding `CASCADE`.
+- At the 2027-01-02 read-only audit, the production ledger head was
+  `20270205093000`; the U1–U11 migrations `20270208090000`–`20270208095000` and
+  `20270209090000` were not recorded under those versions. Four earlier repo files
+  also had newer version prefixes. Review each migration individually; do not
+  bulk-apply. The final integrity migration adds FK indexes/update triggers,
+  retains incident evidence independently of the clearable report list, and amends
+  the existing owner-confirmed wipe inventory without executing it or adding `CASCADE`.
 - U9 scans content/drafts and notification references, not just published pages.
   New public tables without the required reference guard block claims. Scanner
   errors or incomplete inventories stop deletion. A newly attached reference

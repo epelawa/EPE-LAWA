@@ -136,12 +136,14 @@ Public standards page: `https://epelawa.com/child-safety`
   registrations, saved stories/reading history.
 - **What is anonymised:** Village Square posts and replies remain but lose name, handle and
   photo.
-- **What is retained:** purchase records for as long as tax/accounting law requires;
-  security/moderation records for a limited period.
-- **Known gap:** users **with purchase records currently cannot delete** their accounts
-  (`frontend/apps/main/app/api/auth/mobile/route.ts`). This does not meet Play's account
-  deletion requirement and must be fixed before submission. Do not describe deletion as
-  universally available until it is.
+- **What is retained:** purchase records only as anonymised financial evidence for as long as
+  tax/accounting law requires; names, contact and delivery details are removed. Security and
+  moderation records are retained for a limited period.
+- **Source implementation:** `member_delete_self` deletes ordinary accounts and anonymises
+  purchase accounts; the mobile route calls it with the member's own JWT. The migration has
+  passed the PGlite schema tests, but it is not deployed or production-verified yet. Apply and
+  verify it before submission; do not claim live deletion until that rollout and a throwaway
+  purchase-account test are complete.
 - Staff accounts are closed by an administrator and cannot self-delete; this is correct and
   should be stated.
 
@@ -192,7 +194,7 @@ decision.
 
 ## Blocking before any submission
 
-1. Account deletion with purchase records (P1).
+1. Deploy and verify `member_delete_self`, including a throwaway purchase-account deletion test (P1 rollout gate).
 2. `site_pages` legal override cleared or updated, or the corrected legal text will not be
    visible to users or reviewers.
 3. `/child-safety` deployed and verified.

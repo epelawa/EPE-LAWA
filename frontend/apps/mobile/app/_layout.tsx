@@ -90,7 +90,7 @@ void cleanUpJourneyOnLaunch();
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** Longest the launch animation waits for first data before revealing the app anyway. */
-const FIRST_DATA_BUDGET_MS = 2600;
+const FIRST_DATA_BUDGET_MS = 1800;
 
 function useFirstData(sessionReady: boolean): boolean {
   const [ready, setReady] = useState(false);

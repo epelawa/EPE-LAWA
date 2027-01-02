@@ -21,13 +21,14 @@ const GONE = [
   "Your Village Square posts and replies are anonymised",
   "Alerts tied to your account on every phone",
   "Saved stories and reading history on this phone",
+  "Your name, contact and delivery details on purchase records are anonymised",
 ];
 
 /**
  * Delete the account from inside the app (Google Play requires an in-app
  * path). Confirmed twice — the account password plus typing DELETE — and
- * carried out by the website, which also refuses for staff accounts and for
- * accounts with purchase records that must legally be kept.
+ * carried out by the website. Staff accounts require an administrator; required
+ * purchase records keep only anonymised financial evidence.
  */
 export default function DeleteAccountScreen() {
   const router = useRouter();

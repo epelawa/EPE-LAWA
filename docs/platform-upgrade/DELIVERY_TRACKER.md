@@ -1,12 +1,12 @@
 # Two-phase delivery tracker
 
-## Current status after PR #474
+## Current status after PR #475
 
-- Active branch: `arena/009bd6a4-epe-lawa`; base main
-  `b897e508740bc2fe58d5b82dc34de38740b2ad79`.
-- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED**, following
-  PRs #470–#472. The old `arena/7d478f83-epe-lawa` references in delivery reports
-  describe historical work, not the current branch.
+- [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
+  `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work continues from `main`
+  through a new task branch and pull request; earlier `arena/` branches are historical.
+- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED** at
+  `b897e508740bc2fe58d5b82dc34de38740b2ad79`, following PRs #470–#472.
 - Merged source includes [U1–U11](URGENT_IMPLEMENTATION.md),
   [queue safety](PHASE1_QUEUE_SAFETY.md),
   [snapshot/recovery](PHASE1_SNAPSHOT_RECOVERY.md) and
@@ -18,14 +18,23 @@
   **102 public + 6 staff browser tests passed**. Vercel preview remained pending
   under the disabled arena-preview policy, not a passed preview.
 - On merged main `b897e50`, CI `53220171210`, mobile `53220171211` and browser
-  `53220171215` passed. **[Production audit 53220171203 failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**;
-  the read-only audit step failed and detailed logs could not be retrieved.
-  Diagnosis, repair/rerun and deployed-revision verification remain open.
-- **Neither Phase 1 nor Phase 2 is complete.** Seven new forward migrations
-  remain unapplied by this agent; no destructive/native rollout is established.
+  `53220171215` passed. **[Production audit 53220171203 failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**.
+  Its retrieved log records 3 failed, 3 flaky, 2 skipped and 235 passed, with
+  cached Next.js chunk 404s; deployment skew is suspected but not proven.
+  Diagnosis, repair/rerun and live smoke checks remain open.
+- **Neither Phase 1 nor Phase 2 is complete.** At the 2027-01-02 read-only audit,
+  eleven repo migration files had version prefixes newer than the production
+  ledger head and required individual reconciliation; no destructive/native rollout
+  is established.
   The current [remaining-work list](REMAINING_WORK.md) separates unfinished source
   from provider, production and physical-device gates. Historical entries below
   retain their original evidence and must not be read as fresh status checks.
+
+**Current task branch:** managed content records/admin uploads, web and mobile
+consumers, public-only offline caching, analytics/paid-order reset, member
+self-deletion with purchase anonymisation, and reference-checked managed-media
+cleanup are implemented locally but are not merged or deployed. The branch's
+full local/build/browser/security checks pass; production and device gates remain.
 
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
@@ -50,8 +59,9 @@ reference review and real-device acceptance remain pending.
 [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md). New U8 covers admin-uploaded push
 images and user-side rendering/fallback; U9 covers five-hour genuinely-unused-image
 expiry and safe object/metadata cleanup. U10 promotes first-delivery What's New;
-U11 promotes Itan original PDF upload/view/explicit download (Stage A). Full managed
-release history and PDF extraction/OCR remain later. Source implementations are now present; see
+U11 promotes Itan original PDF upload/view/explicit download (Stage A). Managed
+release-history source is on the current task branch but is not merged or activated;
+PDF extraction/OCR remains later. Source implementations are now present; see
 [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for coverage and tests.
 Acceptance/activation items remain unchecked: source delivery is not
 production/destructive-release approval.
@@ -119,11 +129,13 @@ merely to test a control.
 
 ## Phase 2 — managed experiences, engagement and release
 
-- Managed announcements/video with secure embeds, targeting, scheduling,
-  dismissal/replay and privacy-conscious analytics.
+- Managed announcements/video source is on the current branch with secure
+  embeds, targeting, scheduling and dismissal. Replay, privacy-conscious analytics,
+  provider acceptance and activation remain open; no automatic billable playback.
 - Keep What's New current with each meaningful verified release using the existing
-  notes immediately; later deliver managed history, categories/media/reads and
-  platform/version matching. Do not advertise merged-but-unavailable features.
+  notes immediately. Managed history, categories/media and platform/version
+  matching source is on the current branch; actual release approval, read-state
+  acceptance and rollout remain. Do not advertise merged-but-unavailable features.
 - Itan Ilu Mi PDF support: Stage A staff upload, reader viewing and explicit device
   download of the original; Stage B optional extraction into an editable,
   staff-reviewed draft. Scanned documents/OCR and imperfect layouts need separate

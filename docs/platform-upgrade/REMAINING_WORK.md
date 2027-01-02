@@ -1,17 +1,36 @@
-# Remaining work — canonical checklist after PR #474
+# Remaining work — canonical checklist after PR #475
 
-Documentation refresh: 2026-11-26. Neither overall Phase 1 nor Phase 2 is complete.
+Documentation refresh: 2027-01-02. Neither overall Phase 1 nor Phase 2 is complete.
 This list separates unfinished source work from rollout, provider approval and
 real-device acceptance. A merged implementation is not an activated feature.
 
+## Current task implementation (this branch)
+
+The current task branch adds source for managed announcements, updates, tours and
+homepage features; admin device uploads; per-member/guest dismissal; mobile
+consumers and public-only offline caching; owner-only analytics/paid-order reset;
+and member self-deletion with purchase-record anonymisation. Managed-media expiry
+now has reference-checked R2 claim/finish cleanup behind an authenticated cron
+route, defaulting to dry run. These changes are not merged or deployed yet.
+
+Local verification for this branch: six typecheck projects and both production
+builds pass; 1,162 Node tests pass with one documented skip; 773 Vitest tests pass;
+105 browser-smoke tests pass; schema, secret, dependency and documentation checks
+pass. No production SQL, destructive cleanup, deployment, test email, native build
+or store distribution was performed. The remaining items below are still open,
+including managed-content analytics/replay, tour-engine completion semantics,
+actual release approval, provider rollout and physical-device acceptance.
+
 ## Current branch, merge and verification
 
-- Active continuation: `arena/009bd6a4-epe-lawa`, based on main merge commit
-  `b897e508740bc2fe58d5b82dc34de38740b2ad79`.
-- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is **MERGED**, not open.
-  It delivered U1–U11 source, the browser-gate repair, queue/snapshot/recovery
-  safety, durable decision receipts and language-scoped answer caching. Batches
-  1–10 were previously merged through PRs #470, #471 and #472.
+- [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
+  `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work must use a new `vibe/`
+  task branch and pull request; the earlier `arena/` branches are historical.
+- [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is also **MERGED** at
+  `b897e508740bc2fe58d5b82dc34de38740b2ad79`. It delivered U1–U11 source, the
+  browser-gate repair, queue/snapshot/recovery safety, durable decision receipts
+  and language-scoped answer caching. Batches 1–10 were previously merged through
+  PRs #470, #471 and #472.
 - Tested PR head `37adec57fddd43d3b2c9e20c23e315f3efc8df79`: **1923 local tests
   passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
   remote CI/CodeQL/mobile/production audit passed, plus **102 public + 6 staff
@@ -20,15 +39,16 @@ real-device acceptance. A merged implementation is not an activated feature.
   [mobile passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171211),
   [browser smoke passed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171215).
   **[Production audit failed](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203)**
-  at the read-only audit step. Root cause is **not established**: detailed log
-  retrieval failed at the log-download host. Investigate, repair if necessary
-  and rerun; do not describe the merged revision as fully production-verified.
+  at the read-only audit step. The retrieved log records **3 failed, 3 flaky,
+  2 skipped and 235 passed**. Failed routes included `/support` at 1440px and
+  `/terms` at 360/390px; errors included cached `404 text/plain` Next.js chunks
+  associated with old and new deployment IDs. Deployment skew is suspected, not
+  proven. Investigate, repair if necessary and rerun with approval.
 - The PR's Vercel preview status remained pending, not passed. Automatic `arena/*`
-  previews are disabled by repository policy; the inspected preview listing
-  showed unrelated canceled builds, not an active build of this branch. The
-  standing merge order was honored after executable PR checks passed, without
-  overriding a status or changing preview policy. Production deployment/revision
-  still needs independent confirmation.
+  previews are disabled by repository policy. Vercel aliases for `epelawa.com` and
+  `www.epelawa.com` were separately confirmed to point to the READY `b897e50`
+  deployment; the later docs-only deployment was canceled. Live read-only smoke
+  checks remain open.
 - No production migrations, destructive activation, test emails or native/store
   distribution were performed by this work. Production/provider state has not
   been re-audited merely by editing this checklist. Standing merge authorization
@@ -44,20 +64,23 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
 - [ ] **Post-merge production audit:** inspect failure evidence, distinguish an
       application defect from deployment/provider/test conditions, fix the
       confirmed cause and obtain a passing read-only audit.
-- [ ] **Deployed revision:** establish the actual website deployment/SHA and run
-      live read-only smoke checks. Merge, CI builds and disabled preview status
-      do not establish a successful production deployment.
+- [ ] **Deployed revision/live smoke:** Vercel aliases were confirmed to point to
+      the READY `b897e50` deployment; run live read-only smoke checks. Merge, CI
+      builds and disabled preview status do not establish a successful production deployment.
 - [ ] **Migration reconciliation:** compare the production ledger with reviewed
       source; test fresh/upgrade paths in an authorized disposable environment.
       Review/apply approved outstanding migrations, not the whole directory.
       Include earlier error delivery, atomic storage jobs, live-only recordings,
       authenticated support/chat/source/radio guards. Drain storage workers before
       the atomic-job rollout.
-- [ ] **Seven newly delivered forward migrations:** review/test/apply separately:
-      `20270208090000` ticker read; `20270208091000` Operations;
-      `20270208092000` notification images; `20270208093000` image expiry;
-      `20270208094000` Itan PDFs; `20270208095000` integrity;
-      `20270209090000` staff queue receipts. None was applied by this agent.
+- [ ] **Eleven newer repo migration files:** at the 2027-01-02 read-only audit,
+      their version prefixes were newer than production ledger head `20270205093000`;
+      review/reconcile each individually rather than bulk-applying:
+      `20270206090000`, `20270206091000`, `20270206092000`, `20270207090000`,
+      `20270208090000`, `20270208091000`, `20270208092000`, `20270208093000`,
+      `20270208094000`, `20270208095000`, `20270209090000`. The ticker column grant
+      and staff queue receipt table were confirmed absent; other per-file schema
+      effects still require review.
 - [ ] **Turnstile/form controls:** verify site/server keys, canonical hostname,
       CSP and existing rate-limit secret; test success/refusal/expiry/retry in
       isolation. Actual mailbox receipt needs an explicitly authorized recipient
@@ -71,6 +94,11 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
       withdrawal/permanent provider purge, preserving cleanup IDs until deletion
       is verified. Removal of recording controls/Past Shows UI is delivered source,
       not proof that stored recordings or legacy device copies are gone.
+- [ ] **Managed-media schedule:** configure an authorized schedule for
+      `/api/cron/managed-media-expiry`; it defaults to dry run. Enable destructive
+      cleanup only after reference/inventory review and explicit approval, then
+      verify R2 deletion and metadata completion. The database cron only marks
+      expiry; it does not delete R2 objects.
 - [ ] **Native rollout:** separately approve a signed binary, physical-device
       verification and distribution. Old installed apps retain old behavior;
       JavaScript exports are not installed-device or store-release evidence.
@@ -163,7 +191,7 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 | U7 — floating navigation | Reference comparison and phone/tablet checks: tab counts/overflow, compact pill, More/customization persistence, account reachability, large text, safe areas, reduced motion, taps and scroll/pager gesture smoothness. It is implemented, not an outstanding redesign. |
 | U8 — push images | Real browser/Android authorized upload-to-push/inbox delivery, text/link fallback and partial-send handling; iOS rich images need notification service-extension/native setup and acceptance. Protect scheduled/sent image references. |
 | U9 — five-hour unused images | Real overlapping PostgreSQL claims/reference fences, inventory/load bounds and dry-run review. Keep cleanup disabled until separate schedule/destructive activation approval. Count five continuous hours of verified non-use, not upload age; unknown/incomplete usage is not unused. No deletion SLA is promised. |
-| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history remains Phase 2. |
+| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history source is on this branch; actual release approval and rollout remain. |
 | U11 — original Itan PDFs | Private storage/role/publication/replacement/unpublish/race/timeout checks, safe delivery/rights review and real browser/device view/download/share acceptance. Keep delivery disabled until approved. Original PDFs are preserved; extraction/OCR is separate. |
 
 ### PDF Stage A acceptance details
@@ -184,21 +212,25 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 
 ## 4. Phase 2 — still to deliver
 
-- [ ] **Managed announcements/video:** safe media/embeds, targeting, schedule,
-      dismissal/replay, restrained consent-aware analytics and no automatic
-      billable playback by default.
-- [ ] **Managed What's New/history:** shared admin draft/preview/publish/archive,
-      categories/media/feature links, actual dates/platform/version eligibility,
-      read/dismiss state and offline fallback using existing launch/overlay rules.
-      Keep the current bundled notes useful in the meantime; do not advertise
-      merged-but-unavailable changes or expose private security/moderation details.
-- [ ] **Editable tours:** safe content/optional media, accurate in-progress/
-      completion/skipped state, replay and user-controlled contextual guidance;
-      extend the existing Tour Guide rather than building another engine.
-- [ ] **Featured homepage content:** reuse existing admin/media workflows with
-      secure selection/publication and accurate visibility.
-- [ ] **Discovery/search/events:** supported discovery/search improvements, events/
-      calendar/share/map journeys, preserving published visibility and route safety.
+- [x] **Managed content source:** admin records and device uploads, safe media/
+      embeds, targeting, schedule, public/web/mobile display and dismissal are
+      implemented on this branch. **Still open:** restrained consent-aware
+      analytics/replay, provider/device acceptance and production activation;
+      no automatic billable playback is enabled by this source.
+- [x] **Managed What's New source:** shared admin draft/preview/publish/archive,
+      media/feature links, actual dates/platform/version eligibility, public
+      history and public-only offline fallback are implemented on this branch.
+      **Still open:** actual release-note approval, read-state acceptance and
+      rollout. Keep bundled notes useful; do not advertise unavailable changes.
+- [ ] **Editable tours:** managed tour records are available, but the existing
+      Tour Guide still needs accurate in-progress/completion/skipped state,
+      replay and user-controlled contextual guidance. Extend that engine rather
+      than building another engine.
+- [x] **Featured homepage source:** secure selection/publication and accurate
+      visibility are implemented on this branch; rollout and device checks remain.
+- [ ] **Discovery/search/events:** managed-update search is implemented on this
+      branch. Supported event/calendar/share/map journeys and remaining discovery
+      improvements are still open, preserving published visibility and route safety.
 - [ ] **Notifications/history/profiles/preferences:** extend the existing surfaces,
       read history and supported user preferences without duplicate systems.
 - [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
@@ -232,8 +264,8 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 
 ## Recommended continuation
 
-The user paused coding to request this documentation update. No deletion-safeguard
-implementation was performed in that interrupted turn. Resume with the confirmed
-post-merge production-audit failure and the remaining source work (especially
-owner-only deletion safeguards), while separately reconciling activation approvals.
-Do not mark either phase complete until its source and acceptance gates are met.
+Resume with the confirmed post-merge production-audit failure, read-only live smoke
+checks, credential containment and migration reconciliation. Repository documentation
+fixes do not authorize production SQL/configuration, destructive activation, test
+email, provider changes or native/store distribution. Do not mark either phase complete
+until its source and acceptance gates are met.

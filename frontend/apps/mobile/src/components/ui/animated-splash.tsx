@@ -49,13 +49,13 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
       setIntroDone(true);
       return;
     }
-    Animated.timing(halo, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(halo, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     Animated.sequence([
       Animated.spring(intro, { toValue: 1, damping: 16, stiffness: 120, mass: 1, useNativeDriver: true }),
       // The company credit slides up from below and fades in (ease-out).
-      Animated.timing(credit, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(tagline, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.delay(250),
+      Animated.timing(credit, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(tagline, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.delay(120),
     ]).start(() => setIntroDone(true));
   }, [reduceMotion]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -63,7 +63,7 @@ export function AnimatedSplash({ ready, reduceMotion, onFinish }: { ready: boole
     if (!ready || !introDone) return;
     Animated.timing(exit, {
       toValue: 1,
-      duration: reduceMotion ? 180 : 420,
+      duration: reduceMotion ? 120 : 260,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     }).start(() => onFinish());

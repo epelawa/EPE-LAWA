@@ -63,6 +63,9 @@ test("account lifecycle runs through the website's endpoint with the member's ow
   assert.match(route, /Type DELETE to confirm/);
   assert.match(route, /staff_profiles/);
   assert.match(route, /revokeSessions/);
+  assert.match(route, /memberClient\(jwt\)\.rpc\("member_delete_self"/);
+  assert.doesNotMatch(route, /db\.auth\.admin\.deleteUser\(user\.id\)/);
+  assert.doesNotMatch(route, /purchase records we're required to keep/);
 });
 
 test("password reset requests never reveal whether an account exists", () => {

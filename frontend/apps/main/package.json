@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@epelawa/managed-content": "workspace:*",
     "@epelawa/image-optimizer": "workspace:*",
     "@epelawa/ui": "workspace:*",
     "@sentry/nextjs": "^11.30.0",

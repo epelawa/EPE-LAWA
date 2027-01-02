@@ -16,8 +16,8 @@ describe("CSP with scoped public-form Turnstile", () => {
   });
   it("keeps the map frames each app needs", () => {
     expect(directive(adminPolicy("abc"), "frame-src")).toBe("frame-src https://www.openstreetmap.org https://*.cloudflarestream.com");
-    // Google map previews plus the Cloudflare Stream player used by /live.
-    expect(directive(mainPolicy("abc"), "frame-src")).toBe("frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://*.cloudflarestream.com");
+    // Google map previews, Cloudflare Stream, and approved managed-video providers.
+    expect(directive(mainPolicy("abc"), "frame-src")).toBe("frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://*.cloudflarestream.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com");
     expect(directive(adminPolicy("abc"), "worker-src")).toBe("worker-src 'self'");
   });
   it("lets the Live studio reach Cloudflare Stream (WHIP + tus upload) and nothing broader", () => {

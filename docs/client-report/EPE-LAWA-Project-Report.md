@@ -11,16 +11,16 @@ EPE LAWA is a complete digital home for Epe Division, Lagos State. It has three 
 - The admin area, where the owner and staff run everything: writing and publishing, going live, moderating, answering help requests, managing staff, backups and settings. It works on the website and inside the Android app.
 - The EPE LAWA Android app, which has everything readers get on the website plus extras that only a phone can do: Map AI with voice, weather, emergency help, offline reading, push alerts and a Data Saver.
 
-All planned work is finished and live on the website. The Android app is ready for release. The final app files (an AAB file for the Google Play Store and an APK file that installs directly on a phone) are made when the owner approves the release; the first attempt did not finish the Play Store file, so both will be built again together at that point.
+Implementation is partially merged, but production activation, credential closure, migration reconciliation, a signed native build and physical-device acceptance remain open. The Android app is **not release-verified**. Any future AAB/APK files require explicit owner approval and separate build/device verification; see [the current remaining-work checklist](../platform-upgrade/REMAINING_WORK.md).
 
 | Part | Status |
 |---|---|
-| Public website (epelawa.com) | Live |
-| Admin area (website) | Live |
-| Android app | Ready; final files are built when the owner approves the release |
-| Admin inside the app | Included in the app build |
-| Automatic backups | Every night, kept for 30 days |
-| Automated quality checks | All passing |
+| Public website (epelawa.com) | Deployment alias confirmed; production audit and live smoke checks remain open |
+| Admin area (website) | Source merged; production acceptance remains open |
+| Android app | Source present; signed build and physical-device release verification pending |
+| Admin inside the app | Source present; device acceptance pending |
+| Automatic backups | Historical claim; verify the scheduled job and an authorized restore exercise |
+| Automated quality checks | Local evidence exists; rerun all checks on every new head |
 
 ## 2. The public website
 

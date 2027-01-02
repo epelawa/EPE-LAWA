@@ -19,7 +19,7 @@ const DIRECTIVES = [
 // always framable; without an explicit frame-src the iframe falls back to default-src
 // 'self' and is blocked.
 // Live News plays in Cloudflare Stream's own player frame (customer-*.cloudflarestream.com).
-const FRAME_SRC = "frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://*.cloudflarestream.com";
+const FRAME_SRC = "frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://*.cloudflarestream.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com";
 
 // The admin Live studio (served under /admin by this app too) goes live over WebRTC
 // (WHIP POST to customer-*.cloudflarestream.com) and uploads its recording via tus.
