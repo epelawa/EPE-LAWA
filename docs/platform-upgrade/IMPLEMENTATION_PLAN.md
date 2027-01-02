@@ -2,6 +2,18 @@
 
 ## Delivery status and boundaries
 
+**Latest reconciliation (supersedes earlier delivery-time status):** PRs #476/#477
+are merged at current base `4cb8e6d`; active branch is `arena/40e225f9-epe-lawa`.
+See [the individual request ledger](REQUEST_RECONCILIATION.md), including the
+omitted **map name change** (still Map/Map AI in runtime; exact target spelling
+needs confirmation), account/reset/media/startup requests and web tour parity.
+Current-main CI/browser/mobile passed; production audit `53253998800` failed.
+There are 16 source SQL files newer than the saved ledger head; live application
+status requires reconciliation. A signed #476 Android APK/AAB build passed, not
+installation/store-publication acceptance. Historical baseline tables below must
+not be read as current absence of managed content, update search or tour source.
+
+
 **Current delivery status:** PR #474 is merged at
 `b897e508740bc2fe58d5b82dc34de38740b2ad79`, and documentation PR #475 is merged at
 `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work continues from `main` through
@@ -62,7 +74,9 @@ current.
 
 **This is the saved audit baseline and phased implementation plan, not a completed platform upgrade.** Work starts from main commit `62d992d6580afcd601e2ece8467d704ed5bf1cfa` on the existing Arena feature branch. No new branch, automatic merge, production database change, DNS cutover or store build is part of this first containment change.
 
-The security incident is the first priority; see [SECURITY_INCIDENT.md](SECURITY_INCIDENT.md). The user requested a seven-phase program. Ship reviewable, vertical slices, with each phase's test and permission gates satisfied before marking it complete. Do not count an editor-only interface, unused cache adapter or hardcoded update list as the requested feature.
+The security incident is the first priority; see [SECURITY_INCIDENT.md](SECURITY_INCIDENT.md). The original plan described seven workstreams; the owner subsequently approved
+exactly two delivery phases, as tracked in DELIVERY_TRACKER.md. Retain those
+workstreams within the two-phase structure. Ship reviewable, vertical slices, with each phase's test and permission gates satisfied before marking it complete. Do not count an editor-only interface, unused cache adapter or hardcoded update list as the requested feature.
 
 ## 1. Inspected inventory and evidence
 

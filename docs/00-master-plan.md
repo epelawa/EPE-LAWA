@@ -5,8 +5,8 @@
 The previous edition (last updated 2026-12-01, with the full phase-by-phase changelog) is kept unchanged at [`docs/archive/00-master-plan-2026-12-01.md`](archive/00-master-plan-2026-12-01.md). Older snapshots are in `docs/archive/` and git history.
 
 **Active initiative:** platform experience/UI/admin upgrade. [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474),
-[PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) and [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) are **merged**. New
-work continues from `main` through a new task branch and pull request; the earlier
+[PR #475](https://github.com/epelawa/EPE-LAWA/pull/475), [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) and [PR #477](https://github.com/epelawa/EPE-LAWA/pull/477) are **merged**.
+Current reconciliation is on `arena/40e225f9-epe-lawa` at base `4cb8e6d`; the earlier
 `arena/7d478f83-epe-lawa` and `arena/009bd6a4-epe-lawa` branches are historical.
 Batches 1–10 were previously merged through PRs #470–#472. **Neither overall phase
 is complete.** The [canonical remaining-work checklist](platform-upgrade/REMAINING_WORK.md)
@@ -24,15 +24,34 @@ repo migration files had version prefixes newer than the production ledger head
 and required individual reconciliation; no production migration was applied by
 the audit. Native JS exports are not signed or installed-device releases.
 
-**Current task source:** the branch adds persisted Tour Guide resume/replay/completed/skipped state, managed tours in the existing CoachTour, web managed-content read-state sync, admin Live icon controls with fullscreen End confirmation, and privacy-preserving admin Sentry instrumentation. These changes are not merged or deployed yet. The [names-only Vercel audit](platform-upgrade/VERCEL_ENV_AUDIT.md) records missing Sentry and other provider variables; no environment values were exposed or changed.
+**Request reconciliation:** the [individual request ledger](platform-upgrade/REQUEST_RECONCILIATION.md)
+restores the missing **map name change** and separately tracks accounts, metric
+reset, media cleanup and startup/overlay requests. Visible map labels still say
+Map/Map AI; plans mention Ably, but the exact requested spelling/styling requires
+confirmation. Do not treat language-cache changes as implementing the rename.
+PR #476 merged managed content/uploads, featured/search/account/reset source;
+#477 merged tour progress/managed CoachTour integration, web read-state sync,
+admin Live icon/fullscreen End controls and admin Sentry. Full web guided-tour
+parity is not established. The saved [Vercel audit](platform-upgrade/VERCEL_ENV_AUDIT.md)
+found missing provider variables; it is not fresh configuration evidence.
 
-**Latest completed PR verification:** tested head `37adec5`: **1923 local tests
+**Latest main verification at `4cb8e6d`:** CI `53253998747`, browser smoke
+`53253998773` and mobile quality `53253998820` passed. **[Production audit
+53253998800](https://github.com/epelawa/EPE-LAWA/actions/runs/53253998800) failed**
+at the read-only audit step; latest cause not diagnosed. Sixteen current SQL
+files are newer than the saved live ledger head, not the eleven counted earlier;
+reconcile individually. Android signed APK/AAB build `53243224981` passed at
+#476 merge `c5d01e8`; its GitHub artifact uploads do not establish installation,
+Play publication or inclusion of #477. No build/deploy/production mutation was
+initiated by this documentation recheck.
+
+**Historical PR #474 verification:** tested head `37adec5`: **1923 local tests
 passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
 CI/security/mobile/production-audit checks and **102 public + 6 staff browser
 tests passed before merge**. Vercel preview remained pending with automatic
 arena previews disabled; it was not reported as passed or overridden.
 
-**Post-merge main verification:** CI `53220171210`, mobile `53220171211` and
+**Historical post-#474 main verification:** CI `53220171210`, mobile `53220171211` and
 browser smoke `53220171215` passed on `b897e50`. **Production audit
 [53220171203](https://github.com/epelawa/EPE-LAWA/actions/runs/53220171203) failed**
 at its read-only audit step. The retrieved log records 3 failed, 3 flaky, 2 skipped
@@ -41,7 +60,7 @@ not proven. Vercel aliases were confirmed for the READY `b897e50` deployment, bu
 live smoke checks and an approved audit rerun remain open. No production mutation,
 deletion activation, test email or native distribution was performed by the audit.
 
-**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Managed release-history source was merged in PR #476; the current branch adds tour progress and admin Live/Sentry source; optional staff-reviewed PDF extraction/OCR remains later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
+**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Managed release-history source was merged in PR #476; tour progress and admin Live/Sentry source were merged in PR #477; optional staff-reviewed PDF extraction/OCR remains later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
 
 See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). Production configuration/migrations, provider recording purge, backup/restore and physical-device/release verification remain explicit gates. Earlier release entries below are historical, not current security attestations. Standing merge authorization remains subject to verification; updating this plan does not authorize production mutations, destructive activation or native/store distribution.
 

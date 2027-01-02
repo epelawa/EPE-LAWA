@@ -1,6 +1,6 @@
 # Two-phase delivery tracker
 
-## Current status after PR #476
+## Current status after PR #477
 
 - [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
   `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work continues from `main`
@@ -25,21 +25,29 @@
   Its retrieved log records 3 failed, 3 flaky, 2 skipped and 235 passed, with
   cached Next.js chunk 404s; deployment skew is suspected but not proven.
   Diagnosis, repair/rerun and live smoke checks remain open.
-- **Neither Phase 1 nor Phase 2 is complete.** At the 2027-01-02 read-only audit,
-  eleven repo migration files had version prefixes newer than the production
+- **Neither Phase 1 nor Phase 2 is complete.** Historically, at the saved read-only audit,
+  eleven then-current repo migration files had version prefixes newer than the production
   ledger head and required individual reconciliation; no destructive/native rollout
   is established.
   The current [remaining-work list](REMAINING_WORK.md) separates unfinished source
   from provider, production and physical-device gates. Historical entries below
   retain their original evidence and must not be read as fresh status checks.
 
-**Current task branch:** persisted Tour Guide progress and managed-tour CoachTour
-state, web managed-content read-state sync, the admin Live icon/fullscreen End
-redesign, and privacy-preserving admin Sentry instrumentation are implemented
-locally but are not merged or deployed. Full local/build/browser/security checks
-pass; production and device gates remain. The
-names-only [Vercel environment audit](VERCEL_ENV_AUDIT.md) records missing Sentry
-and other provider variables without exposing values.
+**Current reconciliation:** `arena/40e225f9-epe-lawa`, base `4cb8e6d` (merged
+PR #477). Tour progress/CoachTour integration, web read-state sync, admin Live
+icons/fullscreen End confirmation and admin Sentry are now merged source.
+Current-main CI `53253998747`, browser `53253998773` and mobile `53253998820`
+passed; **production audit `53253998800` failed**, latest cause not diagnosed.
+Sixteen current SQL files are newer than the last saved live ledger head.
+Android signed APK/AAB build `53243224981` passed on #476 merge `c5d01e8`;
+GitHub artifact upload is not proof of installation or Play publication.
+
+**Restored missing request:** [map feature rename and the individual request
+ledger](REQUEST_RECONCILIATION.md). Runtime labels still say Map/Map AI. Plans
+mention Ably; confirm exact requested display spelling/styling, preserve legacy
+routes/data and implement consistently. Also retain individual account self-delete,
+metric reset, cleanup schedule and startup/loading/overlay acceptance items.
+Web guided-tour/replay parity is not demonstrated by web content/read-state sync.
 
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
@@ -65,7 +73,7 @@ reference review and real-device acceptance remain pending.
 images and user-side rendering/fallback; U9 covers five-hour genuinely-unused-image
 expiry and safe object/metadata cleanup. U10 promotes first-delivery What's New;
 U11 promotes Itan original PDF upload/view/explicit download (Stage A). Managed
-release-history source was merged in PR #476; the current branch adds tour progress
+release-history source was merged in PR #476; PR #477 merged tour progress
 and admin Live/Sentry source, while PDF extraction/OCR remains later. See
 [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for coverage and tests.
 Acceptance/activation items remain unchecked: source delivery is not
@@ -134,12 +142,12 @@ merely to test a control.
 
 ## Phase 2 — managed experiences, engagement and release
 
-- Managed announcements/video source is on the current branch with secure
+- Managed announcements/video source is merged in PR #476 with secure
   embeds, targeting, scheduling and dismissal. Replay, privacy-conscious analytics,
   provider acceptance and activation remain open; no automatic billable playback.
 - Keep What's New current with each meaningful verified release using the existing
   notes immediately. Managed history, categories/media and platform/version
-  matching source is on the current branch; actual release approval, read-state
+  matching source is merged in PR #476; actual release approval, read-state
   acceptance and rollout remain. Do not advertise merged-but-unavailable features.
 - Itan Ilu Mi PDF support: Stage A staff upload, reader viewing and explicit device
   download of the original; Stage B optional extraction into an editable,
