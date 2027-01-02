@@ -1,6 +1,12 @@
 # U1–U11 — source delivery and activation gates
 
-Branch: `arena/7d478f83-epe-lawa`, base `630461a` (PR #472).
+Historical delivery branch: `arena/7d478f83-epe-lawa`, base `630461a` (PR #472).
+PR #474 is now **merged** at `b897e50`; active continuation is
+`arena/009bd6a4-epe-lawa`. The initial checks below are historical. Final tested
+PR head `37adec5` had 1923 local tests passed/1 skipped and green executable PR
+checks, including public 102/staff 6 browser tests. On merged main, CI/mobile/
+browser passed but production audit `53220171203` failed; detailed cause is not
+yet established. See [current checklist](REMAINING_WORK.md) for remaining work.
 This report supersedes the earlier **planning-only implementation statuses**, not
 its acceptance criteria or the rest of the Phase 1/2 backlog. No production
 migration, provider configuration, cleanup activation, schedule, native binary,
@@ -50,9 +56,9 @@ store release or deployment is established by this source work.
 - No account cache clear, key reset, message database deletion, queued-write replay,
   error-list purge, provider media purge or test email was performed.
 
-## Verification evidence
+## Initial verification evidence (historical delivery)
 
-Completed commands on this working branch:
+Later PR/main outcomes are recorded above. Completed commands at initial delivery:
 
 - `pnpm typecheck` — all six workspace tasks passed.
 - Final `pnpm test` completed successfully: the Node and unit totals below
@@ -80,13 +86,15 @@ Completed commands on this working branch:
 - Admin Playwright smoke — **6 passed** against its isolated production fixture.
 - Focused public Live/recovery Playwright — **7 passed**, including recovery at
   320/375/768/1024/1440 widths, reduced motion and saved-work preservation.
-- Public full sweep is **not green** in this sandbox: the development server
+- The **initial** public full sweep was not green in that sandbox: the development server
   repeatedly restarted at its memory threshold. Four smaller shards produced
   **96 passed / 6 failed**; five failures coincided with development-server
   restart/reset/unreachable behavior. The sixth exposed a missing ticker-read
   fixture after partial snapshots became fail-closed; that fixture was corrected
   and the isolated Live/recovery run passed. Broad route/device acceptance still
-  needs a stable CI/browser environment; do not relabel the aggregate as a pass.
+  needed a stable CI/browser environment. The later production harness passed
+  public 102/staff 6 checks before merge; do not relabel this earlier aggregate
+  as a pass. Device/provider acceptance remains open.
 
 Browser/runtime files, exports, build outputs and logs are ignored scratch, not
 product artifacts. No production analytics or device results are fabricated.
