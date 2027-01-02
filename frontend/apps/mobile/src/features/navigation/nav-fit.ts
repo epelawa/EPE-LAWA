@@ -123,11 +123,22 @@ export function computeNavLayout(input: { width: number; height: number; textSca
     if (inPill.length <= fitLimit) break;
     inPill = inPill.filter((k) => k !== key);
   }
-  const pill = SECTION_ORDER.filter((key) => inPill.includes(key));
-  const more = SECTION_ORDER.filter((key) => !inPill.includes(key));
+  let pill = SECTION_ORDER.filter((key) => inPill.includes(key));
+  let more = SECTION_ORDER.filter((key) => !inPill.includes(key));
   const referenceGeometry = { ...geometry, stacked: true, fontSize: 11, iconSize: 22 };
-  const labels = [...pill.map((key) => SECTION_LABELS[key]), ...(more.length ? ["More"] : [])];
-  const naturalWidth = labels.reduce((sum, label) => sum + referenceSlotWidth(label, textScale), 0) + geometry.pillPadding * 2;
+  const naturalWidthFor = (pillSections: readonly SectionKey[], moreSections: readonly SectionKey[]) =>
+    pillSections.reduce((sum, key) => sum + referenceSlotWidth(SECTION_LABELS[key], textScale), 0) +
+    (moreSections.length ? moreSlotWidth(moreSections, textScale) : 0) + geometry.pillPadding * 2;
+  const initialNaturalWidth = naturalWidthFor(pill, more);
+  if (initialNaturalWidth > pillWidth && more.length === 0) {
+    const overflow = OVERFLOW_PRIORITY.find((key) => pill.includes(key));
+    if (overflow) {
+      inPill = inPill.filter((key) => key !== overflow);
+      pill = SECTION_ORDER.filter((key) => inPill.includes(key));
+      more = SECTION_ORDER.filter((key) => !inPill.includes(key));
+    }
+  }
+  const naturalWidth = naturalWidthFor(pill, more);
   return { mode: "bar", pill, more, order: [...pill, ...more, "me"], fitLimit, compact, geometry: referenceGeometry, textScale, pillWidth: Math.min(pillWidth, naturalWidth) };
 }
 
@@ -135,6 +146,15 @@ export function computeNavLayout(input: { width: number; height: number; textSca
 export function referenceSlotWidth(label: string, textScale = 1): number {
   return Math.max(64, Math.ceil(textWidth(label, 11 * Math.min(Math.max(textScale, 1), 1.3)) + 20));
 }
+
+/** More keeps one width whether it is idle or showing the active overflow section. */
+export function moreSlotWidth(sections: readonly SectionKey[], textScale = 1): number {
+  return sections.reduce(
+    (width, key) => Math.max(width, referenceSlotWidth(SECTION_LABELS[key], textScale)),
+    referenceSlotWidth("More", textScale),
+  );
+}
+
 export const TAB_ACTIVE_COLORS: Record<SectionKey | "more", string> = {
   home: "#A7C5F5", news: "#B6D8FA", square: "#C1C8EF", itan: "#D6CCF0",
   discover: "#AFD9DD", radio: "#C8D4F4", more: "#C9D2E3",

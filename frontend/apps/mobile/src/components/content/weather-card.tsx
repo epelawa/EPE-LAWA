@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
 import { AppText } from "../ui/text";
-import { formatMeasurement, lagosDate, weatherFreshness } from "../../features/weather/core";
+import { lagosDate, weatherFreshness } from "../../features/weather/core";
 import { useWeatherClock } from "../../features/weather/use-weather-clock";
 import { describeWeather, fetchEpeWeather } from "../../features/weather/queries";
 
@@ -24,8 +24,17 @@ export function WeatherCard() {
   const freshness = weatherFreshness(data.currentAt, data.fetchedAt, now);
   const isToday = data.forecastDate === lagosDate(now);
   const rainy = (data.rainChance ?? 0) >= 50;
+  const details = [
+    data.feelsLike !== null ? `Feels like ${Math.round(data.feelsLike)}°` : null,
+    isToday && data.high !== null && data.low !== null ? `High ${Math.round(data.high)}° · Low ${Math.round(data.low)}°` : null,
+  ].filter(Boolean).join("  ·  ");
+  const spokenDetails = [
+    data.feelsLike !== null ? `Feels like ${Math.round(data.feelsLike)} degrees.` : null,
+    freshness.old ? "Saved forecast." : null,
+    isToday && data.rainChance !== null ? `${data.rainChance}% chance of rain today.` : null,
+  ].filter(Boolean).join(" ");
   return (
-    <Pressable onPress={() => router.push("/weather")} accessibilityRole="button" accessibilityHint="Opens the full forecast" style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} accessibilityLabel={`Weather in Epe town: ${Math.round(data.temperature)} degrees, ${sky.label}. Feels like ${formatMeasurement(data.feelsLike, " degrees")}. ${freshness.label}.${isToday && data.rainChance !== null ? ` ${data.rainChance}% chance of rain today.` : ""}`}>
+    <Pressable onPress={() => router.push("/weather")} accessibilityRole="button" accessibilityHint="Opens the full forecast" style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} accessibilityLabel={`Weather in Epe town: ${Math.round(data.temperature)} degrees, ${sky.label}. ${spokenDetails}`}>
       <View style={styles.icon}>
         <Ionicons name={sky.icon as keyof typeof Ionicons.glyphMap} size={28} color={data.isDay ? colors.warning : colors.royalSteel} />
       </View>
@@ -36,10 +45,7 @@ export function WeatherCard() {
         <AppText variant="subtitle">
           {Math.round(data.temperature)}°C · {sky.label}
         </AppText>
-        <AppText variant="caption" numberOfLines={1}>
-          {[data.feelsLike !== null ? `Feels ${Math.round(data.feelsLike)}°` : null, isToday && data.high !== null && data.low !== null ? `H ${Math.round(data.high)}° L ${Math.round(data.low)}°` : null, data.humidity !== null ? `Humidity ${Math.round(data.humidity)}%` : null].filter(Boolean).join("  ·  ")}
-        </AppText>
-        <AppText variant="caption" tone="muted">{freshness.label} · Open-Meteo</AppText>
+        {details ? <AppText variant="caption" numberOfLines={1}>{details}</AppText> : null}
       </View>
       {isToday && data.rainChance !== null ? (
         <View style={[styles.rain, rainy && styles.rainHigh]}>

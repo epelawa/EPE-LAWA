@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "../apps/mobile");
 const read = (path) => readFileSync(join(root, path), "utf8");
-const { computeNavLayout, referenceSlotWidth, OVERFLOW_PRIORITY, SECTION_LABELS } = await import("../apps/mobile/src/features/navigation/nav-fit.ts");
+const { computeNavLayout, moreSlotWidth, referenceSlotWidth, OVERFLOW_PRIORITY, SECTION_LABELS } = await import("../apps/mobile/src/features/navigation/nav-fit.ts");
 const { badgeLabel } = await import("../apps/mobile/src/components/ui/count-badge.tsx").catch(() => ({ badgeLabel: null }));
 
 const ALL = ["home", "news", "square", "itan", "discover", "radio"];
@@ -21,21 +21,22 @@ function assertNoClipping(layout, label) {
   for (const text of labels) assert.ok(referenceSlotWidth(text, layout.textScale) >= 64, `${label}: ${text}`);
 }
 
-test("400 dp and wider: all six sections in the pill", () => {
+test("400 dp and wider: overflow remains reachable through More", () => {
   for (const [w, h] of [[400, 860], [412, 915], [430, 932]]) {
     const layout = layoutFor(w, h);
     assert.equal(layout.mode, "bar");
-    assert.deepEqual(layout.pill, ALL, `${w} dp`);
-    assert.deepEqual(layout.more, []);
+    assert.deepEqual(layout.pill, ["home", "news", "square", "itan", "discover"], `${w} dp`);
+    assert.deepEqual(layout.more, ["radio"], `${w} dp`);
     assert.equal(layout.compact, false);
     assertNoClipping(layout, `${w} dp`);
   }
 });
 
-test("360–399 dp: all six, scaled down", () => {
+test("360–399 dp: scaled down with Radio in More", () => {
   for (const w of [360, 375, 392, 399]) {
     const layout = layoutFor(w, 800);
-    assert.deepEqual(layout.pill, ALL, `${w} dp`);
+    assert.deepEqual(layout.pill, ["home", "news", "square", "itan", "discover"], `${w} dp`);
+    assert.deepEqual(layout.more, ["radio"], `${w} dp`);
     assert.equal(layout.compact, true);
     assertNoClipping(layout, `${w} dp`);
   }
@@ -50,6 +51,23 @@ test("under 360 dp or large text: four sections + More, Radio leaves first, then
     assertNoClipping(layout, `${w} dp @ ${scale}`);
   }
   assert.deepEqual(OVERFLOW_PRIORITY.slice(0, 2), ["radio", "discover"]);
+});
+
+test("rendered overflow always keeps a More destination", () => {
+  for (const width of [320, 360, 400, 412]) {
+    const layout = layoutFor(width, 800);
+    const labels = [...layout.pill.map(key => SECTION_LABELS[key]), ...(layout.more.length ? ["More"] : [])];
+    const naturalWidth = labels.reduce((sum, label) => sum + referenceSlotWidth(label, layout.textScale), 0) + layout.geometry.pillPadding * 2;
+    if (naturalWidth > layout.pillWidth) assert.ok(layout.more.length > 0, `${width} dp`);
+  }
+});
+
+test("More keeps a stable width while its active section changes", () => {
+  const layout = layoutFor(340, 700, 1, ["discover"]);
+  const width = moreSlotWidth(layout.more, layout.textScale);
+  assert.ok(width >= referenceSlotWidth("More", layout.textScale));
+  assert.ok(width >= referenceSlotWidth("Discover", layout.textScale));
+  assert.equal(width, moreSlotWidth([...layout.more].reverse(), layout.textScale));
 });
 
 test("tablets and short landscape screens use a side rail with every section", () => {
@@ -91,6 +109,10 @@ test("the tab bar: navy pill, stable labelled targets, scrollable overflow and M
   assert.match(bar, /duration: reduce \? 0 : MOVE_MS/, "Reduce motion does not slide");
   assert.match(bar, /<AppText fixedSize variant="caption"/, "every target has its label");
   assert.match(bar, /<ScrollView ref=\{scroll\} horizontal/);
+  assert.match(bar, /moreItem \? renderItem\(moreItem, activeSlot === "more", moreWidth\) : null/,"More stays visible outside the scrolling tabs");
+  assert.match(bar, /moreSlotWidth\(layout\.more, textScale\)/, "More does not resize with its active label");
+  assert.match(bar, /paddingVertical: geometry\.pillPadding/, "the pill reserves vertical padding");
+  assert.match(bar, /justifyContent: scrollContentWidth <= inner \? "center" : "flex-start"/, "short tab rows stay centered");
   assert.match(bar, /bounces=\{false\} overScrollMode="never"/);
   assert.match(bar, /function MeButton/);
   assert.match(bar, /<CountBadge count=\{unread\}/);
@@ -137,6 +159,6 @@ test("highlight position and width retain animated identity across selections an
   assert.match(bar, /referenceSlotWidth\(labelFor\(item.section\), textScale\)/);
   assert.match(bar, /return \(\) => animation\.stop\(\)/);
   assert.match(bar, /scroll.current\?\.scrollTo/);
-  assert.match(bar, /if \(!dragging.current\)/);
+  assert.match(bar, /if \(!dragging\.current && activeIndex >= 0\)/);
   assert.doesNotMatch(bar, /width: values\[activeIndex\]/, "don't swap indicator's animated width to a different tab mid-frame");
 });
