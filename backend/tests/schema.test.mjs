@@ -44,8 +44,9 @@ const SUPABASE_SURFACE = `
   create role authenticated nologin;
   create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, deleted_at timestamptz,
-    encrypted_password text, last_sign_in_at timestamptz, updated_at timestamptz);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, raw_app_meta_data jsonb,
+    phone text, phone_confirmed_at timestamptz, deleted_at timestamptz, encrypted_password text, last_sign_in_at timestamptz, updated_at timestamptz);
+  create table auth.identities (id text primary key, user_id uuid references auth.users(id) on delete cascade, provider text, provider_id text, identity_data jsonb);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable
@@ -2534,4 +2535,150 @@ test('urgent recovery and image-expiry audits use the retained ledger and truthf
   await db.query("select public.image_expiry_audit('partial','{\"dryRun\":true,\"failed\":1}'::jsonb)");
   const cleanup = (await rows("select outcome,metadata from public.audit_events where action='storage.image_expiry' order by id desc limit 1"))[0];
   assert.equal(cleanup.outcome,'error');assert.equal(cleanup.metadata.dry_run,true);assert.equal(cleanup.metadata.failed,1);
+});
+
+test('member self-delete removes ordinary accounts and anonymizes purchase records', async () => {
+  const ordinary = '88888888-8888-4888-8888-888888888888';
+  const purchase = '99999999-9999-4999-8999-999999999999';
+  await db.query("insert into auth.users (id, email) values ($1, 'ordinary@example.invalid'), ($2, 'purchase@example.invalid')", [ordinary, purchase]);
+  await db.query("insert into public.profiles (user_id, handle, display_name) values ($1, 'selfordinary', 'Ordinary Member'), ($2, 'selfpurchase', 'Purchase Member')", [ordinary, purchase]);
+  await db.query("insert into auth.sessions (id, user_id) values ('88888888-8888-4888-8888-888888888889', $1), ('99999999-9999-4999-8999-999999999999', $2)", [ordinary, purchase]);
+  await db.query("insert into auth.identities (id, user_id, provider, provider_id, identity_data) values ('ordinary-google', $1, 'google', 'ordinary@example.invalid', '{}'), ('purchase-google', $2, 'google', 'purchase@example.invalid', '{}')", [ordinary, purchase]);
+  await db.query("insert into public.auth_email_tokens (user_id, email, purpose, code_hash, expires_at) values ($1, 'purchase@example.invalid', 'reset', repeat('a', 64), now() + interval '10 minutes')", [purchase]);
+  const order = (await rows("insert into public.orders (buyer_id, subtotal_kobo, total_kobo, contact_name, contact_phone, delivery_method, delivery_address, notes) values ($1, 1000, 1000, 'Purchase Member', '08000000000', 'delivery', '1 Private Road', 'private note') returning id", [purchase]))[0].id;
+  await db.query("insert into public.payments (order_id, provider_reference, amount_kobo, currency, status, access_code, raw_event_id) values ($1, 'self-delete-payment', 1000, 'NGN', 'pending', 'private-access', 'private-event')", [order]);
+  await db.query("insert into public.delivery_requests (order_id, address, contact_phone, notes) values ($1, '1 Private Road', '08000000000', 'private note')", [order]);
+
+  assert.match(await asFails(U.editor, "select public.member_delete_self('DELETE')") ?? '', /member_delete_forbidden/);
+  assert.match(await asFails(ordinary, "select public.member_delete_self('wrong')") ?? '', /confirmation_mismatch/);
+  await as(ordinary, () => db.query("select public.member_delete_self('DELETE')"));
+  assert.equal((await rows('select count(*)::int n from auth.users where id = $1', [ordinary]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.profiles where user_id = $1', [ordinary]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from auth.sessions where user_id = $1', [ordinary]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from auth.identities where user_id = $1', [ordinary]))[0].n, 0);
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'member.delete_self' and resource_id = $1", [ordinary]))[0].n, 1);
+
+  await as(purchase, () => db.query("select public.member_delete_self('DELETE')"));
+  const auth = (await rows('select email, deleted_at from auth.users where id = $1', [purchase]))[0];
+  assert.match(auth.email, /^deleted-[a-f0-9]+@deleted\.invalid$/);
+  assert.ok(auth.deleted_at);
+  assert.equal((await rows('select count(*)::int n from auth.identities where user_id = $1', [purchase]))[0].n, 0);
+  assert.ok((await rows('select revoked_at from public.auth_email_tokens where user_id = $1 and purpose = \'reset\'', [purchase]))[0].revoked_at);
+  const profile = (await rows('select handle, display_name, deleted_at from public.profiles where user_id = $1', [purchase]))[0];
+  assert.match(profile.handle, /^deleted-[a-f0-9]{12}$/);
+  assert.equal(profile.display_name, 'Deleted member');
+  assert.ok(profile.deleted_at);
+  const savedOrder = (await rows('select contact_name, contact_phone, delivery_address, notes from public.orders where id = $1', [order]))[0];
+  assert.equal(savedOrder.contact_name, 'Deleted member');
+  assert.equal(savedOrder.contact_phone, '+0000000000');
+  assert.equal(savedOrder.delivery_address, 'Deleted member');
+  assert.equal(savedOrder.notes, null);
+  assert.equal((await rows('select count(*)::int n from public.delivery_requests where order_id = $1', [order]))[0].n, 0);
+  const payment = (await rows('select access_code, raw_event_id from public.payments where order_id = $1', [order]))[0];
+  assert.equal(payment.access_code, null);
+  assert.equal(payment.raw_event_id, null);
+  assert.equal((await rows("select metadata->>'anonymized' as anonymized from public.audit_events where action = 'member.delete_self' and resource_id = $1", [purchase]))[0].anonymized, 'true');
+});
+
+test('danger zone: analytics and paid-order reset is owner-only and preserves accounts and content', async () => {
+  assert.match(await asFails(U.editor, "select public.admin_danger_reset_metrics('RESET ANALYTICS AND PAID ORDERS')") ?? '', /forbidden/);
+  assert.match(await asFails(U.admin, "select public.admin_danger_reset_metrics('wrong')") ?? '', /confirmation_mismatch/);
+  await db.query("insert into public.site_visits (visitor_key) values ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')");
+  const business = await ownedBusiness(U.m1, 'Metric Reset Shop', 'published');
+  await db.query("insert into public.store_orders (reference,business_id,months,amount_kobo,method,status) values ('ST-RST001',$1,1,100000,'manual','paid')", [business]);
+  const profilesBefore = (await rows('select count(*)::int n from public.profiles'))[0].n;
+  assert.equal(await asFails(U.admin, "select public.admin_danger_reset_metrics('RESET ANALYTICS AND PAID ORDERS')"), null);
+  assert.equal((await rows('select count(*)::int n from public.site_visits'))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.store_orders where business_id = $1', [business]))[0].n, 0);
+  assert.equal((await rows('select count(*)::int n from public.businesses where id = $1', [business]))[0].n, 1);
+  assert.equal((await rows('select count(*)::int n from public.profiles'))[0].n, profilesBefore);
+  assert.equal((await rows("select count(*)::int n from public.audit_events where action = 'danger.reset_metrics'"))[0].n, 1);
+});
+
+test('managed content enforces public/staff visibility, revision conflicts and per-member state', async () => {
+  const payload = {
+    kind: 'announcement', slug: 'managed-schema-public', title: 'Managed schema public',
+    subtitle: '', body: [{ type: 'paragraph', text: 'Public update' }], media: {}, action: {},
+    status: 'published', visibility: 'public', publish_at: new Date().toISOString(), expires_at: null,
+    platform: ['web', 'android'], audience: ['everyone'], version: null, min_version: null,
+    featured: true, revision: 1,
+  };
+  const id = (await as(U.admin, async () => (await rows('select public.managed_content_write(null, $1) id', [JSON.stringify(payload)]))[0].id));
+  assert.ok(id);
+  assert.equal((await as(null, () => rows('select id from public.managed_content where id = $1', [id]))).length, 1);
+  assert.equal((await as(U.m1, () => rows('select id from public.managed_content where id = $1', [id]))).length, 1);
+  const staffPayload = { ...payload, slug: 'managed-schema-staff', title: 'Staff only', status: 'draft', visibility: 'staff', audience: ['staff'], featured: false };
+  const staffId = (await as(U.admin, async () => (await rows('select public.managed_content_write(null, $1) id', [JSON.stringify(staffPayload)]))[0].id));
+  assert.equal((await as(U.m1, () => rows('select id from public.managed_content where id = $1', [staffId]))).length, 0);
+  assert.equal((await as(U.admin, () => rows('select id from public.managed_content where id = $1', [staffId]))).length, 1);
+  await as(U.admin, () => db.query('select public.managed_content_write($1, $2)', [id, JSON.stringify({ ...payload, title: 'Managed schema revised', revision: 1 })]));
+  await assert.rejects(
+    as(U.admin, () => db.query('select public.managed_content_write($1, $2)', [id, JSON.stringify({ ...payload, title: 'Stale edit', revision: 1 })])),
+    /revision_conflict/,
+  );
+  await as(U.m1, () => db.query('select public.managed_content_mark_state($1, $2)', [id, 'dismissed']));
+  const own = (await as(U.m1, () => rows('select public.managed_content_state_get($1) state', [id])))[0].state;
+  assert.equal(own.state, 'dismissed');
+  const other = (await as(U.m2, () => rows('select public.managed_content_state_get($1) state', [id])))[0].state;
+  assert.deepEqual(other, {});
+  assert.match(await asFails(null, `select public.managed_content_state_get('${id}')`) ?? '', /permission denied|not_authenticated/);
+});
+
+test('managed media registration, reference protection and expiry rules are enforced', async () => {
+  const videoKey = 'media/managed-content/schema-video.mp4';
+  const animationKey = 'media/managed-content/schema-animation.gif';
+  assert.match(await asFails(U.m1, `select public.managed_media_register('video', '${videoKey}', 'video/mp4', 1000, '', 'Video', '')`) ?? '', /permission denied|not_allowed/);
+  const videoId = (await as(U.admin, async () => (await rows("select public.managed_media_register('video', $1, 'video/mp4', 1000, '', 'Video', '') id", [videoKey]))[0].id));
+  assert.ok(videoId);
+  assert.match(await asFails(U.admin, `select public.managed_media_register('animation', '${animationKey}', 'image/gif', 1000, '', 'Animation', '')`) ?? '', /alt_required/);
+  const animationId = (await as(U.admin, async () => (await rows("select public.managed_media_register('animation', $1, 'image/gif', 1000, 'Animated announcement', 'Animation', '') id", [animationKey]))[0].id));
+  assert.ok(animationId);
+  const payload = {
+    kind: 'announcement', slug: 'managed-schema-media', title: 'Managed media', subtitle: '', body: [],
+    media: { video_key: videoKey, animation_key: animationKey }, action: {}, status: 'published', visibility: 'public',
+    publish_at: new Date().toISOString(), expires_at: null, platform: ['web'], audience: ['everyone'], featured: false,
+  };
+  const contentId = (await as(U.admin, async () => (await rows('select public.managed_content_write(null, $1) id', [JSON.stringify(payload)]))[0].id));
+  const mediaExpiry = (await rows('select media_expires_at from public.managed_content where id = $1', [contentId]))[0].media_expires_at;
+  assert.ok(mediaExpiry, 'a referenced video carries its registered expiry into the content row');
+  await db.query('update public.media_assets set unused_since = now() - interval \'3 days\' where object_key = $1', [animationKey]);
+  await db.exec('set role service_role');
+  try { await db.query('select public.managed_media_expire_due()'); } finally { await db.exec('reset role'); }
+  assert.equal((await rows('select expired_at from public.media_assets where id = $1', [animationId]))[0].expired_at, null, 'a referenced animation is protected from unused-file expiry');
+  await db.query('update public.media_assets set expires_at = now() - interval \'1 second\' where id = $1', [videoId]);
+  await db.exec('set role service_role');
+  try { await db.query('select public.managed_media_expire_due()'); } finally { await db.exec('reset role'); }
+  const expiredVideo = (await rows('select expired_at, is_public from public.media_assets where id = $1', [videoId]))[0];
+  assert.ok(expiredVideo.expired_at);
+  assert.equal(expiredVideo.is_public, false);
+});
+
+test('managed media cleanup claims are reference-checked and finish exactly once', async () => {
+  const freeKey = 'media/managed-content/cleanup-free.gif';
+  const usedKey = 'media/managed-content/cleanup-used.gif';
+  const freeId = (await as(U.admin, async () => (await rows("select public.managed_media_register('animation', $1, 'image/gif', 1000, 'Free animation', 'Free', '') id", [freeKey]))[0].id));
+  const usedId = (await as(U.admin, async () => (await rows("select public.managed_media_register('animation', $1, 'image/gif', 1000, 'Used animation', 'Used', '') id", [usedKey]))[0].id));
+  await db.query("update public.media_assets set unused_since = now() - interval '3 days' where id in ($1, $2)", [freeId, usedId]);
+  const payload = {
+    kind: 'announcement', slug: 'managed-schema-cleanup-used', title: 'Referenced animation', subtitle: '', body: [],
+    media: { animation_key: usedKey }, action: {}, status: 'published', visibility: 'public', publish_at: new Date().toISOString(),
+    expires_at: null, platform: ['web'], audience: ['everyone'], featured: false,
+  };
+  await as(U.admin, () => db.query('select public.managed_content_write(null, $1)', [JSON.stringify(payload)]));
+  const claim = '20000000-0000-4000-8000-000000000001';
+  await db.exec('set role service_role');
+  try {
+    const due = await rows('select asset_id, object_key from public.managed_media_cleanup_due(100)');
+    assert.ok(due.some((row) => row.object_key === freeKey));
+    assert.ok(!due.some((row) => row.object_key === usedKey), 'a referenced animation is not a cleanup candidate');
+    assert.equal((await rows('select public.managed_media_claim_cleanup($1, $2) ok', [usedId, claim]))[0].ok, false);
+    assert.equal((await rows('select public.managed_media_claim_cleanup($1, $2) ok', [freeId, claim]))[0].ok, true);
+    assert.equal((await rows('select public.managed_media_finish_cleanup($1, $2, false) ok', [freeId, claim]))[0].ok, true);
+    assert.equal((await rows('select public.managed_media_claim_cleanup($1, $2) ok', [freeId, claim]))[0].ok, true);
+    assert.equal((await rows('select public.managed_media_finish_cleanup($1, $2, true) ok', [freeId, claim]))[0].ok, true);
+    assert.equal((await rows('select public.managed_media_claim_cleanup($1, $2) ok', [freeId, claim]))[0].ok, false);
+  } finally {
+    await db.exec('reset role');
+  }
+  assert.ok((await rows('select object_deleted_at from public.media_assets where id = $1', [freeId]))[0].object_deleted_at);
 });

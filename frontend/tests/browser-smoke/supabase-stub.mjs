@@ -31,6 +31,61 @@ function fixtureStories() {
   ];
 }
 
+function managedFixtureRows() {
+  const now = Date.now();
+  const base = {
+    subtitle: "Synthetic browser fixture only.", body: [{ type: "paragraph", text: "Synthetic managed content for browser testing." }],
+    media: {}, action: {}, visibility: "public", expires_at: null, media_expires_at: null,
+    platform: ["web", "android"], audience: ["everyone"], version: null, min_version: null,
+    featured: false, revision: 1, created_at: new Date(now - 1000).toISOString(), updated_at: new Date(now - 1000).toISOString(),
+  };
+  const row = (id, kind, slug, title, extra = {}) => ({
+    ...base, id: `00000000-0000-4000-8000-${id}`, kind, slug, title,
+    status: "published", publish_at: new Date(now - 60_000).toISOString(), ...extra,
+  });
+  return [
+    row("000000000001", "update", "managed-spring-update", "Synthetic managed update", { featured: true, media: { video_url: "https://www.youtube.com/watch?v=smokeVideo123" } }),
+    row("000000000002", "announcement", "managed-announcement", "Synthetic managed announcement"),
+    row("000000000003", "tour", "managed-tour", "Synthetic managed tour"),
+    row("000000000004", "update", "managed-draft", "Synthetic draft must stay hidden", { status: "draft" }),
+    row("000000000005", "update", "managed-scheduled", "Synthetic scheduled must stay hidden", { publish_at: new Date(now + 3_600_000).toISOString() }),
+    row("000000000006", "update", "managed-expired", "Synthetic expired must stay hidden", { expires_at: new Date(now - 1000).toISOString() }),
+    row("000000000007", "update", "managed-android", "Synthetic Android only must stay hidden on web", { platform: ["android"] }),
+    row("000000000008", "update", "managed-members", "Synthetic members must stay hidden from guests", { visibility: "members", audience: ["members"] }),
+  ];
+}
+
+function managedFixtureResponse(url, response, request) {
+  let rows = mode === "managed" ? managedFixtureRows() : [];
+  const equal = (key) => url.searchParams.get(key)?.match(/^eq\.(.*)$/)?.[1];
+  for (const key of ["status", "visibility", "kind", "slug", "featured"]) {
+    const value = equal(key);
+    if (value !== undefined) rows = rows.filter((row) => String(row[key]) === value);
+  }
+  const publish = url.searchParams.get("publish_at")?.match(/^[a-z]+\.(.+)$/)?.[1];
+  if (publish) rows = rows.filter((row) => row.publish_at <= publish);
+  for (const or of url.searchParams.getAll("or")) {
+    if (or.includes("ilike")) {
+      const quoted = or.match(/ilike\."((?:[^"\\\\]|\\\\.)*)"/)?.[1] ?? "";
+      const needle = quoted.replace(/\\\\(.)/g, "$1").replace(/^[%*]|[%*]$/g, "").toLowerCase();
+      rows = rows.filter((row) => [row.title, row.subtitle].some((value) => String(value ?? "").toLowerCase().includes(needle)));
+      continue;
+    }
+    const media = or.includes("media_expires_at");
+    const field = media ? "media_expires_at" : "expires_at";
+    const future = or.match(/gt\.([^)]+)/)?.[1];
+    if (future) rows = rows.filter((row) => !row[field] || row[field] > future);
+  }
+  const range = requestRange(url);
+  const page = rows.slice(range.start, range.end + 1);
+  if (request.headers.accept?.includes("vnd.pgrst.object")) {
+    if (!page.length) { respond(response, 406, { code: "PGRST116", message: "No rows found" }); return; }
+    respond(response, 200, page[0]);
+    return;
+  }
+  respond(response, 200, page, { "content-range": page.length ? `${range.start}-${range.start + page.length - 1}/${rows.length}` : "*/0" });
+}
+
 function filteredStories(url) {
   let stories = fixtureStories();
   if (mode === "news-many" || mode === "news-many-breaking") stories = Array.from({ length: 35 }, (_, index) => ({
@@ -94,7 +149,7 @@ const handler = (request, response) => {
     request.on("end", () => {
       try {
         const value = JSON.parse(body).mode;
-        if (value !== "empty" && value !== "error" && value !== "stories" && value !== "ranking" && value !== "news-many" && value !== "news-many-breaking" && value !== "history" && value !== "slow-stories" && value !== "radio" && value !== "directory" && value !== "live") {
+        if (value !== "empty" && value !== "error" && value !== "stories" && value !== "ranking" && value !== "news-many" && value !== "news-many-breaking" && value !== "history" && value !== "slow-stories" && value !== "radio" && value !== "directory" && value !== "live" && value !== "managed") {
           respond(response, 400, { error: "Unsupported fixture mode" });
           return;
         }
@@ -134,6 +189,7 @@ const handler = (request, response) => {
     return;
   }
   if (request.method === "GET" && url.pathname.startsWith("/rest/v1/")) {
+    if (url.pathname === "/rest/v1/managed_content") { managedFixtureResponse(url, response, request); return; }
     if(url.pathname === "/rest/v1/news_ticker"){respond(response,200,[],{"content-range":"*/0"});return;}
     if (mode === "live" && url.pathname === "/rest/v1/live_broadcasts") {
       const broadcast = { id: "88888888-8888-4888-8888-888888888888", title: "Synthetic live display check", summary: "Local browser fixture only", status: "live", source: "camera", playback_iframe: "https://customer-synthetic.cloudflarestream.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/iframe", playback_hls: null, likes: 0, started_at: new Date().toISOString(), max_minutes: 90 };

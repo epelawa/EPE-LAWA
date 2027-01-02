@@ -32,7 +32,7 @@ export const maxDuration = 30;
  *    table, rate limits and lockouts) with a 6-digit code added for the app;
  *  - `change_password`: signed-in change, current password required;
  *  - `delete_account`: Play-policy self-service deletion, password + "DELETE"
- *    required, with the same purchase-record and staff guards as the admin tool.
+ *    required, with the staff guard and anonymisation of required purchase records.
  * Signed-in intents carry the member's own bearer JWT; the admin API is only
  * used server-side, after that JWT and the password were both checked.
  */
@@ -92,6 +92,15 @@ function bearer(request: Request): string | null {
 function statelessClient() {
   const { url, key } = publicConfig();
   return createStatelessClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: timedGlobal() });
+}
+
+/** A user-scoped client: auth.uid() must see the member JWT inside the deletion RPC. */
+function memberClient(jwt: string) {
+  const { url, key } = publicConfig();
+  return createStatelessClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: timedGlobal({ Authorization: `Bearer ${jwt}` }),
+  });
 }
 
 /** The member behind the bearer JWT, or null when it is missing, expired or unconfirmed. */
@@ -306,28 +315,31 @@ async function deleteAccount(request: Request, parsed: Record<string, unknown>) 
       return reply(401, { error: "For your safety, sign out and sign in with Google again, then delete your account within 15 minutes.", field: "reauth" });
     }
   }
+  const jwt = bearer(request);
+  if (!jwt) return reply(401, { error: "Your session has ended. Sign in again to delete your account." });
   let db;
   try { db = authAdmin(); } catch { return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." }); }
   try {
-    // Same guards as the admin tool (admin_member_delete): staff are removed by an administrator,
-    // and purchase records must be kept.
+    // Staff are removed by an administrator. Members use the user-scoped RPC so auth.uid()
+    // remains the caller; the admin client must never impersonate them for this operation.
     const staff = await db.from("staff_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
     if (staff.error) return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
     if (staff.data) return reply(409, { error: "Staff accounts can only be removed by an EPE LAWA administrator." });
-    const orders = await db.from("orders").select("id", { count: "exact", head: true }).eq("buyer_id", user.id);
-    if (orders.error && orders.error.code !== "42P01") return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
-    if ((orders.count ?? 0) > 0) return reply(409, { error: "This account has purchase records we're required to keep. Write to hello@epelawa.com and we'll close it for you." });
     const profile = await db.from("profiles").select("avatar_key").eq("user_id", user.id).maybeSingle();
     const avatarKey = typeof profile.data?.avatar_key === "string" ? profile.data.avatar_key : null;
-    await revokeSessions(db, user.id).catch(() => undefined);
-    const { error } = await db.auth.admin.deleteUser(user.id);
-    if (error) {
-      console.error("mobile self-delete failed", { code: error.code ?? error.status ?? "unknown" });
-      return reply(409, { error: "Your account couldn't be deleted automatically. Write to hello@epelawa.com from this email and we'll finish it for you." });
+    let ownsAvatar = false;
+    if (avatarKey) {
+      const ownership = await db.from("member_avatar_objects").select("user_id").eq("key", avatarKey).maybeSingle();
+      ownsAvatar = !ownership.error && ownership.data?.user_id === user.id;
     }
-    // Only a photo this member uploaded (server-owned record); a key they pointed at someone else's object is ignored.
-    if (avatarKey) await deleteOwnedAvatar(user.id, avatarKey);
-    return reply(200, { status: "deleted", message: "Your EPE LAWA account and profile have been deleted." });
+    const { error } = await memberClient(jwt).rpc("member_delete_self", { p_confirm: "DELETE" });
+    if (error) {
+      console.error("mobile self-delete failed", { code: error.code ?? "unknown" });
+      return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
+    }
+    // Ownership was verified before the RPC because its cascade may remove the record.
+    if (avatarKey && ownsAvatar) await deleteOwnedAvatar(user.id, avatarKey, true);
+    return reply(200, { status: "deleted", message: "Your EPE LAWA account has been deleted. Required purchase records are anonymised." });
   } catch {
     return reply(503, { error: "Account deletion is temporarily unavailable. Please try again later." });
   }

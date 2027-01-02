@@ -11,7 +11,7 @@ const dashboardCss=read('../apps/main/app/dashboard/dashboard.module.css');
 const dashboard=read('../apps/main/app/dashboard/page.tsx');
 
 test('mobile bottom navigation matches the dashboard tabs and uses only mounted routes',()=>{
-  for (const [label,href] of [['Home','/dashboard?tab=home'],['Discover','/dashboard?tab=discover'],['Saved','/dashboard?tab=saved'],['Profile','/dashboard?tab=profile']]) {
+  for (const [label,href] of [['Home','/dashboard?tab=home'],['Discover','/dashboard?tab=discover'],['Notifications','/dashboard?tab=notifications'],['Saved','/dashboard?tab=saved'],['Profile','/dashboard?tab=profile']]) {
     assert.match(nav,new RegExp(`label: "${label}", Icon:`));
     assert.match(nav,new RegExp(`href: "${href.replaceAll('/','\\/').replaceAll('?','\\?')}", label: "${label}"`));
   }
@@ -21,7 +21,7 @@ test('mobile bottom navigation matches the dashboard tabs and uses only mounted 
   assert.ok(mobileLandmark?.[1].trim(),'mobile bottom tabs expose a named navigation landmark');
   const tabs=nav.match(/const DASHBOARD_TABS:[\s\S]*?\n\];/);
   assert.ok(tabs,'dashboard tabs declaration exists');
-  assert.equal([...tabs[0].matchAll(/\{ key: "(?:home|discover|saved|profile)", href:/g)].length,4);
+  assert.equal([...tabs[0].matchAll(/\{ key: "(?:home|discover|notifications|saved|profile)", href:/g)].length,5);
   assert.match(nav,/aria-current=\{current\}/);
   // Pages are cached for everyone, so the members-only tab bar checks sign-in in the browser.
   const memberNav=read('../apps/main/components/member-mobile-nav.tsx');
@@ -37,6 +37,8 @@ test('mobile bottom tabs mark exact pages and the Discover section semantically'
   assert.equal(mobileNavigationCurrentState('/dashboard','home'),'page');
   assert.equal(mobileNavigationCurrentState('/dashboard','home','?tab=unknown'),'page');
   assert.equal(mobileNavigationCurrentState('/dashboard','discover','?tab=discover'),'page');
+  assert.equal(mobileNavigationCurrentState('/dashboard','notifications','?tab=notifications'),'page');
+  assert.equal(mobileNavigationCurrentState('/dashboard','home','?tab=notifications'),undefined);
   assert.equal(mobileNavigationCurrentState('/dashboard','saved','?tab=saved'),'page');
   assert.equal(mobileNavigationCurrentState('/dashboard','profile','?tab=profile'),'page');
   assert.equal(mobileNavigationCurrentState('/dashboard','saved','?tab=profile'),undefined);
@@ -58,7 +60,8 @@ test('private screens are excluded; mobile bar has keyboard/touch access and no 
   assert.equal(shouldRenderMobileNavigation('/news/smoke-breaking-story/comments'),false);
   assert.match(css,/@media\s*\(max-width:\s*767px\)/);
   assert.match(css,/\.mobile-bottom-nav__link[^\{]*\{[^}]*min-height:\s*56px/);
-  assert.match(css,/grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.mobile-bottom-nav ul\s*\{[^}]*display:\s*flex[^}]*overflow-x:\s*auto/);
+  assert.match(css,/\.mobile-bottom-nav li\s*\{[^}]*flex:\s*1 0 64px/);
   assert.match(css,/--mobile-nav-clearance:\s*calc\(68px \+ env\(safe-area-inset-bottom/);
   assert.match(css,/body:has\(\.mobile-bottom-nav\)[^{]*\{[^}]*height:\s*100dvh[^}]*overflow:\s*hidden/);
   assert.match(css,/body:has\(\.mobile-bottom-nav\) \.site-main\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/);

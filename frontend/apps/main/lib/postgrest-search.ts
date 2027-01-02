@@ -15,6 +15,13 @@ export function escapePostgrestLikeTerm(value: string): string {
 }
 
 /** Build a PostgREST OR expression with fixed column identifiers and quoted values. */
+export function buildOrTimestampWindow(column: string, timestamp: string): string {
+  if (!IDENTIFIER.test(column) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp))) {
+    throw new TypeError("PostgREST timestamp windows require a fixed column and ISO timestamp.");
+  }
+  return `${column}.is.null,${column}.gt.${timestamp}`;
+}
+
 export function buildOrIlikeContains(columns: readonly string[], rawTerm: string): string {
   const term = cleanSearchTerm(rawTerm);
   if (!term || columns.length === 0) return "";

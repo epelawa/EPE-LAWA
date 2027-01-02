@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildOrIlikeContains, escapePostgrestLikeTerm } from "../apps/main/lib/postgrest-search.ts";
+import { buildOrIlikeContains, buildOrTimestampWindow, escapePostgrestLikeTerm } from "../apps/main/lib/postgrest-search.ts";
 
 test("PostgREST search treats wildcard and control characters as literal bounded text", () => {
   assert.equal(escapePostgrestLikeTerm(" 100%_\\*\n"), "100\\%\\_\\\\\\*");
@@ -17,6 +17,9 @@ test("PostgREST OR filters quote reserved characters and only accept fixed ident
   assert.match(crafted, /\\"\),id\.eq\.1,\(y/);
   assert.throws(() => buildOrIlikeContains(["name).or(id.eq.1"], "x"), /fixed identifiers/);
   assert.equal(buildOrIlikeContains(["name"], "  \n  "), "");
+  assert.equal(buildOrTimestampWindow("expires_at", "2027-01-01T00:00:00.000Z"), "expires_at.is.null,expires_at.gt.2027-01-01T00:00:00.000Z");
+  assert.throws(() => buildOrTimestampWindow("expires_at);id.eq.1", "2027-01-01T00:00:00.000Z"), /fixed column/);
+  assert.throws(() => buildOrTimestampWindow("expires_at", "not-a-date"), /ISO timestamp/);
 });
 
 test("user-controlled public OR searches use the shared PostgREST builder", async () => {

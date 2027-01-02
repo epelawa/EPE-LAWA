@@ -5,6 +5,7 @@ import Link from "../components/site-link";
 import { ArrowRightIcon, ArrowUpRightIcon, UsersIcon, ListenShortcutIcon, HistoryBookIcon, StallIcon, MessageCircleIcon, CalendarShortcutIcon, RoadIcon, MapPinIcon, CheckIcon } from "../components/icons";
 import { formatPublishedDate } from "../lib/dates";
 import { getLatestStories, getHomeBreakingStories, getHomeBusinesses, getHomePlaces, getHomeEvents, getHomeStores, type HomeStore, type LatestStory, type HomeBreakingStory, type PublicListResult, type HomeBusiness, type HomePlace, type HomeEvent } from "../lib/home-data";
+import { getManagedContent, ManagedAnnouncementBanner, ManagedContentCard, type ManagedContentListResult } from "../modules/managed-content";
 import "./home.css";
 import CookieBanner from "../components/cookie-banner";
 import HeroCarousel from "../components/hero-carousel";
@@ -60,6 +61,8 @@ export default function Home() {
   const storesPromise = getHomeStores(4);
   const placesPromise = getHomePlaces(4);
   const eventsPromise = getHomeEvents(renderedAt, 3);
+  const announcementsPromise = getManagedContent("announcement", { limit: 1 });
+  const featuredPromise = getManagedContent(undefined, { featured: true, limit: 3 });
   const lang = HOME_LANGUAGE;
 
   return (
@@ -97,6 +100,9 @@ export default function Home() {
           ].map(({ href, label, Icon }) => <Link href={href} key={href}><span aria-hidden="true"><Icon size={26} /></span><span>{label}</span></Link>)}
         </nav>
       </div>
+
+      <Suspense fallback={null}><HomeAnnouncements announcementsPromise={announcementsPromise} /></Suspense>
+      <Suspense fallback={null}><HomeFeatured featuredPromise={featuredPromise} /></Suspense>
 
       <Suspense fallback={null}><HomeBreaking storiesPromise={breakingPromise} renderedAt={renderedAt} /></Suspense>
 
@@ -193,6 +199,24 @@ export default function Home() {
       </section>
       <CookieBanner />
     </div>
+  );
+}
+
+async function HomeAnnouncements({ announcementsPromise }: { announcementsPromise: Promise<ManagedContentListResult> }) {
+  const result = await announcementsPromise;
+  return result.state === "ok" && result.items.length > 0 ? <ManagedAnnouncementBanner items={result.items} /> : null;
+}
+
+async function HomeFeatured({ featuredPromise }: { featuredPromise: Promise<ManagedContentListResult> }) {
+  const result = await featuredPromise;
+  if (result.state !== "ok" || result.items.length === 0) return null;
+  return (
+    <section className="ep-container ui-stack" aria-labelledby="featured-title">
+      <div className="home-section-head"><h2 id="featured-title">Featured from EPE LAWA</h2></div>
+      <div className="ui-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+        {result.items.map((row) => <ManagedContentCard key={row.id} row={row} />)}
+      </div>
+    </section>
   );
 }
 

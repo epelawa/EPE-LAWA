@@ -114,6 +114,11 @@ test("signed-in dashboard keeps honest empty views and one responsive tab bar", 
   await expect(page).toHaveURL(/tab=discover&q=nonexistent\+fixture\+title/);
   await expect(page.getByRole("heading", { name: "No matching published stories" })).toBeVisible();
 
+  await dashboardNavigation(page).getByRole("link", { name: "Notifications", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\?tab=notifications$/);
+  await expectActiveTab(page, "Notifications");
+  await expect(page.getByRole("heading", { name: "Your notifications" })).toBeVisible();
+
   await page.getByRole("link", { name: "Saved", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard\?tab=saved$/);
   await expectActiveTab(page, "Saved");
@@ -144,7 +149,9 @@ test("signed-in dashboard keeps honest empty views and one responsive tab bar", 
     if (mobile) {
       await expect(topTabs).toBeHidden();
       await expect(bottomTabs).toBeVisible();
-      await expect(bottomTabs.getByRole("link", { name: "Home", exact: true })).toHaveCount(1);
+      for (const name of ["Home", "Discover", "Notifications", "Saved", "Profile"]) {
+        await expect(bottomTabs.getByRole("link", { name, exact: true })).toHaveCount(1);
+      }
     } else {
       await expect(topTabs).toBeVisible();
       await expect(bottomTabs).toBeHidden();

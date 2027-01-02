@@ -18,7 +18,7 @@ import { drainNewsMedia } from "./news-media";
  *                       every setting stay exactly as they are.
  */
 
-export type DangerAction = "files" | "backups" | "news" | "data";
+export type DangerAction = "files" | "backups" | "news" | "data" | "metrics";
 export type DangerResult = { ok: boolean; message: string };
 
 export const DANGER_PHRASES: Record<DangerAction, string> = {
@@ -26,6 +26,7 @@ export const DANGER_PHRASES: Record<DangerAction, string> = {
   backups: "DELETE ALL BACKUPS",
   news: "DELETE ALL NEWS",
   data: "DELETE ALL DATA",
+  metrics: "RESET ANALYTICS AND PAID ORDERS",
 };
 
 const BACKUP_PREFIX = "db-backups/";
@@ -142,6 +143,12 @@ export async function wipeContent(db: Db): Promise<DangerResult> {
   return { ok: true, message: "Done. All content and activity is gone. Accounts, staff, roles and settings are exactly as they were. Uploaded files are separate: use “Delete all files” to remove them too." };
 }
 
+export async function resetMetrics(db: Db): Promise<DangerResult> {
+  const { error } = await db.rpc("admin_danger_reset_metrics", { p_confirm: DANGER_PHRASES.metrics });
+  if (error) return { ok: false, message: "The analytics and paid-order records could not be reset. Nothing was changed. Try again in a moment." };
+  return { ok: true, message: "Done. Visitor, read, click, presence and paid-order records were reset. Accounts, content, settings, files and audit history were kept." };
+}
+
 export async function runDanger(db: Db, action: DangerAction, typed: unknown): Promise<DangerResult> {
   if (!(await isOwner(db))) return { ok: false, message: "Only the owner can use the danger zone." };
   if (!phraseMatches(action, typed)) return { ok: false, message: `Type ${DANGER_PHRASES[action]} exactly to confirm.` };
@@ -150,5 +157,6 @@ export async function runDanger(db: Db, action: DangerAction, typed: unknown): P
     case "backups": return await deleteAllBackups();
     case "news": return await deleteAllNews(db);
     case "data": return await wipeContent(db);
+    case "metrics": return await resetMetrics(db);
   }
 }

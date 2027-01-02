@@ -6,7 +6,7 @@ import { adminHref } from "../../../lib/admin-path";
 import { createStaffClient } from "../../../lib/supabase";
 import { runDanger, type DangerAction } from "../../../lib/danger";
 
-const ACTIONS: DangerAction[] = ["files", "backups", "news", "data"];
+const ACTIONS: DangerAction[] = ["files", "backups", "news", "data", "metrics"];
 
 /** One server action for the four buttons; the result comes back as a short sentence. */
 export async function runDangerAction(form: FormData) {
@@ -19,7 +19,7 @@ export async function runDangerAction(form: FormData) {
     outcome = { ok: false, message: "Something went wrong on the server. Nothing more was changed. Try again in a moment." };
   }
   // Removing stories or data changes public pages everywhere.
-  if (outcome.ok && (action === "news" || action === "data" || action === "files")) refreshPublic("everything");
+  if (outcome.ok && (action === "news" || action === "data" || action === "files" || action === "metrics")) refreshPublic("everything");
   const query = new URLSearchParams({ done: action, ok: outcome.ok ? "1" : "0", note: outcome.message.slice(0, 400) });
   return await redirect(adminHref(`/danger?${query.toString()}`));
 }

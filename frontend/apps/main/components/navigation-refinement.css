@@ -171,8 +171,9 @@ body:has(.mobile-bottom-nav) { --site-head-offset: 0px; }
 
 /* ---- Member bottom bar (signed-in phones only) ---- */
 .mobile-bottom-nav { display:none; }
-.mobile-bottom-nav ul { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; width:min(540px,100%); margin:0 auto; padding:0; list-style:none; }
-.mobile-bottom-nav li { min-width:0; }
+.mobile-bottom-nav ul { display:flex; gap:2px; width:min(540px,100%); margin:0 auto; padding:0; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; list-style:none; }
+.mobile-bottom-nav ul::-webkit-scrollbar { display:none; }
+.mobile-bottom-nav li { flex:1 0 64px; min-width:0; }
 .mobile-bottom-nav__link { display:grid; grid-template-rows:20px auto; place-items:center; gap:3px; min-width:0; min-height:56px; padding:6px 4px; border-radius:12px; color:var(--palette-silver); font-size:11px; font-weight:600; line-height:1.1; text-decoration:none; }
 .mobile-bottom-nav__icon { display:grid; width:22px; height:22px; place-items:center; }
 .mobile-bottom-nav__icon svg { display:block; width:20px; height:20px; }

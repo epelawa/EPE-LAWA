@@ -39,6 +39,7 @@ import { LiveStrip } from "../../../src/features/live/live-strip";
 import { HomeLive } from "../../../src/features/live/home-live";
 import { useDataSaverEnabled } from "../../../src/features/data/saver";
 import { WhatsNew } from "../../../src/features/library/whats-new";
+import { ManagedAnnouncementBanner, ManagedFeaturedContent } from "../../../src/features/managed-content/components";
 
 const LOGO = require("../../../assets/brand-logo.png");
 
@@ -201,6 +202,8 @@ export default function HomeScreen() {
         <HomeLive />
         <LiveStrip />
         <WhatsNew />
+        <ManagedAnnouncementBanner />
+        <ManagedFeaturedContent />
 
         {/* Weather in Epe (hides itself when unavailable) */}
         <WeatherCard />

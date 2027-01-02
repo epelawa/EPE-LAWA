@@ -48,7 +48,7 @@ export default function DeleteAccountPage() {
       <h2>What is kept, and why</h2>
       <ul>
         <li><strong>Village Square posts and replies</strong> stay so conversations still make sense, but they are anonymised: your name, handle and photo are removed from them. Ask us if you want specific posts removed.</li>
-        <li><strong>Purchase records</strong>, if you ever bought something, are kept for as long as the law requires. In that case we close the account for you by email.</li>
+        <li><strong>Purchase records</strong>, if you ever bought something, are kept only as anonymised financial evidence for as long as the law requires. Your name, contact and delivery details are removed; required totals, dates and status remain.</li>
         <li><strong>Security and moderation records</strong> (for example a record that a post was removed) may be kept for a limited time to prevent abuse.</li>
         <li><strong>Data on your phone</strong> such as offline copies, settings and your reading streak is not on our servers. Uninstall the app or clear its storage to remove it.</li>
       </ul>

@@ -43,7 +43,7 @@ export const footerNavigation: NavItem[] = [
   { label: "Advertise with EPE LAWA", href: "/advertise" },
 ];
 
-export type MobileNavigationKey = "home" | "discover" | "saved" | "profile";
+export type MobileNavigationKey = "home" | "discover" | "notifications" | "saved" | "profile";
 export type MobileNavigationCurrent = "page" | "location" | undefined;
 
 function dashboardTab(search: string | URLSearchParams | undefined): string | undefined {
@@ -63,12 +63,9 @@ export function mobileNavigationCurrentState(
 ): MobileNavigationCurrent {
   if (isNewsArticlePath(pathname)) return key === "discover" ? "location" : undefined;
   if (pathname !== "/dashboard") return undefined;
-  const tab = dashboardTab(search);
-  if (key === "home" && tab !== "discover" && tab !== "saved" && tab !== "profile") return "page";
-  if (key === "discover" && tab === "discover") return "page";
-  if (key === "saved" && tab === "saved") return "page";
-  if (key === "profile" && tab === "profile") return "page";
-  return undefined;
+  const tab = dashboardTab(search) ?? "home";
+  if (key === "home") return !["discover", "notifications", "saved", "profile"].includes(tab) ? "page" : undefined;
+  return key === tab ? "page" : undefined;
 }
 
 export function shouldRenderMobileNavigation(pathname: string): boolean {

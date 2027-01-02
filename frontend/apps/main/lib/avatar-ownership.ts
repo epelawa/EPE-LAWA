@@ -24,12 +24,14 @@ export async function registerAvatar(userId: string, key: string): Promise<boole
  * Delete a photo from storage only if this member uploaded it; anything else
  * (another member's photo, a news cover, a forged key) is left untouched.
  */
-export async function deleteOwnedAvatar(userId: string, key: string | null | undefined): Promise<boolean> {
+export async function deleteOwnedAvatar(userId: string, key: string | null | undefined, ownershipVerified = false): Promise<boolean> {
   if (!key) return false;
   try {
     const db = formAdminClient();
-    const { data, error } = await db.from("member_avatar_objects").select("user_id").eq("key", key).maybeSingle();
-    if (error || !data || (data as { user_id?: string }).user_id !== userId) return false;
+    if (!ownershipVerified) {
+      const { data, error } = await db.from("member_avatar_objects").select("user_id").eq("key", key).maybeSingle();
+      if (error || !data || (data as { user_id?: string }).user_id !== userId) return false;
+    }
     const removed = await deleteMediaObject(key).catch(() => false);
     if (removed) await db.from("member_avatar_objects").delete().eq("key", key).eq("user_id", userId);
     return removed;

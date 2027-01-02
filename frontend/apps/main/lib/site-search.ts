@@ -1,6 +1,7 @@
 import "server-only";
 import { publicDb } from "./supabase-public";
-import { buildOrIlikeContains } from "./postgrest-search";
+import { buildOrIlikeContains, buildOrTimestampWindow } from "./postgrest-search";
+import { managedContentAudienceEligible, managedContentPlatformEligible } from "@epelawa/managed-content";
 
 /**
  * Site-wide search shared by the header search dialog (via /api/search).
@@ -9,7 +10,7 @@ import { buildOrIlikeContains } from "./postgrest-search";
  * that link to the results. Nothing here invents, ranks or pads results.
  */
 
-export const SEARCH_CATEGORIES = ["all", "news", "businesses", "places", "people"] as const;
+export const SEARCH_CATEGORIES = ["all", "news", "businesses", "places", "people", "updates"] as const;
 export type SearchCategory = (typeof SEARCH_CATEGORIES)[number];
 export type SearchHit = { title: string; href: string; subline: string | null };
 export type SearchGroup = { key: Exclude<SearchCategory, "all">; label: string; items: SearchHit[] };
@@ -38,11 +39,12 @@ const LIMITS = { all: 5, single: 12 };
 export async function searchSite(query: string, category: SearchCategory = "all"): Promise<SearchOutcome> {
   if (query.length < SEARCH_MIN_LENGTH) return { state: "ok", query, total: 0, groups: [] };
   const limit = category === "all" ? LIMITS.all : LIMITS.single;
+  const now = Date.now();
   const wants = (key: Exclude<SearchCategory, "all">) => category === "all" || category === key;
   try {
     const supabase = publicDb();
     const empty = Promise.resolve({ data: [] as Row[], error: null });
-    const [articles, businesses, destinations, people] = await Promise.all([
+    const [articles, businesses, destinations, people, updates] = await Promise.all([
       wants("news") ? supabase.from("published_articles").select("slug,title,summary,published_at,category_label")
         .or(buildOrIlikeContains(["title", "summary"], query))
         .order("published_at", { ascending: false, nullsFirst: false }).limit(limit) : empty,
@@ -54,8 +56,15 @@ export async function searchSite(query: string, category: SearchCategory = "all"
       wants("people") ? supabase.from("published_people").select("slug,full_name,preferred_name,is_verified")
         .or(buildOrIlikeContains(["full_name", "preferred_name"], query))
         .order("full_name", { ascending: true }).limit(limit) : empty,
+      wants("updates") ? supabase.from("managed_content").select("slug,title,subtitle,publish_at,expires_at,media_expires_at,platform,audience")
+        .eq("kind", "update").eq("status", "published").eq("visibility", "public")
+        .lte("publish_at", new Date(now).toISOString())
+        .or(buildOrTimestampWindow("expires_at", new Date(now).toISOString()))
+        .or(buildOrTimestampWindow("media_expires_at", new Date(now).toISOString()))
+        .or(buildOrIlikeContains(["title", "subtitle"], query))
+        .order("publish_at", { ascending: false, nullsFirst: false }).limit(limit) : empty,
     ]);
-    if ([articles, businesses, destinations, people].some((result) => Boolean(result.error))) return { state: "error", query };
+    if ([articles, businesses, destinations, people, updates].some((result) => Boolean(result.error))) return { state: "error", query };
     const rows = (result: { data: unknown }) => (Array.isArray(result.data) ? result.data : []) as Row[];
     const slugHref = (base: string, row: Row) => `${base}/${encodeURIComponent(String(row.slug ?? ""))}`;
     const groups: SearchGroup[] = [
@@ -63,6 +72,15 @@ export async function searchSite(query: string, category: SearchCategory = "all"
       { key: "businesses" as const, label: "Businesses", items: rows(businesses).map((row) => ({ title: String(row.name ?? ""), href: slugHref("/business-directory", row), subline: [text(row.category_label), text(row.area)].filter(Boolean).join(" · ") || null })) },
       { key: "places" as const, label: "Places", items: rows(destinations).map((row) => ({ title: String(row.name ?? ""), href: slugHref("/tourism", row), subline: text(row.location_label) })) },
       { key: "people" as const, label: "People", items: rows(people).map((row) => ({ title: String(row.preferred_name || row.full_name || ""), href: slugHref("/who-is-who", row), subline: row.is_verified ? "Verified profile" : null })) },
+      { key: "updates" as const, label: "What’s New", items: rows(updates).filter((row) => {
+        const publish = Date.parse(String(row.publish_at ?? ""));
+        const expires = row.expires_at ? Date.parse(String(row.expires_at)) : null;
+        const mediaExpires = row.media_expires_at ? Date.parse(String(row.media_expires_at)) : null;
+        return managedContentPlatformEligible(row.platform, "web") && managedContentAudienceEligible(row.audience, false)
+          && Number.isFinite(publish) && publish <= now
+          && (expires === null || !Number.isFinite(expires) || expires > now)
+          && (mediaExpires === null || !Number.isFinite(mediaExpires) || mediaExpires > now);
+      }).map((row) => ({ title: String(row.title ?? ""), href: slugHref("/updates", row), subline: shortDate(row.publish_at) })) },
     ].map((group) => ({ ...group, items: group.items.filter((item) => item.title && !item.href.endsWith("/")) })).filter((group) => group.items.length > 0);
     return { state: "ok", query, total: groups.reduce((sum, group) => sum + group.items.length, 0), groups };
   } catch {

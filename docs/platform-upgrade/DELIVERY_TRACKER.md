@@ -30,6 +30,12 @@
   from provider, production and physical-device gates. Historical entries below
   retain their original evidence and must not be read as fresh status checks.
 
+**Current task branch:** managed content records/admin uploads, web and mobile
+consumers, public-only offline caching, analytics/paid-order reset, member
+self-deletion with purchase anonymisation, and reference-checked managed-media
+cleanup are implemented locally but are not merged or deployed. The branch's
+full local/build/browser/security checks pass; production and device gates remain.
+
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
 release-by-release What's New upkeep and Itan Ilu Mi PDF upload/view/download,
@@ -53,8 +59,9 @@ reference review and real-device acceptance remain pending.
 [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md). New U8 covers admin-uploaded push
 images and user-side rendering/fallback; U9 covers five-hour genuinely-unused-image
 expiry and safe object/metadata cleanup. U10 promotes first-delivery What's New;
-U11 promotes Itan original PDF upload/view/explicit download (Stage A). Full managed
-release history and PDF extraction/OCR remain later. Source implementations are now present; see
+U11 promotes Itan original PDF upload/view/explicit download (Stage A). Managed
+release-history source is on the current task branch but is not merged or activated;
+PDF extraction/OCR remains later. Source implementations are now present; see
 [URGENT_IMPLEMENTATION.md](URGENT_IMPLEMENTATION.md) for coverage and tests.
 Acceptance/activation items remain unchecked: source delivery is not
 production/destructive-release approval.
@@ -122,11 +129,13 @@ merely to test a control.
 
 ## Phase 2 — managed experiences, engagement and release
 
-- Managed announcements/video with secure embeds, targeting, scheduling,
-  dismissal/replay and privacy-conscious analytics.
+- Managed announcements/video source is on the current branch with secure
+  embeds, targeting, scheduling and dismissal. Replay, privacy-conscious analytics,
+  provider acceptance and activation remain open; no automatic billable playback.
 - Keep What's New current with each meaningful verified release using the existing
-  notes immediately; later deliver managed history, categories/media/reads and
-  platform/version matching. Do not advertise merged-but-unavailable features.
+  notes immediately. Managed history, categories/media and platform/version
+  matching source is on the current branch; actual release approval, read-state
+  acceptance and rollout remain. Do not advertise merged-but-unavailable features.
 - Itan Ilu Mi PDF support: Stage A staff upload, reader viewing and explicit device
   download of the original; Stage B optional extraction into an editable,
   staff-reviewed draft. Scanned documents/OCR and imperfect layouts need separate

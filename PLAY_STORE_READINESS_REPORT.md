@@ -54,7 +54,7 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (enc
 |---|---|---|
 | HTTPS everywhere | **PASS** | All origins normalised to https; config validation rejects localhost/IP hosts (`config.ts:41`); R2/Supabase/OSRM/Cloudflare origins pinned in CSP on web and origin-allowlists in app WebViews |
 | Token storage | **PASS** | `expo-secure-store`; generated `AndroidManifest.xml` carries `allowBackup=true` **with** `fullBackupContent=@xml/secure_store_backup_rules` + `dataExtractionRules=@xml/secure_store_data_extraction_rules` — the XMLs ship inside `expo-modules.securestore-58.0.4.aar` and **exclude the SecureStore prefs from cloud backup and device transfer** (AAR contents unzipped and read in this audit). Chat keys and sessions never leave the device via backup |
-| Privileged ops server-side | **PASS** | Account deletion → website `/api/auth/mobile` intent `delete_account` → `db.auth.admin.deleteUser(user.id)` with service role on the server (`frontend/apps/main/app/api/auth/mobile/route.ts:315`); app holds **no** privileged key (`account.ts` header documents the design; secret-pattern scan over `src/`, `app.json`, `eas.json` found nothing) |
+| Privileged ops server-side | **PASS (source; rollout pending)** | Account deletion → website `/api/auth/mobile` intent `delete_account` → user-scoped `member_delete_self` RPC with the member JWT; the app holds **no** privileged key. Purchase records are anonymised rather than blocking ordinary deletion. The migration is not deployed or live-tested yet. |
 | Chat encryption | **NOT E2EE** | The later mobile audit documents server-held `chat_history_keys`; EPE LAWA can access or restore chat history, so do not claim end-to-end encryption |
 | WebView | **PASS** | Map WebView: `originWhitelist=[MAP_BASE_URL]`, strict `onShouldStartLoadWithRequest` allowlist, `setSupportMultipleWindows={false}` (tapjacking/task-hijack vector closed); live player: `originWhitelist=["https://epelawa.com"]` + URL regex (`live-player.tsx:153-218`) |
 | Deep links / App Links | **PASS** | `+native-intent.tsx` routes only the allowlisted path set (`src/lib/deep-links.ts`); unknown external URLs fall back to Home; `https://epelawa.com` intent filter is `autoVerify` and the site serves `/.well-known/assetlinks.json` (file present in repo, pinned by `mobile-data.test.mjs`) |
@@ -71,10 +71,10 @@ Third-party SDKs (full `dependencies`, 61 packages): Supabase JS, libsignal (enc
 ## 5. Google Play policy audit
 
 - **Privacy policy** — **PASS.** `https://epelawa.com/privacy` is public, non-geofenced, HTML (audited daily by the CI Production-audit job — 244 checks green on this code lineage), names the app, and documents collection/retention; the app ships the same text offline (`legal/[page]` + bundled legal bundle, date-pinned 16 December 2026). A privacy-policy link inside the app exists (Me → legal pages).
-- **Account deletion** — **PASS (both required paths exist and were verified):**
-  1. In-app: Me → Account → Security → "Delete account" (`app/security/delete-account.tsx`) — password **plus typing "DELETE"** (Google-only accounts: recent sign-in + "DELETE", server-verified), then server-side `admin.deleteUser`, local wipe of chat keys/saved chats/media, sign-out.
+- **Account deletion** — **SOURCE IMPLEMENTED; ROLLOUT VERIFICATION PENDING:**
+  1. In-app: Me → Account → Security → "Delete account" (`app/security/delete-account.tsx`) — password **plus typing "DELETE"** (Google-only accounts: recent sign-in + "DELETE", server-verified), then the server-side user-scoped `member_delete_self` RPC, local wipe of chat keys/saved chats/media, and sign-out.
   2. Web resource: `https://epelawa.com/delete-account` (public page in the web app; footer link, i18n'd). Enter this URL in Play Console's Data-safety deletion field. **Manual task:** confirm the page's prominence during listing setup (§14).
-  Deletion removes associated data (auth user + cascades), not a freeze — matches policy.
+  Ordinary accounts are deleted; required purchase records are anonymised rather than blocking deletion. The migration has PGlite coverage but is not deployed or verified on a live/purchase account yet.
 - **Data safety form** — mapping below (form-filling itself is a manual console task):
 
 | Data type | Collected? | Ephemeral? | Notes |

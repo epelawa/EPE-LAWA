@@ -4,6 +4,23 @@ Documentation refresh: 2027-01-02. Neither overall Phase 1 nor Phase 2 is comple
 This list separates unfinished source work from rollout, provider approval and
 real-device acceptance. A merged implementation is not an activated feature.
 
+## Current task implementation (this branch)
+
+The current task branch adds source for managed announcements, updates, tours and
+homepage features; admin device uploads; per-member/guest dismissal; mobile
+consumers and public-only offline caching; owner-only analytics/paid-order reset;
+and member self-deletion with purchase-record anonymisation. Managed-media expiry
+now has reference-checked R2 claim/finish cleanup behind an authenticated cron
+route, defaulting to dry run. These changes are not merged or deployed yet.
+
+Local verification for this branch: six typecheck projects and both production
+builds pass; 1,162 Node tests pass with one documented skip; 773 Vitest tests pass;
+105 browser-smoke tests pass; schema, secret, dependency and documentation checks
+pass. No production SQL, destructive cleanup, deployment, test email, native build
+or store distribution was performed. The remaining items below are still open,
+including managed-content analytics/replay, tour-engine completion semantics,
+actual release approval, provider rollout and physical-device acceptance.
+
 ## Current branch, merge and verification
 
 - [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
@@ -77,6 +94,11 @@ Evidence: [urgent source/rollout](URGENT_IMPLEMENTATION.md),
       withdrawal/permanent provider purge, preserving cleanup IDs until deletion
       is verified. Removal of recording controls/Past Shows UI is delivered source,
       not proof that stored recordings or legacy device copies are gone.
+- [ ] **Managed-media schedule:** configure an authorized schedule for
+      `/api/cron/managed-media-expiry`; it defaults to dry run. Enable destructive
+      cleanup only after reference/inventory review and explicit approval, then
+      verify R2 deletion and metadata completion. The database cron only marks
+      expiry; it does not delete R2 objects.
 - [ ] **Native rollout:** separately approve a signed binary, physical-device
       verification and distribution. Old installed apps retain old behavior;
       JavaScript exports are not installed-device or store-release evidence.
@@ -169,7 +191,7 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 | U7 — floating navigation | Reference comparison and phone/tablet checks: tab counts/overflow, compact pill, More/customization persistence, account reachability, large text, safe areas, reduced motion, taps and scroll/pager gesture smoothness. It is implemented, not an outstanding redesign. |
 | U8 — push images | Real browser/Android authorized upload-to-push/inbox delivery, text/link fallback and partial-send handling; iOS rich images need notification service-extension/native setup and acceptance. Protect scheduled/sent image references. |
 | U9 — five-hour unused images | Real overlapping PostgreSQL claims/reference fences, inventory/load bounds and dry-run review. Keep cleanup disabled until separate schedule/destructive activation approval. Count five continuous hours of verified non-use, not upload age; unknown/incomplete usage is not unused. No deletion SLA is promised. |
-| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history remains Phase 2. |
+| U10 — bundled What's New | Review useful reader-facing notes for each actual release; approve ID/date/platform/version only when available to those readers. Preserve dated history/dismissal/offline/splash/unlock behavior. Managed history source is on this branch; actual release approval and rollout remain. |
 | U11 — original Itan PDFs | Private storage/role/publication/replacement/unpublish/race/timeout checks, safe delivery/rights review and real browser/device view/download/share acceptance. Keep delivery disabled until approved. Original PDFs are preserved; extraction/OCR is separate. |
 
 ### PDF Stage A acceptance details
@@ -190,21 +212,25 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 
 ## 4. Phase 2 — still to deliver
 
-- [ ] **Managed announcements/video:** safe media/embeds, targeting, schedule,
-      dismissal/replay, restrained consent-aware analytics and no automatic
-      billable playback by default.
-- [ ] **Managed What's New/history:** shared admin draft/preview/publish/archive,
-      categories/media/feature links, actual dates/platform/version eligibility,
-      read/dismiss state and offline fallback using existing launch/overlay rules.
-      Keep the current bundled notes useful in the meantime; do not advertise
-      merged-but-unavailable changes or expose private security/moderation details.
-- [ ] **Editable tours:** safe content/optional media, accurate in-progress/
-      completion/skipped state, replay and user-controlled contextual guidance;
-      extend the existing Tour Guide rather than building another engine.
-- [ ] **Featured homepage content:** reuse existing admin/media workflows with
-      secure selection/publication and accurate visibility.
-- [ ] **Discovery/search/events:** supported discovery/search improvements, events/
-      calendar/share/map journeys, preserving published visibility and route safety.
+- [x] **Managed content source:** admin records and device uploads, safe media/
+      embeds, targeting, schedule, public/web/mobile display and dismissal are
+      implemented on this branch. **Still open:** restrained consent-aware
+      analytics/replay, provider/device acceptance and production activation;
+      no automatic billable playback is enabled by this source.
+- [x] **Managed What's New source:** shared admin draft/preview/publish/archive,
+      media/feature links, actual dates/platform/version eligibility, public
+      history and public-only offline fallback are implemented on this branch.
+      **Still open:** actual release-note approval, read-state acceptance and
+      rollout. Keep bundled notes useful; do not advertise unavailable changes.
+- [ ] **Editable tours:** managed tour records are available, but the existing
+      Tour Guide still needs accurate in-progress/completion/skipped state,
+      replay and user-controlled contextual guidance. Extend that engine rather
+      than building another engine.
+- [x] **Featured homepage source:** secure selection/publication and accurate
+      visibility are implemented on this branch; rollout and device checks remain.
+- [ ] **Discovery/search/events:** managed-update search is implemented on this
+      branch. Supported event/calendar/share/map journeys and remaining discovery
+      improvements are still open, preserving published visibility and route safety.
 - [ ] **Notifications/history/profiles/preferences:** extend the existing surfaces,
       read history and supported user preferences without duplicate systems.
 - [ ] **Optional private birthdays/greetings/check-ins:** explicit consent, private
