@@ -75,11 +75,17 @@ test("managed tours use the existing coach and sync their state", () => {
   assert.match(store, /active\.onState\?\.\(status\)/);
 });
 
-test("web managed content detail syncs read state without a new analytics pipeline", () => {
+test("web managed content detail syncs read state and tours use an explicit player", () => {
   const components = read("frontend/apps/main/modules/managed-content/components.tsx");
   const sync = read("frontend/apps/main/modules/managed-content/state-sync.tsx");
+  const player = read("frontend/apps/main/modules/managed-content/managed-tour-player.tsx");
   assert.match(components, /ManagedContentStateSync/);
+  assert.match(components, /ManagedTourPlayer/);
   assert.match(sync, /managed_content_state_get/);
   assert.match(sync, /managed_content_mark_state/);
-  assert.match(sync, /kind === "tour" \? "started" : "read"/);
+  assert.match(sync, /if \(kind === "tour"\) return/);
+  assert.match(sync, /p_state: "read"/);
+  for (const piece of ["Start guided tour", "Resume guided tour", "Replay guided tour", "Skip tour", "Finish", "managed_content_mark_state", "localStorage"]) {
+    assert.ok(player.includes(piece), `web tour player lost ${piece}`);
+  }
 });

@@ -3,6 +3,7 @@ import { publicMediaUrl } from "../../lib/media";
 import type { ManagedContentRow } from "@epelawa/managed-content";
 import { SafeVideo } from "./safe-video";
 import { ManagedContentStateSync } from "./state-sync";
+import { ManagedTourPlayer } from "./managed-tour-player";
 
 export function ManagedContentBlocks({ blocks }: { blocks: ManagedContentRow["body"] }) {
   return (
@@ -50,6 +51,7 @@ export function ManagedContentCard({ row }: { row: ManagedContentRow }) {
       <ManagedContentBlocks blocks={(Array.isArray(row.body) ? row.body : []).slice(0, 2)} />
       <ManagedContentMedia row={row} />
       <ManagedContentAction row={row} />
+      {row.kind === "tour" ? <ManagedTourPlayer row={row} /> : null}
     </article>
   );
 }
@@ -65,6 +67,7 @@ export function ManagedContentDetail({ row }: { row: ManagedContentRow }) {
       <ManagedContentMedia row={row} />
       <ManagedContentBlocks blocks={row.body} />
       <ManagedContentAction row={row} />
+      {row.kind === "tour" ? <ManagedTourPlayer row={row} /> : null}
       <ManagedContentStateSync id={row.id} kind={row.kind} revision={row.revision} />
     </article>
   );
