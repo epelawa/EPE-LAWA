@@ -146,8 +146,12 @@ a complete hour or all 83 reported errors:
 - [ ] Verify source maps, handled/unhandled failures, sampling, ingestion outages
       and separation of production/preview/local noise. Alert on significant new
       regressions rather than sending one email per repeated error.
-- [ ] Native Sentry/crash SDK coverage is a separate later decision; the website
-      request does not imply a native binary integration has been completed.
+- [ ] Optional native JavaScript error forwarding is implemented behind
+      `EXPO_PUBLIC_SENTRY_DSN`; it reuses the scrubbed app-problem reports and
+      disables native crash handling, automatic global handlers, breadcrumbs,
+      replay and performance collection. Configure a separate native DSN and
+      verify redacted delivery before any native build. Native crash SDK coverage
+      remains a separate later decision; no native binary integration is claimed.
 
 ## U4 — measure and integrate Redis where it helps
 

@@ -47,6 +47,7 @@ import { withTimeout } from "../src/lib/with-timeout";
 import { setNavigationReady } from "../src/lib/pending-navigation";
 import { installCrashGuard, markAppStarted } from "../src/lib/crash-guard";
 import { setReportScreen, startErrorReporting } from "../src/lib/error-reporter";
+import { startNativeMonitoring } from "../src/lib/native-monitoring";
 import { applyScrollFeel } from "../src/lib/scroll-feel";
 
 applyScrollFeel();
@@ -81,6 +82,7 @@ function useOfflineCache(): boolean {
 
 // Keep the app open on stray JS errors once it has started (see crash-guard).
 installCrashGuard();
+void startNativeMonitoring();
 // Send a short, anonymous copy of errors to the owner (Admin → App problems).
 startErrorReporting();
 // A journey from a killed session must not leave its notification behind.

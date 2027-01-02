@@ -15,11 +15,13 @@ function fixture(saved = []) {
   let disk = saved;
   const timers = [];
   const sent = [];
+  const native = [];
   let reply = async () => ({ ok: true, status: 200, data: { retry: [] } });
   const mocks = {
     'expo-crypto': { randomUUID: () => `ab000000-0000-4000-8000-${String(++count).padStart(12, '0')}` },
     'react-native': { Platform: { OS: 'android' } },
     './crash-guard': { onErrorReported: (fn) => { listen = fn; } },
+    './native-monitoring': { captureNativeError: (report) => { native.push(report); } },
     './config': { APP_VERSION: 'test' },
     './http': { siteRequest: async (_path, options) => { sent.push(JSON.parse(JSON.stringify(options.body.reports))); return reply(); } },
     './storage': { readJson: async () => structuredClone(disk), writeJson: async (_name, value) => { disk = structuredClone(value); } },
@@ -31,7 +33,7 @@ function fixture(saved = []) {
     start: () => exports.startErrorReporting(),
     error: (message) => listen({ where: 'fixture', message, stack: null }),
     send: async () => { timers.shift()?.(); await turn(); },
-    sent, disk: () => disk, advance: (ms) => { now += ms; },
+    sent, native, disk: () => disk, advance: (ms) => { now += ms; },
     reply: (fn) => { reply = fn; },
   };
 }
@@ -66,6 +68,18 @@ test('errors recorded during an upload are never removed with the uploaded batch
   await turn();
   assert.deepEqual(app.disk().map((r) => r.message), ['while sending']);
   assert.equal(app.sent.length, 1);
+});
+
+test('native forwarding receives the same scrubbed report as the website queue', async () => {
+  const app = fixture();
+  app.start();
+  await turn();
+  app.error('Contact member@example.com');
+  await app.send();
+  assert.equal(app.sent[0][0].message, 'Contact [email]');
+  assert.equal(app.native.length, 1);
+  assert.equal(app.native[0].message, 'Contact [email]');
+  assert.equal(app.native[0].stack, null);
 });
 
 test('a recurring incident becomes reportable again without restarting the app', async () => {
