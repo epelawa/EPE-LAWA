@@ -1,4 +1,5 @@
-import { ItanAdminDocument } from "../../src/features/itan/admin-document";
+import { ItanAdminDocument, saveItanPdf, type ItanPdfSelection } from "../../src/features/itan/admin-document";
+import { fetchItanDocument } from "../../src/features/itan/documents";
 /**
  * Admin mode → Itan Ilu Mi. Publishing is admin-only (capability
  * history.review): write and edit stories with a cover, pictures and an audio
@@ -7,15 +8,14 @@ import { ItanAdminDocument } from "../../src/features/itan/admin-document";
  * written to the audit log by the database.
  */
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "../../src/components/ui/text";
 import { Button } from "../../src/components/ui/button";
 import { confirmDialog, showToast } from "../../src/components/ui/dialog";
-import { colors, radius, spacing } from "../../src/theme";
+import { colors, radius } from "../../src/theme";
 import { supabase } from "../../src/lib/supabase";
 import { haptic } from "../../src/lib/haptics";
 import { adminErrorText, staffRows, staffRpc } from "../../src/features/admin/api";
@@ -23,12 +23,11 @@ import { Actions, AdminGate, AdminScreen, Card, DraftRestored, Empty, Failed, Lo
 import { useFormDraft } from "../../src/lib/form-drafts";
 import { Choice, Field, RowLink } from "../../src/features/admin/form";
 import { storeStaffImage } from "../../src/features/listings/api";
-import { itanMediaUrl, type ItanImage, type ItanPlace, type ItanStory } from "../../src/features/itan/api";
+import { itanMediaUrl, type ItanPlace, type ItanStory } from "../../src/features/itan/api";
 
 type Status = ItanStory["status"];
 const STATUS_LABEL: Record<Status, string> = { draft: "Draft", scheduled: "Scheduled", published: "Published", archived: "Archived" };
 const STATUS_TONE: Record<Status, Tone> = { draft: "neutral", scheduled: "info", published: "success", archived: "warning" };
-const MAX_IMAGES = 10;
 
 /** "2027-01-20 09:00" (Lagos) ⇄ ISO. Lagos has no daylight saving: always UTC+1. */
 function watInputToIso(text: string): string | null {
@@ -147,18 +146,14 @@ function Places({ kind, title, rows, onSaved }: { kind: "town" | "category"; tit
 }
 
 type Draft = {
-  title: string; summary: string; body: string; town_id: string; category_id: string; credit: string;
-  cover_key: string; cover_alt: string; images: ItanImage[]; audio_url: string; audio_seconds: string;
+  title: string; town_id: string; category_id: string; cover_key: string;
   is_featured: boolean; is_pinned: boolean; status: Status; publish_at: string;
 };
 
 function toDraft(story: ItanStory | null): Draft {
   return {
-    title: story?.title ?? "", summary: story?.summary ?? "", body: story?.body ?? "",
-    town_id: story?.town_id ?? "", category_id: story?.category_id ?? "", credit: story?.credit ?? "",
-    cover_key: story?.cover_key ?? "", cover_alt: story?.cover_alt ?? "", images: Array.isArray(story?.images) ? story.images : [],
-    audio_url: story?.audio_url ?? "", audio_seconds: story?.audio_seconds ? String(story.audio_seconds) : "",
-    is_featured: story?.is_featured ?? false, is_pinned: story?.is_pinned ?? false,
+    title: story?.title ?? "", town_id: story?.town_id ?? "", category_id: story?.category_id ?? "",
+    cover_key: story?.cover_key ?? "", is_featured: story?.is_featured ?? false, is_pinned: story?.is_pinned ?? false,
     status: story?.status ?? "draft", publish_at: isoToWatInput(story?.publish_at),
   };
 }
@@ -177,19 +172,23 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
   const [draft, setDraft] = useState<Draft>(() => toDraft(story));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<ItanPdfSelection | null>(null);
+  const [savedStoryId, setSavedStoryId] = useState(story?.id ?? "");
+  const activeStoryId = story?.id ?? savedStoryId;
+  const documentQuery = useQuery({ queryKey: ["itan", "admin-document", activeStoryId || null], queryFn: () => fetchItanDocument(activeStoryId), enabled: Boolean(activeStoryId) });
+  const currentDocument = documentQuery.data ?? null;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   // Unsaved text survives leaving the app; it is back when this story is opened again.
   const local = useFormDraft(`admin-itan:${story?.id ?? "new"}`, draft, (saved) => setDraft((d) => ({ ...d, ...saved })));
   const done = () => { local.clear(); onDone(); };
 
-  const upload = async (target: "cover" | "image") => {
+  const uploadCover = async () => {
     const asset = await pickImage();
     if (!asset) return;
-    setBusy(target);
+    setBusy("cover");
     try {
       const key = await storeStaffImage({ uri: asset.uri, width: asset.width, height: asset.height }, "itan", draft.title || "itan");
-      if (target === "cover") set("cover_key", key);
-      else setDraft((d) => ({ ...d, images: [...d.images, { key, caption: null }].slice(0, MAX_IMAGES) }));
+      set("cover_key", key);
       haptic.success();
     } catch (e) {
       showToast(adminErrorText(e), { icon: "alert-circle" });
@@ -201,9 +200,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
   const save = async (status: Status) => {
     setError(null);
     if (draft.title.trim().length < 3) return setError("Give the story a title (at least 3 characters).");
-    if (status !== "draft" && draft.body.trim().length < 40) return setError("Write the story text before publishing (at least 40 characters).");
-    const audio = draft.audio_url.trim();
-    if (audio && !/^https:\/\/\S+$/i.test(audio) && !/^media\/[a-z0-9/._-]+$/i.test(audio)) return setError("The audio link must start with https://");
+    if ((status === "published" || status === "scheduled") && !pdf && !currentDocument) return setError("Choose a PDF before publishing or scheduling.");
     let publishAt: string | null = null;
     if (status === "scheduled") {
       publishAt = watInputToIso(draft.publish_at);
@@ -211,19 +208,61 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
       if (Date.parse(publishAt) < Date.now() + 60_000) return setError("Pick a go-live time in the future, or press Publish now.");
     }
     setBusy(status);
+    let savedNow = false;
+    let pdfSaved = false;
+    const saveStory = (id: string, nextStatus: Status, nextPublishAt: string | null) => staffRpc<string>("staff_itan_save", {
+      p_kind: "story",
+      p_row: {
+        id, title: draft.title.trim(), town_id: draft.town_id, category_id: draft.category_id,
+        cover_key: draft.cover_key, is_featured: draft.is_featured, is_pinned: draft.is_pinned,
+        status: nextStatus, publish_at: nextPublishAt ?? "",
+      },
+    });
     try {
-      await staffRpc("staff_itan_save", {
-        p_kind: "story",
-        p_row: {
-          id: story?.id ?? "", title: draft.title.trim(), summary: draft.summary.trim(), body: draft.body.trim(),
-          town_id: draft.town_id, category_id: draft.category_id, credit: draft.credit.trim(),
-          cover_key: draft.cover_key, cover_alt: draft.cover_alt.trim(), images: draft.images,
-          audio_url: audio, audio_seconds: /^\d{1,5}$/.test(draft.audio_seconds.trim()) ? draft.audio_seconds.trim() : "",
-          is_featured: draft.is_featured, is_pinned: draft.is_pinned, status, publish_at: publishAt ?? "",
-        },
-      });
+      let storyId = activeStoryId;
+      if (pdf && story) {
+        const current = await fetchItanDocument(story.id);
+        await saveItanPdf({ storyId: story.id, expected: current?.id ?? null, title: draft.title.trim(), selection: pdf });
+        pdfSaved = true;
+      }
+      const initialStatus = !story && pdf ? "draft" : status;
+      const initialPublishAt = initialStatus === "scheduled" ? publishAt : null;
+      storyId = await saveStory(storyId, initialStatus, initialPublishAt);
+      if (!storyId) throw new Error("The story could not be confirmed saved. Refresh before retrying.");
+      savedNow = true;
+      setSavedStoryId(storyId);
+      if (pdf && !story) {
+        const current = await fetchItanDocument(storyId);
+        await saveItanPdf({ storyId, expected: current?.id ?? null, title: draft.title.trim(), selection: pdf });
+        pdfSaved = true;
+      }
+      if (!story && pdf && status !== "draft") {
+        storyId = await saveStory(storyId, status, publishAt);
+        if (!storyId) throw new Error("The story status could not be confirmed saved. Refresh before retrying.");
+      }
       showToast(status === "published" ? "Published" : status === "scheduled" ? "Scheduled" : status === "archived" ? "Archived" : "Draft saved", { icon: "checkmark-circle" });
       done();
+    } catch (e) {
+      setError(pdfSaved
+        ? `PDF attached, but the story status could not be confirmed. Refresh before retrying. ${adminErrorText(e)}`
+        : savedNow
+          ? `Story saved as a draft, but the PDF could not be attached. Try again. ${adminErrorText(e)}`
+          : adminErrorText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removePdf = async () => {
+    if (!activeStoryId || !currentDocument) return;
+    if (!await confirmDialog({ title: "Remove PDF attachment?", message: "New reader access stops. Copies already downloaded cannot be recalled.", confirmLabel: "Remove attachment", destructive: true, icon: "document-outline" })) return;
+    setBusy("pdf");
+    setError(null);
+    try {
+      await saveItanPdf({ storyId: activeStoryId, expected: currentDocument.id, title: draft.title.trim(), selection: null, remove: true });
+      setPdf(null);
+      await documentQuery.refetch();
+      showToast("PDF attachment removed", { icon: "checkmark-circle" });
     } catch (e) {
       setError(adminErrorText(e));
     } finally {
@@ -252,48 +291,31 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
     <>
       {local.restored ? <DraftRestored onDiscard={local.discard} /> : null}
       {story ? <Card><Meta>{`${STATUS_LABEL[story.status]} · ${story.read_count} reads · ${story.listen_count} listens · edited ${when(story.updated_at)}`}</Meta></Card> : null}
-      {story ? <Section title="Document"><Card><ItanAdminDocument storyId={story.id} title={story.title} credit={story.credit ?? ""} /></Card></Section> : <Meta>Save the story as a draft first to attach an original PDF.</Meta>}
       <Section title="Story">
         <Field label="Title" value={draft.title} onChangeText={(v) => set("title", v)} maxLength={160} />
-        <Field label="Summary" hint="One or two lines shown on the card and when shared." value={draft.summary} onChangeText={(v) => set("summary", v)} maxLength={300} multiline />
-        <Field label="Story text" hint="Leave an empty line between paragraphs." value={draft.body} onChangeText={(v) => set("body", v)} multiline maxLength={40_000} style={styles.body} />
-        <Field label="Credit" hint="Who told or researched the story (optional)." value={draft.credit} onChangeText={(v) => set("credit", v)} maxLength={120} />
         <Choice label="Town" value={draft.town_id} onChange={(v) => set("town_id", v)} options={[{ value: "", label: "None" }, ...towns.filter((t) => t.is_active || t.id === draft.town_id).map((t) => ({ value: t.id, label: t.name }))]} />
         <Choice label="Category" value={draft.category_id} onChange={(v) => set("category_id", v)} options={[{ value: "", label: "None" }, ...categories.filter((c) => c.is_active || c.id === draft.category_id).map((c) => ({ value: c.id, label: c.name }))]} />
       </Section>
 
-      <Section title="Cover picture">
+      <Section title="Cover photo">
         {cover ? <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" /> : <AppText variant="small" tone="muted">No cover yet — cards show a plain banner.</AppText>}
-        <Field label="Cover description" hint="Read aloud by screen readers." value={draft.cover_alt} onChangeText={(v) => set("cover_alt", v)} maxLength={200} />
         <Actions>
-          <Button label={cover ? "Replace cover" : "Add cover"} icon="image-outline" size="sm" variant="secondary" loading={busy === "cover"} onPress={() => void upload("cover")} />
+          <Button label={cover ? "Replace cover" : "Add cover from device"} icon="image-outline" size="sm" variant="secondary" loading={busy === "cover"} onPress={() => void uploadCover()} />
           {cover ? <Button label="Remove" size="sm" variant="ghost" onPress={() => set("cover_key", "")} /> : null}
         </Actions>
       </Section>
 
-      <Section title="Pictures in the story" count={draft.images.length} note={`Up to ${MAX_IMAGES}. Shown as a gallery under the text.`}>
-        {draft.images.map((image, index) => (
-          <View key={`${image.key}-${index}`} style={styles.imageRow}>
-            <Image source={{ uri: itanMediaUrl(image.key) ?? undefined }} style={styles.thumb} contentFit="cover" />
-            <View style={styles.flex}>
-              <Field label={`Caption ${index + 1}`} value={image.caption ?? ""} maxLength={200} onChangeText={(v) => setDraft((d) => ({ ...d, images: d.images.map((img, i) => (i === index ? { ...img, caption: v } : img)) }))} />
-            </View>
-            <View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Move up" disabled={index === 0} onPress={() => setDraft((d) => { const next = [...d.images]; [next[index - 1], next[index]] = [next[index]!, next[index - 1]!]; return { ...d, images: next }; })} style={styles.iconBtn}>
-                <Ionicons name="chevron-up" size={18} color={index === 0 ? colors.silver : colors.ink} />
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Remove picture" onPress={() => setDraft((d) => ({ ...d, images: d.images.filter((_, i) => i !== index) }))} style={styles.iconBtn}>
-                <Ionicons name="trash-outline" size={18} color={colors.danger} />
-              </Pressable>
-            </View>
-          </View>
-        ))}
-        {draft.images.length < MAX_IMAGES ? <Actions><Button label="Add picture" icon="add" size="sm" variant="secondary" loading={busy === "image"} onPress={() => void upload("image")} /></Actions> : null}
-      </Section>
-
-      <Section title="Audio reading" note="A link to an MP3 or M4A recording of the story (https). Leave empty for text only.">
-        <Field label="Audio link" value={draft.audio_url} onChangeText={(v) => set("audio_url", v)} autoCapitalize="none" keyboardType="url" maxLength={500} />
-        <Field label="Length in seconds (optional)" value={draft.audio_seconds} onChangeText={(v) => set("audio_seconds", v.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={5} />
+      <Section title="PDF document">
+        <Card>
+          <ItanAdminDocument
+            current={currentDocument}
+            selected={pdf}
+            onSelect={setPdf}
+            onRemove={() => void removePdf()}
+            busy={Boolean(busy)}
+            message={documentQuery.isError ? "Attachment information is unavailable. Refresh before replacing it." : undefined}
+          />
+        </Card>
       </Section>
 
       <Section title="Placement">
@@ -318,12 +340,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  body: { minHeight: 220, textAlignVertical: "top" },
   cover: { width: "100%", aspectRatio: 16 / 10, borderRadius: radius.md, backgroundColor: colors.mist },
-  imageRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  thumb: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.mist },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../src/components/ui/route-error";

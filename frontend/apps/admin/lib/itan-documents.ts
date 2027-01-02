@@ -11,13 +11,13 @@ export async function attachItanDocument(db: StaffClient, form: FormData) {
   let key:string|null=null;
   const meta:Record<string,unknown>={};
   if(form.get('remove')!=='yes'){
-    if(form.get('reviewed')!=='yes')throw new Error('Review the original document and confirm publication rights.');
     const file=form.get('pdf');
     if(!(file instanceof File)||file.size>MAX_ITAN_PDF_BYTES||file.size<64||!file.name.toLowerCase().endsWith('.pdf')||!['application/pdf','application/octet-stream',''].includes(file.type))throw new Error('Choose a PDF up to 2 MB.');
-    for(const [name,min,max]of [['title',3,180],['description',0,1000],['author_source',3,300],['language',0,60],['rights_note',5,1000]] as const){
+    for(const [name,min,max]of [['title',3,180],['description',0,1000],['language',0,60]] as const){
       const value=String(form.get(name)??'').trim();
       if(value.length<min||value.length>max)throw new Error(`Check ${name.replaceAll('_',' ')}.`);meta[name]=value;
     }
+    meta.author_source='';meta.rights_note='';
     const bytes=new Uint8Array(await file.arrayBuffer());
     const valid=await validateItanPdf(bytes);
     meta.byte_size=bytes.length;meta.page_count=valid.pages;

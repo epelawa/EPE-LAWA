@@ -54,7 +54,7 @@ test('home fetch rejects bad shapes/HTTP failures and aborts a hung transport at
   await assert.rejects(pending, /aborted/);
   assert.equal(timers.size, 0);
 });
-test('home card renders unavailable optional fields and saved model time without NaN or fake measurements', () => {
+test('home card keeps saved state simple without technical metadata or fake measurements', () => {
   const NOW = Date.parse('2026-11-26T13:20:00Z');
   let weather = core.parseEpeWeather({ current: { temperature_2m: 29 } }, NOW);
   const span = ({ children }) => React.createElement('span', null, children);
@@ -67,12 +67,17 @@ test('home card renders unavailable optional fields and saved model time without
   });
   const html = renderToStaticMarkup(React.createElement(card.WeatherCard));
   assert.match(html, /Saved weather/);
-  assert.match(html, /Model time unavailable/);
+  assert.doesNotMatch(html, /Model time|Downloaded|Open-Meteo/);
   assert.match(html, /Conditions unavailable/);
   assert.doesNotMatch(html, /NaN|Humidity 0%|Feels 29/);
   weather = { ...weather, forecastDate: '2026-11-25', rainChance: 90, high: 32, low: 23 };
   const yesterday = renderToStaticMarkup(React.createElement(card.WeatherCard));
   assert.doesNotMatch(yesterday, /90%|H 32/,'a saved previous-day forecast is not labelled as today’s rain/high');
+  weather = { ...weather, currentAt: NOW, forecastDate: core.lagosDate(NOW), feelsLike: 31, high: 32, low: 23, humidity: 80, rainChance: 85 };
+  const current = renderToStaticMarkup(React.createElement(card.WeatherCard));
+  assert.match(current, /Feels like 31°/);
+  assert.match(current, /High 32° · Low 23°/);
+  assert.doesNotMatch(current, /Model time|Downloaded|Open-Meteo|Humidity/);
 });
 
 test('weather age clock pauses in background, refreshes on return and removes its timer/listener', () => {

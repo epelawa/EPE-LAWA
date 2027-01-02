@@ -24,7 +24,7 @@ import { useUnreadChats } from "../../features/chat/hooks";
 import { badgeText } from "../../features/chat/format";
 import { useTourTarget } from "../../features/tour/store";
 import { TourSpot } from "../../features/tour/spot";
-import { NAV, SECTION_LABELS, referenceSlotWidth, TAB_ACTIVE_COLORS, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
+import { NAV, SECTION_LABELS, moreSlotWidth, referenceSlotWidth, TAB_ACTIVE_COLORS, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
 
 export type BottomTabBarProps = MaterialTopTabBarProps;
 
@@ -210,16 +210,20 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   onLongPress: (key: string) => void;
 }) {
   const { geometry, textScale } = layout;
-  const activeIndex = items.findIndex((item) => item.key === activeSlot);
-  const selected = items[Math.max(0, activeIndex)];
-  const targets = items.map((item) => referenceSlotWidth(labelFor(item.section), textScale));
+  const moreItem = items.find((item) => item.key === "more");
+  const scrollItems = items.filter((item) => item.key !== "more");
+  const activeIndex = scrollItems.findIndex((item) => item.key === activeSlot);
+  const selected = activeIndex >= 0 ? scrollItems[activeIndex] : moreItem;
+  const targets = scrollItems.map((item) => referenceSlotWidth(labelFor(item.section), textScale));
   const targetLeft = targets.slice(0, Math.max(0, activeIndex)).reduce((sum, value) => sum + value, 0);
   const targetWidth = targets[Math.max(0, activeIndex)] ?? 64;
+  const moreWidth = moreItem ? moreSlotWidth(layout.more, textScale) : 0;
+  const scrollContentWidth = targets.reduce((sum, value) => sum + value, 0);
   const highlightLeft = useRef(new Animated.Value(targetLeft)).current;
   const highlightWidth = useRef(new Animated.Value(targetWidth)).current;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const dragging = useRef(false);
-  const inner = Math.max(0, width - geometry.pillPadding * 2);
+  const inner = Math.max(0, width - geometry.pillPadding * 2 - moreWidth);
   const signature = `${items.map((item) => item.key).join("|")}:${activeSlot}:${width}:${textScale}`;
   useEffect(() => {
     const animation = Animated.parallel([
@@ -227,47 +231,55 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
       Animated.timing(highlightWidth, { toValue: targetWidth, duration: reduce ? 0 : MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
     ]);
     animation.start();
-    if (!dragging.current) scroll.current?.scrollTo({ x: Math.max(0, targetLeft - (inner - targetWidth) / 2), animated: !reduce });
+    if (!dragging.current && activeIndex >= 0) scroll.current?.scrollTo({ x: Math.max(0, targetLeft - (inner - targetWidth) / 2), animated: !reduce });
     return () => animation.stop();
   }, [signature, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => railTouch(false), []);
   const itemHeight = NAV.height - geometry.pillPadding * 2;
   const pillTarget = useTourTarget("nav.pill");
+  const renderItem = (item: PillItem, focused: boolean, itemWidth: number) => {
+    const text = labelFor(item.section);
+    return <View key={item.key} style={{ width: itemWidth, height: itemHeight, flexShrink: 0, alignSelf: "center" }}>
+      {item.key === "more" && focused ? <View pointerEvents="none" style={[styles.highlight, { top: 0, bottom: 0, left: 0, right: 0, borderRadius: itemHeight / 2, backgroundColor: TAB_ACTIVE_COLORS[item.section] }]} /> : null}
+      <TourSpot id={`nav.${item.key}`} style={styles.fill}>
+        <Pressable onPress={() => onPress(item.key)} onLongPress={() => onLongPress(item.key)}
+          accessibilityRole="tab" accessibilityState={{ selected: focused }}
+          accessibilityLabel={withUnread(item.key === "more" ? `More sections${focused ? `: ${text}` : ""}` : text, badges[item.key])}
+          style={[styles.item, { flexDirection: "column", gap: 2 }]}>
+          <View><Ionicons name={focused ? item.icons[0] : item.icons[1]} size={geometry.iconSize} color={focused ? colors.midnight : colors.silver} />
+            {item.key === "more" && radioDot ? <RadioDot /> : null}<ChatBadge count={badges[item.key]} />
+          </View>
+          <AppText fixedSize variant="caption" numberOfLines={1} maxFontSizeMultiplier={1}
+            style={[styles.label, { color: focused ? colors.midnight : colors.silver, fontSize: labelFont(geometry, textScale), lineHeight: 16 }]}>{text}</AppText>
+        </Pressable>
+      </TourSpot>
+    </View>;
+  };
   return (
-    <View {...pillTarget} style={[styles.pill, { width, overflow: "hidden", paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
+    <View {...pillTarget} style={[styles.pill, { width, overflow: "hidden", paddingHorizontal: geometry.pillPadding, paddingVertical: geometry.pillPadding, flexDirection: "row" }, glass && styles.barGlass]} accessibilityRole="tablist">
       {glass ? <GlassFill /> : null}
-      <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never"
+      <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never" style={{ flex: 1, minWidth: 0, alignSelf: "stretch" }}
         directionalLockEnabled decelerationRate="normal" scrollEventThrottle={16}
         onTouchStart={() => railTouch(true)} onTouchEnd={() => railTouch(false)} onTouchCancel={() => railTouch(false)}
         onScrollBeginDrag={() => { dragging.current = true; railTouch(true); }}
         onScrollEndDrag={() => { dragging.current = false; railTouch(false); }}
         onMomentumScrollEnd={() => { dragging.current = false; railTouch(false); }}
-        contentContainerStyle={{ height: itemHeight }}>
+        contentContainerStyle={{
+          height: itemHeight,
+          flexGrow: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: scrollContentWidth <= inner ? "center" : "flex-start",
+        }}>
         <View style={[styles.row, { height: itemHeight }]}>
           {activeIndex >= 0 ? <Animated.View pointerEvents="none" style={[styles.highlight, {
             top: 0, bottom: 0, borderRadius: itemHeight / 2, left: highlightLeft, width: highlightWidth,
             backgroundColor: TAB_ACTIVE_COLORS[selected?.section ?? "more"],
           }]} /> : null}
-          {items.map((item, index) => {
-            const focused = index === activeIndex;
-            const text = labelFor(item.section);
-            return <View key={item.key} style={{ width: targets[index], height: itemHeight }}>
-              <TourSpot id={`nav.${item.key}`} style={styles.fill}>
-                <Pressable onPress={() => onPress(item.key)} onLongPress={() => onLongPress(item.key)}
-                  accessibilityRole="tab" accessibilityState={{ selected: focused }}
-                  accessibilityLabel={withUnread(item.key === "more" ? `More sections${focused ? `: ${text}` : ""}` : text, badges[item.key])}
-                  style={[styles.item, { flexDirection: "column", gap: 2 }]}>
-                  <View><Ionicons name={focused ? item.icons[0] : item.icons[1]} size={geometry.iconSize} color={focused ? colors.midnight : colors.silver} />
-                    {item.key === "more" && radioDot ? <RadioDot /> : null}<ChatBadge count={badges[item.key]} />
-                  </View>
-                  <AppText fixedSize variant="caption" numberOfLines={1} maxFontSizeMultiplier={1}
-                    style={[styles.label, { color: focused ? colors.midnight : colors.silver, fontSize: labelFont(geometry, textScale), lineHeight: 16 }]}>{text}</AppText>
-                </Pressable>
-              </TourSpot>
-            </View>;
-          })}
+          {scrollItems.map((item, index) => renderItem(item, index === activeIndex, targets[index]))}
         </View>
       </ScrollView>
+      {moreItem ? renderItem(moreItem, activeSlot === "more", moreWidth) : null}
     </View>
   );
 }
@@ -394,6 +406,7 @@ const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   pill: {
     height: NAV.height,
+    alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.midnight,
     borderRadius: NAV.height / 2,

@@ -13,11 +13,6 @@ export default function ItanDocumentForm({stories,documents}:{stories:Story[];do
  <input type="hidden" name="story_id" value={story}/><input type="hidden" name="expected" value={current?.id??''}/>
  <label>Original PDF<input name="pdf" type="file" accept="application/pdf,.pdf" required/></label>
  <label>Document title<input name="title" minLength={3} maxLength={180} required/></label>
- <label>Description<textarea name="description" maxLength={1000}/></label>
- <label>Author / source<input name="author_source" minLength={3} maxLength={300} required/></label>
- <label>Language (if known)<input name="language" maxLength={60}/></label>
- <label>Publication rights / permission<textarea name="rights_note" minLength={5} maxLength={1000} required/></label>
- <label><input name="reviewed" value="yes" type="checkbox" required/> I reviewed the original and confirmed permission to publish it.</label>
  <SubmitButton pendingLabel="Validating and uploading…" disabled={!story}>{current?'Replace original PDF':'Attach original PDF'}</SubmitButton>
  </form>
  {current?<form action={saveItanDocument} className="ui-stack-sm"><input type="hidden" name="story_id" value={story}/><input type="hidden" name="expected" value={current.id}/><input type="hidden" name="remove" value="yes"/><label><input type="checkbox" name="confirm" value="yes" required/> Remove this attachment from the story</label><SubmitButton pendingLabel="Removing…">Remove attachment</SubmitButton></form>:null}
