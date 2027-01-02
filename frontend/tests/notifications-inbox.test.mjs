@@ -98,6 +98,11 @@ test("app inbox only updates read_at and the switches cover every group", () => 
   const dashboard = read("frontend/apps/main/app/dashboard/page.tsx");
   assert.match(dashboard, /key: "in_app_forum"/, "Square in-app preference is visible on the website");
   assert.match(dashboard, /key: "push_forum"/, "Square push preference is visible on the website");
+  assert.match(dashboard, /key: "push_news"/, "news topic preference is visible on the website");
+  assert.match(dashboard, /key: "push_radio"/, "radio topic preference is visible on the website");
+  const actions = read("frontend/apps/main/app/dashboard/actions.ts");
+  assert.match(actions, /"push_news"/, "news topic preference is saved on the website");
+  assert.match(actions, /"push_radio"/, "radio topic preference is saved on the website");
   assert.doesNotMatch(screen, /items\.filter\(\(item\) => !item\.read_at\)/);
   const account = read("frontend/apps/mobile/app/account.tsx");
   assert.match(account, /"\/notifications"/);

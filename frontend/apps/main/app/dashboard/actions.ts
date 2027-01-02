@@ -130,6 +130,8 @@ const NOTIFICATION_PREFERENCE_KEYS = [
   "in_app_social",
   "in_app_messages",
   "push_forum",
+  "push_news",
+  "push_radio",
   "push_social",
   "push_messages",
   "in_app_comments",

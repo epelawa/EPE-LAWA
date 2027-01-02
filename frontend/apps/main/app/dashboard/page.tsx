@@ -81,6 +81,8 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
 const pushPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: "push_messages", title: "Chats", description: "Alert your phone when someone messages you or @mentions you." },
   { key: "push_forum", title: "Village Square posts", description: "Alert your devices when someone replies to or mentions you in Square." },
+  { key: "push_news", title: "News & community", description: "Alert your devices about important stories, approved events and live news." },
+  { key: "push_radio", title: "Radio reminders", description: "When a scheduled EPE LAWA programme goes on air." },
   { key: "push_social", title: "New followers", description: "Alert your devices when someone follows you." },
   { key: "push_comments", title: "Replies to your comments", description: "Alert your devices when someone replies to your comment." },
   { key: "push_submissions", title: "Listing updates", description: "Alert your devices when we publish or decline your listing or event." },
