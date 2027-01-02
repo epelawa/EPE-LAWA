@@ -10,6 +10,7 @@ import {
 } from "./studio-media";
 import LiveVideoFrame from "../../../../main/components/live-video-frame";
 import WhepPlayer from "../../../../main/components/whep-player";
+import { StudioIcon, StudioIconButton } from "./studio-controls";
 import { whepUrlFromIframe } from "../../../../main/lib/whep";
 import styles from "./studio.module.css";
 
@@ -548,20 +549,31 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
     }
   }, [camera, link, kbps]);
   const linkTone = link === "connected" ? "ok" : link === "idle" ? "" : "warn";
+  const endControls = onAir ? (
+    confirmEnd ? (
+      <span className={styles.confirm} role="group" aria-label="Confirm end">
+        <span>End for everyone?</span>
+        <StudioIconButton label={busy === "end" ? "Ending…" : "Yes, end broadcast"} icon="check" className={styles.dangerIconButton} disabled={busy !== null} onClick={() => void doEnd()} />
+        <StudioIconButton label="Keep going" icon="close" onClick={() => setConfirmEnd(false)} />
+      </span>
+    ) : (
+      <StudioIconButton label="End broadcast" icon="stop" className={styles.dangerIconButton} disabled={busy !== null} onClick={() => setConfirmEnd(true)} />
+    )
+  ) : null;
 
   return (
     <section className={styles.studio} aria-label="Live studio">
       <ol className={styles.steps}>
         {["Prepare", "Camera check", "On air", "After the show"].map((label, index) => (
           <li key={label} className={index + 1 === step ? styles.stepNow : index + 1 < step ? styles.stepDone : undefined} aria-current={index + 1 === step ? "step" : undefined}>
-            <span className={styles.stepNo}>{index + 1 < step ? "✓" : index + 1}</span>{label}
+            <span className={styles.stepNo}>{index + 1 < step ? <StudioIcon name="check" size={14} /> : index + 1}</span>{label}
           </li>
         ))}
       </ol>
 
       <div className={styles.grid}>
         <div className={styles.main}>
-          <LiveVideoFrame className={`${styles.monitor} ${status === "live" ? styles.monitorLive : ""}`}>
+          <LiveVideoFrame className={`${styles.monitor} ${status === "live" ? styles.monitorLive : ""}`} fullscreenControls={endControls}>
             {showViewer && whep && broadcast ? (
               // WebRTC playback (WHEP), exactly what viewers get. The HLS Stream Player only ever
               // said "Stream has not started yet" for camera broadcasts.
@@ -583,9 +595,7 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
                   <>
                     <strong>{onAir ? "Camera is off" : "Camera check"}</strong>
                     <span>{onAir ? "Viewers are told the broadcast will resume. Start the camera again to continue." : "Start the camera (the back camera opens first). Nothing reaches viewers until you press Go live."}</span>
-                    <button type="button" className={styles.bigButton} onClick={() => void startCamera()} disabled={starting || !configured}>
-                      {starting ? "Starting camera…" : "● Start camera"}
-                    </button>
+                    <StudioIconButton label={starting ? "Starting camera…" : "Start camera"} icon="camera" className={styles.bigIconButton} onClick={() => void startCamera()} disabled={starting || !configured} />
                   </>
                 )}
               </div>
@@ -594,15 +604,15 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
             <div className={styles.overlayTop}>
               {status ? (
                 <span className={`${styles.badge} ${status === "live" ? styles.badgeLive : status === "paused" ? styles.badgePaused : ""}`}>
-                  {status === "live" ? "● LIVE" : status === "paused" ? "❚❚ PAUSED" : "READY · OFF AIR"}
+                  <StudioIcon name={status === "live" ? "live" : status === "paused" ? "pause" : "radio"} size={14} /> {status === "live" ? "LIVE" : status === "paused" ? "PAUSED" : "READY · OFF AIR"}
                 </span>
               ) : null}
-              {recorder.current && onAir ? <span className={styles.rec}>● REC {formatBytes(recBytes)}</span> : null}
+              {recorder.current && onAir ? <span className={styles.rec}><StudioIcon name="live" size={12} /> REC {formatBytes(recBytes)}</span> : null}
               {showViewer ? <span className={styles.tag}>Viewer view</span> : cameraLive ? <span className={styles.tag}>Your camera</span> : null}
             </div>
             <div className={styles.overlayBottom}>
               {onAir ? <span className={`${styles.timer} ${nearLimit ? styles.timerWarn : ""}`}>{clock(elapsed)} / {clock(limit)}</span> : null}
-              {onAir ? <span className={styles.tag}>♥ {broadcast?.likes ?? 0}</span> : null}
+              {onAir ? <span className={styles.tag}><StudioIcon name="heart" size={14} /> {broadcast?.likes ?? 0}</span> : null}
               {cameraLive && !showViewer ? <MicMeter stream={stream} /> : null}
             </div>
           </LiveVideoFrame>
@@ -610,11 +620,11 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
           {linkLabel || camError ? (
             <div className={styles.statusRow}>
               {linkLabel ? <span className={`${styles.link} ${linkTone === "ok" ? styles.linkOk : linkTone === "warn" ? styles.linkWarn : ""}`}>{linkLabel}</span> : null}
-              {link === "failed" && camera && stream ? <button type="button" className="btn-secondary" onClick={() => { attempts.current = 0; wanted.current = true; void reconnect(); }}>Reconnect</button> : null}
+              {link === "failed" && camera && stream ? <StudioIconButton label="Reconnect" icon="reconnect" onClick={() => { attempts.current = 0; wanted.current = true; void reconnect(); }} /> : null}
               {camError ? (
                 <span className={styles.error} role="alert">
                   {camError.message}{" "}
-                  {camError.reload ? <button type="button" className="btn-secondary" onClick={() => window.location.reload()}>Reload page</button> : null}
+                  {camError.reload ? <StudioIconButton label="Reload page" icon="reconnect" onClick={() => window.location.reload()} /> : null}
                 </span>
               ) : null}
             </div>
@@ -624,35 +634,19 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
             <div className={styles.controls}>
               {status === "ready" ? (
                 <>
-                  <button type="button" className={`${styles.goLive}`} disabled={!canGoLive || busy !== null || switching} onClick={() => void doGoLive()}>
-                    {busy === "live" ? "Going live…" : "Go live"}
-                  </button>
+                  <StudioIconButton label={busy === "live" ? "Going live…" : "Go live"} icon="radio" className={styles.primaryIconButton} disabled={!canGoLive || busy !== null || switching} onClick={() => void doGoLive()} />
                   <label className={styles.check}><input type="checkbox" checked={alert} onChange={(e) => setAlert(e.target.checked)} /> Push alert “EPE LAWA is live”</label>
                   {!canGoLive ? <span className={styles.hint}>{cameraLive ? "Waiting for Cloudflare to receive your camera…" : "Start the camera first."}</span> : null}
                 </>
               ) : null}
-              {status === "live" ? <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void doPause()}>{busy === "pause" ? "Pausing…" : "❚❚ Pause"}</button> : null}
+              {status === "live" ? <StudioIconButton label={busy === "pause" ? "Pausing…" : "Pause"} icon="pause" disabled={busy !== null} onClick={() => void doPause()} /> : null}
               {status === "paused" ? (
-                <button type="button" className={styles.goLive} disabled={busy !== null || link !== "connected" || switching} onClick={() => void doGoLive()}>
-                  {busy === "resume" ? "Resuming…" : "▶ Resume"}
-                </button>
+                <StudioIconButton label={busy === "resume" ? "Resuming…" : "Resume"} icon="play" className={styles.primaryIconButton} disabled={busy !== null || link !== "connected" || switching} onClick={() => void doGoLive()} />
               ) : null}
-              {onAir ? (
-                confirmEnd ? (
-                  <span className={styles.confirm} role="group" aria-label="Confirm end">
-                    <span>End for everyone?</span>
-                    <button type="button" className="btn-danger" disabled={busy !== null} onClick={() => void doEnd()}>{busy === "end" ? "Ending…" : "Yes, end broadcast"}</button>
-                    <button type="button" className="btn-secondary" onClick={() => setConfirmEnd(false)}>Keep going</button>
-                  </span>
-                ) : (
-                  <button type="button" className="btn-danger" disabled={busy !== null} onClick={() => setConfirmEnd(true)}>■ End broadcast</button>
-                )
-              ) : null}
+              {endControls}
               <span className={styles.spacer} />
               {whep ? (
-                <button type="button" className="btn-secondary" aria-pressed={viewer} disabled={!viewer && link !== "connected"} onClick={() => setViewer((v) => !v)} title={link === "connected" ? "Watch what viewers see. Uses Cloudflare minutes while open." : "Start the camera first: there is nothing to watch until it is sending."}>
-                  {viewer ? (cameraLive ? "Show my camera" : "Close viewer view") : "Viewer view"}
-                </button>
+                <StudioIconButton label={viewer ? (cameraLive ? "Show my camera" : "Close viewer view") : "Viewer view"} icon="eye" aria-pressed={viewer} disabled={!viewer && link !== "connected"} onClick={() => setViewer((v) => !v)} title={link === "connected" ? "Watch what viewers see. Uses Cloudflare minutes while open." : "Start the camera first: there is nothing to watch until it is sending."} />
               ) : null}
             </div>
           ) : null}
@@ -682,13 +676,9 @@ export default function Studio({ broadcast: suppliedBroadcast, configured, side 
                 </select>
               </label>
               <div className={styles.deviceButtons}>
-                <button type="button" className="btn-secondary" disabled={!cameraLive || switching || busy !== null} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }}>
-                  {facing === "user" ? "Use back camera" : "Use front camera"}
-                </button>
-                <button type="button" className="btn-secondary" aria-pressed={!micOn} disabled={!cameraLive} onClick={() => { const next = !micOn; setMicOn(next); streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = next && status !== "paused"; }); }}>
-                  {micOn ? "Mute mic" : "Unmute mic"}
-                </button>
-                {cameraLive && !onAir ? <button type="button" className="btn-secondary" onClick={() => void stopAll(false)}>Stop camera</button> : null}
+                <StudioIconButton label={facing === "user" ? "Use back camera" : "Use front camera"} icon="switch" disabled={!cameraLive || switching || busy !== null} onClick={() => { const next: Facing = facing === "user" ? "environment" : "user"; setFacing(next); setCameraId(null); void switchDevice({ facing: next, cameraId: null }); }} />
+                <StudioIconButton label={micOn ? "Mute mic" : "Unmute mic"} icon={micOn ? "mic" : "micOff"} aria-pressed={!micOn} disabled={!cameraLive} onClick={() => { const next = !micOn; setMicOn(next); streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = next && status !== "paused"; }); }} />
+                {cameraLive && !onAir ? <StudioIconButton label="Stop camera" icon="stop" onClick={() => void stopAll(false)} /> : null}
               </div>
               <p className={styles.tip}>
                 Phone tips: keep this screen on and the page open (switching apps pauses the camera), hold the phone sideways, and use Wi-Fi when you can.
@@ -710,10 +700,10 @@ function DiscardRecording({ onDiscard }: { onDiscard: () => void }) {
   return sure ? (
     <span className={styles.confirm}>
       <span>Delete this recording for good?</span>
-      <button type="button" className="btn-danger" onClick={onDiscard}>Yes, discard</button>
-      <button type="button" className="btn-secondary" onClick={() => setSure(false)}>Keep it</button>
+      <StudioIconButton label="Yes, discard" icon="check" className={styles.dangerIconButton} onClick={onDiscard} />
+      <StudioIconButton label="Keep it" icon="close" onClick={() => setSure(false)} />
     </span>
   ) : (
-    <button type="button" className="btn-secondary" onClick={() => setSure(true)}>Discard</button>
+    <StudioIconButton label="Discard" icon="stop" onClick={() => setSure(true)} />
   );
 }

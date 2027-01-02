@@ -1,4 +1,4 @@
-# Remaining work — canonical checklist after PR #475
+# Remaining work — canonical checklist after PR #476
 
 Documentation refresh: 2027-01-02. Neither overall Phase 1 nor Phase 2 is complete.
 This list separates unfinished source work from rollout, provider approval and
@@ -6,26 +6,40 @@ real-device acceptance. A merged implementation is not an activated feature.
 
 ## Current task implementation (this branch)
 
-The current task branch adds source for managed announcements, updates, tours and
-homepage features; admin device uploads; per-member/guest dismissal; mobile
-consumers and public-only offline caching; owner-only analytics/paid-order reset;
-and member self-deletion with purchase-record anonymisation. Managed-media expiry
-now has reference-checked R2 claim/finish cleanup behind an authenticated cron
-route, defaulting to dry run. These changes are not merged or deployed yet.
+PR #476 is merged at `c5d01e81099827a2c6edef346fd0e6c58414ba3e`. The current
+task branch adds persisted Tour Guide progress with resume, replay, completed and
+skipped states; managed tours reuse the existing CoachTour and sync started,
+completed and skipped state through the member-state RPC. Web managed-content
+details also sync read/started state without a new analytics pipeline. These
+changes are not merged or deployed yet. The branch also converts the admin Live
+monitor and broadcast controls to accessible icon buttons with an in-fullscreen
+End confirmation, and adds privacy-preserving admin Sentry instrumentation.
 
-Local verification for this branch: six typecheck projects and both production
-builds pass; 1,162 Node tests pass with one documented skip; 773 Vitest tests pass;
-105 browser-smoke tests pass; schema, secret, dependency and documentation checks
-pass. No production SQL, destructive cleanup, deployment, test email, native build
-or store distribution was performed. The remaining items below are still open,
-including managed-content analytics/replay, tour-engine completion semantics,
-actual release approval, provider rollout and physical-device acceptance.
+Full verification for this branch: six typecheck projects and both production
+builds pass; 1,170 Node tests pass with one documented skip; 778 Vitest tests pass;
+105 public browser-smoke tests and 6 admin browser-smoke tests pass; schema,
+secret, dependency and documentation checks pass. No production SQL, destructive
+cleanup, deployment, test email, native build or store distribution was performed.
+The remaining items below are still open, including broader consent-aware analytics,
+web/device tour acceptance, actual release approval, provider rollout and
+physical-device acceptance.
+
+## Environment and logging audit
+
+The names-only [Vercel environment audit](VERCEL_ENV_AUDIT.md) records the 2027-01-02
+metadata comparison. Vercel currently has no Sentry keys; admin Sentry source is
+added on this branch, but provider setup and redacted ingestion verification remain
+owner gates. GitHub Actions variable/secret metadata could not be read because the
+integration received `403 Resource not accessible by integration`.
 
 ## Current branch, merge and verification
 
 - [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) is **MERGED** at
   `6773598f5dca4096afe02603103a6bb8f8b33e7d`. New work must use a new `vibe/`
   task branch and pull request; the earlier `arena/` branches are historical.
+- [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) is **MERGED** at
+  `c5d01e81099827a2c6edef346fd0e6c58414ba3e`. Its Vercel check was left pending
+  when it was merged at the owner's request; that is not deployment evidence.
 - [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474) is also **MERGED** at
   `b897e508740bc2fe58d5b82dc34de38740b2ad79`. It delivered U1–U11 source, the
   browser-gate repair, queue/snapshot/recovery safety, durable decision receipts
@@ -213,19 +227,19 @@ Full acceptance criteria remain in [URGENT_OPERATIONS.md](URGENT_OPERATIONS.md).
 ## 4. Phase 2 — still to deliver
 
 - [x] **Managed content source:** admin records and device uploads, safe media/
-      embeds, targeting, schedule, public/web/mobile display and dismissal are
-      implemented on this branch. **Still open:** restrained consent-aware
-      analytics/replay, provider/device acceptance and production activation;
-      no automatic billable playback is enabled by this source.
+      embeds, targeting, schedule, public/web/mobile display, dismissal and
+      per-member read/started state are implemented on this branch. **Still open:**
+      broader consent-aware analytics, web/device replay acceptance, provider/device
+      acceptance and production activation; no automatic billable playback is enabled.
 - [x] **Managed What's New source:** shared admin draft/preview/publish/archive,
       media/feature links, actual dates/platform/version eligibility, public
       history and public-only offline fallback are implemented on this branch.
       **Still open:** actual release-note approval, read-state acceptance and
       rollout. Keep bundled notes useful; do not advertise unavailable changes.
-- [ ] **Editable tours:** managed tour records are available, but the existing
-      Tour Guide still needs accurate in-progress/completion/skipped state,
-      replay and user-controlled contextual guidance. Extend that engine rather
-      than building another engine.
+- [x] **Editable tours source:** the existing Tour Guide now persists resume,
+      replay, completed and skipped state. Managed tour records start in the same
+      CoachTour and sync started/completed/skipped state through the member RPC.
+      **Still open:** web replay acceptance, real-device acceptance and rollout.
 - [x] **Featured homepage source:** secure selection/publication and accurate
       visibility are implemented on this branch; rollout and device checks remain.
 - [ ] **Discovery/search/events:** managed-update search is implemented on this

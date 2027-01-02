@@ -5,9 +5,42 @@ import styles from "./live-video-frame.module.css";
 
 type Layout = "portrait" | "landscape";
 type OrientationAPI = { lock?: (value: Layout) => Promise<void>; unlock?: () => void };
+type FrameIconName = "portrait" | "landscape" | "rotate" | "exit" | "close";
+
+function FrameIcon({ name }: { name: FrameIconName }) {
+  return (
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      {name === "portrait" ? <rect x="7" y="3" width="10" height="18" rx="2" /> : null}
+      {name === "landscape" ? <rect x="3" y="7" width="18" height="10" rx="2" /> : null}
+      {name === "rotate" ? <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 8a7 7 0 0 1 11.8-1L20 12M4 12l2.1 5a7 7 0 0 0 11.8-1" /></> : null}
+      {name === "exit" ? <path d="M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6" /> : null}
+      {name === "close" ? <path d="m6 6 12 12M18 6 6 18" /> : null}
+    </svg>
+  );
+}
+
+function FrameButton({ label, text = label, icon, onClick, pressed }: {
+  label: string;
+  text?: string;
+  icon: FrameIconName;
+  onClick: () => void;
+  pressed?: boolean;
+}) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} title={label}>
+      <FrameIcon name={icon} />
+      <span className={styles.srOnly}>{text}</span>
+    </button>
+  );
+}
 
 /** Shared by the staff monitor and visitor player. Layout/rotation never remount media. */
-export default function LiveVideoFrame({ children, className = "", enabled = true }: { children: ReactNode; className?: string; enabled?: boolean }) {
+export default function LiveVideoFrame({ children, className = "", enabled = true, fullscreenControls }: {
+  children: ReactNode;
+  className?: string;
+  enabled?: boolean;
+  fullscreenControls?: ReactNode;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [layout, setLayout] = useState<Layout>("landscape");
@@ -78,12 +111,15 @@ export default function LiveVideoFrame({ children, className = "", enabled = tru
   const height = width / aspect;
   return <div ref={root} className={`${className} ${styles.root}`} data-fullscreen={fullscreen}>
     <div className={styles.media} style={{ width: width || "100%", height: height || "100%", transform: `translate(-50%, -50%) rotate(${rotation}deg)` }} data-rotation={rotation} data-layout={layout}>{children}</div>
-    {enabled ? <div className={styles.controls} role="group" aria-label="Video display controls">
-      <button type="button" onClick={() => void enter("portrait")} aria-label="Enter portrait fullscreen" aria-pressed={fullscreen && layout === "portrait"}>Portrait fullscreen</button>
-      <button type="button" onClick={() => void enter("landscape")} aria-label="Enter landscape fullscreen" aria-pressed={fullscreen && layout === "landscape"}>Landscape fullscreen</button>
-      <button type="button" onClick={() => setRotation((value) => (value + 90) % 360)} aria-label="Rotate video 90 degrees">Rotate</button>
-      {fullscreen ? <button type="button" onClick={() => void exit()}>Exit fullscreen</button> : null}
-    </div> : null}
-    {note ? <p className={styles.note} role="status">{note}<button type="button" onClick={() => setNote("")} aria-label="Dismiss display message">×</button></p> : null}
+    {enabled ? <>
+      <div className={styles.controls} role="group" aria-label="Video display controls">
+        <FrameButton label="Enter portrait fullscreen" text="Portrait fullscreen" icon="portrait" pressed={fullscreen && layout === "portrait"} onClick={() => void enter("portrait")} />
+        <FrameButton label="Enter landscape fullscreen" text="Landscape fullscreen" icon="landscape" pressed={fullscreen && layout === "landscape"} onClick={() => void enter("landscape")} />
+        <FrameButton label="Rotate video 90 degrees" text="Rotate" icon="rotate" onClick={() => setRotation((value) => (value + 90) % 360)} />
+        {fullscreen ? <FrameButton label="Exit fullscreen" icon="exit" onClick={() => void exit()} /> : null}
+      </div>
+      {fullscreen && fullscreenControls ? <div className={styles.fullscreenControls}>{fullscreenControls}</div> : null}
+    </> : null}
+    {note ? <p className={styles.note} role="status">{note}<button type="button" className={styles.noteClose} onClick={() => setNote("")} aria-label="Dismiss display message" title="Dismiss display message"><FrameIcon name="close" /><span className={styles.srOnly}>Dismiss display message</span></button></p> : null}
   </div>;
 }

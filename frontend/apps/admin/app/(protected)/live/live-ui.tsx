@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Notice } from "@epelawa/ui";
 import { statusLine, type LiveResult } from "./live-status";
 import styles from "./studio.module.css";
+import { StudioIcon } from "./studio-controls";
 
 type Notify = (status: string | null) => void;
 const NoticeContext = createContext<Notify>(() => undefined);
@@ -26,7 +27,7 @@ export function LiveNoticeProvider({ initial, children }: { initial?: string; ch
         {line ? (
           <Notice key={status?.at} tone={line.tone} role={line.tone === "danger" ? "alert" : "status"}>
             <span>{line.text}</span>{" "}
-            <button type="button" className={styles.noticeClose} onClick={() => setStatus(null)} aria-label="Dismiss message">Dismiss</button>
+            <button type="button" className={styles.noticeClose} onClick={() => setStatus(null)} aria-label="Dismiss message" title="Dismiss message"><StudioIcon name="close" size={16} /><span className={styles.srOnly}>Dismiss message</span></button>
           </Notice>
         ) : null}
       </div>

@@ -4,8 +4,8 @@
 
 The previous edition (last updated 2026-12-01, with the full phase-by-phase changelog) is kept unchanged at [`docs/archive/00-master-plan-2026-12-01.md`](archive/00-master-plan-2026-12-01.md). Older snapshots are in `docs/archive/` and git history.
 
-**Active initiative:** platform experience/UI/admin upgrade. [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474)
-and [PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) are **merged**. New
+**Active initiative:** platform experience/UI/admin upgrade. [PR #474](https://github.com/epelawa/EPE-LAWA/pull/474),
+[PR #475](https://github.com/epelawa/EPE-LAWA/pull/475) and [PR #476](https://github.com/epelawa/EPE-LAWA/pull/476) are **merged**. New
 work continues from `main` through a new task branch and pull request; the earlier
 `arena/7d478f83-epe-lawa` and `arena/009bd6a4-epe-lawa` branches are historical.
 Batches 1–10 were previously merged through PRs #470–#472. **Neither overall phase
@@ -24,6 +24,8 @@ repo migration files had version prefixes newer than the production ledger head
 and required individual reconciliation; no production migration was applied by
 the audit. Native JS exports are not signed or installed-device releases.
 
+**Current task source:** the branch adds persisted Tour Guide resume/replay/completed/skipped state, managed tours in the existing CoachTour, web managed-content read-state sync, admin Live icon controls with fullscreen End confirmation, and privacy-preserving admin Sentry instrumentation. These changes are not merged or deployed yet. The [names-only Vercel audit](platform-upgrade/VERCEL_ENV_AUDIT.md) records missing Sentry and other provider variables; no environment values were exposed or changed.
+
 **Latest completed PR verification:** tested head `37adec5`: **1923 local tests
 passed / 1 skipped**, six typechecks, both web/admin builds, Android JS export;
 CI/security/mobile/production-audit checks and **102 public + 6 staff browser
@@ -39,7 +41,7 @@ not proven. Vercel aliases were confirmed for the READY `b897e50` deployment, bu
 live smoke checks and an approved audit rerun remain open. No production mutation,
 deletion activation, test email or native distribution was performed by the audit.
 
-**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Managed release-history source is on the current task branch but is not merged or activated; optional staff-reviewed PDF extraction/OCR remains later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
+**Latest scope:** [urgent U1–U11](platform-upgrade/URGENT_OPERATIONS.md) covers ticker/error attribution, database/Vercel costs, website Sentry, measured Redis caching, unified Admin Operations, safe recovery and the screenshot-led mobile bottom-navigation redesign. U7 requires a floating pill/circular-action layout, per-tab active colours, smooth scrolling instead of pulling, working More/customization and compact sizing for fewer tabs. The owner has now requested implementation of the combined urgent batch, including admin-uploaded push images (U8), five-hour genuinely-unused-image cleanup (U9), first-delivery What's New (U10) and Itan Ilu Mi original PDF upload/view/explicit download (U11/Stage A). Source implementations now span U1–U11; see the [urgent implementation report](platform-upgrade/URGENT_IMPLEMENTATION.md) for exact coverage, tests and remaining gates. External cost measurement, provider activation, full browser/device acceptance and production/destructive rollout remain pending. Managed release-history source was merged in PR #476; the current branch adds tour progress and admin Live/Sentry source; optional staff-reviewed PDF extraction/OCR remains later. The separate Weather-page copy cleanup is merged, with 19 weather tests and mobile typecheck passed (evidence: [remaining-work list](platform-upgrade/REMAINING_WORK.md)); Maps and the Home weather card are unchanged, and native rollout remains pending.
 
 See the [phased implementation plan](platform-upgrade/IMPLEMENTATION_PLAN.md), [open credential incident](platform-upgrade/SECURITY_INCIDENT.md), and [Redis/CDN/failover plan](platform-upgrade/RESILIENCE.md). Production configuration/migrations, provider recording purge, backup/restore and physical-device/release verification remain explicit gates. Earlier release entries below are historical, not current security attestations. Standing merge authorization remains subject to verification; updating this plan does not authorize production mutations, destructive activation or native/store distribution.
 
