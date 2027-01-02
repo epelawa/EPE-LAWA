@@ -2456,7 +2456,7 @@ test('20270205093000: push_radio_tick keeps the fallback, widens the slot window
 
 // Durable diagnostic clearing: real PostgreSQL functions, no mocked state model.
 test('diagnostics preserve occurrence time, deduplicate delivery retries and respect clear boundaries', async () => {
-  await db.query('truncate public.app_error_reports, public.app_error_deliveries, public.app_error_clear_boundaries');
+  await db.query('truncate public.operation_incidents, public.app_error_reports, public.app_error_deliveries, public.app_error_clear_boundaries');
   const event = 'ab000000-0000-4000-8000-000000000001';
   const deliver = async (message, at, eventId = null) => db.query(
     "select public.app_error_record_v2('android','v2','app',$1,null,'/news',$2::timestamptz,$3::uuid)",
@@ -2522,4 +2522,16 @@ test('storage job opening is service-only and the database refuses overlapping w
   assert.equal((await rows('select status from public.storage_jobs where id=$1', [second]))[0].status, 'failed');
   await assert.rejects(db.query("select public.storage_job_open('purge','all',null)"), /invalid_storage_job/);
   await db.query('delete from public.storage_jobs');
+});
+
+
+test('urgent recovery and image-expiry audits use the retained ledger and truthful completion outcomes', async () => {
+  await as(U.admin, () => db.query('select public.operations_recovery_audit()'));
+  await as(U.admin, () => db.query('select public.operations_recovery_result(false)'));
+  const failure = (await rows("select outcome,metadata from public.audit_events where action='operations.cache_refresh' order by id desc limit 1"))[0];
+  assert.equal(failure.outcome,'error');assert.equal(failure.metadata.invalidated,false);assert.equal(failure.metadata.phase,'completed');
+  assert.match(await asFails(U.m1,'select public.operations_recovery_result(true)') ?? '',/forbidden/);
+  await db.query("select public.image_expiry_audit('partial','{\"dryRun\":true,\"failed\":1}'::jsonb)");
+  const cleanup = (await rows("select outcome,metadata from public.audit_events where action='storage.image_expiry' order by id desc limit 1"))[0];
+  assert.equal(cleanup.outcome,'error');assert.equal(cleanup.metadata.dry_run,true);assert.equal(cleanup.metadata.failed,1);
 });

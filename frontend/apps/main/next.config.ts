@@ -1,8 +1,16 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { nextDeploymentId } from "../../deployment-id";
 import { siteUrl } from "./lib/site";
 
 const nextConfig: NextConfig = {
+  // Only the isolated public-browser runner sets this flag. Fixture mode
+  // changes must not be hidden by ISR; cache semantics have separate tests.
+  ...(process.env.EPE_PUBLIC_SMOKE === "1" ? {
+    cacheHandler: require.resolve("../../tests/browser-smoke/no-store-cache.cjs"),
+    cacheMaxMemorySize: 0,
+  } : {}),
+  serverExternalPackages: ["pdf-lib"],
   // Keep HTML, RSC and static asset requests associated with their deployment.
   // The host must still retain/route older deployments; this is not asset retention.
   deploymentId: nextDeploymentId(),
@@ -97,4 +105,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Do not instrument every route/build when monitoring is deliberately unconfigured.
+// Configure DSN/source-map credentials at build time to activate the wrapper.
+const sentryConfigured = Boolean(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_AUTH_TOKEN);
+export default sentryConfigured ? withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  silent: true,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
+  telemetry: false,
+}) : nextConfig;

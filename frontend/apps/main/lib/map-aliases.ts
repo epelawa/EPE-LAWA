@@ -93,10 +93,11 @@ export function plainText(text: string): string {
 }
 
 export function detectLanguage(text: string): AssistantLanguage {
-  if (YORUBA_LETTERS.test(text)) return "yo";
   const plain = plainText(text);
   if (YORUBA.test(plain)) return "yo";
   if (PIDGIN.test(plain)) return "pcm";
+  // A local place name with subdots does not turn an English question Yoruba.
+  if (YORUBA_LETTERS.test(text) && !/\b(where|how|what|which|show|find|directions|opening)\b/.test(plain)) return "yo";
   return "en";
 }
 

@@ -52,6 +52,7 @@ export const dynamic = "force-dynamic";
 
 type DashboardSearchParams = { tab?: string; notice?: string; q?: string | string[]; category?: string | string[]; page?: string | string[]; after?: string | string[] };
 type NotificationRow = {
+  image_key?: string | null; image_alt?: string | null;
   id: string;
   kind: string;
   title: string;
@@ -254,6 +255,7 @@ function DashboardNotifications({ notifications, error, preferences, busy = fals
               <span className={styles.notificationCopy}>
                 <span className={styles.notificationTitle}>{row.title}{row.read_at ? null : <span className="sr-only"> (unread)</span>}</span>
                 <span className={styles.notificationBody}>{row.body}</span>
+                {row.image_key && publicMediaUrl(row.image_key) ? <img src={publicMediaUrl(row.image_key)!} alt={row.image_alt || ""} loading="lazy" style={{ width: "100%", maxHeight: 240, objectFit: "contain" }} /> : null}
                 <span className={styles.notificationMeta}>{notificationKinds[row.kind] ?? "Update"} · <time dateTime={row.created_at}>{notificationStamp(row.created_at)}</time></span>
               </span>
             </>;
@@ -381,7 +383,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
 
   const { data: notificationRows, error: notificationsError } = await supabase
     .from("notifications")
-    .select("id,kind,title,body,url,read_at,created_at")
+    .select("id,kind,title,body,url,image_key,image_alt,read_at,created_at")
     .order("created_at", { ascending: false })
     .limit(40);
   const notifications = (notificationRows ?? []) as NotificationRow[];
@@ -421,6 +423,7 @@ export default async function MemberDashboardPage({ searchParams }: { searchPara
                   <p className={styles.helper}>Your display name and handle appear beside your posts. Keep private contact details out of your public name.</p>
                   <p className={styles.helper}><Link className="ui-text-link" href={`/members/${profile.handle}`}>View your public profile</Link> · <Link className="ui-text-link" href="/chats">Chats (in the app)</Link> · <Link className="ui-text-link" href="/dashboard/businesses">Your businesses</Link></p>
                   <ProfileEditor displayName={profile.display_name} handle={profile.handle} />
+                  <p><Link className="ui-text-link" href="/diagnostics">Diagnostics & recovery</Link></p>
                   <SecurityCard email={user.email ?? "your email address"} memberSince={profile.created_at ? formatPublishedDate(profile.created_at) : null} />
                   <AppealsPanel />
                   <form action={signOutEverywhere} className="ui-stack-sm ui-divider">

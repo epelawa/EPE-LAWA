@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { captureException } from "@sentry/nextjs";
 import { isChunkLoadError, retryPage } from "../lib/page-recovery";
 
 /**
@@ -11,6 +12,7 @@ import { isChunkLoadError, retryPage } from "../lib/page-recovery";
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const staleAsset = isChunkLoadError(error);
   useEffect(() => {
+    captureException(error);
     const body = JSON.stringify({ reports: [{ at: Date.now(), eventId: globalThis.crypto?.randomUUID?.(), platform: "web", version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "web", place: "root", message: `${error.name}: ${error.message}${error.digest ? ` (${error.digest})` : ""}`, stack: error.stack?.slice(0, 2000) ?? null, screen: typeof location === "undefined" ? null : location.pathname }] });
     void fetch("/api/errors", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => undefined);
   }, [error]);

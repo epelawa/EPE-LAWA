@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 const fixtureURL = `http://localhost:${process.env.SMOKE_FIXTURE_PORT ?? "54321"}`;
+const fixtureDataURL = "https://localhost:54322";
 const appOrigin = new URL(process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:3100").origin;
 const authCookieName = "sb-localhost-auth-token";
 const fixtureAccessToken = "browser-smoke-access-token";
@@ -55,14 +56,14 @@ async function expectActiveTab(page: Page, name: string) {
 async function expectLocalSupabaseOnly(page: Page) {
   const requests = await page.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
   for (const requestURL of requests.filter((value) => value.includes("/auth/v1/") || value.includes("/rest/v1/"))) {
-    expect(new URL(requestURL).origin, `Supabase request must use the local fixture: ${requestURL}`).toBe(fixtureURL);
+    expect(new URL(requestURL).origin, `Supabase request must use the local fixture: ${requestURL}`).toBe(fixtureDataURL);
   }
 }
 
 async function limitToLocalOrigins(page: Page) {
   await page.route("**/*", async (route) => {
     const requestURL = new URL(route.request().url());
-    if (requestURL.origin !== appOrigin && requestURL.origin !== fixtureURL) {
+    if (requestURL.origin !== appOrigin && requestURL.origin !== fixtureDataURL) {
       await route.abort();
       return;
     }

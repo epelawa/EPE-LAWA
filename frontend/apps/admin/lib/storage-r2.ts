@@ -43,7 +43,7 @@ function bucketUrl(bucket: BucketName): { base: string; token: string } | null {
   };
 }
 
-export async function listBucket(bucket: BucketName, prefix = ""): Promise<Inventory> {
+export async function listBucket(bucket: BucketName, prefix = "", signal?: AbortSignal): Promise<Inventory> {
   const target = bucketUrl(bucket);
   if (!target) return { state: "unconfigured", missing: config().missing };
   const objects = new Map<string, StoredObject>();
@@ -55,7 +55,7 @@ export async function listBucket(bucket: BucketName, prefix = ""): Promise<Inven
       url.searchParams.set("per_page", String(PAGE_SIZE));
       if (prefix) url.searchParams.set("prefix", prefix);
       if (cursor) url.searchParams.set("cursor", cursor);
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${target.token}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${target.token}` }, cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
       if (!response.ok) return { state: "unavailable" };
       const parsed = parseObjectPage(await response.json());
       if (parsed.state !== "ready") return parsed;

@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { epeScopedQuery, insideEpeDivision } from "../../lib/epe-area";
+import { answerLanguage } from "../../lib/map-language";
 import { closestQuestion } from "../../lib/map-aliases";
 import { RotatingStatus } from "../../components/rotating-status";
 import { coarse, findArea, LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "../../lib/map-location";
@@ -24,6 +25,7 @@ type Option = { mode: string; cost: string; time: string; note: string };
 type Verified = { fares: string | null; hours: string | null };
 type Reply = {
   answer: string;
+  language?: "en" | "pcm" | "yo";
   options?: Option[];
   places?: Place[];
   offTopic?: boolean;
@@ -37,6 +39,7 @@ type Reply = {
   needsLocation?: boolean;
 };
 type Turn = {
+  language?: "en" | "pcm" | "yo";
   role: "user" | "assistant";
   text: string;
   places?: Place[];
@@ -667,6 +670,7 @@ export default function MapAssistant() {
     const full: Turn = {
       role: "assistant",
       text: reply.answer,
+      language: reply.language,
       places: reply.places ?? [],
       options: reply.options ?? [],
       offTopic: reply.offTopic === true,
@@ -688,7 +692,9 @@ export default function MapAssistant() {
 
   /** Offline: answer from the most-asked routes kept on this device, or from this device's own history. */
   function answerOffline(next: Turn[], question: string): boolean {
-    const saved = closestQuestion(question, [...loadPopular(), ...answeredPairs(loadHistory())]);
+    const language = answerLanguage(next);
+    // Unlabelled legacy answers are not safe to reuse across language choices.
+    const saved = closestQuestion(question, [...loadPopular(), ...answeredPairs(loadHistory())].filter((entry) => entry.reply.language === language));
     if (!saved) return false;
     finishTurn(next, saved.reply, true);
     return true;

@@ -34,7 +34,8 @@ test("Epe Division areas: Iraye, Poka, Odomola, Noforija and the rest, on the we
       assert.ok(src.includes(`"${town}"`), `${file} is missing ${town}`);
     }
   }
-  const weather = mobile("src/features/weather/forecast.ts");
+  const weather = mobile("src/features/weather/places.ts");
+  assert.match(mobile("src/features/weather/forecast.ts"), /export \{ WEATHER_PLACES \} from "\.\/places"/);
   for (const id of ["iraye", "odomola", "poka", "noforija", "eredo", "odoragunsin", "lakowe", "awoyaya", "akodo"]) {
     assert.match(weather, new RegExp(`id: "${id}"`), `weather is missing ${id}`);
   }

@@ -5,14 +5,14 @@ import { colors, spacing } from "../../theme";
 import { AppText } from "./text";
 import { Button } from "./button";
 import { reportError } from "../../lib/crash-guard";
-import { recoverAndReload } from "../../lib/recovery";
+import { RECOVERY_COPY, recoverPublicReads } from "../../lib/recovery";
 
 type Props = { children: ReactNode };
-type State = { error: Error | null; busy: boolean; gaveUp: boolean };
+type State = { error: Error | null; busy: boolean; gaveUp: boolean; notice: string | null };
 
 /** App-wide boundary: a crashed screen shows a clear, restartable state, never a white screen. */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null, busy: false, gaveUp: false };
+  state: State = { error: null, busy: false, gaveUp: false, notice: null };
 
   static getDerivedStateFromError(error: Error): State {
     return { error } as Partial<State> as State;
@@ -24,10 +24,11 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   private async retry() {
-    this.setState({ busy: true });
-    const result = await recoverAndReload("app");
-    // No reload (it already happened twice in a few minutes): re-render once instead of looping.
-    if (result === "gave-up") this.setState({ error: null, busy: false, gaveUp: true });
+    this.setState({ busy: true, notice: null });
+    const result = await recoverPublicReads();
+    if (result === "recovered") this.setState({ error: null, busy: false });
+    else if (result === "gave-up") this.setState({ busy: false, gaveUp: true });
+    else this.setState({ busy: false, notice: RECOVERY_COPY[result] });
   }
 
   render() {
@@ -42,10 +43,13 @@ export class ErrorBoundary extends Component<Props, State> {
         </AppText>
         <AppText variant="body" tone="muted" style={styles.center}>
           {this.state.gaveUp
-            ? "Still having trouble. Close EPE LAWA and open it again — you stay signed in and keep your downloads."
-            : "Retry refreshes the app and clears its temporary files. You stay signed in, and downloads and saved stories are kept."}
+            ? "Still having trouble. Try this screen later. Your account and saved work have not been reset."
+            : "Retry refreshes public reads without restarting the app. You stay signed in, and your downloads and saved work are kept."}
         </AppText>
-        <Button label="Retry" icon="refresh" loading={this.state.busy} onPress={() => void this.retry()} />
+        {this.state.notice ? <AppText variant="body" tone="muted" style={styles.center}>{this.state.notice}</AppText> : null}
+        {this.state.gaveUp
+          ? <Button label="Try screen again" variant="secondary" onPress={() => this.setState({ error: null, busy: false })} />
+          : <Button label="Retry" icon="refresh" loading={this.state.busy} onPress={() => void this.retry()} />}
       </View>
     );
   }

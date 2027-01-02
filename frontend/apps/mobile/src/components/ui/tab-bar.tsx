@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,7 +8,7 @@ import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { colors, radius, shadow, spacing } from "../../theme";
 import { AppText } from "./text";
 import { isActive, useRadioStore } from "../../features/radio/store";
-import { useGestures } from "../../features/gestures/store";
+import { railTouch, useGestures } from "../../features/gestures/store";
 import { useKeyboardOpen } from "../../lib/keyboard";
 import { useReduceMotion } from "../../lib/motion";
 import { useJourney } from "../../features/journey/store";
@@ -24,7 +24,7 @@ import { useUnreadChats } from "../../features/chat/hooks";
 import { badgeText } from "../../features/chat/format";
 import { useTourTarget } from "../../features/tour/store";
 import { TourSpot } from "../../features/tour/spot";
-import { NAV, SECTION_LABELS, activeWidth, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
+import { NAV, SECTION_LABELS, referenceSlotWidth, TAB_ACTIVE_COLORS, labelFont, useNavChrome, useNavLayout, type NavLayout, type SectionKey } from "../../features/navigation/nav-layout";
 
 export type BottomTabBarProps = MaterialTopTabBarProps;
 
@@ -68,9 +68,9 @@ export function tabKey(routeName: string): string {
 /**
  * The adaptive bottom navigation (§18): a floating dark-navy pill with side
  * margins and the sections that fit, plus Me as its own round button to the
- * right. Only the active tab shows its label, in a lighter-blue pill that
- * slides and resizes (~250 ms, ease-out; a fade when Reduce motion is on);
- * the others are outline icons. Sections that do not fit go in More, which
+ * right. Icon-over-label targets keep a stable width; the active capsule
+ * slides without pulling its neighbours. Overflow scrolls naturally without bounce.
+ * Reduced motion uses immediate selection. Sections that do not fit go in More, which
  * takes the icon, label and highlight of a section opened from it. On tablets
  * and short landscape screens the same items stand in a side rail.
  * The bar hides for the keyboard, full-screen views, Live and journeys, and
@@ -193,13 +193,9 @@ export function TabBar({ state, emitter, navigateToTab, position }: BottomTabBar
   );
 }
 
-/**
- * The navy pill: outline icons, with the active one widened to show its label
- * over the lighter-blue highlight. Widths always add up to the pill, so the
- * active tab's growth and the others' shrink animate together (~250 ms,
- * ease-out) and the highlight slides and resizes with them. Reduce motion:
- * no sliding, the highlight fades to its new place.
- */
+/** Stable icon-over-label targets scroll inside the floating navy pill. The
+ * selected target gets its own tint; dragging never stretches the pill or
+ * changes pager position. Reduced motion disables indicator/scroll animation. */
 function Pill({ items, activeSlot, width, layout, position, reduce, glass, radioDot, badges, onPress, onLongPress }: {
   items: PillItem[];
   position: BottomTabBarProps["position"];
@@ -214,97 +210,64 @@ function Pill({ items, activeSlot, width, layout, position, reduce, glass, radio
   onLongPress: (key: string) => void;
 }) {
   const { geometry, textScale } = layout;
-  const inner = Math.max(0, width - geometry.pillPadding * 2);
-  const activeIndex = Math.max(0, items.findIndex((item) => item.key === activeSlot));
-  const activeItem = items[activeIndex];
-  const n = items.length;
-  const wide = Math.min(inner - NAV.minTarget * Math.max(0, n - 1), Math.max(NAV.minTarget, activeWidth(activeItem ? labelFor(activeItem.section) : "", textScale, geometry)));
-  const slot = n > 1 ? (inner - wide) / (n - 1) : inner;
-  const targets = items.map((item, index) => (index === activeIndex ? wide : slot));
-
-  // One animated width per tab (kept across renders by key).
-  const widths = useRef(new Map<string, Animated.Value>()).current;
-  for (const [index, item] of items.entries()) if (!widths.has(item.key)) widths.set(item.key, new Animated.Value(targets[index]));
-  const fade = useRef(new Animated.Value(1)).current;
-  // Stable indicator coordinates are independent of the selected tab's width
-  // object. Switching that object/sum during render made the highlight jump to
-  // the new slot before the widths had even started their transition.
-  const targetLeft = geometry.pillPadding + targets.slice(0, activeIndex).reduce((sum, value) => sum + value, 0);
-  const targetWidth = targets[activeIndex] ?? 0;
+  const activeIndex = items.findIndex((item) => item.key === activeSlot);
+  const selected = items[Math.max(0, activeIndex)];
+  const targets = items.map((item) => referenceSlotWidth(labelFor(item.section), textScale));
+  const targetLeft = targets.slice(0, Math.max(0, activeIndex)).reduce((sum, value) => sum + value, 0);
+  const targetWidth = targets[Math.max(0, activeIndex)] ?? 64;
   const highlightLeft = useRef(new Animated.Value(targetLeft)).current;
   const highlightWidth = useRef(new Animated.Value(targetWidth)).current;
-  const signature = `${items.map((item) => item.key).join("|")}:${activeIndex}:${Math.round(inner)}:${Math.round(wide)}`;
-  const previous = useRef<string | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const dragging = useRef(false);
+  const inner = Math.max(0, width - geometry.pillPadding * 2);
+  const signature = `${items.map((item) => item.key).join("|")}:${activeSlot}:${width}:${textScale}`;
   useEffect(() => {
-    const first = previous.current === null || previous.current.split(":")[0] !== signature.split(":")[0] || inner === 0;
-    previous.current = signature;
-    const values = [...items.map((item) => widths.get(item.key)!), highlightLeft, highlightWidth];
-    const destinations = [...targets, targetLeft, targetWidth];
-    if (first) {
-      values.forEach((value, index) => value.setValue(destinations[index]));
-      fade.setValue(1);
-      return;
-    }
-    if (reduce) {
-      Animated.timing(fade, { toValue: 0, duration: 90, useNativeDriver: false }).start(({ finished }) => {
-        if (!finished) return;
-        values.forEach((value, index) => value.setValue(destinations[index]));
-        Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: false }).start();
-      });
-      return () => fade.stopAnimation();
-    }
-    fade.setValue(1);
-    const animation = Animated.parallel(values.map((value, index) => Animated.timing(value, { toValue: destinations[index], duration: MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false })));
+    const animation = Animated.parallel([
+      Animated.timing(highlightLeft, { toValue: targetLeft, duration: reduce ? 0 : MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+      Animated.timing(highlightWidth, { toValue: targetWidth, duration: reduce ? 0 : MOVE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+    ]);
     animation.start();
-    // A rapid tap/rotation starts from the displayed frame, never an old callback.
+    if (!dragging.current) scroll.current?.scrollTo({ x: Math.max(0, targetLeft - (inner - targetWidth) / 2), animated: !reduce });
     return () => animation.stop();
   }, [signature, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const values = items.map((item) => widths.get(item.key)!);
-  const font = labelFont(geometry, textScale);
+  useEffect(() => () => railTouch(false), []);
   const itemHeight = NAV.height - geometry.pillPadding * 2;
   const pillTarget = useTourTarget("nav.pill");
-
   return (
-    <View {...pillTarget} style={[styles.pill, { width, paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
+    <View {...pillTarget} style={[styles.pill, { width, overflow: "hidden", paddingHorizontal: geometry.pillPadding }, glass && styles.barGlass]} accessibilityRole="tablist">
       {glass ? <GlassFill /> : null}
-      {inner > 0 ? <Animated.View style={[styles.highlight, { top: geometry.pillPadding, bottom: geometry.pillPadding, borderRadius: itemHeight / 2, left: highlightLeft, width: highlightWidth, opacity: fade }]} /> : null}
-      <View style={[styles.row, { height: itemHeight }]}>
-        {items.map((item, index) => {
-          const focused = index === activeIndex;
-          const [on, off] = item.icons;
-          const text = labelFor(item.section);
-          // While a swipe is in progress the icons brighten as the finger nears them.
-          const follow = item.index >= 0 && !focused
-            ? position.interpolate({ inputRange: [item.index - 1, item.index, item.index + 1], outputRange: [0.75, 1, 0.75], extrapolate: "clamp" })
-            : 1;
-          return (
-            <Animated.View key={item.key} style={{ width: values[index], height: itemHeight }}>
+      <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never"
+        directionalLockEnabled decelerationRate="normal" scrollEventThrottle={16}
+        onTouchStart={() => railTouch(true)} onTouchEnd={() => railTouch(false)} onTouchCancel={() => railTouch(false)}
+        onScrollBeginDrag={() => { dragging.current = true; railTouch(true); }}
+        onScrollEndDrag={() => { dragging.current = false; railTouch(false); }}
+        onMomentumScrollEnd={() => { dragging.current = false; railTouch(false); }}
+        contentContainerStyle={{ height: itemHeight }}>
+        <View style={[styles.row, { height: itemHeight }]}>
+          {activeIndex >= 0 ? <Animated.View pointerEvents="none" style={[styles.highlight, {
+            top: 0, bottom: 0, borderRadius: itemHeight / 2, left: highlightLeft, width: highlightWidth,
+            backgroundColor: TAB_ACTIVE_COLORS[selected?.section ?? "more"],
+          }]} /> : null}
+          {items.map((item, index) => {
+            const focused = index === activeIndex;
+            const text = labelFor(item.section);
+            return <View key={item.key} style={{ width: targets[index], height: itemHeight }}>
               <TourSpot id={`nav.${item.key}`} style={styles.fill}>
-              <Pressable
-                onPress={() => onPress(item.key)}
-                onLongPress={() => onLongPress(item.key)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={withUnread(item.key === "more" ? (focused ? `More: ${text}` : "More sections") : text, badges[item.key])}
-                style={[styles.item, { flexDirection: geometry.stacked ? "column" : "row", gap: geometry.stacked ? 1 : 6 }]}
-              >
-                <Animated.View style={{ opacity: follow }}>
-                  <Ionicons name={focused ? on : off} size={geometry.iconSize} color={focused ? colors.white : colors.silver} />
-                  {item.key === "more" && radioDot ? <RadioDot /> : null}
-                  <ChatBadge count={badges[item.key]} />
-                </Animated.View>
-                {focused ? (
-                  <AppText fixedSize variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1} style={[styles.label, { fontSize: font, lineHeight: Math.ceil(font * 1.25) }]}>
-                    {text}
-                  </AppText>
-                ) : null}
-              </Pressable>
+                <Pressable onPress={() => onPress(item.key)} onLongPress={() => onLongPress(item.key)}
+                  accessibilityRole="tab" accessibilityState={{ selected: focused }}
+                  accessibilityLabel={withUnread(item.key === "more" ? `More sections${focused ? `: ${text}` : ""}` : text, badges[item.key])}
+                  style={[styles.item, { flexDirection: "column", gap: 2 }]}>
+                  <View><Ionicons name={focused ? item.icons[0] : item.icons[1]} size={geometry.iconSize} color={focused ? colors.midnight : colors.silver} />
+                    {item.key === "more" && radioDot ? <RadioDot /> : null}<ChatBadge count={badges[item.key]} />
+                  </View>
+                  <AppText fixedSize variant="caption" numberOfLines={1} maxFontSizeMultiplier={1}
+                    style={[styles.label, { color: focused ? colors.midnight : colors.silver, fontSize: labelFont(geometry, textScale), lineHeight: 16 }]}>{text}</AppText>
+                </Pressable>
               </TourSpot>
-            </Animated.View>
-          );
-        })}
-      </View>
+            </View>;
+          })}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -428,7 +391,7 @@ function Shortcut({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphM
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center" },
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   pill: {
     height: NAV.height,
     justifyContent: "center",

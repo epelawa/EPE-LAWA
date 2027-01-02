@@ -29,7 +29,7 @@ export default async function BroadcastPage({ searchParams }: { searchParams: Pr
   const line = statusLine(query);
   return (
     <PageFrame>
-      <PageIntro title="Broadcast" description="Send an announcement as an in-app notification to verified members, a push alert to every phone and browser that allows news alerts (the EPE LAWA Android app included), or both. Add a picture and it shows as the alert's large image." />
+      <PageIntro title="Broadcast" description="Send an announcement as an in-app notification to verified members, a push alert to every phone and browser that allows news alerts (the EPE LAWA Android app included), or both. Add a picture for the inbox and supported rich push alerts; other devices receive the text." />
       <Panel>
         {line ? <p role={line.tone === "error" ? "alert" : "status"}>{line.text}</p> : null}
         <form action={broadcast} className="ui-stack">
@@ -41,7 +41,7 @@ export default async function BroadcastPage({ searchParams }: { searchParams: Pr
             <label><input type="checkbox" name="send_inapp" value="yes" defaultChecked /> In-app notification (verified members)</label>
             <label><input type="checkbox" name="send_push" value="yes" defaultChecked /> Push alert (Android app and browsers with news alerts on)</label>
           </fieldset>
-          <SubmissionImageInput label="Picture for the push alert (optional)" hint="JPEG, PNG or WebP. Resized in your browser; shown as the large image on Android and in browsers." altLabel="Describe the picture" />
+          <SubmissionImageInput label="Notification picture (optional)" hint="JPEG, PNG or WebP. Resized in your browser; shown in the inbox and on supported rich push alerts." altLabel="Describe the picture" />
           <label><input type="checkbox" name="confirm" value="yes" required /> I confirm this will notify everyone selected above.</label>
           <SubmitButton pendingLabel="Sending…" className="btn-primary" useLegacyClasses>Send broadcast</SubmitButton>
         </form>

@@ -1,3 +1,4 @@
+import ItanDocumentLibrary from "../../components/itan-document-library";
 import type { Metadata } from "next";
 import Link from "../../components/site-link";
 import { publicDb } from "../../lib/supabase-public";
@@ -89,6 +90,7 @@ export default async function ItanIluMiPage({ searchParams }: { searchParams: Pr
       <Link href={categoryHref("", query)} aria-current={!category ? "page" : undefined}>All</Link>
       {categories.map((item) => <Link key={item} href={categoryHref(item, query)} aria-current={category === item ? "page" : undefined}>{categoryLabels[item]}</Link>)}
     </nav>
+    <ItanDocumentLibrary />
     <div id="archive" className="itan-anchor" />
     {failed ? <EmptyPanel title="History records could not be loaded" description="Please try again later. No archive content is shown while records or source notes cannot be verified." actions={<Link href={pageHref(page)} className="btn-secondary">Try again</Link>} /> : records.length === 0 ? <EmptyPanel title={page > 1 ? "No records on this page" : query || category ? "No published records match" : "No approved history records yet"} description={query || category ? "Nothing matches that search yet. Try another word or clear the filter." : "The first accounts are being checked with their contributors. Yours could be one of them."} actions={query || category ? <><Link href="/itan-ilu-mi#archive" className="btn-secondary">Clear the search</Link><Link href="#contribute" className="btn-primary">Write this history</Link></> : page > 1 ? <Link href={pageHref(1)} className="btn-secondary">Back to the first page</Link> : <Link href="#contribute" className="btn-primary">Share a local history</Link>} /> : <section className="ui-stack" aria-labelledby="archive-heading">
       <SectionHeading title="Published accounts" description={<>Checked with their contributors and credited to them. <span role="status">{page > 1 || hasNext ? `Accounts ${offset + 1}–${offset + records.length}` : `${records.length} ${records.length === 1 ? "account" : "accounts"}`}{category ? ` in ${categoryLabels[category]}` : ""}{query ? ` matching “${query}”` : ""}.</span></>} id="archive-heading" />

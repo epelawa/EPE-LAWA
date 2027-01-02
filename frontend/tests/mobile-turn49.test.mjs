@@ -7,7 +7,7 @@ const repo = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")
 
 test("the root layout mounts the branded dialog/share hosts and offline cache (no maintenance screen in the app)", () => {
   const layout = mobile("app/_layout.tsx");
-  for (const piece of ["<DialogHost />", "<ShareSheetHost />", "restoreOfflineCache(queryClient)", "persistOfflineCache(queryClient)", "initialMetrics={initialWindowMetrics}", 'animation: "ios_from_right"', '<Stack.Screen name="legal/[page]" />']) {
+  for (const piece of ["<DialogHost />", "<ShareSheetHost />", "restoreOfflineCache(queryClient, restore.signal)", "persistOfflineCache(queryClient)", "initialMetrics={initialWindowMetrics}", 'animation: "ios_from_right"', '<Stack.Screen name="legal/[page]" />']) {
     assert.ok(layout.includes(piece), `layout is missing ${piece}`);
   }
   assert.ok(!layout.includes("MaintenanceGate"), "maintenance is website-only; the app never shows it");

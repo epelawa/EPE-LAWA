@@ -44,6 +44,10 @@ function connectOrigins(): string[] {
   } catch {
     // An unusable Supabase URL must never widen or break the policy.
   }
+  try {
+    const dsn = new URL(process.env.NEXT_PUBLIC_SENTRY_DSN || "");
+    if (dsn.protocol === "https:" && /(^|\.)ingest(?:\.[a-z]+)?\.sentry\.io$/.test(dsn.hostname)) origins.push(dsn.origin);
+  } catch { /* missing monitoring never widens CSP */ }
   return origins;
 }
 

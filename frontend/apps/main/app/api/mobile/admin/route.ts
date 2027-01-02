@@ -1,3 +1,5 @@
+import { saveQueuedSupportReply } from "../../../../lib/queued-support-reply";
+import { prepareBroadcast } from "../../../../../admin/lib/broadcast-image";
 import { createStaffClient, runWithStaffToken, scopedStaffUserId } from "../../../../../admin/lib/supabase";
 import { refreshPublic } from "../../../../lib/public-refresh";
 import { checkAdminAccessForToken } from "../../../../../admin/lib/supabase-access";
@@ -111,16 +113,18 @@ async function sendAlert(body: Record<string, unknown>) {
   const authorized = await db.rpc("staff_full_admin");
   if (authorized.error || authorized.data !== true) return { ok: false, message: "Only the owner or a Super admin can message everyone." };
   const link = cleanAppLink(str(body, "url", 400));
-  let members = -1;
-  if (inApp) {
-    const { data, error } = await db.rpc("admin_member_message", { p_user_id: null, p_title: title, p_body: text });
-    if (error) return { ok: false, message: "Nothing was sent: the database refused the message. Try again in a moment." };
-    members = typeof data === "number" ? data : 0;
-  }
+  let prepared;
+  try {
+    prepared = await prepareBroadcast(db, { title, body: text, url: link, inApp,
+      imageData: typeof body.imageData === "string" ? body.imageData : undefined,
+      imageAlt: str(body, "imageAlt", 300),
+    });
+  } catch (error) { return { ok: false, message: error instanceof Error ? error.message : "Nothing was sent." }; }
+  const { members, image } = prepared;
   let devices = -1;
   if (push) {
     try {
-      const outcome = await fanoutPush(cronDatabase(), "news", { title, body: text, kind: "broadcast", url: link ?? "/", tag: `broadcast-${Date.now()}` });
+      const outcome = await fanoutPush(cronDatabase(), "news", { title, body: text, kind: "broadcast", url: link ?? "/", image, tag: `broadcast-${Date.now()}` });
       devices = outcome ? outcome.sent : -2;
     } catch {
       devices = -2;
@@ -140,11 +144,13 @@ async function supportReply(body: Record<string, unknown>) {
   if (text.length < 2 || text.length > 8000) return { ok: false, message: "Write a reply of at least 2 characters." };
   const db = await createStaffClient();
   const known = SUPPORT_STATUSES.some((entry) => entry.key === status);
-  const { data, error } = await db.rpc("staff_support_reply", { p_id: id, p_body: text, p_internal: internal, p_status: known ? status : null });
-  if (error || !data) return { ok: false, message: "The reply could not be saved. Try again." };
+  const { data, replayed, unavailable } = await saveQueuedSupportReply(db, { p_id: id, p_body: text, p_internal: internal, p_status: known ? status : null }, body.operationId);
+  if (unavailable) return { ok: false, code: "queue_not_ready", message: "The server is not ready for saved replies. The change remains on your phone; update the server before sending it." };
+  if (!data) return { ok: false, message: "The reply could not be saved. Try again." };
+  if (replayed) return { ok: true, message: "This reply was already saved. No additional email was attempted. Check the ticket for its current status." };
   if (internal) return { ok: true, message: "Internal note saved. The requester does not see it." };
   const ticket = data as { reference: string; requester_name: string; requester_email: string; subject: string; status: string };
-  const emailed = await sendTicketEmail({ id, ...ticket }, ticket.status === "resolved" ? "resolved" : "staff", text, `${id}/staff/${Date.now()}`);
+  const emailed = await sendTicketEmail({ id, ...ticket }, ticket.status === "resolved" ? "resolved" : "staff", text, `${id}/staff/${typeof body.operationId === "string" ? body.operationId : Date.now()}`);
   return { ok: true, message: emailed ? "Reply sent and emailed to the requester." : "Reply saved, but the email could not be sent. The requester sees it on the ticket page." };
 }
 

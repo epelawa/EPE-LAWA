@@ -4,8 +4,7 @@ import { resolve } from "node:path";
 
 // Phone, phablet, tablet, landscape tablet and desktop: the guide must read the
 // same way on all of them (owner report: the arrow hid beneath the card on mobile).
-// Dev builds read NEXT_PUBLIC_* at runtime, so the smoke browser cannot take the
-// organic eligibility path; the smoke layout passes smokeTest and this spec opens
+// The isolated smoke layout passes smokeTest and this spec opens
 // the working-phase modal directly through the ?push-smoke=working parameter.
 const devices = [
   { label: "320x740", width: 320, height: 740 },
@@ -42,6 +41,8 @@ test("the permission guide arrow stays above the card on every device", async ({
     await expect(guide, `guide shows at ${device.label}`).toBeVisible();
     await expect(arrow, `arrow shows at ${device.label}`).toBeVisible();
 
+    // Measure settled layout, not three boxes captured across animation frames.
+    await card.evaluate(async (node) => { await Promise.all(node.getAnimations().map((animation) => animation.finished)); });
     const guideBox = await guide.boundingBox();
     const cardBox = await card.boundingBox();
     const arrowBox = await arrow.boundingBox();

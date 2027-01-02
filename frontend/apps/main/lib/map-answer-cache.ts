@@ -1,4 +1,5 @@
-import { cacheableQuestion, plainText, questionKey } from "./map-aliases";
+import { cacheableQuestion, plainText, questionKey, type AssistantLanguage } from "./map-aliases";
+import { answerLanguage } from "./map-language";
 import { LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "./map-location";
 
 /**
@@ -17,7 +18,7 @@ export const ANSWER_CACHE_DAYS = 30;
 export const ANSWER_CACHE_MS = ANSWER_CACHE_DAYS * 24 * 3_600_000;
 
 type Turn = { role: "user" | "assistant"; text: string };
-export type AnswerCacheTarget = { key: string; question: string };
+export type AnswerCacheTarget = { key: string; question: string; language: AssistantLanguage };
 
 const UNSAFE = /\d{5,}|@|https?:|www\.|\+\d/i;
 
@@ -39,7 +40,7 @@ export function areaKey(location: LocationContext | null): string | null {
  * - a first question, the "Which area are you currently in?" prompt, and the
  *   visitor's area ("Ilorin") — cached for that question in that area.
  */
-export function answerCacheTarget(turns: readonly Turn[], location: LocationContext | null, destination: DestinationContext | null = null): AnswerCacheTarget | null {
+export function answerCacheTarget(turns: readonly Turn[], location: LocationContext | null, destination: DestinationContext | null = null, preference?: AssistantLanguage | null): AnswerCacheTarget | null {
   const last = turns.at(-1);
   if (!last || last.role !== "user") return null;
   let question = last.text;
@@ -63,8 +64,11 @@ export function answerCacheTarget(turns: readonly Turn[], location: LocationCont
   const goal = destination ? plainText(destination.label).slice(0, 40) : "";
   if (destination && !goal) return null;
   // Keys stay within the database's 160 characters: question + " > " + 40 + " @ " + 45.
-  const base = questionKey(question).slice(0, area && goal ? 69 : area ? 110 : goal ? 115 : 160).trim();
-  const key = `${base}${goal ? ` > ${goal}` : ""}${area ? ` @ ${area.slice(0, 45)}` : ""}`;
+  const language = answerLanguage(turns, preference);
+  const prefix = `v2:${language}:`; // Old unscoped-language cache entries never match.
+  const suffix = `${goal ? ` > ${goal}` : ""}${area ? ` @ ${area.slice(0, 45)}` : ""}`;
+  const base = questionKey(question).slice(0, 160 - prefix.length - suffix.length).trim();
+  const key = `${prefix}${base}${suffix}`;
   if (base.length < 3) return null;
-  return { key, question: question.replace(/\s+/g, " ").trim().slice(0, 160) };
+  return { key, language, question: question.replace(/\s+/g, " ").trim().slice(0, 160) };
 }

@@ -320,6 +320,9 @@
     },
     {
       "path": "/stores/:slug"
+    },
+    {
+      "path": "/diagnostics"
     }
   ]
 }

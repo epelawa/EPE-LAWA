@@ -3,6 +3,7 @@
 import Link from "../components/site-link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { captureException } from "@sentry/nextjs";
 import { EmptyPanel, PageFrame, PageIntro } from "../components/design-system";
 import FocusedPageControls from "../components/focused-page-controls";
 import styles from "./page-error.module.css";
@@ -13,6 +14,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   const staleAsset = isChunkLoadError(error);
   // Tell the owner (Admin → App problems). Short and anonymous; never blocks the page.
   useEffect(() => {
+    captureException(error);
     const body = JSON.stringify({ reports: [{ at: Date.now(), eventId: globalThis.crypto?.randomUUID?.(), platform: "web", version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "web", place: "page", message: `${error.name}: ${error.message}${error.digest ? ` (${error.digest})` : ""}`, stack: error.stack?.slice(0, 2000) ?? null, screen: pathname }] });
     void fetch("/api/errors", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => undefined);
   }, [error, pathname]);
@@ -40,6 +42,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
               <Link className="btn-secondary" href="/">
                 Go to the homepage
               </Link>
+              <Link className="ui-text-link" href="/diagnostics">Diagnostics & recovery</Link>
               <Link className="ui-text-link" href="/contact">
                 View contact availability
               </Link>

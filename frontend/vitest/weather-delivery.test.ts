@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as core from '../apps/mobile/src/features/weather/core.ts';
+import * as places from '../apps/mobile/src/features/weather/places.ts';
 const requireMain = createRequire(new URL('../apps/main/package.json', import.meta.url));
 const React = requireMain('react');
 const { renderToStaticMarkup } = requireMain('react-dom/server');
@@ -27,7 +28,7 @@ test('weather requests specify units/location and optional air failure does not 
     if (url.includes('air-quality')) throw new Error('air endpoint unavailable');
     return { ok: true, json: async () => ({ current: { temperature_2m: 29 } }) };
   };
-  const network = load('src/features/weather/forecast.ts', { 'expo/fetch': { fetch }, './core': core });
+  const network = load('src/features/weather/forecast.ts', { 'expo/fetch': { fetch }, './core': core, './places': places });
   const result = await network.fetchForecast(core.EPE_TOWN);
   assert.equal(result.current.temperature, 29);
   assert.equal(result.air, null);
@@ -94,4 +95,49 @@ test('weather age clock pauses in background, refreshes on return and removes it
   cleanup();
   assert.equal(timers.size, 0);
   assert.equal(removed, true);
+});
+
+function renderWeatherPage(overrides = {}) {
+  const NOW = Date.parse('2026-11-26T13:20:00Z');
+  const span = ({ children }) => React.createElement('span', null, children);
+  const query = {
+    data: core.parseForecast({ current: { time: '2026-11-26T14:15', temperature_2m: 29, weather_code: 2, is_day: 1 } }, null, core.EPE_TOWN, NOW),
+    isError: false, isRefetching: false, refetch() {}, ...overrides,
+  };
+  const page = load('app/weather.tsx', {
+    react: React,
+    'react-native': { View: span, RefreshControl: () => null, StyleSheet: { create: (s) => s, hairlineWidth: 1 } },
+    '../src/components/ui/scroll': { ScrollView: span },
+    '@tanstack/react-query': { useQuery: () => query },
+    'expo-linear-gradient': { LinearGradient: span },
+    '@expo/vector-icons': { Ionicons: () => null },
+    'expo-location': {},
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+    '../src/theme': { colors: {}, radius: {}, spacing: {} },
+    '../src/components/ui/text': { AppText: span },
+    '../src/components/ui/chip': { Chip: ({ label }) => React.createElement('button', null, label) },
+    '../src/components/ui/detail-header': { DetailHeader: ({ title }) => React.createElement('h1', null, title), DETAIL_BAR_HEIGHT: 56 },
+    '../src/components/ui/state-views': { EmptyState: ({ title, note }) => React.createElement('div', null, title, note), Skeleton: () => null },
+    '../src/features/weather/queries': { describeWeather: core.describeWeather },
+    '../src/features/weather/forecast': { ...core, WEATHER_PLACES: [core.EPE_TOWN], fetchForecast() {} },
+    '../src/features/weather/core': core,
+    '../src/features/weather/use-weather-clock': { useWeatherClock: () => NOW },
+    '../src/lib/with-timeout': { withTimeout() {} },
+    '../src/lib/haptics': { haptic: { select() {} } },
+    '../src/components/ui/route-error': { RouteErrorBoundary: () => null },
+  });
+  return renderToStaticMarkup(React.createElement(page.default));
+}
+
+test('Weather page omits technical location and timestamp copy while retaining forecast and location controls', () => {
+  const html = renderWeatherPage();
+  assert.doesNotMatch(html, /Location Info|Model estimates|not a local station reading|My location sends|Home always shows|Model time|Downloaded|Open-Meteo/i);
+  for (const text of ['Weather', 'My location', 'Epe', '29', 'Hourly forecast', 'Forecast · up to 7 days', 'Humidity', 'Wind']) assert.ok(html.includes(text), text);
+});
+
+test('Weather page still explains saved data and refresh failure without technical timestamps', () => {
+  const html = renderWeatherPage({ isError: true, data: core.parseForecast({ current: { temperature_2m: 29 } }, null, core.EPE_TOWN, Date.parse('2026-11-25T13:20:00Z')) });
+  assert.match(html, /Refresh failed\. Showing the saved forecast/);
+  assert.match(html, /saved or undated forecast/);
+  assert.doesNotMatch(html, /Model time|Downloaded|Open-Meteo/);
 });

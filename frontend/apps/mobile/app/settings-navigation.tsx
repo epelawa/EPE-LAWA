@@ -57,7 +57,7 @@ export default function NavigationSettingsScreen() {
         <AppText variant="small" tone="muted">
           {layout.mode === "rail"
             ? "On this screen every section fits in the side rail. You can still move sections to More."
-            : `This screen fits ${layout.fitLimit} section${layout.fitLimit === 1 ? "" : "s"} in the bar. The rest are one tap away in More. Swipes follow the order you see.`}
+            : `This screen fits ${layout.fitLimit} section${layout.fitLimit === 1 ? "" : "s"} in the bar. The rest are one tap away in More. Scroll the bar to reveal labels; section swipes follow the order you see.`}
         </AppText>
         {SECTION_ORDER.map((key) => {
           const fixed = key === "home";

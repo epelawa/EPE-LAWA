@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { invalidateLiveSnapshot } from "../../main/lib/live-snapshot-cache";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -58,6 +60,7 @@ export function publicPathsFor(areas: readonly PublicArea[]): string[] {
 
 export function refreshPublic(...areas: PublicArea[]): void {
   try {
+    if (areas.includes("live") || areas.includes("everything")) after(async () => { await invalidateLiveSnapshot(); });
     if (areas.includes("everything")) {
       // A restore or a full reset changes content everywhere: drop every cached page at once.
       revalidatePath("/", "layout");

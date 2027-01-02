@@ -12,10 +12,11 @@ import { useSegments } from "expo-router";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing } from "../../theme";
+import { approvedRelease, LEGACY_NOTES } from "./release-notes";
 import { Sheet } from "../../components/ui/sheet";
 import { AppText } from "../../components/ui/text";
 import { Button } from "../../components/ui/button";
-import { APP_BUILD_ID, APP_VERSION } from "../../lib/config";
+import { APP_VERSION } from "../../lib/config";
 import { useLibrary } from "./store";
 import { usePrefs } from "./prefs";
 import { useLaunch } from "../../lib/launch";
@@ -27,17 +28,9 @@ import { useTour } from "../tour/store";
 type Icon = keyof typeof Ionicons.glyphMap;
 
 /** `android: true` items describe Google Play features and are hidden on iPhones (App Review 2.3.10). */
-export const WHATS_NEW: { icon: Icon; title: string; note: string; android?: true }[] = [
-  { icon: "navigate", title: "Your arrow leads the way", note: "On the map, you are now an arrow that points the way you are moving — not just a dot. Ask about any place and the Start Journey button is already on the card; one tap and you're on your way." },
-  { icon: "cloud-offline", title: "Read your chats with no data", note: "Up to 300 of the latest messages in each chat stay on your phone, sealed with your phone's own key. Turn your data off and your chats still open at once — scroll back through weeks of history, like on WhatsApp." },
-  { icon: "newspaper", title: "News works with no data", note: "The news you've read before stays on your phone. Open the News page with data off and your stories are there straight away — no waiting — and anything new arrives when you're back online." },
-  { icon: "map", title: "Map AI remembers places offline", note: "Places you've asked about before answer instantly, even with data off — saved on your phone the first time you asked. Only brand-new questions need the network." },
-  { icon: "hand-left", title: "Hold a message for the full menu", note: "Press and hold any message for quick reactions plus Reply, Copy text, Share, Reply privately, Message info, Forward, Select, Star, Pin, Edit, Delete for me and Delete for everyone — the same set you know from Telegram." },
-  { icon: "checkmark-done", title: "See when they read your last message", note: "In your chat list, your own last message now shows a tick — and a double tick once the other person has read it, without opening the chat." },
-  { icon: "save", title: "Save branded screenshots to your phone", note: "The branded screenshot maker now has a Save button that puts the picture straight into your photos, plus 15 fresh looks to choose from — gradients, frames and a phone cutout that crops itself." },
-  { icon: "link", title: "Read the original story", note: "When a story first appeared somewhere else, a button at the bottom of the article takes you straight to the original report." },
-  { icon: "radio", title: "The radio tells you what's next", note: "The player now shows the programme coming up, and the Radio page has a Thursday 1:30 pm alert — get a notification the moment the show goes on air, even with the app closed." },
-];
+export const CURRENT_RELEASE = approvedRelease(process.env.EXPO_PUBLIC_RELEASE_NOTES_ID, process.env.EXPO_PUBLIC_RELEASE_DATE, APP_VERSION);
+export const WHATS_NEW = (CURRENT_RELEASE?.items ?? LEGACY_NOTES) as { icon: Icon; title: string; note: string; android?: true }[];
+const NOTES_KEY = CURRENT_RELEASE?.id ?? "legacy-member-notes-v1";
 
 /** Longest wait for the after-splash update check before What's New may open. */
 const UPDATE_WAIT_MS = 6000;
@@ -69,11 +62,12 @@ export function WhatsNew() {
   const clear = splashDone && onHome && !locked && (updateChecked || updateWaitOver) && !updateShowing && !notificationsShowing && !tourShowing;
 
   useEffect(() => {
-    // Keyed on the build (version + build number), so every update shows it once, even when the version name stays the same.
-    if (!loaded || !libraryLoaded || seen === APP_BUILD_ID) return;
+    if (!CURRENT_RELEASE) return; // Unapproved drafts remain history-only.
+    // Keyed on approved note content, so unchanged notes do not reappear on every build.
+    if (!loaded || !libraryLoaded || seen === NOTES_KEY) return;
     // Fresh installs skip the sheet: everything is new to them anyway.
     if (seen === null && !hasHistory) {
-      markSeen(APP_BUILD_ID);
+      markSeen(NOTES_KEY);
       return;
     }
     if (!clear) return;
@@ -91,11 +85,11 @@ export function WhatsNew() {
 
   const close = () => {
     setOpen(false);
-    markSeen(APP_BUILD_ID);
+    markSeen(NOTES_KEY);
   };
 
   return (
-    <Sheet visible={visible} onClose={close} title="What’s new" subtitle={`EPE LAWA ${APP_VERSION}`}>
+    <Sheet visible={visible} onClose={close} title="What’s new" subtitle={`EPE LAWA ${APP_VERSION}${CURRENT_RELEASE ? ` · ${CURRENT_RELEASE.date}` : ""}`}>
       <View style={styles.list}>
         {/* Scrolls on small phones or large text, so "Got it" always stays on screen. */}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.items} showsVerticalScrollIndicator={false}>

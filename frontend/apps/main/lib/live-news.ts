@@ -1,3 +1,5 @@
+import { cachedLiveSnapshot } from "./live-snapshot-cache";
+import { perfLog } from "./perf-log";
 import { createClient } from "@supabase/supabase-js";
 import { publicConfig } from "./supabase";
 import { toBroadcast, LIVE_COLUMNS, type LiveReplay, type LiveRow, type LiveSnapshot, type TickerLine } from "./live-news-shared";
@@ -16,6 +18,12 @@ function anonClient() {
 }
 
 export async function getLiveSnapshot(): Promise<LiveSnapshot> {
+  return cachedLiveSnapshot(loadLiveSnapshot);
+}
+
+function safeDbCode(code: unknown): string {return typeof code==='string'&&/^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(code)?code:'failed';}
+
+async function loadLiveSnapshot(): Promise<LiveSnapshot> {
   try {
     const db = anonClient();
     const now = new Date().toISOString();
@@ -23,7 +31,11 @@ export async function getLiveSnapshot(): Promise<LiveSnapshot> {
       db.from("live_broadcasts").select(LIVE_COLUMNS).in("status", ["live", "paused"]).order("started_at", { ascending: false }).limit(1).maybeSingle(),
       db.from("news_ticker").select("id,text,url,tone,expires_at").eq("active", true).or(`expires_at.is.null,expires_at.gt."${now}"`).order("created_at", { ascending: false }).limit(8),
     ]);
-    if (live.error && ticker.error) return { state: "error", broadcast: null, ticker: [] };
+    if (live.error || ticker.error) {
+      perfLog({ route: "/api/live", op: "snapshot", ms: 0, outcome: "error", category: live.error && ticker.error ? "both_failed" : ticker.error ? `ticker_${safeDbCode(ticker.error.code)}` : `broadcast_${safeDbCode(live.error?.code)}` });
+      // A partial read is not a healthy empty feed and must never be cached.
+      return { state: "error", broadcast: null, ticker: [] };
+    }
     const broadcast = live.data ? toBroadcast(live.data as LiveRow) : null;
     return {
       state: "ok",

@@ -125,25 +125,24 @@ test("roles: each staff member sees only their own admin tools, in the app and o
 test("admin decisions made offline are kept on the phone and sent when back online", () => {
   const queue = read("mobile/src/features/admin/offline-queue.ts");
   assert.match(queue, /onlineManager\.subscribe/);
-  assert.match(queue, /readJson|writeJson/);
+  assert.match(queue, /readAdminQueue|writeAdminQueue/);
   assert.doesNotMatch(queue, /admin_danger|staff_member_|admin_member_delete|alerts\.send|live\./);
   const api = read("mobile/src/features/admin/api.ts");
   assert.match(api, /QUEUEABLE_RPCS\.has\(name\)/);
 });
 
-test("offline admin changes are bound to the staff account that made them", () => {
+test("offline admin changes are bound to the staff account and uncertain writes require review", () => {
   const queue = read("mobile/src/features/admin/offline-queue.ts");
-  // Each entry records its owner; unowned v1 entries are discarded, never replayed.
-  assert.match(queue, /owner: string; kind: "rpc"/);
-  assert.match(queue, /admin-offline-queue\.v2/);
-  assert.match(queue, /removeJson\(LEGACY_FILE\)/);
-  // Only the owner's fresh entries are sent, re-checked before every request.
-  assert.match(queue, /item\.owner === userId && now - item\.at <= QUEUE_MAX_AGE_MS/);
+  const core = read("mobile/src/features/admin/offline-queue-core.ts");
+  const storage = read("mobile/src/features/admin/offline-queue-storage.ts");
+  assert.match(core, /owner: string; state:/);
+  assert.match(storage, /admin-offline-queue\.v3/);
+  assert.match(storage, /state: "uncertain"/);
+  assert.match(core, /item\.owner === userId && item\.state === "queued"/);
   assert.match(queue, /\(await sessionUserId\(\)\) !== item\.owner/);
-  const api = read("mobile/src/features/admin/api.ts");
-  assert.match(api, /session\.user\.id !== item\.owner/);
-  // Nothing is queued without a signed-in owner.
-  assert.match(queue, /if \(!owner\) return false;/);
+  assert.match(read("mobile/src/features/admin/api.ts"), /session\.user\.id !== item\.owner/);
+  assert.match(core, /if \(!owner \|\| !UUID\.test\(owner\)\) return false;/);
+  assert.match(read("mobile/app/admin/index.tsx"), /I checked; remove reminder/);
 });
 
 test("the website studio has no encoder option and opens the back camera by default", () => {

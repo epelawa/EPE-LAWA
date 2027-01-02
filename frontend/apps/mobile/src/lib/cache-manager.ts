@@ -159,17 +159,19 @@ export function watchCache(onLowMemory?: () => void): void {
 }
 
 /** Pictures in memory and downloaded chat files (the offline snapshot is cleared by clearOfflineData). */
-export async function clearCachedFiles(): Promise<void> {
-  await Image.clearDiskCache().catch(() => undefined);
-  try { await Image.clearMemoryCache(); } catch { /* nothing cached */ }
+export async function clearCachedFiles(): Promise<boolean> {
+  let complete = true;
+  try { if (!await Image.clearDiskCache()) complete = false; } catch { complete = false; }
+  try { if (!await Image.clearMemoryCache()) complete = false; } catch { complete = false; }
   try {
     const dir = new Directory(Paths.cache, MEDIA_DIR);
-    if (dir.exists) dir.delete();
+    if (dir.exists) await dir.delete();
   } catch {
-    // Best effort.
+    complete = false;
   }
   lastUsed = {};
   void writeJson(USE_FILE, lastUsed);
+  return complete;
 }
 
 export function formatSize(bytes: number): string {

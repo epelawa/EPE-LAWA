@@ -92,3 +92,11 @@ export async function resolveHistoryCorrection(formData: FormData): Promise<void
   revalidatePath(adminHref("/itan-ilu-mi/review"));
   return await staffRedirect(`/itan-ilu-mi/review?result=${failed ? "correction_stale" : "correction_saved"}#corrections`);
 }
+
+export async function saveItanDocument(form: FormData) {
+  const db = await createStaffClient();
+  const { attachItanDocument } = await import('./itan-documents');
+  await attachItanDocument(db,form);
+  refreshPublic('history');
+  revalidatePath(adminHref('/itan-ilu-mi/review'));
+}

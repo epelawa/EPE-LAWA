@@ -6,7 +6,8 @@ import { CLARIFY_FOLLOW_UPS, clarifyingReply, visibleAnswer } from "./map-reply"
 import { asksForStart, describeDestinationForModel, describeJourneyForModel, describeLocationForModel, LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "../map-location";
 import { fetchPublicText } from "./safe-fetch";
 import { EPE_DIVISION_BOUNDS, EPE_DIVISION_COUNCILS, insideEpeDivision } from "../epe-area";
-import { detectLanguage, matchAliases, searchText, type AssistantLanguage } from "../map-aliases";
+import { answerLanguage } from "../map-language";
+import { matchAliases, searchText, type AssistantLanguage } from "../map-aliases";
 import { ANSWER_CACHE_MS, answerCacheTarget, type AnswerCacheTarget } from "../map-answer-cache";
 import { knowledgeForModel } from "../epe-knowledge";
 import { gazetteerForModel, settlementsIn } from "../epe-gazetteer";
@@ -292,12 +293,13 @@ export async function answerMapQuestionStream(
   location: LocationContext | null,
   emit: (event: AssistantEvent) => void,
   destination: DestinationContext | null = null,
+  preference?: AssistantLanguage | null,
 ): Promise<AssistantReply | null> {
   // The conversation is remembered (owner brief, turn 101): the last 10 turns go to the model.
   const turns = history.slice(-MEMORY_TURNS);
   const question = turns.filter((turn) => turn.role === "user").at(-1)?.text ?? "";
   if (!question) { emit({ type: "error", error: "Ask a question about a place or route in Epe Division." }); return null; }
-  const language = detectLanguage(question);
+  const language = answerLanguage(turns, preference);
   const deviceOrigin: AssistantOrigin | null = location?.source === "gps" && typeof location.latitude === "number" && typeof location.longitude === "number"
     ? { latitude: location.latitude, longitude: location.longitude }
     : null;
@@ -315,7 +317,7 @@ export async function answerMapQuestionStream(
   // Shared answers: when anyone asked the same type of question in the last 30
   // days, that answer is sent at once — no web lookups, no model call. Answers
   // that depend on where the visitor is are shared only within the same area.
-  const cacheTarget = answerCacheTarget(turns, location, destination);
+  const cacheTarget = answerCacheTarget(turns, location, destination, language);
   if (cacheTarget) {
     const cached = await within(recentAnswer(db, cacheTarget), CACHE_LOOKUP_MS, null);
     if (cached) {
@@ -533,9 +535,11 @@ async function recentAnswer(db: SupabaseClient, target: AnswerCacheTarget): Prom
     .maybeSingle();
   const row = data as { reply?: AssistantReply; answered_at?: string } | null;
   if (!row?.reply || typeof row.reply.answer !== "string" || !row.answered_at) return null;
-  if (Date.now() - new Date(row.answered_at).getTime() > CACHE_FRESH_MS) return null;
+  const answeredAt = Date.parse(row.answered_at);
+  if (!Number.isFinite(answeredAt) || answeredAt > Date.now() + 60_000 || Date.now() - answeredAt > CACHE_FRESH_MS) return null;
   // Answers written with older place knowledge are not replayed (they could not place Itamarun, Imokun & co.).
   if (row.reply.knowledge !== KNOWLEDGE_VERSION) return null;
+  if (row.reply.language !== target.language) return null;
   if (row.reply.offTopic || row.reply.unsure || row.reply.fallback || row.reply.needsLocation) return null;
   return row.reply;
 }

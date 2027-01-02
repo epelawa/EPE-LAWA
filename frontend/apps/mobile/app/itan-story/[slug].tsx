@@ -1,3 +1,4 @@
+import { ItanDocumentActions } from "../../src/features/itan/documents";
 /**
  * One Itan Ilu Mi story: cover, title, town, credit and date, a "Listen"
  * player when the team recorded it, the text with its pictures, bookmark (this
@@ -96,6 +97,7 @@ export default function ItanStoryScreen() {
           <AppText variant="caption">{[s.credit ? `By ${s.credit}` : "EPE LAWA", itanDate(s.published_at), `${readingMinutes(s.body)} min read`].join(" · ")}</AppText>
           {s.summary ? <AppText variant="body" tone="soft" style={styles.summary}>{s.summary}</AppText> : null}
           {s.audio_url ? <Listen storyId={s.id} url={itanMediaUrl(s.audio_url) ?? s.audio_url} seconds={s.audio_seconds} /> : null}
+          <ItanDocumentActions storyId={s.id} />
           {paragraphs.map((p, i) => <AppText key={i} variant="body" style={styles.paragraph} selectable>{p}</AppText>)}
           {images.length ? <PhotoCarousel photos={images} canReport={false} height={Math.round(readable * 0.62)} /> : null}
           <AppText variant="caption" tone="muted">Itan Ilu Mi stories are researched and published by the EPE LAWA team. Know more about this history? Write to us from Me → Help & Support.</AppText>

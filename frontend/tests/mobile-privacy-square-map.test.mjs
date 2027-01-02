@@ -134,6 +134,6 @@ test("Map AI: categories, recent questions, places, arrival, weather and sharing
 });
 
 test("What's New mentions the member-facing map changes", () => {
-  const sheet = mobile("src/features/library/whats-new.tsx");
+  const sheet = mobile("src/features/library/release-notes.ts");
   assert.ok(sheet.includes("Your arrow leads the way"), "the live arrow and one-tap Start Journey");
 });

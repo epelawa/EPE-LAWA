@@ -14,10 +14,10 @@ test("admin mode: no step-up at all; older builds that still ask get an instant 
   assert.doesNotMatch(api, /STEP_UP_CLIENT|useStepUp|StepUpRequired/);
 });
 
-test("admin mode: queued changes are kept when the server cannot check access, and never need a step-up", () => {
+test("admin mode: queued changes remain unconfirmed after provider failures, without a step-up", () => {
   const api = read("mobile/src/features/admin/api.ts");
-  assert.match(api, /if \(response\.status === 503\) return "network";/);
-  assert.match(api, /body: \{ \.\.\.item\.args, action: item\.name \}/);
+  assert.match(api, /if \(response\.status >= 500 \|\| !response\.data\) return "network";/);
+  assert.match(api, /body: \{ \.\.\.item\.args, action: item\.name, operationId: item\.id \}/);
 });
 
 test("home masthead: no glass pills behind the top icons or shortcuts", () => {

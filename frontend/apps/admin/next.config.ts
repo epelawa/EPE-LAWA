@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { nextDeploymentId } from "../../deployment-id";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdf-lib"],
   // Keep HTML, RSC and static asset requests associated with their deployment.
   // The host must still retain/route older deployments; this is not asset retention.
   deploymentId: nextDeploymentId(),

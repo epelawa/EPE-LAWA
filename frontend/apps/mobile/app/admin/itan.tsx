@@ -1,3 +1,4 @@
+import { ItanAdminDocument } from "../../src/features/itan/admin-document";
 /**
  * Admin mode → Itan Ilu Mi. Publishing is admin-only (capability
  * history.review): write and edit stories with a cover, pictures and an audio
@@ -251,6 +252,7 @@ function StoryEditor({ story, towns, categories, onDone }: { story: ItanStory | 
     <>
       {local.restored ? <DraftRestored onDiscard={local.discard} /> : null}
       {story ? <Card><Meta>{`${STATUS_LABEL[story.status]} · ${story.read_count} reads · ${story.listen_count} listens · edited ${when(story.updated_at)}`}</Meta></Card> : null}
+      {story ? <Section title="Document"><Card><ItanAdminDocument storyId={story.id} title={story.title} credit={story.credit ?? ""} /></Card></Section> : <Meta>Save the story as a draft first to attach an original PDF.</Meta>}
       <Section title="Story">
         <Field label="Title" value={draft.title} onChangeText={(v) => set("title", v)} maxLength={160} />
         <Field label="Summary" hint="One or two lines shown on the card and when shared." value={draft.summary} onChangeText={(v) => set("summary", v)} maxLength={300} multiline />

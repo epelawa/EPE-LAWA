@@ -1,13 +1,24 @@
 import { defineConfig } from "@playwright/test";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const port = 3100;
 const fixturePort = 54321;
+const tlsPort = 54322;
 const baseURL = process.env.SMOKE_BASE_URL ?? `http://127.0.0.1:${port}`;
+const certDir = mkdtempSync(join(tmpdir(), "epe-public-smoke-"));
+const keyPath = join(certDir, "key.pem");
+const certPath = join(certDir, "cert.pem");
+execFileSync("openssl", [
+  "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+  "-keyout", keyPath, "-out", certPath, "-subj", "/CN=localhost",
+  "-addext", "subjectAltName=DNS:localhost",
+], { stdio: "ignore" });
 const fixtureURL = `http://localhost:${fixturePort}`;
 const appDir = resolve(process.env.SMOKE_APP_DIR ?? process.cwd());
 const appPackageDir = resolve(appDir, "frontend/apps/main");
-const nextBin = resolve(appPackageDir, "node_modules/.bin/next");
 const syntheticKey = "browser-smoke-placeholder-not-a-secret";
 
 function shellQuote(value: string): string {
@@ -15,26 +26,21 @@ function shellQuote(value: string): string {
 }
 
 const appCommand = [
-  `cd ${shellQuote(appPackageDir)} && env -i`,
-  `PATH=${shellQuote(process.env.PATH ?? "")}`,
-  `HOME=${shellQuote(process.env.HOME ?? "/tmp")}`,
-  `NEXT_PUBLIC_SUPABASE_URL=${shellQuote(fixtureURL)}`,
-  `SUPABASE_ANON_KEY=${shellQuote(syntheticKey)}`,
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY=${shellQuote(syntheticKey)}`,
-  "NEXT_TELEMETRY_DISABLED=1",
-  "BROWSER_SMOKE_TEST=true",
-  "MAINTENANCE_GATE_ENABLED=false",
-  `NEXT_PUBLIC_SITE_URL=${shellQuote(baseURL)}`,
-  `PORT=${port}`,
-  shellQuote(nextBin),
-  "dev --webpack --hostname 127.0.0.1 --port",
+  shellQuote(process.execPath),
+  shellQuote(resolve(process.cwd(), "frontend/tests/browser-smoke/admin-app-server.mjs")),
+  shellQuote(appPackageDir),
   String(port),
+  shellQuote(`https://localhost:${tlsPort}`),
+  shellQuote(syntheticKey), shellQuote(certPath), shellQuote(baseURL), "public",
 ].join(" ");
 
 const fixtureCommand = [
   shellQuote(process.execPath),
   shellQuote(resolve(process.cwd(), "frontend/tests/browser-smoke/supabase-stub.mjs")),
   String(fixturePort),
+  String(tlsPort),
+  shellQuote(keyPath),
+  shellQuote(certPath),
 ].join(" ");
 
 export default defineConfig({
@@ -51,6 +57,7 @@ export default defineConfig({
     baseURL,
     browserName: "chromium",
     headless: true,
+    ignoreHTTPSErrors: true,
     launchOptions: process.env.CHROMIUM_PATH
       ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] }
       : undefined,
@@ -63,14 +70,14 @@ export default defineConfig({
     {
       command: fixtureCommand,
       url: `${fixtureURL}/__smoke__/health`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 10_000,
     },
     {
       command: appCommand,
       url: baseURL,
-      reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
+      reuseExistingServer: false,
+      timeout: 300_000,
     },
   ],
 });

@@ -152,11 +152,12 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
   const freeSpace = async (): Promise<boolean> => {
     const ok = await confirmDialog({ title: "Clear cache?", message: "Offline copies of news and businesses, pictures and downloaded chat files are removed and download again when needed. You stay signed in, unsent messages stay, and your chats, saved stories and settings are kept.", confirmLabel: "Clear cache", icon: "trash-outline" });
     if (!ok) return false;
-    await clearOfflineData(queryClient);
-    await clearCachedFiles();
-    haptic.success();
-    showToast("Cache cleared", { icon: "checkmark-circle-outline" });
-    return true;
+    const snapshotCleared = await clearOfflineData(queryClient);
+    const filesCleared = await clearCachedFiles();
+    const complete = snapshotCleared && filesCleared;
+    if (complete) haptic.success();
+    showToast(complete ? "Cache cleared" : "Some cache files could not be cleared. Your saved work was not reset.", { icon: complete ? "checkmark-circle-outline" : "alert-circle-outline" });
+    return complete;
   };
 
   useEffect(() => {
@@ -592,6 +593,8 @@ export function AccountView({ asTab = false, section = null }: { asTab?: boolean
           {/* iPhones update from the App Store by themselves; "Update automatically" is Android's Google Play helper. */}
           {Platform.OS === "android" ? <AutoUpdateRow onOpenStore={() => void openStore(useAppUpdate.getState().settings?.iosUrl ?? "")} /> : null}
           <Row icon="star-outline" label={Platform.OS === "ios" ? "Rate on the App Store" : "Rate on Google Play"} note="It helps more people find EPE LAWA" onPress={rateApp} />
+          <Row icon="sparkles-outline" label="What’s new" note="Read the release history for this app" onPress={() => router.push("/whats-new" as Href)} />
+          <Row icon="pulse-outline" label="Diagnostics & recovery" note="Check this phone and refresh eligible reads without resetting saved data" onPress={() => router.push("/diagnostics" as Href)} />
           <Row icon="help-buoy-outline" label="Help & Support" note={session ? "Ask for help, send photos and follow your tickets" : "Sign in to open a support ticket"} onPress={() => router.push((session ? "/support-tickets" : "/auth/sign-in") as Href)} />
           <Row icon="chatbubble-ellipses-outline" label="Send feedback or report a problem" onPress={reportProblem} />
           <Row icon="globe-outline" label="Visit epelawa.com" onPress={() => open("/")} />

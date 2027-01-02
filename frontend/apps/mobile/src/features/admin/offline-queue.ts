@@ -1,218 +1,118 @@
-/**
- * Offline admin actions.
- *
- * Decisions made in admin mode with no internet (hide a post, decide an appeal,
- * approve a business, reply to a help request…) are kept on this phone and sent
- * in order as soon as the phone is back online. Nothing is lost if the app is
- * closed meanwhile: the list is saved in the app's private storage.
- *
- * Only safe, one-off decisions are queued. Reading lists, going live, alerts to
- * everyone and the danger zone always need a live connection.
- *
- * When a queued change is refused later (someone else already decided, or the
- * role changed), it is dropped and the person is told which one and why.
- *
- * Every entry is bound to the staff account that made it (`owner`, the signed-in
- * user id at the moment it was queued). It is only ever sent while that same
- * account is signed in, so on a shared phone a second staff member can never
- * dispatch the first person's reply or decision under their own name; the audit
- * trail always names the person who actually decided. Entries for another
- * account wait (and are not shown) until their owner signs in again, and every
- * entry lapses after 24 hours. The old file format had no owner: those entries
- * are discarded, never replayed.
- */
+/** Offline decisions are bound to their staff account and saved before success.
+ * Only never-attempted decisions send automatically. A response loss or process
+ * interruption leaves a visible, owner-only review item, not a replayable write. */
 import { create } from "zustand";
 import { onlineManager } from "@tanstack/react-query";
-import { readJson, removeJson, writeJson } from "../../lib/storage";
 import { supabase } from "../../lib/supabase";
+import { withDeadline } from "../../lib/with-timeout";
 import { showToast } from "../../components/ui/dialog";
+import { AdminOfflineQueue, type QueueInput, type QueuedItem, type QueueOutcome } from "./offline-queue-core";
+import { readAdminQueue, writeAdminQueue } from "./offline-queue-storage";
+export { QUEUEABLE_ACTIONS, QUEUEABLE_RPCS, QUEUE_MAX_AGE_MS, cleanQueue, queueReviewTarget, sendableFor, uncertainFor } from "./offline-queue-core";
+export type { QueuedItem } from "./offline-queue-core";
 
-const FILE = "admin-offline-queue.v2";
-/** Version 1 stored no owner; its entries are discarded unsent. */
-const LEGACY_FILE = "admin-offline-queue.v1";
-const MAX_ITEMS = 200;
-/** A decision older than this is too stale to send without a fresh look. */
-export const QUEUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-/** Write calls that are safe to send later. */
-export const QUEUEABLE_RPCS = new Set([
-  "staff_chat_report_resolve",
-  "comment_staff_delete",
-  "staff_decide_appeal",
-  "staff_decide_business_claim",
-  "business_review_moderate",
-  "business_review_decide",
-  "staff_resolve_correction",
-  "map_correction_decide",
-  "staff_support_update",
-  "admin_member_message",
-]);
-export const QUEUEABLE_ACTIONS = new Set(["support.reply"]);
-
-export type QueuedItem =
-  | { id: string; at: number; owner: string; kind: "rpc"; name: string; args: Record<string, unknown> }
-  | { id: string; at: number; owner: string; kind: "action"; name: string; args: Record<string, unknown> };
-
-type Sender = (item: QueuedItem) => Promise<"sent" | "network" | { refused: string }>;
-
+type Sender = (item: QueuedItem) => Promise<QueueOutcome>;
 type QueueStore = {
   loaded: boolean;
   items: QueuedItem[];
   flushing: boolean;
+  error: string | null;
   load: () => Promise<void>;
-  /** False when nobody is signed in (nothing is queued without an owner). */
-  add: (item: Omit<QueuedItem, "id" | "at" | "owner">) => Promise<boolean>;
+  add: (item: QueueInput) => Promise<boolean>;
   flush: () => Promise<void>;
+  acknowledge: (id: string) => Promise<boolean>;
+  checkReceipt: (id: string) => Promise<void>;
 };
-
-/** The account the next request would be sent as (the live session, not a cached profile). */
 async function sessionUserId(): Promise<string | null> {
   try {
-    const { data } = await supabase().auth.getSession();
+    const { data } = await withDeadline(supabase().auth.getSession(), 5000, "Staff session check");
     return data.session?.user.id ?? null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
-
-/** Entries that may be sent (or shown) for this account: its own, still fresh. */
-export function sendableFor(items: QueuedItem[], userId: string | null, now = Date.now()): QueuedItem[] {
-  if (!userId) return [];
-  return items.filter((item) => item.owner === userId && now - item.at <= QUEUE_MAX_AGE_MS);
-}
-
-/** Drops entries without a valid owner or past the age limit. */
-export function cleanQueue(value: unknown, now = Date.now()): QueuedItem[] {
-  if (!Array.isArray(value)) return [];
-  return (value as QueuedItem[])
-    .filter((item) => item && typeof item.owner === "string" && /^[0-9a-f-]{36}$/i.test(item.owner) && typeof item.at === "number" && now - item.at <= QUEUE_MAX_AGE_MS)
-    .slice(-MAX_ITEMS);
-}
-
 let actionSender: Sender | null = null;
-
-/** api.ts registers how website actions are sent (avoids an import cycle). */
-export function registerActionSender(sender: Sender): void {
-  actionSender = sender;
-}
-
-/** Network trouble rather than a refusal from the database. */
+export function registerActionSender(sender: Sender): void { actionSender = sender; }
 export function isNetworkFailure(error: { message?: string; code?: string } | null | undefined): boolean {
-  const message = error?.message ?? "";
-  return /network request failed|failed to fetch|network error|timed? ?out|aborted|load failed/i.test(message) || (!error?.code && /TypeError/.test(message));
+  return /network|fetch|timed? ?out|aborted|load failed/i.test(error?.message ?? "");
 }
-
-const plain: Record<string, string> = {
-  staff_chat_report_resolve: "chat report",
-  comment_staff_delete: "comment removal",
-  staff_decide_appeal: "appeal decision",
-  staff_decide_business_claim: "business claim",
-  business_review_moderate: "business review",
-  business_review_decide: "business listing",
-  staff_resolve_correction: "story correction",
-  map_correction_decide: "map suggestion",
-  staff_support_update: "help request change",
-  admin_member_message: "member message",
+export const queueChangeLabel: Record<string, string> = {
+  staff_chat_report_resolve: "chat report", comment_staff_delete: "comment removal",
+  staff_decide_appeal: "appeal decision", staff_decide_business_claim: "business claim",
+  business_review_moderate: "business review", business_review_decide: "business listing",
+  staff_resolve_correction: "story correction", map_correction_decide: "map suggestion",
+  staff_support_update: "help request change", admin_member_message: "member message",
   "support.reply": "help request reply",
 };
-
-async function sendRpc(item: QueuedItem): Promise<"sent" | "network" | { refused: string }> {
-  // Last check right before the request: still the account that made the change.
-  if ((await sessionUserId()) !== item.owner) return "network";
-  try {
-    const { error } = await supabase().rpc(item.name, item.args);
-    if (!error) return "sent";
-    return isNetworkFailure(error) ? "network" : { refused: error.message ?? "refused" };
-  } catch {
-    return "network";
-  }
+const notify = (message: string) => showToast(message, { icon: "alert-circle-outline", durationMs: 6000 });
+function failure() {
+  const message = "Offline changes could not be saved or checked. No automatic retry was made. Check storage and review pending changes.";
+  useOfflineQueue.setState({ error: message });
+  notify(message);
 }
-
-export const useOfflineQueue = create<QueueStore>((set, get) => ({
-  loaded: false,
-  items: [],
-  flushing: false,
-  load: async () => {
-    if (get().loaded) return;
-    const saved = cleanQueue(await readJson<unknown>(FILE, []));
-    // Unowned entries from the old format are never replayed.
-    const legacy = await readJson<unknown[]>(LEGACY_FILE, []);
-    if (Array.isArray(legacy) && legacy.length) {
-      removeJson(LEGACY_FILE);
-      setTimeout(() => showToast(`${legacy.length} offline admin change${legacy.length === 1 ? "" : "s"} from an older version ${legacy.length === 1 ? "was" : "were"} not sent. Please make ${legacy.length === 1 ? "it" : "them"} again.`, { icon: "alert-circle-outline", durationMs: 6000 }), 1500);
+const queue = new AdminOfflineQueue({
+  read: readAdminQueue,
+  write: writeAdminQueue,
+  owner: sessionUserId,
+  online: () => onlineManager.isOnline(),
+  changed: (items, loaded, flushing) => useOfflineQueue.setState({ items, loaded, flushing, error: null }),
+  notice: notify,
+  send: async (item) => {
+    // Recheck immediately before dispatch; another member's token never replays it.
+    if ((await sessionUserId()) !== item.owner) return "not-dispatched";
+    if (item.kind === "action") {
+      if (!actionSender) return "not-dispatched";
+      return withDeadline(actionSender(item), 30_000, "Queued staff action");
     }
-    set({ loaded: true, items: saved });
-    void writeJson(FILE, saved);
-    if (onlineManager.isOnline()) void get().flush();
-  },
-  add: async (item) => {
-    const owner = await sessionUserId();
-    if (!owner) return false;
-    const next = [...get().items, { ...item, owner, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now() } as QueuedItem].slice(-MAX_ITEMS);
-    set({ items: next });
-    await writeJson(FILE, next);
-    return true;
-  },
-  flush: async () => {
-    if (get().flushing || !get().items.length) return;
-    set({ flushing: true });
-    let sent = 0;
-    const refused: string[] = [];
-    let expired = 0;
-    const drop = async (id: string) => {
-      const rest = get().items.filter((entry) => entry.id !== id);
-      set({ items: rest });
-      await writeJson(FILE, rest);
-    };
     try {
-      for (;;) {
-        // Re-read the signed-in account before every send: if someone else signs in
-        // mid-way, the rest waits for its owner.
-        const userId = await sessionUserId();
-        if (!userId) break;
-        const stale = get().items.find((entry) => entry.owner === userId && Date.now() - entry.at > QUEUE_MAX_AGE_MS);
-        if (stale) {
-          expired += 1;
-          await drop(stale.id);
-          continue;
-        }
-        const item = sendableFor(get().items, userId)[0];
-        if (!item) break;
-        const outcome = item.kind === "rpc" ? await sendRpc(item) : actionSender ? await actionSender(item) : "network";
-        if (outcome === "network") break;
-        if (outcome === "sent") sent += 1;
-        else refused.push(plain[item.name] ?? "change");
-        await drop(item.id);
+      const { data, error } = await withDeadline(Promise.resolve(supabase().rpc("staff_queue_execute", { p_operation_id: item.id, p_name: item.name, p_arguments: item.args })), 25_000, "Queued staff decision");
+      if (!error) return data?.ok === true ? "sent" : "network";
+      // A deployment without the new RPC has not dispatched this operation. Do
+      // not fall back to an unreceipted write or discard the saved decision.
+      if (["PGRST202", "42883"].includes(error.code ?? "")) {
+        notify("The server is not ready for saved decisions. Your change stays on this phone until the server is updated.");
+        return "not-dispatched";
       }
-    } finally {
-      set({ flushing: false });
-    }
-    if (expired) showToast(`${expired} offline change${expired === 1 ? " was" : "s were"} older than a day and not sent. Please check and make ${expired === 1 ? "it" : "them"} again.`, { icon: "alert-circle-outline", durationMs: 6000 });
-    if (refused.length) {
-      showToast(`${refused.length} offline change${refused.length === 1 ? "" : "s"} could not be saved (${refused.join(", ")}). Someone may have decided it already.`, { icon: "alert-circle-outline", durationMs: 6000 });
-    } else if (sent) {
-      showToast(`Back online: ${sent} change${sent === 1 ? "" : "s"} you made offline ${sent === 1 ? "was" : "were"} sent.`, { icon: "cloud-done-outline", durationMs: 3500 });
-    }
+      // Transport/provider failures can follow a committed write. Keep uncertainty.
+      if (isNetworkFailure(error) || !error.code || !/^(22|23|28|42|P0)/.test(error.code)) return "network";
+      return { refused: "refused" };
+    } catch { return "network"; }
+  },
+});
+export const useOfflineQueue = create<QueueStore>(() => ({
+  loaded: false, items: [], flushing: false, error: null,
+  load: async () => { try { await queue.load(); } catch { failure(); } },
+  add: async (item) => {
+    try {
+      const added = await queue.add(item);
+      if (added && onlineManager.isOnline()) void useOfflineQueue.getState().flush();
+      return added;
+    } catch { failure(); return false; }
+  },
+  flush: async () => { try { await queue.flush(); } catch { failure(); } },
+  acknowledge: async (id) => { try { return await queue.acknowledge(id); } catch { failure(); return false; } },
+  checkReceipt: async (id) => {
+    try {
+      const owner = await sessionUserId();
+      const item = useOfflineQueue.getState().items.find((entry) => entry.id === id && entry.owner === owner && entry.state === "uncertain");
+      if (!item) return;
+      const { data, error } = await withDeadline(Promise.resolve(supabase().rpc("staff_queue_receipt", { p_operation_id: id })), 10_000, "Saved decision receipt");
+      if (error) throw new Error("Receipt unavailable");
+      if ((await sessionUserId()) !== owner) return;
+      notify(data?.found === true && data.name === item.name && typeof data.completedAt === "string"
+        ? "The server confirms this saved operation completed. Refresh its record to check the current state; the reminder stays until you dismiss it. An email delivery is not confirmed by this receipt."
+        : "No matching server receipt was found. This does not prove the change failed: older or in-flight work may have no receipt. Check the affected record; nothing was resent.");
+    } catch { notify("The receipt could not be checked. Nothing was resent or dismissed. Check the affected record before making another change."); }
   },
 }));
-
-/** Tell the person their change is safe; shown just after the screen's own message. */
 export function announceQueued(name: string): void {
-  setTimeout(() => {
-    showToast(`No internet. Your ${plain[name] ?? "change"} is saved on this phone and will be sent when you are back online.`, { icon: "cloud-offline-outline", durationMs: 4500 });
-  }, 120);
+  // Keep the durable-queue notice after a screen's legacy success toast.
+  setTimeout(() => showToast(`Your ${queueChangeLabel[name] ?? "change"} is saved on this phone. Only a change with no previous send attempt is sent automatically.`, { icon: "cloud-offline-outline", durationMs: 5000 }), 120);
 }
-
 let wired = false;
-/** Start once at launch: load the saved list and send it whenever the phone comes back online. */
 export function wireOfflineQueue(): void {
   if (wired) return;
   wired = true;
-  void useOfflineQueue.getState().load();
-  onlineManager.subscribe((online) => {
-    if (online) void useOfflineQueue.getState().flush();
-  });
-  // When the owner of waiting entries signs back in, send theirs (never anyone else's).
+  void useOfflineQueue.getState().load().then(() => useOfflineQueue.getState().flush());
+  onlineManager.subscribe((online) => { if (online) void useOfflineQueue.getState().flush(); });
   supabase().auth.onAuthStateChange((event) => {
     if (event === "SIGNED_IN" && onlineManager.isOnline()) void useOfflineQueue.getState().flush();
   });

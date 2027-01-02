@@ -46,7 +46,7 @@ test('web push is fully wired: worker, guest-capable subscribe route, encrypted 
   assert.match(prompt, /Good things happen in Epe/);
   assert.match(prompt, /permissionGuide/, 'the browser step includes a dedicated visual guide');
   assert.match(promptStyles, /\.permissionGuide/);
-  assert.match(promptStyles, /height: min\(calc\(var\(--guide-end, 80dvh\) - max\(6px, env\(safe-area-inset-top\)\)\), 620px\)/, 'the guide ends exactly at the card top the component measures');
+  assert.match(promptStyles, /height: min\(calc\(var\(--guide-end, 80dvh\) - max\(6px, env\(safe-area-inset-top\)\) - 4px\), 620px\)/, 'the guide leaves a small clearance above the measured card top');
   assert.match(prompt, /getBoundingClientRect\(\)\.top/, 'the component measures the card top so the arrow never hides beneath it');
   assert.match(prompt, /frame = requestAnimationFrame\(measure\)/, 'the measurement keeps running while the card entrance animation and fonts move it');
   assert.match(prompt, /--guide-end/, 'the measured card top reaches the stylesheet');

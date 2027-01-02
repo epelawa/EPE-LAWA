@@ -24,7 +24,8 @@ test("every screen has its own error boundary", () => {
 test("startup can never hang: deadlines and a watchdog", () => {
   const layout = read("app/_layout.tsx");
   assert.match(layout, /LAUNCH_WATCHDOG_MS = 7000/);
-  assert.match(layout, /withTimeout\(restoreOfflineCache\(queryClient\), 2500, false\)/);
+  assert.match(layout, /withTimeout\(restoreOfflineCache\(queryClient, restore\.signal\), 2500, false\)/);
+  assert.match(layout, /restore\.abort\(\)/);
   assert.match(layout, /setNavigationReady\(navigatorMounted\)/);
   assert.match(layout, /installCrashGuard\(\)/);
   const auth = read("src/stores/auth.ts");

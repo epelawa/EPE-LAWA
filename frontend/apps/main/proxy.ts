@@ -1,3 +1,4 @@
+import { trafficLabels } from "./lib/traffic-attribution";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { isGateExempt, isAppRequest, maintenanceHtml, maintenanceState } from "./lib/maintenance";
 import { contentSecurityPolicy, newCspNonce, publicContentSecurityPolicy, themeScriptHash, usesStrictScriptPolicy } from "./lib/csp";
@@ -41,6 +42,10 @@ async function logAdminRequest(request: NextRequest, event: "page_view" | "actio
 
 export async function proxy(request: NextRequest, fetchEvent?: NextFetchEvent) {
   const pathname = request.nextUrl.pathname;
+  if (process.env.TRAFFIC_ATTRIBUTION_ENABLED === "1") {
+    // Temporary measured attribution; no raw URL/user-agent/header values.
+    console.info(JSON.stringify({ traffic: 1, ...trafficLabels(pathname, request.headers) }));
+  }
   const requestHeaders = new Headers(request.headers);
   // A visitor can never choose the nonce: drop any copy sent with the request.
   requestHeaders.delete("x-nonce");

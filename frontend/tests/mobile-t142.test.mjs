@@ -130,7 +130,8 @@ test("the new previews follow the guide's rules: hand, loops, native driver, sti
 
 test("What's New lists the current update for members, newest first", () => {
   const sheet = mobile("src/features/library/whats-new.tsx");
-  const list = sheet.slice(sheet.indexOf("export const WHATS_NEW"), sheet.indexOf("];", sheet.indexOf("export const WHATS_NEW")));
+  const manifest = mobile("src/features/library/release-notes.ts");
+  const list = manifest.slice(manifest.indexOf("export const LEGACY_NOTES"), manifest.indexOf("export const NEXT_RELEASE_NOTES"));
   for (const title of ["Your arrow leads the way", "Read your chats with no data", "Hold a message for the full menu"]) assert.ok(list.includes(title), title);
   assert.ok(list.indexOf("Your arrow leads the way") < list.indexOf("See when they read your last message"), "newest first");
   // Section swipes are on by default (T135); nothing tells members to turn them on.
