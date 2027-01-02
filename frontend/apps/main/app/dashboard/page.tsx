@@ -72,6 +72,7 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
   { key: "in_app_news", title: "Newsroom updates", description: "New stories in news topics you follow." },
   { key: "in_app_social", title: "New followers", description: "When a member starts following you." },
   { key: "in_app_messages", title: "Chats", description: "New messages and @mentions in your Village Square chats and groups (in the app)." },
+  { key: "in_app_forum", title: "Village Square posts", description: "Replies and mentions in your Square discussions." },
   { key: "in_app_comments", title: "Replies to your comments", description: "When someone replies to a comment you left on a story." },
   { key: "in_app_submissions", title: "Listing updates", description: "Decisions on business listings and events you sent us, and when a listing goes live or ends." },
   { key: "in_app_support", title: "Ticket replies", description: "When our team replies to your support ticket." },
@@ -79,6 +80,7 @@ const inAppPreferenceRows: { key: keyof NotificationPreferences; title: string; 
 
 const pushPreferenceRows: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: "push_messages", title: "Chats", description: "Alert your phone when someone messages you or @mentions you." },
+  { key: "push_forum", title: "Village Square posts", description: "Alert your devices when someone replies to or mentions you in Square." },
   { key: "push_social", title: "New followers", description: "Alert your devices when someone follows you." },
   { key: "push_comments", title: "Replies to your comments", description: "Alert your devices when someone replies to your comment." },
   { key: "push_submissions", title: "Listing updates", description: "Alert your devices when we publish or decline your listing or event." },

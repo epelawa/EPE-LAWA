@@ -100,6 +100,7 @@ export const PREFERENCE_DEFAULTS: Preferences = {
 /** One row per kind of update: its in-app switch and (where one exists) its phone-alert switch. */
 export const PREFERENCE_GROUPS: { title: string; note: string; inApp: PreferenceKey; push?: PreferenceKey }[] = [
   { title: "Chats", note: "New messages and @mentions in your Square chats and groups. Mute single chats from the chat itself.", inApp: "in_app_messages", push: "push_messages" },
+  { title: "Village Square posts", note: "Replies and mentions in your Square discussions.", inApp: "in_app_forum", push: "push_forum" },
   { title: "Replies to your comments", note: "When someone replies to a comment you left on a story.", inApp: "in_app_comments", push: "push_comments" },
   { title: "New followers", note: "When a member starts following you.", inApp: "in_app_social", push: "push_social" },
   { title: "Listing updates", note: "When your business listing or event is approved, goes live, is about to end or needs changes.", inApp: "in_app_submissions", push: "push_submissions" },

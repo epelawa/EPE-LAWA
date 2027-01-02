@@ -94,6 +94,10 @@ test("app inbox only updates read_at and the switches cover every group", () => 
   assert.match(inbox, /upsert\(\{ user_id: userId, \[key\]: value \}/);
   const screen = read("frontend/apps/mobile/app/notifications.tsx");
   assert.match(screen, /useUnreadCount\(\)/, "the inbox uses the account-wide unread count, including later pages");
+  assert.match(inbox, /inApp: "in_app_forum", push: "push_forum"/, "Square preferences are visible in the app");
+  const dashboard = read("frontend/apps/main/app/dashboard/page.tsx");
+  assert.match(dashboard, /key: "in_app_forum"/, "Square in-app preference is visible on the website");
+  assert.match(dashboard, /key: "push_forum"/, "Square push preference is visible on the website");
   assert.doesNotMatch(screen, /items\.filter\(\(item\) => !item\.read_at\)/);
   const account = read("frontend/apps/mobile/app/account.tsx");
   assert.match(account, /"\/notifications"/);
