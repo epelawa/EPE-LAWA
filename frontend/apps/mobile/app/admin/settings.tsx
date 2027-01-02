@@ -71,6 +71,7 @@ function SettingsScreen() {
               <Section title="More settings">
                 <Card>
                   <RowLink title="App updates" note="Latest version, must-update minimum, iPhone store policy" right={<Ionicons name="chevron-forward" size={16} color={colors.silver} />} onPress={() => router.push("/admin/app-update" as Href)} />
+                  <RowLink title="Communication emails" note="Private birthdays and check-in delivery controls" right={<Ionicons name="chevron-forward" size={16} color={colors.silver} />} onPress={() => router.push("/admin/communication" as Href)} />
                   <RowLink title="AI desk" note="Run now, provider keys, models and schedules" right={<Ionicons name="chevron-forward" size={16} color={colors.silver} />} onPress={() => router.push("/admin/ai-desk" as Href)} />
                   <RowLink title="Stores" note="Store fee and payment options" right={<Ionicons name="chevron-forward" size={16} color={colors.silver} />} onPress={() => router.push("/admin/stores" as Href)} />
                 </Card>
