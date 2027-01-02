@@ -47,7 +47,8 @@ ledger](REQUEST_RECONCILIATION.md). Runtime labels still say Map/Map AI. Plans
 mention Ably; confirm exact requested display spelling/styling, preserve legacy
 routes/data and implement consistently. Also retain individual account self-delete,
 metric reset, cleanup schedule and startup/loading/overlay acceptance items.
-Web guided-tour/replay parity is not demonstrated by web content/read-state sync.
+The current source includes a web guided-tour player with local and signed-in
+progress; browser/device interruption, account-scope and rollout acceptance remain.
 
 **Current consolidated remaining list and recommended order:**
 [REMAINING_WORK.md](REMAINING_WORK.md). The planning additions include
@@ -125,8 +126,10 @@ merely to test a control.
       authenticated real-browser/mobile verification and rollout pending).
 - [ ] Expand offline support, automatic data saving, bounded retries, safe queues,
       state restoration and stress/regression testing.
-- [ ] Storage/download controls, connection/sync status, redacted reporting and
-      undo where appropriate; reuse existing implementations before adding systems.
+- [ ] Storage/download controls, redacted reporting and undo where appropriate;
+      the current source adds a mobile connection/sync panel with safe retry and
+      session-only confirmation time. Reuse existing implementations and verify
+      device synchronization before adding systems.
 - [ ] Measure and reduce Vercel Fluid cost; real Redis public-read integration and
       independent CDN/secondary-origin failover require provider access and budget.
 - [ ] Audit native Supabase API dependencies; no privileged credentials in clients.

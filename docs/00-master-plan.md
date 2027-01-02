@@ -31,8 +31,10 @@ Map/Map AI; plans mention Ably, but the exact requested spelling/styling require
 confirmation. Do not treat language-cache changes as implementing the rename.
 PR #476 merged managed content/uploads, featured/search/account/reset source;
 #477 merged tour progress/managed CoachTour integration, web read-state sync,
-admin Live icon/fullscreen End controls and admin Sentry. Full web guided-tour
-parity is not established. The saved [Vercel audit](platform-upgrade/VERCEL_ENV_AUDIT.md)
+admin Live icon/fullscreen End controls and admin Sentry. The current source adds
+a web guided-tour player with start/resume/replay/back/next/finish/skip, local
+progress and signed-in synchronization; browser/device acceptance and rollout
+remain open. The saved [Vercel audit](platform-upgrade/VERCEL_ENV_AUDIT.md)
 found missing provider variables; it is not fresh configuration evidence.
 
 **Latest main verification at `4cb8e6d`:** CI `53253998747`, browser smoke

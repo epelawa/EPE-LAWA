@@ -11,6 +11,7 @@ import { Button } from '../src/components/ui/button';
 import { confirmDialog } from '../src/components/ui/dialog';
 import { colors,spacing } from '../src/theme';
 import { cacheUsage } from '../src/lib/cache-manager';
+import { ConnectionSyncPanel } from '../src/features/settings/connection-sync';
 export default function Diagnostics(){
  const insets=useSafeAreaInsets();const queries=useQueryClient();
  const [message,setMessage]=useState('Run diagnostics before choosing a recovery action.');const [busy,setBusy]=useState(false);
@@ -35,6 +36,7 @@ export default function Diagnostics(){
   finally{setBusy(false);}
  }
  return <View style={styles.screen}><DetailHeader title="Diagnostics & recovery"/><ScrollView contentContainerStyle={{padding:spacing.lg,paddingTop:insets.top+DETAIL_BAR_HEIGHT+spacing.lg,paddingBottom:insets.bottom+spacing.xxl,gap:spacing.md}}>
+ <ConnectionSyncPanel/>
  <AppText variant="body" accessibilityLiveRegion="polite">{message}</AppText>
  <Button label="Run diagnostics" disabled={busy} onPress={()=>void run('check')}/>
  <Button label="Refresh failed reads" variant="secondary" disabled={busy} onPress={()=>void run('refresh')}/>

@@ -17,6 +17,7 @@ type QueueStore = {
   items: QueuedItem[];
   flushing: boolean;
   error: string | null;
+  lastConfirmedAt: number | null;
   load: () => Promise<void>;
   add: (item: QueueInput) => Promise<boolean>;
   flush: () => Promise<void>;
@@ -53,7 +54,7 @@ const queue = new AdminOfflineQueue({
   write: writeAdminQueue,
   owner: sessionUserId,
   online: () => onlineManager.isOnline(),
-  changed: (items, loaded, flushing) => useOfflineQueue.setState({ items, loaded, flushing, error: null }),
+  changed: (items, loaded, flushing, lastConfirmedAt) => useOfflineQueue.setState({ items, loaded, flushing, lastConfirmedAt, error: null }),
   notice: notify,
   send: async (item) => {
     // Recheck immediately before dispatch; another member's token never replays it.
@@ -78,7 +79,7 @@ const queue = new AdminOfflineQueue({
   },
 });
 export const useOfflineQueue = create<QueueStore>(() => ({
-  loaded: false, items: [], flushing: false, error: null,
+  loaded: false, items: [], flushing: false, error: null, lastConfirmedAt: null,
   load: async () => { try { await queue.load(); } catch { failure(); } },
   add: async (item) => {
     try {
