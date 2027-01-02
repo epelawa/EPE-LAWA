@@ -17,7 +17,7 @@ import "./navigation-refinement.css";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])';
 /** Five destinations in the bar; everything else lives in the "More" panel (DESKTOP_GROUPS). */
-const PRIMARY_LINKS = [["/news", "News"], ["/itan-ilu-mi", "Ìtàn Ilú Mi"], ["/business-directory", "Business"], ["/map", "Map"], ["/radio", "Radio & Live"]] as const;
+const PRIMARY_LINKS = [["/news", "News"], ["/itan-ilu-mi", "Ìtàn Ilú Mi"], ["/business-directory", "Business"], ["/map", "Ably"], ["/radio", "Radio & Live"]] as const;
 const DESKTOP_GROUPS = [
   { label: "Community", routes: [["/events", "Events"], ["/who-is-who", "Who is Who"], ["/forum", "Village Square"], ["/broadcasters", "Broadcasters"]] },
   { label: "Discover", routes: [["/tourism", "Tourism"], ["/gallery", "Gallery"], ["/live", "Live video"], ["/careers", "Careers"]] },

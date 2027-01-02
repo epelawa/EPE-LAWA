@@ -100,6 +100,8 @@ test("Ably is reachable from Home and Discover, not buried", () => {
   assert.match(discover, /Ask Ably for directions/);
   assert.match(discover, /router\.push\("\/map-ai"\)/);
   assert.match(main("lib/navigation.ts"), /label: "Ably", href: "\/map"/);
+  assert.match(main("components/site-header.tsx"), /\["\/map", "Ably"\]/);
+  assert.match(main("components/news-footer.tsx"), /\["\/map", "Ably"\]/);
   const layout = mobile("app/_layout.tsx");
   assert.match(layout, /map-ai\/index/);
 });
