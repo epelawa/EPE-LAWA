@@ -92,6 +92,9 @@ test("app inbox only updates read_at and the switches cover every group", () => 
   }
   // Upserts touch one column, so the push-topic switches saved elsewhere survive.
   assert.match(inbox, /upsert\(\{ user_id: userId, \[key\]: value \}/);
+  const screen = read("frontend/apps/mobile/app/notifications.tsx");
+  assert.match(screen, /useUnreadCount\(\)/, "the inbox uses the account-wide unread count, including later pages");
+  assert.doesNotMatch(screen, /items\.filter\(\(item\) => !item\.read_at\)/);
   const account = read("frontend/apps/mobile/app/account.tsx");
   assert.match(account, /"\/notifications"/);
   assert.match(account, /"\/my-businesses"/);
