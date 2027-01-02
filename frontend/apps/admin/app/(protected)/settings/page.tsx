@@ -154,7 +154,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </label>
           <label className={styles.note}>
             What’s new (optional)
-            <textarea name="notes" defaultValue={appUpdate.notes} maxLength={500} rows={3} placeholder="For example: Faster Map AI, a new tour of the app and bug fixes." />
+            <textarea name="notes" defaultValue={appUpdate.notes} maxLength={500} rows={3} placeholder="For example: Faster Ably, a new tour of the app and bug fixes." />
           </label>
           <label className={styles.note}>
             App Store link (iPhone, later)

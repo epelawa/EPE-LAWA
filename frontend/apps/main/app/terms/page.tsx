@@ -81,8 +81,8 @@ export default function TermsPage() {
       <p>Some news is written by our AI assistant from other outlets' public reports and is marked as written by the EPE LAWA AI desk. It is told to rewrite rather than copy, to keep only facts the reports support, and to hold back anything it cannot check, but it can still make mistakes. A cover picture may come from a source report, be a freely licensed photo, or be an AI-generated illustration that shows the topic rather than the actual event. Use the correction form under any story to report an error.</p>
       <p>Replies to enquiries and support tickets may be written by the AI assistant and will say so. An AI reply is information only, not a promise, offer or decision: only a member of staff can agree prices, refunds, removals or corrections. You can ask for a person at any time.</p>
 
-      <h2>10. Map AI and Emergency help</h2>
-      <p>Map AI answers, routes and travel times are estimates and can be wrong. The Emergency help screen is a convenience, not an emergency service. In an emergency, call 112 or the local emergency services first.</p>
+      <h2>10. Ably and Emergency help</h2>
+      <p>Ably answers, routes and travel times are estimates and can be wrong. The Emergency help screen is a convenience, not an emergency service. In an emergency, call 112 or the local emergency services first.</p>
 
       <h2>11. Business listings</h2>
       <p>Listings describe independent businesses. We do not own, run, endorse or guarantee any listed business, product or service, and we are not part of any arrangement between you and a business. A verification mark means a reviewer recorded what was checked and when; it is not a guarantee. Any message you send through a listing simply goes to that business.</p>

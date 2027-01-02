@@ -1,6 +1,6 @@
 /**
  * Emergency help — works offline. One-tap calls to Lagos emergency lines,
- * "send my location" to family over any app, and Map AI shortcuts to the
+ * "send my location" to family over any app, and Ably shortcuts to the
  * nearest hospital or police station. Nothing is sent to EPE LAWA.
  */
 import { useState } from "react";
@@ -112,7 +112,7 @@ export default function EmergencyScreen() {
         </Pressable>
 
         <View style={styles.group}>
-          <AppText variant="label" tone="muted">Find help nearby with Map AI</AppText>
+          <AppText variant="label" tone="muted">Find help nearby with Ably</AppText>
           {NEARBY.map((item) => (
             <Pressable
               key={item.label}

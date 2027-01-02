@@ -4,7 +4,7 @@
 
 ## Current release scope
 
-EPE LAWA has a website (`frontend/apps/main`, with the staff area under `/admin`) and an Android app (`frontend/apps/mobile`). Areas: News; Itan Ilu Mi / My Community History (staff-published); the Square — chats and groups that replaced the old forum, with encrypted messages and server-held history keys (not end-to-end encrypted); Map with Map AI; Epe Business Directory with paid listing plans; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Listing payments are manual (bank transfer, cash or POS recorded by staff) — there is no card checkout. The app is not yet on Google Play, and iOS comes last. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
+EPE LAWA has a website (`frontend/apps/main`, with the staff area under `/admin`) and an Android app (`frontend/apps/mobile`). Areas: News; Itan Ilu Mi / My Community History (staff-published); the Square — chats and groups that replaced the old forum, with encrypted messages and server-held history keys (not end-to-end encrypted); Ably; Epe Business Directory with paid listing plans; Historical Sites & Tourism; EPE LAWA Radio; and Who is Who in Epe. Listing payments are manual (bank transfer, cash or POS recorded by staff) — there is no card checkout. The app is not yet on Google Play, and iOS comes last. See [the consolidated master plan](docs/00-master-plan.md) — the single active project document.
 
 A route or database object existing does not prove a feature is complete or in current scope. Historical schema inventory is not a release claim.
 

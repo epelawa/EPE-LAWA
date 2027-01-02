@@ -1,5 +1,5 @@
 /**
- * Pure helpers for Map AI's turn-132 upgrades (no React Native imports, so
+ * Pure helpers for Ably's turn-132 upgrades (no React Native imports, so
  * they are tested on their own): quick categories, recent questions,
  * distances, arrival time, share links, saved places / recent destinations,
  * the nearest weather town and the rain line for a trip.

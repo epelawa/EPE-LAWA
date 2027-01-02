@@ -1,5 +1,5 @@
 /**
- * "To" for Map AI (owner brief, turn 101: "My location" plus a destination
+ * "To" for Ably (owner brief, turn 101: "My location" plus a destination
  * picker). The person chooses where they are going from: places in the latest
  * answer (with their pins), published directory listings, towns in Epe
  * Division, or simply what they typed. The choice stays for this conversation
@@ -64,7 +64,7 @@ export function DestinationPicker({ visible, onClose, pins, current, onPick }: P
   const recentShown = recent.filter((p) => !savedLabels.has(p.label.toLowerCase()) && (!needle || p.label.toLowerCase().includes(needle))).slice(0, 5);
   const matchingPins = typed ? pins.filter((pin) => pin.name.toLowerCase().includes(typed.toLowerCase())) : pins;
   return (
-    <Sheet visible={visible} onClose={onClose} title="Where are you going?" subtitle="Map AI answers about this place until you change it.">
+    <Sheet visible={visible} onClose={onClose} title="Where are you going?" subtitle="Ably answers about this place until you change it.">
       <View style={styles.body}>
         <SearchBar value={query} onChangeText={setQuery} placeholder="Search a place, business or town" autoFocus />
         <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">

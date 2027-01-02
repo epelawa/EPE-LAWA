@@ -193,7 +193,7 @@
 .home-store__copy span { color: hsl(var(--muted-foreground)); font-size: 13px; }
 .home-store__copy .home-store__price { color: var(--ui-success); font-weight: 700; }
 
-/* ---- Map AI band: the app's dark Map AI sheet, on the homepage ---- */
+/* ---- Ably band: the app's dark Ably sheet, on the homepage ---- */
 .home-mapai { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); align-items: center; margin-top: clamp(40px, 5vw, 64px); padding: clamp(24px, 3.4vw, 40px); border-radius: 22px; background: var(--palette-midnight); color: #fff; }
 .home-mapai h2 { margin: 0; color: #fff; font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.5rem); }
 .home-mapai__copy > p:not(.home-kicker) { max-width: 46ch; margin: 8px 0 0; color: var(--palette-silver); font-size: 15px; line-height: 1.6; }

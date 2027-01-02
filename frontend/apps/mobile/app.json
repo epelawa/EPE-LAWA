@@ -128,7 +128,7 @@
         "NSLocationWhenInUseUsageDescription": "EPE LAWA uses your location to show distance and guide your journey. It is only used while the Map page or a journey is open, and never shared.",
         "NSCameraUsageDescription": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, to scan chat invite QR codes, and to broadcast live from the admin studio.",
         "NSPhotoLibraryUsageDescription": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
-        "NSMicrophoneUsageDescription": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
+        "NSMicrophoneUsageDescription": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Ably. Speech for Ably is turned into text on your phone.",
         "NSSpeechRecognitionUsageDescription": "Allow EPE LAWA to turn your spoken question into text.",
         "NSFaceIDUsageDescription": "EPE LAWA uses Face ID to open your locked chats.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "EPE LAWA keeps guiding an active journey when your screen locks or you switch apps. Location is used only during the journey and never shared.",
@@ -186,7 +186,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Ably. Speech for Ably is turned into text on your phone.",
           "enableBackgroundPlayback": true
         }
       ],
@@ -227,7 +227,7 @@
         {
           "photosPermission": "Allow EPE LAWA to use a photo you choose for your profile, a post or a business listing.",
           "cameraPermission": "Allow EPE LAWA to take a photo for your profile, a post or a business listing, to scan chat invite QR codes, and to broadcast live from the admin studio.",
-          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone."
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Ably. Speech for Ably is turned into text on your phone."
         }
       ],
       [
@@ -240,7 +240,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Map AI. Speech for Map AI is turned into text on your phone.",
+          "microphonePermission": "Allow EPE LAWA to use the microphone for voice notes in chats and to hear your spoken question for Ably. Speech for Ably is turned into text on your phone.",
           "speechRecognitionPermission": "Allow EPE LAWA to turn your spoken question into text.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",

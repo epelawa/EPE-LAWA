@@ -1,7 +1,7 @@
 /**
  * Admin mode → Map places (T145). EPE LAWA's gazetteer of Epe Division — the
- * settlements, facilities and landmarks the Map AI uses. Review and publish,
- * check the points the Map AI found by itself, correct a place, look up
+ * settlements, facilities and landmarks Ably uses. Review and publish,
+ * check the points Ably found by itself, correct a place, look up
  * missing locations and fetch a GIS / GRID3 layer. Every change runs the
  * website's own action, so the checks and the audit trail are the website's.
  * (CSV / GeoJSON file uploads and exports are on the website.)
@@ -36,7 +36,7 @@ const DISTRICTS = [{ value: "", label: "Not set" }, { value: "Epe District", lab
 const STATUSES = [{ value: "VERIFIED_OFFICIAL", label: "Verified (official)" }, { value: "VERIFIED_MULTIPLE", label: "Verified (several sources)" }, { value: "MAPPED_SECONDARY", label: "Mapped (secondary)" }, { value: "COMMUNITY_SUBMITTED", label: "Community" }, { value: "UNVERIFIED", label: "Unverified" }] as const;
 const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
-/** Same spelling tolerance as the Map AI: "Agbowah", "Norforija" and "odo mola" find their places. */
+/** Same spelling tolerance as Ably: "Agbowah", "Norforija" and "odo mola" find their places. */
 function matches(place: Place, query: string): boolean {
   const typed = plain(query);
   if (!typed) return true;
@@ -87,7 +87,7 @@ function MapPlaces() {
   if (!manage && !importer) return <AdminScreen title="Map places"><Empty icon="lock-closed-outline" title="Not part of your role" note="Map places need the map places permission. Ask an owner to add it in Staff roles." /></AdminScreen>;
 
   return (
-    <AdminScreen title="Map places" subtitle="Epe places the Map AI uses" onRefresh={() => list.refetch()}>
+    <AdminScreen title="Map places" subtitle="Epe places Ably uses" onRefresh={() => list.refetch()}>
       <Segmented swipe value={view} onChange={(next) => { setView(next); setOpen(null); }} options={[
         { value: "review", label: "To review" }, { value: "found", label: "Points to check" }, { value: "missing", label: "No location" }, { value: "published", label: "Published" },
       ]} />
@@ -120,11 +120,11 @@ function MapPlaces() {
                 {manage ? (
                   <Actions>
                     {place.published
-                      ? <Button label="Hide" size="sm" variant="ghost" loading={busy === `${place.id}:unpublish`} disabled={Boolean(busy)} onPress={() => void review("unpublish", "Hidden from the Map AI")} />
+                      ? <Button label="Hide" size="sm" variant="ghost" loading={busy === `${place.id}:unpublish`} disabled={Boolean(busy)} onPress={() => void review("unpublish", "Hidden from Ably")} />
                       : <Button label="Publish" size="sm" icon="checkmark-circle-outline" loading={busy === `${place.id}:publish`} disabled={Boolean(busy)} onPress={() => void review("publish", "Published")} />}
                     {point ? <Button label="Open map" size="sm" variant="ghost" icon="map-outline" onPress={() => void Linking.openURL(`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}`)} /> : null}
                     {point && !place.location_confirmed ? <Button label="Confirm point" size="sm" variant="secondary" loading={busy === `${place.id}:confirm_location`} disabled={Boolean(busy)} onPress={() => void review("confirm_location", "Location confirmed")} /> : null}
-                    {point ? <Button label="Clear point" size="sm" variant="ghost" loading={busy === `${place.id}:clear_location`} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: "Clear this location?", message: "The Map AI will look it up again or say the exact spot is not confirmed.", confirmLabel: "Clear", destructive: true }).then((ok) => { if (ok) void review("clear_location", "Location cleared"); })} /> : null}
+                    {point ? <Button label="Clear point" size="sm" variant="ghost" loading={busy === `${place.id}:clear_location`} disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: "Clear this location?", message: "Ably will look it up again or say the exact spot is not confirmed.", confirmLabel: "Clear", destructive: true }).then((ok) => { if (ok) void review("clear_location", "Location cleared"); })} /> : null}
                     <Button label={open === place.id ? "Close" : "Edit"} size="sm" variant="ghost" onPress={() => { setOpen(open === place.id ? null : place.id); setAdding(false); }} />
                   </Actions>
                 ) : null}
@@ -176,12 +176,12 @@ function PlaceForm({ place, onDone }: { place?: Place; onDone: () => void }) {
       <Field label="Longitude (3.6 to 4.37)" value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" maxLength={12} hint="Only enter a point you have checked: a typed point counts as staff-confirmed." />
       <Field label="Address" value={address} onChangeText={setAddress} maxLength={300} />
       <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={25} />
-      <Field label="Description (the Map AI may repeat it)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+      <Field label="Description (Ably may repeat it)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
       <Choice label="Verification" value={status} options={STATUSES} onChange={setStatus} />
-      <YesNo label="Published" note="The Map AI can use it" value={published} onChange={setPublished} />
+      <YesNo label="Published" note="Ably can use it" value={published} onChange={setPublished} />
       <Actions>
         <Button label="Save place" size="sm" icon="save-outline" loading={busy === "save"} disabled={Boolean(busy) || name.trim().length < 2} onPress={() => void save()} />
-        {place ? <Button label="Retire" size="sm" variant="ghost" disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Retire ${place.name}?`, message: "It is hidden from the Map AI and the list. Staff can restore it on the website.", confirmLabel: "Retire", destructive: true }).then(async (ok) => { if (ok && await run("map-places.review", { id: place.id, action: "retire" }, { tag: "retire", success: "Place retired" })) onDone(); })} /> : null}
+        {place ? <Button label="Retire" size="sm" variant="ghost" disabled={Boolean(busy)} onPress={() => void confirmDialog({ title: `Retire ${place.name}?`, message: "It is hidden from Ably and the list. Staff can restore it on the website.", confirmLabel: "Retire", destructive: true }).then(async (ok) => { if (ok && await run("map-places.review", { id: place.id, action: "retire" }, { tag: "retire", success: "Place retired" })) onDone(); })} /> : null}
       </Actions>
       {place ? (
         <>

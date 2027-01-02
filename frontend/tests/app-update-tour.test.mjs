@@ -8,7 +8,7 @@ const { compareVersions, decideUpdate, parseVersion, readUpdateSettings, snoozeF
 const { TOURS, TOUR_VERSION, arrowLeft, bubblePlacement, usableRect, stepOrder } = await import("../apps/mobile/src/features/tour/steps.ts");
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const settings = (patch = {}) => ({ latestVersion: "1.1.0", minVersion: "", notes: "Faster Map AI", iosUrl: "", ...patch });
+const settings = (patch = {}) => ({ latestVersion: "1.1.0", minVersion: "", notes: "Faster Ably", iosUrl: "", ...patch });
 const NOW = Date.UTC(2026, 10, 26, 9);
 
 test("versions compare as numbers, and malformed ones are ignored", () => {
@@ -23,7 +23,7 @@ test("versions compare as numbers, and malformed ones are ignored", () => {
 
 test("older builds get the popup; Remind me later is quiet for a day, for that version only", () => {
   const base = { current: "1.0.0", settings: settings(), snooze: null, now: NOW, platform: "android" };
-  assert.deepEqual(decideUpdate(base), { kind: "optional", latest: "1.1.0", notes: "Faster Map AI" });
+  assert.deepEqual(decideUpdate(base), { kind: "optional", latest: "1.1.0", notes: "Faster Ably" });
   assert.equal(decideUpdate({ ...base, current: "1.1.0" }).kind, "none", "already up to date");
   assert.equal(decideUpdate({ ...base, current: "1.2.0" }).kind, "none", "newer than the store (a test build)");
   assert.equal(decideUpdate({ ...base, settings: settings({ latestVersion: "" }) }).kind, "none", "no latest version: no popup");
@@ -39,7 +39,7 @@ test("older builds get the popup; Remind me later is quiet for a day, for that v
 
 test("below the minimum the update is required, even while snoozed", () => {
   const decision = decideUpdate({ current: "1.0.0", settings: settings({ minVersion: "1.0.5" }), snooze: snoozeFor("1.1.0", NOW), now: NOW, platform: "android" });
-  assert.deepEqual(decision, { kind: "required", latest: "1.1.0", notes: "Faster Map AI" });
+  assert.deepEqual(decision, { kind: "required", latest: "1.1.0", notes: "Faster Ably" });
   assert.equal(decideUpdate({ current: "1.0.5", settings: settings({ minVersion: "1.0.5" }), snooze: null, now: NOW, platform: "android" }).kind, "optional");
 });
 
@@ -176,7 +176,7 @@ test("the guide: animated hand previews, one sentence per tip, Back and Skip", (
   assert.match(read("frontend/apps/mobile/src/features/tour/store.ts"), /back: \(\) => \{/);
 });
 
-test("business pages have Message (chat with the owner) and Directions (Map AI)", () => {
+test("business pages have Message (chat with the owner) and Directions (Ably)", () => {
   const page = read("frontend/apps/mobile/app/business/[slug].tsx");
   assert.match(page, /<Button label="Message"/);
   assert.match(page, /<Button label="Directions"/);

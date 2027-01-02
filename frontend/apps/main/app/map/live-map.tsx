@@ -7,7 +7,7 @@ import { distanceText, durationText, EPE_CENTER, osrmRouteUrl, type MapLayer, ty
 import styles from "./live-map.module.css";
 
 /**
- * The website's live map: the same map as the app's Map AI screen
+ * The website's live map: the same map as the app's Ably screen
  * (mobile/src/features/map-ai/map-html.ts), drawn with Leaflet in the page.
  * The newest answer's places are pins, the road route is drawn with its time
  * and distance, and the visitor's position (when they shared it) is the blue

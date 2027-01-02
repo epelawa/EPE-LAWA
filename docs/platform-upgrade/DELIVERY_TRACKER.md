@@ -42,11 +42,11 @@ Sixteen current SQL files are newer than the last saved live ledger head.
 Android signed APK/AAB build `53243224981` passed on #476 merge `c5d01e8`;
 GitHub artifact upload is not proof of installation or Play publication.
 
-**Restored missing request:** [map feature rename and the individual request
-ledger](REQUEST_RECONCILIATION.md). Runtime labels still say Map/Map AI. Plans
-mention Ably; confirm exact requested display spelling/styling, preserve legacy
-routes/data and implement consistently. Also retain individual account self-delete,
-metric reset, cleanup schedule and startup/loading/overlay acceptance items.
+**Confirmed map rename:** [the individual request ledger](REQUEST_RECONCILIATION.md)
+records the owner-confirmed **Ably** display name. Current source uses Ably across
+web/mobile labels and copy while preserving legacy routes/data and leaving the
+unrelated Ably realtime integration unchanged. Also retain individual account
+self-delete, metric reset, cleanup schedule and startup/loading/overlay acceptance items.
 The current source includes a web guided-tour player with local and signed-in
 progress; browser/device interruption, account-scope and rollout acceptance remain.
 

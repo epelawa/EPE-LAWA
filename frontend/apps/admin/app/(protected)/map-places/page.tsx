@@ -30,9 +30,9 @@ type Show = keyof typeof SHOW;
 
 const MESSAGES: Record<string, [tone: "success" | "warning" | "danger", text: string]> = {
   saved: ["success", "Place saved."],
-  publish: ["success", "Published: the Map AI can use this place now (within five minutes)."],
-  unpublish: ["success", "Hidden from the Map AI."],
-  confirm_location: ["success", "Location confirmed. The Map AI will call it a staff-confirmed point."],
+  publish: ["success", "Published: Ably can use this place now (within five minutes)."],
+  unpublish: ["success", "Hidden from Ably."],
+  confirm_location: ["success", "Location confirmed. Ably will call it a staff-confirmed point."],
   clear_location: ["success", "Location cleared."],
   retire: ["success", "Place retired and hidden."],
   merge: ["success", "Duplicate merged: its names became aliases of the kept place."],
@@ -129,7 +129,7 @@ export default async function MapPlacesPage({ searchParams }: { searchParams: Pr
   const editId = /^[0-9a-f-]{36}$/i.test(params.edit ?? "") ? params.edit! : "";
 
   let list = db.from("gazetteer_places").select(LIST_COLUMNS, { count: "exact" }).is("merged_into", null);
-  // Search forgives spelling the same way the Map AI does ("Agbowah", "Norforija", "odo mola").
+  // Search forgives spelling the same way Ably does ("Agbowah", "Norforija", "odo mola").
   if (q) list = list.in("id", await matchingIds(db, q));
   if (kind) list = list.eq("kind", kind);
   if (category) list = list.eq("category", category);
@@ -160,7 +160,7 @@ export default async function MapPlacesPage({ searchParams }: { searchParams: Pr
   return <PageFrame className="ui-stack">
     <PageIntro
       title="Map places"
-      description="EPE LAWA's gazetteer of Epe Division: settlements, facilities and landmarks the Map AI uses. Published places reach the Map AI within five minutes; it looks up missing locations itself and saves them here, unconfirmed, for staff to check."
+      description="EPE LAWA's gazetteer of Epe Division: settlements, facilities and landmarks Ably uses. Published places reach Ably within five minutes; it looks up missing locations itself and saves them here, unconfirmed, for staff to check."
       actions={<div className="ui-actions">
         {canManage ? <Link className="btn-primary" href={hrefWith(params, { new: "1", edit: undefined })}>Add a place</Link> : null}
         <a className="btn-secondary" href={adminHref("/map-places/export?format=csv")}>Export CSV</a>
@@ -214,11 +214,11 @@ export default async function MapPlacesPage({ searchParams }: { searchParams: Pr
           <label className="ui-field"><span className="label">Phone (optional)</span><input name="phone" type="tel" maxLength={25} defaultValue={place?.phone ?? ""} className="input" /></label>
           <label className="ui-field"><span className="label">Website (HTTPS, optional)</span><input name="website" type="url" pattern="https://.*" maxLength={500} defaultValue={place?.website ?? ""} className="input" /></label>
           <label className="ui-field"><span className="label">Verification</span><select name="verification_status" defaultValue={place?.verification_status ?? "UNVERIFIED"} className="input">{[...PLACE_STATUSES, "RETIRED"].map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-          <label className="ui-field"><span className="label">Description (the Map AI may repeat it)</span><textarea name="description" maxLength={2000} defaultValue={place?.description ?? ""} className="input" /></label>
+          <label className="ui-field"><span className="label">Description (Ably may repeat it)</span><textarea name="description" maxLength={2000} defaultValue={place?.description ?? ""} className="input" /></label>
           <label className="ui-field"><span className="label">Source note</span><textarea name="source_note" maxLength={1200} defaultValue={place?.source_note ?? ""} className="input" /></label>
           <label className="ui-field"><span className="label">Source URL (HTTPS, optional)</span><input name="source_url" type="url" pattern="https://.*" maxLength={500} defaultValue={place?.source_url ?? ""} className="input" /></label>
           <label className="ui-field"><span className="label">Staff notes (private)</span><textarea name="notes" maxLength={2000} defaultValue={place?.notes ?? ""} className="input" /></label>
-          <label className="ui-row"><input type="checkbox" name="published" defaultChecked={place?.published ?? false} /> <span>Published (the Map AI can use it)</span></label>
+          <label className="ui-row"><input type="checkbox" name="published" defaultChecked={place?.published ?? false} /> <span>Published (Ably can use it)</span></label>
         </div>
         <p className="ui-meta">Only enter a point you have checked: a typed or changed point is saved as staff-confirmed. Clear both boxes to remove it.</p>
         <div className="ui-row"><SubmitButton pendingLabel="Saving…" useLegacyClasses>Save place</SubmitButton></div>
@@ -227,7 +227,7 @@ export default async function MapPlacesPage({ searchParams }: { searchParams: Pr
         <SectionHeading title="Review" />
         <form action={reviewPlace} className="ui-row">
           <input type="hidden" name="id" value={place.id} />
-          {place.published ? <button className="btn-secondary" name="action" value="unpublish">Hide from the Map AI</button> : <button className="btn-primary" name="action" value="publish">Publish</button>}
+          {place.published ? <button className="btn-secondary" name="action" value="unpublish">Hide from Ably</button> : <button className="btn-primary" name="action" value="publish">Publish</button>}
           {place.latitude !== null && !place.location_confirmed ? <button className="btn-secondary" name="action" value="confirm_location">Confirm this location</button> : null}
           {place.latitude !== null ? <button className="btn-secondary" name="action" value="clear_location">Clear location</button> : null}
           {place.verification_status !== "RETIRED" ? <button className="btn-secondary" name="action" value="retire">Retire</button> : null}

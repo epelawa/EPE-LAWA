@@ -1,5 +1,5 @@
 /**
- * Map AI's answer, laid out like a map assistant should: the answer text with
+ * Ably's answer, laid out like a map assistant should: the answer text with
  * every place it names turned into a tappable pin chip (tap = show it on the
  * map, long-press = open it in Google Maps), headings and bullet points kept,
  * a route card with the real road time and distance, the ways to travel with

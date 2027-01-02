@@ -50,4 +50,4 @@ Builds use EAS Free initially. Build usage is reported before any upgrade decisi
 
 ## Device testing
 
-Every milestone APK must be installed and validated on a physical Android phone (GPS permissions, Map AI, background radio, notifications, deep links, back navigation, auth/guest flows, slow networks, session restore). CI passes and emulators are not a substitute.
+Every milestone APK must be installed and validated on a physical Android phone (GPS permissions, Ably, background radio, notifications, deep links, back navigation, auth/guest flows, slow networks, session restore). CI passes and emulators are not a substitute.

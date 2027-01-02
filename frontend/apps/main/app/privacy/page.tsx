@@ -52,7 +52,7 @@ export default function PrivacyPage() {
 
       <h3>2.3 Location</h3>
       <ul>
-        <li><strong>Location while using the app (Android and iOS):</strong> used to show distances, answer Map AI questions, show "near me" results, share a location in a chat when you choose to, and give turn-by-turn directions. Before a Map AI question is sent, your position is rounded on your phone to about 10 metres in the app (about 110 metres on the website). We do not store your location history or link your location to your account.</li>
+        <li><strong>Location while using the app (Android and iOS):</strong> used to show distances, answer Ably questions, show "near me" results, share a location in a chat when you choose to, and give turn-by-turn directions. Before an Ably question is sent, your position is rounded on your phone to about 10 metres in the app (about 110 metres on the website). We do not store your location history or link your location to your account.</li>
         <li><strong>Keeping a journey going with the screen locked (Android):</strong> when you start a journey, Android runs a visible foreground service with a "Journey in progress" notification, which keeps giving directions while your screen is locked or you are in another app. The app does not request Android's background location permission. The service runs only while a journey is active, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared.</li>
         <li><strong>Keeping a journey going with the app closed (iOS):</strong> on iOS only, if you choose "Allow all the time", the app keeps giving directions when it is closed or not in use. This happens only while a journey is running, and it stops when you arrive or tap Stop. This location is used on your phone for directions and is not stored with your account or shared. You will see an explanation and be asked to agree before the system permission request appears.</li>
       </ul>
@@ -67,7 +67,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Photos and videos:</strong> only the images and videos you choose to upload, for example a profile photo, a post, a listing, a product or a chat attachment. Photos may be resized and compressed before upload.</li>
         <li><strong>Voice notes:</strong> recordings you choose to send in a chat, encrypted in personal and group chats.</li>
-        <li><strong>Spoken questions:</strong> when you speak a Map AI question, your phone converts the speech to text. We receive the text only, never the recording.</li>
+        <li><strong>Spoken questions:</strong> when you speak an Ably question, your phone converts the speech to text. We receive the text only, never the recording.</li>
         <li><strong>Files and documents:</strong> files you choose to send in a chat.</li>
       </ul>
 
@@ -121,12 +121,12 @@ export default function PrivacyPage() {
       <h2 id="android-app">5. App permissions</h2>
       <p>The app asks for each permission only when you first use the feature that needs it. Every permission is optional: if you refuse, the rest of the app keeps working. You can change your choice at any time in your phone's settings.</p>
       <ul>
-        <li><strong>Location (while using the app):</strong> distances, Map AI, "near me" results, sharing a location in a chat, journeys and the Emergency help screen.</li>
+        <li><strong>Location (while using the app):</strong> distances, Ably, "near me" results, sharing a location in a chat, journeys and the Emergency help screen.</li>
         <li><strong>Journey notification (Android):</strong> a foreground service with a visible "Journey in progress" notification, which keeps the directions running with the screen locked or another app open. Android background location permission is not requested.</li>
         <li><strong>Location (all the time, iOS only):</strong> only to keep giving directions during an active journey when the app is closed or not in use, as described in section 2.3.</li>
         <li><strong>Camera:</strong> taking photos for your profile, posts, listings, products and chats, and scanning chat invite QR codes. Staff also use it to broadcast live news.</li>
         <li><strong>Photos and media:</strong> choosing photos and videos to upload. Only the items you pick are accessed.</li>
-        <li><strong>Microphone and speech recognition:</strong> recording voice notes and asking Map AI a spoken question.</li>
+        <li><strong>Microphone and speech recognition:</strong> recording voice notes and asking Ably a spoken question.</li>
         <li><strong>Contacts:</strong> only for "Find people from my contacts", as described in section 2.6.</li>
         <li><strong>Notifications:</strong> news, radio, chat and account alerts that you can manage in Settings.</li>
         <li><strong>Face ID, fingerprint or device lock:</strong> app lock and locked chats. Your phone checks your biometrics; we never receive them.</li>
@@ -136,7 +136,7 @@ export default function PrivacyPage() {
       <p>If you sign in with Google, we receive only your name, email address and profile photo, and use them only to create and secure your EPE LAWA account and show your profile. EPE LAWA's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not use Google user data for advertising, do not sell it, and do not allow people to read it except where you ask us to, for security purposes, or where the law requires it.</p>
 
       <h2>7. Our AI assistant</h2>
-      <p>We use an AI assistant, run on models from third-party AI providers, to draft news rewritten from public reports, answer enquiries and support tickets, check comments for spam and abuse, check submitted businesses against public information, and answer Map AI questions. AI-written stories and replies are always labelled. When the assistant handles your enquiry, ticket, comment, submission or Map AI question, the relevant text (and your first name, so it can greet you) is sent to the AI provider. We never send passwords, payment details, your contacts, your encrypted chats or your full account record. Popular Map AI questions and answers are cached without any account or device details. Legal, privacy, payment, safety and correction matters are always handled by a person, and you can ask for a person at any time.</p>
+      <p>We use an AI assistant, run on models from third-party AI providers, to draft news rewritten from public reports, answer enquiries and support tickets, check comments for spam and abuse, check submitted businesses against public information, and answer Ably questions. AI-written stories and replies are always labelled. When the assistant handles your enquiry, ticket, comment, submission or Ably question, the relevant text (and your first name, so it can greet you) is sent to the AI provider. We never send passwords, payment details, your contacts, your encrypted chats or your full account record. Popular Ably questions and answers are cached without any account or device details. Legal, privacy, payment, safety and correction matters are always handled by a person, and you can ask for a person at any time.</p>
 
       <h2>8. Legal bases</h2>
       <p>We rely on the following legal bases under the NDPA:</p>

@@ -15,7 +15,7 @@ const POPULAR: ReadonlyArray<readonly [string, string, string]> = [
   ["/tourism", "Tourism & Historical Sites", "Places to visit"],
   ["/radio", "EPE LAWA Radio", "Listen live"],
   ["/who-is-who", "Who is Who", "People of Epe"],
-  ["/map", "Map & Navigation", "Find your way"],
+  ["/map", "Ably", "Find your way"],
 ];
 
 /** Branded 404: Epe waters, one clear message, search and the popular sections. */

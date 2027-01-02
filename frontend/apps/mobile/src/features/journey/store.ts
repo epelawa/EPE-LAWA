@@ -1,5 +1,5 @@
 /**
- * Journey mode for Map AI: live distance and ETA, then turn-by-turn guidance to
+ * Journey mode for Ably: live distance and ETA, then turn-by-turn guidance to
  * one destination.
  *
  * - Location is used only while the Map page or a journey is open, held in

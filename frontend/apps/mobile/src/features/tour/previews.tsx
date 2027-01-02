@@ -341,7 +341,7 @@ function BusinessPreview({ width, reduce }: { width: number; reduce: boolean }) 
             <View style={styles.youDot} />
             {[0, 1, 2, 3, 4, 5].map((step) => <View key={step} style={styles.routeDot} />)}
             <Ionicons name="location" size={18} color={colors.danger} />
-            <Mini bold style={styles.routeText}>Map AI: the way there</Mini>
+            <Mini bold style={styles.routeText}>Ably: the way there</Mini>
           </View>
         )}
       </Animated.View>

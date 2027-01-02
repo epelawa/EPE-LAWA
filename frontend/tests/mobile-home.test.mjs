@@ -76,7 +76,7 @@ test("media helpers never guess an image URL", () => {
 
 test("the dashboard ships the master-prompt sections without demo data", () => {
   const screen = mobile("app/(tabs)/home/index.tsx");
-  for (const label of ["Latest stories", "Trending now", "Village Square", "Featured businesses", "Who is who", "EPE LAWA Radio", "Map AI"]) {
+  for (const label of ["Latest stories", "Trending now", "Village Square", "Featured businesses", "Who is who", "EPE LAWA Radio", "Ably"]) {
     assert.ok(screen.includes(label), `missing home section ${label}`);
   }
   assert.ok(!/lorem|placeholder|demo article|sample post/i.test(screen), "no demo content");

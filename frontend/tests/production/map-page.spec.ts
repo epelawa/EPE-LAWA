@@ -6,7 +6,7 @@
 import { test, expect } from "@playwright/test";
 import { watchPage } from "./helpers";
 
-test("Map AI renders with the live map and keyless tiles", async ({ page }) => {
+test("Ably renders with the live map and keyless tiles", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const problems = watchPage(page);
   await page.goto("/map", { waitUntil: "domcontentloaded", timeout: 60_000 });
@@ -35,7 +35,7 @@ test("the map page keeps its from/to chips and locate button", async ({ page }) 
   await expect(page.getByRole("button", { name: /use my location|show my location/i })).toBeVisible();
 });
 
-test("Map AI works on a phone-sized screen", async ({ page }) => {
+test("Ably works on a phone-sized screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map", { waitUntil: "domcontentloaded", timeout: 60_000 });
   await expect(page.locator(".leaflet-container")).toBeVisible({ timeout: 30_000 });

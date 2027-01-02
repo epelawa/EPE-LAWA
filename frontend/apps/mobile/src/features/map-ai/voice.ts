@@ -1,5 +1,5 @@
 /**
- * Voice questions for Map AI: speak, see the words appear, and the question
+ * Voice questions for Ably: speak, see the words appear, and the question
  * sends itself when you stop. Uses the phone's own speech recogniser
  * (expo-speech-recognition) — no audio is uploaded to EPE LAWA. Answers can be
  * read aloud with the phone's text-to-speech (expo-speech).

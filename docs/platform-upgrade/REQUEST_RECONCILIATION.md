@@ -18,28 +18,21 @@ or deployed; **Open** = implementation or required scope is unfinished;
 **Acceptance** = rollout/provider/device/release evidence still required;
 **Clarify** = original detail could not be recovered. These are not interchangeable.
 
-## Explicitly recovered omission: map name change
+## Map name change — confirmed and implemented in current source
 
-**Open + Clarify:** the owner explicitly re-raised the requested map name change.
-The implementation still contains `Map` / `Map AI` / `Map & Navigation`:
+**Implemented source; acceptance and rollout remain:** the owner confirmed the exact
+display name is **Ably**. Current source uses Ably across:
 
-- `frontend/apps/main/lib/navigation.ts`: navigation label `Map`, secondary label
-  `Map & Navigation`.
-- `frontend/apps/main/app/map/map-assistant.tsx`: visible heading `Map AI`.
-- `frontend/apps/main/app/map/page.tsx`: metadata `Map & Directions in Epe`.
-- `frontend/apps/mobile/app/map-ai/index.tsx`: visible heading, accessibility,
-  share, history and explanatory copy still use `Map AI`.
-- Mobile Home/Discover/Emergency and admin map-place copy also use `Map AI`.
+- `frontend/apps/main/lib/navigation.ts` and mobile navigation labels.
+- `frontend/apps/main/app/map/map-assistant.tsx` and the web map metadata/share cards.
+- `frontend/apps/mobile/app/map-ai/index.tsx` headings, accessibility, share, history
+  and explanatory copy.
+- Mobile Home/Discover/Emergency, admin/editor copy, legal text, release notes,
+  localization, permission text and the knowledge-prompt data.
 
-Plans repeatedly call this feature **Ably**, but that does not recover the exact
-original rename instruction or confirm its spelling/styling. Confirm whether the
-intended display name is **Ably**, then implement an explicit consistency matrix:
-web/mobile navigation and headings, Home/Discover/Emergency, search/help/tours,
-share/accessibility text, admin/editor copy, metadata/share cards and release notes.
-Preserve existing `/map`, `/map-ai`, deep links, history and stored preferences
-unless route/storage changes are separately specified. Do not rename the unrelated
-Ably realtime integration merely because the names match. No rename code was
-changed in this documentation-only reconciliation.
+Existing `/map` and `/map-ai` routes, deep links, history and stored preferences are
+preserved. The unrelated Ably realtime integration was not renamed or changed.
+Rendered browser/device acceptance and production rollout remain separate gates.
 
 ## A. Repairs, presentation and foundational requirements
 
@@ -68,7 +61,7 @@ changed in this documentation-only reconciliation.
 
 | ID | Recorded request | Repository status and what is still required |
 | --- | --- | --- |
-| R19 | Change the map feature's name | **Open**; see explicit evidence and exact-name clarification above. Do not count language caching as completing the rename. |
+| R19 | Change the map feature's name | **Implemented in current source:** the owner confirmed **Ably**. Web/mobile labels, accessibility/share text, admin/legal/release copy, metadata and knowledge prompts use Ably; routes, history and the unrelated realtime integration are preserved. Device acceptance and rollout remain. |
 | R20 | Start with a clean map, without prefilled messages/questions | Web/mobile starter lists removed in batch 9; explicit history/tool access retained. Verify actual fresh/returning-device experience without deleting genuine history. |
 | R21 | Functional direct map improvements, not only assistant responses | Web point/coordinate selection, explicit destination/routes, local saved places, copy/external links/fullscreen/clear-route source exists. Device/usability/accessibility and correct real-world routing acceptance remain. No fabricated POIs, live-traffic or offline-tiles guarantee. |
 | R22 | Language-aware answers/cache and preservation of language/direction/choices | English/Pidgin/Yorùbá versioned cache partitioning and request continuity source exists. Static copy, speech/voice selection, language quality and broader contextual privacy/offline review remain open. |
@@ -136,5 +129,5 @@ visible. It also lagged merged #476/#477 source, the additional five migrations,
 current-main audit failure and the #476 Android binary build evidence. This ledger
 restores those items without claiming to recover absent original chat wording or
 to certify every implementation. See [REMAINING_WORK.md](REMAINING_WORK.md) for
-execution gates. Exact map replacement name remains a clarification, not a reason
-to drop the rename again.
+execution gates. The map replacement name is now confirmed as **Ably** and is
+implemented in current source; only acceptance and rollout remain open.

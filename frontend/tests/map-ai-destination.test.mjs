@@ -40,7 +40,7 @@ test("shared answers about a picked destination stay with that destination and f
   assert.ok(both.key.includes(" > ") && both.key.includes(" @ "));
 });
 
-test("Map AI remembers the conversation, answers for the picked place and pins what it names", () => {
+test("Ably remembers the conversation, answers for the picked place and pins what it names", () => {
   const ai = read("frontend/apps/main/lib/ai/map-assistant.ts");
   assert.match(ai, /const MEMORY_TURNS = 10;/);
   assert.match(ai, /history\.slice\(-MEMORY_TURNS\)/);

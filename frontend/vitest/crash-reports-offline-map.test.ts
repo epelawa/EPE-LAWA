@@ -18,7 +18,7 @@ describe("crash reports are cleaned before they are stored", () => {
   });
 });
 
-describe("Map AI offline: saved answers that match", () => {
+describe("Ably offline: saved answers that match", () => {
   const list: Conversation[] = [{ id: "c1", title: "", updatedAt: 2, messages: [
     { role: "user", text: "Where is the nearest hospital in Epe?" },
     { role: "assistant", text: "General Hospital Epe.", reply: null },

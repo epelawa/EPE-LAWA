@@ -5,8 +5,8 @@
 **Latest reconciliation (supersedes earlier delivery-time status):** PRs #476/#477
 are merged at current base `4cb8e6d`; active branch is `arena/40e225f9-epe-lawa`.
 See [the individual request ledger](REQUEST_RECONCILIATION.md), including the
-omitted **map name change** (still Map/Map AI in runtime; exact target spelling
-needs confirmation), account/reset/media/startup requests and web tour parity.
+confirmed **Ably map name change** (current source uses Ably while preserving
+`/map` and `/map-ai`), account/reset/media/startup requests and web tour parity.
 Current-main CI/browser/mobile passed; production audit `53253998800` failed.
 There are 16 source SQL files newer than the saved ledger head; live application
 status requires reconciliation. A signed #476 Android APK/AAB build passed, not

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "EPE LAWA Map & Directions — find your way around Epe Division";
+export const alt = "EPE LAWA Ably directions — find your way around Epe Division";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

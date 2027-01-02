@@ -48,10 +48,10 @@ test("map WebView is locked down like the live player", () => {
   assert.match(view, /parseMapEvent\(event\.nativeEvent\.data\)/);
 });
 
-test("Map AI screen is the map + answer sheet layout and keeps its features", () => {
+test("Ably screen is the map + answer sheet layout and keeps its features", () => {
   const screen = read("app/map-ai/index.tsx");
   for (const piece of ["<AskMapView", "PanResponder", "<AskAnswer", 'placeholder="Ask a question"', "voice.start()", "setHistoryOpen(true)", "newChat", "useMyLocation", "reportAnswer", "toggleSpeak", "retry", "waiting", '<StatusBar style="dark"']) {
-    assert.ok(screen.includes(piece), `Map AI screen lost ${piece}`);
+    assert.ok(screen.includes(piece), `Ably screen lost ${piece}`);
   }
   const answer = read("src/features/map-ai/ask-answer.tsx");
   // Pins and routes only from coordinates the server sent.

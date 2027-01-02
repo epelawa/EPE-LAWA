@@ -6,7 +6,7 @@ import { EPE_DIVISION_BOUNDS } from "../epe-area";
 import { fetchPublicText } from "./safe-fetch";
 
 /**
- * The live gazetteer for the Map AI (T145): published places from
+ * The live gazetteer for Ably (T145): published places from
  * gazetteer_places (the knowledge bank's settlements, staff-added places,
  * imported GIS / GRID3 facilities, confirmed and found points), indexed with
  * the same spelling-tolerant matcher as the bundled bank. Kept in memory for a
@@ -36,7 +36,7 @@ export async function liveGazetteer(db: SupabaseClient): Promise<GazetteerIndex 
   return loading;
 }
 
-/** Keep a point the Map AI found on the in-memory record, so the next answer has it at once. */
+/** Keep a point Ably found on the in-memory record, so the next answer has it at once. */
 function remember(place: Settlement, latitude: number, longitude: number, note: string) {
   place.latitude = latitude;
   place.longitude = longitude;

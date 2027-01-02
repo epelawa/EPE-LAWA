@@ -18,12 +18,12 @@ including the **map name change**, account self-deletion, owner metric reset,
 managed-media cleanup and startup/loading/overlay refinements. It distinguishes
 recoverable recorded requests from details missing from the available chat history.
 
-- [ ] **Map feature rename — explicit missing implementation:** web/mobile still
-      expose `Map` / `Map AI`; plans mention Ably, but the exact original naming
-      instruction was not recovered. Confirm spelling/styling and consistently
-      update headings, navigation, entry points, accessibility/share/help/tour/admin
-      copy and metadata/release notes. Preserve routes/history/preferences unless
-      changes are separately specified. Language-cache work does not do this rename.
+- [x] **Ably map rename source:** the owner confirmed **Ably** as the display name.
+      Current source uses Ably across web/mobile navigation, headings, entry points,
+      accessibility/share/help/tour/admin copy, metadata, release notes and knowledge
+      prompts. Existing `/map` and `/map-ai` routes, deep links, stored history and
+      preferences, and the unrelated Ably realtime integration are preserved.
+      **Still open:** rendered browser/device acceptance and production rollout.
 - [ ] **Account and owner-reset acceptance:** #476 added member self-deletion,
       privacy/Play information and owner-only analytics/legacy paid-order reset.
       Reconcile their SQL and verify permissions, scope, protection, retention and

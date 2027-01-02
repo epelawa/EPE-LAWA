@@ -5,8 +5,8 @@
 U1–U11 source is merged through #474, with managed content/account and tour/admin
 extensions merged in #476/#477. The acceptance checkboxes below are requirements,
 not claims that all corresponding source is absent. See the
-[individual request ledger](REQUEST_RECONCILIATION.md) for the omitted map rename
-and the [current checklist](REMAINING_WORK.md) for rollout and remaining scope.
+[individual request ledger](REQUEST_RECONCILIATION.md) for the confirmed Ably map
+rename and the [current checklist](REMAINING_WORK.md) for rollout and remaining scope.
 
 ## Status and authorization boundary
 

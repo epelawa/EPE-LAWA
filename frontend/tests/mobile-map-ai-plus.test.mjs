@@ -41,7 +41,7 @@ test("answers flatten to plain text for copy/share/read-aloud; buckets", () => {
   assert.equal(historyBucket(now - 30 * 86_400_000, now), "Earlier");
 });
 
-test("Map AI screen: history, voice, read aloud, auto-location, copy/share/retry", () => {
+test("Ably screen: history, voice, read aloud, auto-location, copy/share/retry", () => {
   const screen = mobile("app/map-ai/index.tsx");
   for (const needle of ["Past conversations", "useVoiceQuestion", "Ask with your voice", "readAloud", "Read answers aloud automatically", "autoLocation", "getLastKnownPositionAsync", "Copy answer", "Share answer", "Ask again", "Instant", "const MAX_TURNS = 10"]) {
     assert.ok(screen.includes(needle), `screen missing ${needle}`);

@@ -172,7 +172,7 @@ export const SITE_URL_ENV = "EXPO_PUBLIC_SITE_URL";
 export type AnswerReportReason = "offensive" | "wrong";
 
 /**
- * In-app flag for a Map AI answer (Google Play AI-generated content policy:
+ * In-app flag for an Ably answer (Google Play AI-generated content policy:
  * users must be able to report offensive AI output without leaving the app).
  * Reuses the website's private, human-reviewed correction queue
  * (POST /api/map/corrections → admin › Map corrections), so no new table or
@@ -180,12 +180,12 @@ export type AnswerReportReason = "offensive" | "wrong";
  */
 export async function reportMapAnswer(question: string, answer: string, reason: AnswerReportReason): Promise<{ ok: boolean; message: string }> {
   const label = reason === "offensive" ? "Offensive or harmful" : "Wrong or misleading";
-  const place = question.replace(/\s+/g, " ").trim().slice(0, 150) || "Map AI answer";
+  const place = question.replace(/\s+/g, " ").trim().slice(0, 150) || "Ably answer";
   const details = `[App report: ${label}] ${answer.replace(/\s+/g, " ").trim()}`.slice(0, 1990);
   try {
     const result = await siteRequest<{ message?: string; error?: string }>("/api/map/corrections", {
       method: "POST",
-      body: { place_name: place.length >= 2 ? place : "Map AI answer", details: details.length >= 10 ? details : `${details} (no text)`, directions_query: null, source_note: "Reported from the EPE LAWA app", source_url: null },
+      body: { place_name: place.length >= 2 ? place : "Ably answer", details: details.length >= 10 ? details : `${details} (no text)`, directions_query: null, source_note: "Reported from the EPE LAWA app", source_url: null },
       timeoutMs: 10_000,
       source: "map_answer_report",
     });

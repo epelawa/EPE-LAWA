@@ -75,7 +75,7 @@
 .page :where(a, button):focus-visible { outline: var(--ep-focus-width) solid var(--ep-focus-ring); outline-offset: var(--ep-focus-offset); }
 @media (prefers-reduced-motion: reduce) { .action { transition: none; } }
 
-/* T147: meta row with open-now and share, today's hours, multi-paragraph about, Map AI directions. */
+/* T147: meta row with open-now and share, today's hours, multi-paragraph about, Ably directions. */
 .metaRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .shareWrap { display: inline-flex; align-items: center; gap: 8px; }
 .shareButton { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ep-border-subtle); border-radius: 999px; background: var(--ep-surface); color: var(--ep-color-navy); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }

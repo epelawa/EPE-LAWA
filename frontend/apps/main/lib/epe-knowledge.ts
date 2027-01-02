@@ -1,6 +1,6 @@
 /**
  * EPE LAWA's place-and-route knowledge base for Epe Division (owner brief, T143):
- * the two research files the owner supplied, turned into data the Map AI reads
+ * the two research files the owner supplied, turned into data Ably reads
  * with every question. It is a place-and-relationship guide, NOT a live map:
  * routes, distances and times still come from map data, and pins come only from
  * verified records or OpenStreetMap (never from this file or the model).

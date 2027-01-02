@@ -1,4 +1,4 @@
-/** On-device Map AI history + preferences (auto-location, read answers aloud). */
+/** On-device Ably history + preferences (auto-location, read answers aloud). */
 import { create } from "zustand";
 import { readJson, writeJson } from "../../lib/storage";
 import { sanitizeConversations, upsertConversation, type ChatMessage, type Conversation } from "./history-core";

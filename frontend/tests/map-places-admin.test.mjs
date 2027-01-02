@@ -83,7 +83,7 @@ test("the admin Map places page, its actions and export are mounted and capabili
   assert.match(actions, /db\.rpc\("gazetteer_place_locate"/);
   assert.match(actions, /allowHosts: \(host\) => \(ARCGIS_HOSTS as readonly string\[\]\)\.includes\(host\)/);
   assert.match(actions, /each external id is scoped to its dataset/);
-  assert.match(page, /closeSpelling\(query, name\)/, "staff search forgives spelling like the Map AI");
+  assert.match(page, /closeSpelling\(query, name\)/, "staff search forgives spelling like Ably");
   assert.match(page, /Found by map search · check/);
   assert.match(read("frontend/apps/admin/app/(protected)/map-places/export/route.ts"), /if \(manage\.data !== true && importer\.data !== true\) return new Response\("Forbidden", \{ status: 403 \}\);/);
 });
@@ -100,6 +100,6 @@ test("the app has Map places with the website's actions, and failures read as fa
   assert.equal(outcome.outcomeFromRedirect("/admin/map-places?error=location_outside_epe_division").ok, false);
   assert.match(outcome.outcomeFromRedirect("/admin/map-places?error=location_outside_epe_division").message, /outside Epe Division/);
   assert.match(outcome.outcomeFromRedirect("/admin/map-places?result=imported&added=12&updated=3&skipped=1&outside=4&published=1&cut=0").message, /^Import finished: 12 added, 3 filled in, 1 skipped, 4 outside Epe Division\.$/);
-  assert.equal(outcome.outcomeFromRedirect("/admin/map-places?result=publish&edit=7a1e5c0b-1442-4e0a-9b1d-0d3e1b6a2144").message, "Published: the Map AI can use this place within five minutes.");
+  assert.equal(outcome.outcomeFromRedirect("/admin/map-places?result=publish&edit=7a1e5c0b-1442-4e0a-9b1d-0d3e1b6a2144").message, "Published: Ably can use this place within five minutes.");
   assert.equal(outcome.outcomeFromRedirect("/admin/map-places?result=saved&edit=7a1e5c0b-1442-4e0a-9b1d-0d3e1b6a2144").ok, true);
 });

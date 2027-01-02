@@ -52,7 +52,7 @@ const EPE_TOWNS = [
   "Ese Ebute", "Igbonla", "Imeru", "Imope", "Odo Noforija", "Odogbawojo", "Odoragunsen", "Origanrigan", "Orita Eri",
   "Talara Oke", "Ajebo", "Egun", "Ideno", "Iganke", "Igbein", "Ikosi Beach", "Imoru",
   // Areas, junctions and landmarks people give as "where I am" in Epe town and along the
-  // expressway, from the Map AI knowledge base (lib/epe-knowledge.ts, source-backed)
+  // expressway, from Ably knowledge base (lib/epe-knowledge.ts, source-backed)
   "Lagos Road", "Popo-Obadore", "Ajegunle", "Ogunmodi", "Epe T-Junction", "Epe Roundabout", "Ayetoro Roundabout", "Central Mosque Junction",
   "Epe Marina", "Oluwo Fish Market", "Sandfill Bus Stop", "Michael Otedola Housing Estate", "LASUED", "LASU Epe campus", "YABATECH Epe campus",
   "Orugbo-Ido", "Eleko Junction", "Abule Panshire", "Pan-Atlantic University",
@@ -110,7 +110,7 @@ export function searchAreas(query: string, limit = 8): Area[] {
   return scored.sort((a, b) => a.score - b.score || a.area.name.localeCompare(b.area.name)).slice(0, limit).map((entry) => entry.area);
 }
 
-/** Same spelling rules as the Map AI (lib/place-spelling): sound key, then one or two slips. */
+/** Same spelling rules as Ably (lib/place-spelling): sound key, then one or two slips. */
 function soundKey(text: string): string {
   return text.replace(/[^a-z]/g, "").replace(/ph/g, "f").replace(/ck/g, "k").replace(/c/g, "k").replace(/sh/g, "s").replace(/h/g, "")
     .replace(/y/g, "i").replace(/n(?=[^aeiou])/g, "").replace(/n$/, "").replace(/(.)\1+/g, "$1");

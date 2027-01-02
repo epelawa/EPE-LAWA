@@ -33,7 +33,7 @@ Mapped from the code. Existing partial table: `production.md` (Data safety secti
 | Email | Yes | No | No | Account, sign-in, notices | TLS | Provider-encrypted | Account deletion | |
 | Phone number | Yes | No | Yes | Finding you by number | TLS | Stored as a hash only | Removable in Settings | Only a scrambled hash is sent |
 | Address | Yes | No | Yes | Business listings | TLS | Provider-encrypted | Account deletion | Business address, published by choice |
-| Precise location | Yes, ephemeral | No | Yes (permission) | Map, journeys | TLS | **Not stored** | n/a | Rounded to ~110 m for website Map AI; journey location stays on the phone |
+| Precise location | Yes, ephemeral | No | Yes (permission) | Map, journeys | TLS | **Not stored** | n/a | Rounded to ~110 m for website Ably; journey location stays on the phone |
 | Approx. location | Yes, ephemeral | No | Yes | "Near me" | TLS | Not stored | n/a | |
 | Contacts | **No** (list never uploaded) | No | Yes | Finding people | TLS | Only hashes, 3-day lookup counter | 3 days | Contact names/numbers never leave the phone |
 | Messages (UGC) | Yes | No | No | Chat | TLS | Encrypted; **EPE LAWA holds the history key** | Account deletion | **Do not answer "visible only to the two members"** — that is false |
@@ -61,13 +61,13 @@ Full inventory and justification: `docs/mobile/ANDROID_PERMISSION_AUDIT.md`.
 
 | Permission | Essential | Runtime | Play declaration | Notes |
 | --- | --- | --- | --- | --- |
-| `ACCESS_FINE_LOCATION` | No | Yes | Location | Journeys, Map AI |
+| `ACCESS_FINE_LOCATION` | No | Yes | Location | Journeys, Ably |
 | `ACCESS_COARSE_LOCATION` | No | Yes | Location | Distances, near me |
 | `FOREGROUND_SERVICE` | No | No | Foreground service | Journey guidance |
 | `FOREGROUND_SERVICE_LOCATION` | No | No | Foreground service | Required Android 14+ |
 | `POST_NOTIFICATIONS` | No | Yes | None | Alert + journey notification |
 | `CAMERA` | No | Yes | Camera | Photos, QR, staff live |
-| `RECORD_AUDIO` | No | Yes | Microphone | Voice notes, spoken Map AI |
+| `RECORD_AUDIO` | No | Yes | Microphone | Voice notes, spoken Ably |
 | `READ_CONTACTS` | No | Yes | **Contacts — review** | Optional contact matching |
 | `INTERNET` | Yes | No | None | Network |
 

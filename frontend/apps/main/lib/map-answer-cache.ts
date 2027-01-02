@@ -3,7 +3,7 @@ import { answerLanguage } from "./map-language";
 import { LOCATION_QUESTION, needsLocation, type DestinationContext, type LocationContext } from "./map-location";
 
 /**
- * Shared Map AI answer cache (owner brief, turn 95): when one visitor's question
+ * Shared Ably answer cache (owner brief, turn 95): when one visitor's question
  * is answered, the next person who asks the same type of question gets that
  * answer at once, with no AI call. Answers are kept for 30 days, then deleted
  * (see the 20270107090000 migration).

@@ -1,4 +1,4 @@
-/* Discover switch + Map AI banner (the app's Discover tab, on the website). */
+/* Discover switch + Ably banner (the app's Discover tab, on the website). */
 .tabs { display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; border: 1px solid var(--ep-border-subtle); border-radius: 999px; background: var(--ep-surface, #fff); }
 .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 18px; border-radius: 999px; color: var(--ep-text-muted); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .tab:hover { color: var(--ep-text); background: var(--ep-color-cloud); }

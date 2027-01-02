@@ -26,7 +26,7 @@ export default function SquarePage() {
       <ul className="square-links">
         <li><Link href="/news">Read the latest Epe news</Link></li>
         <li><Link href="/business-directory">Find a local business</Link></li>
-        <li><Link href="/map">Ask Map AI for directions</Link></li>
+        <li><Link href="/map">Ask Ably for directions</Link></li>
         <li><Link href="/guidelines">Read the community guidelines</Link></li>
       </ul>
       <p className="square-note">The old forum discussions are no longer published. Links to old threads bring you here.</p>

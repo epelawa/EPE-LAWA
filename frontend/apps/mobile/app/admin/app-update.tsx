@@ -102,7 +102,7 @@ function AppUpdateSettings() {
             onChangeText={(notes) => setForm({ ...value, notes })}
             multiline
             maxLength={500}
-            placeholder="For example: Faster Map AI, a new tour of the app and bug fixes."
+            placeholder="For example: Faster Ably, a new tour of the app and bug fixes."
             hint={`${value.notes.length} of 500 characters. Shown in the popup.`}
           />
           <Field

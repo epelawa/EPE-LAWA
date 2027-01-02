@@ -7,7 +7,7 @@ import styles from "./map-assistant.module.css";
 const EPE_DIVISION = "Epe Division, Lagos";
 
 /**
- * "To" for the Map AI (owner brief, turn 101: "My location" plus a destination
+ * "To" for Ably (owner brief, turn 101: "My location" plus a destination
  * picker). The visitor types or picks where they are going: places from the
  * latest answer (with their pins), towns in Epe Division, or any place name.
  * Every answer in this conversation is then about that destination.
@@ -44,7 +44,7 @@ export function DestinationCard({ current, places, onPick, onClose }: {
   return <div className={styles.locationCard} role="group" aria-label="Where are you going?">
     <p className={styles.locationNow}>
       <strong>{current ? `Going to: ${current.label}` : "Where are you going?"}</strong>
-      <span>Map AI answers about this place until you change it.</span>
+      <span>Ably answers about this place until you change it.</span>
     </p>
     <form className={styles.locationForm} onSubmit={submit}>
       <label htmlFor={inputId}>Destination</label>

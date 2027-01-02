@@ -104,8 +104,8 @@ const SUCCESS: Record<string, string> = {
   done: "Done.",
   updated: "Saved.",
   // Map places (gazetteer)
-  publish: "Published: the Map AI can use this place within five minutes.",
-  unpublish: "Hidden from the Map AI.",
+  publish: "Published: Ably can use this place within five minutes.",
+  unpublish: "Hidden from Ably.",
   confirm_location: "Location confirmed.",
   clear_location: "Location cleared.",
   retire: "Place retired and hidden.",

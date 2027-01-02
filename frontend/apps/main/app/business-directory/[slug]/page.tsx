@@ -172,10 +172,10 @@ export default async function BusinessProfilePage({ params }: Props) {
         {info.length ? <section className={styles.card} aria-labelledby="business-info">
           <h2 id="business-info">Contact and location</h2>
           <dl className={styles.info}>{info.map((row) => <div key={row.label}><span className={styles.infoIcon} aria-hidden="true">{row.icon}</span><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
-          {askMap ? <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Map AI for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link> : null}
+          {askMap ? <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Ably for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link> : null}
         </section> : askMap ? <section className={styles.card} aria-labelledby="business-info">
           <h2 id="business-info">Contact and location</h2>
-          <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Map AI for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link>
+          <Link className={styles.askMap} href={askMap}><SparkleIcon size={18} /><span><strong>Ask Ably for the way</strong><small>Routes, bike and bus fares from where you are</small></span><span aria-hidden="true" className={styles.askMapArrow}>→</span></Link>
         </section> : null}
 
         <section className={styles.card} aria-labelledby="business-ownership">

@@ -1,6 +1,6 @@
 import { answerLanguage, parseAssistantLanguage } from "../../../../main/lib/map-language";
 /**
- * Map AI answers on this phone. Every answer is kept for a month, so a place
+ * Ably answers on this phone. Every answer is kept for a month, so a place
  * asked about before still answers — pins and all — when data is off. Only the
  * words of the question and its public answer are kept, on the phone only.
  */
