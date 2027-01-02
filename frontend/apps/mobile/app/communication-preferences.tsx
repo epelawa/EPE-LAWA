@@ -11,7 +11,7 @@ import { colors, spacing } from "../src/theme";
 import { useAuth } from "../src/stores/auth";
 import { errorMessage } from "../src/lib/errors";
 import { communicationPreferencesSet, privacyGet } from "../src/features/chat/api";
-import { validBirthDate } from "../src/features/settings/communication-core";
+import { birthdayEmailSwitchDisabled, validBirthDate } from "../src/features/settings/communication-core";
 
 export default function CommunicationPreferences() {
   const insets = useSafeAreaInsets();
@@ -82,7 +82,7 @@ export default function CommunicationPreferences() {
           </View>
         </Group>
         <Group label="Optional emails">
-          <Row icon="mail-outline" label="Birthday emails" note={month && day ? "A separate opt-in for your birthday" : "Add a birth month and day first"} right={<Switch value={birthdayEmails} disabled={!month || !day} onValueChange={setBirthdayEmails} {...toggleColors} accessibilityLabel="Birthday emails" />} />
+          <Row icon="mail-outline" label="Birthday emails" note={month && day ? "A separate opt-in for your birthday" : birthdayEmails ? "Turn off birthday emails before clearing the date" : "Add a birth month and day first"} right={<Switch value={birthdayEmails} disabled={birthdayEmailSwitchDisabled(month, day, birthdayEmails)} onValueChange={setBirthdayEmails} {...toggleColors} accessibilityLabel="Birthday emails" />} />
           <Row icon="chatbubble-ellipses-outline" label="Check-in emails" note="Occasional community check-ins, with a private unsubscribe link" right={<Switch value={checkinEmails} onValueChange={setCheckinEmails} {...toggleColors} accessibilityLabel="Check-in emails" />} />
         </Group>
         <AppText variant="caption">Your choices are private and can be changed here or through the unsubscribe link in any email. Check-in emails are capped by the community delivery budget.</AppText>
